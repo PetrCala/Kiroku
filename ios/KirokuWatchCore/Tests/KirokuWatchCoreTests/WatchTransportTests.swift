@@ -78,6 +78,26 @@ final class WatchTransportTests: XCTestCase {
         XCTAssertEqual(result, .later)
     }
 
+    func testOnlyARequestThatNeverLeftIsSaidNotToHaveArrived() async {
+        let write = QueuedWrite(op: op)
+        for code in [URLError.Code.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed] {
+            MockURLProtocol.handler = { _ in throw URLError(code) }
+            let attempt = await transport.attempt(write, as: own)
+            XCTAssertEqual(attempt, SendAttempt(result: .later, mayHaveArrived: false), "\(code)")
+        }
+        for code in [URLError.Code.timedOut, .networkConnectionLost, .cancelled, .badServerResponse] {
+            MockURLProtocol.handler = { _ in throw URLError(code) }
+            let attempt = await transport.attempt(write, as: own)
+            XCTAssertEqual(attempt, SendAttempt(result: .later, mayHaveArrived: true), "\(code)")
+        }
+        answer(503, "Service Unavailable")
+        let unavailable = await transport.attempt(write, as: own)
+        XCTAssertEqual(unavailable, SendAttempt(result: .later, mayHaveArrived: true))
+        answer(200, #"{"jsonCode":200}"#)
+        let applied = await transport.attempt(write, as: own)
+        XCTAssertEqual(applied.result, .delivered)
+    }
+
     // MARK: - Requests
 
     func testEveryWriteCarriesItsOwnKeyAndGoesToItsRoute() async throws {

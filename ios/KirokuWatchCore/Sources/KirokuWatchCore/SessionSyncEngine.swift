@@ -14,11 +14,15 @@ public enum RelinkChance: Equatable, Sendable {
 /// Keeps what the user logs on the watch until the server has it, and keeps the
 /// watch's picture of the live session up to date.
 ///
-/// **A drink is never only in memory.** ``submit(_:session:)`` saves before it
+/// **Saved first, sent second.** ``submit(_:session:)`` saves before it
 /// returns, the write is sent afterwards, and it is taken off only once the
 /// server has answered for it. Whatever goes wrong in between (no network, no
 /// credential, the app closed at any point), the write is still there and goes
 /// out again under the same key, which the server applies once.
+///
+/// Only a store that can't be written, or not yet, leaves a write in memory
+/// alone. It counts all the same and is saved with the next try. The app ending
+/// before that is the one way to lose it.
 ///
 /// **One thing at a time, in order.** There is one worker. It sends the oldest
 /// write, waits for the answer, then sends the next; it asks for the live
@@ -183,8 +187,9 @@ public final class SessionSyncEngine {
 
     // MARK: - The user
 
-    /// Take changes the user made on this watch. They are saved when this
-    /// returns. `copy` is the caller's copy of the session after the changes.
+    /// Take changes the user made on this watch, and save them before this
+    /// returns if the store can be written. `copy` is the caller's copy of the
+    /// session after the changes.
     ///
     /// Only ops are ever sent. A legacy session has none: it can only be written
     /// whole, over whatever the phone logged since, so it stays with the screens
@@ -435,6 +440,7 @@ public final class SessionSyncEngine {
             early.gone.ids.forEach { stored.gone.insert($0) }
             early.finished.ids.forEach { stored.finished.insert($0) }
             stored.phoneSessionId = early.phoneSessionId ?? stored.phoneSessionId
+            stored.startTried.merge(early.startTried) { $1 }
             if let uid = early.uid, let owner = stored.uid, uid != owner {
                 // Another account signed in before the store could be read.
                 stored = early
@@ -692,13 +698,24 @@ public final class SessionSyncEngine {
                     return
                 }
             }
+            let lastTried = state.startTried[write.id]
+            if write.startsLiveSession {
+                // Saved first: the app may end before there is an answer.
+                state.startTried[write.id] = deps.now()
+                changed()
+            }
             sending = write.id
-            let result = await deps.transport.send(write, as: credential)
+            let attempt = await deps.transport.attempt(write, as: credential)
             sending = nil
             guard generation == self.generation else {
                 continue
             }
-            if !settle(result, for: write, credential: credential) {
+            if write.startsLiveSession, attempt.result != .later || !attempt.mayHaveArrived {
+                // Answered or never sent, so nothing is left open by this try.
+                state.startTried[write.id] = lastTried
+                changed()
+            }
+            if !settle(attempt.result, for: write, credential: credential) {
                 retryLater()
                 return
             }
@@ -918,6 +935,7 @@ public final class SessionSyncEngine {
         }
         // A snapshot this old says nothing about tonight.
         var other = phoneSession.flatMap { isPastAutoClose($0) ? nil : $0 }
+        var isServersWord = false
         if isStandalone, canAskServer {
             let result = await deps.transport.liveSession(known: id, as: credential)
             guard state.writes.first?.id == write.id else {
@@ -926,6 +944,7 @@ public final class SessionSyncEngine {
             switch result {
             case let .answer(live, known):
                 startCheckFailures = 0
+                isServersWord = true
                 if known?.id == id, known?.state != .missing {
                     state.onServer.insert(id)
                     return .send
@@ -958,6 +977,13 @@ public final class SessionSyncEngine {
         }
         let end = endTime(of: id)
         if end == nil, other.isSchemaV2 {
+            // The server may have had this start already, and then it closed the
+            // other session, which the phone hasn't heard yet. The same write
+            // again settles that. A session begun since is another matter: its
+            // start closed this one.
+            if !isServersWord, let tried = state.startTried[write.id], other.startTime <= tried {
+                return .send
+            }
             moveDrinks(from: id, to: other)
         } else {
             startAsFinished(write, endTime: end)

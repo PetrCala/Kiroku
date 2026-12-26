@@ -200,7 +200,7 @@ public final class KirokuAPI: @unchecked Sendable {
             return .linked(credential: credential, uid: uid, expiresAt: expiresAt)
         case let .refused(_, code, _):
             return .refused(code: code)
-        case .later, .noRoute, .authExpired, .authRefused, nil:
+        case .later, .noRoute, .authExpired, .authRefused, .notSent, nil:
             return .later
         }
     }
@@ -232,24 +232,30 @@ public final class KirokuAPI: @unchecked Sendable {
             return .authExpired
         case let .authRefused(reason):
             return .authRefused(reason)
-        case nil:
+        case .notSent, nil:
             return .later(answered: false)
         }
     }
 
     /// Send one queued write, under its own `Idempotency-Key`.
     public func deliver(_ write: QueuedWrite) async -> TransportResult {
+        await attempt(write).result
+    }
+
+    /// The same, and whether the write may have arrived when no answer came.
+    public func attempt(_ write: QueuedWrite) async -> SendAttempt {
+        let answer: APIAnswer?
         switch write.change {
         case let .op(op):
-            return await transportResult(
-                exchange(method: "POST", path: "/v1/sessions/ops", body: op, idempotencyKey: write.id)
-            )
+            answer = await exchange(method: "POST", path: "/v1/sessions/ops", body: op, idempotencyKey: write.id)
         case .discard:
             let body = DeleteSessionRequest(sessionId: write.sessionId, sessionIsLive: true)
-            return await transportResult(
-                exchange(method: "POST", path: "/v1/sessions/delete", body: body, idempotencyKey: write.id)
-            )
+            answer = await exchange(method: "POST", path: "/v1/sessions/delete", body: body, idempotencyKey: write.id)
         }
+        if case .notSent = answer {
+            return SendAttempt(result: .later, mayHaveArrived: false)
+        }
+        return SendAttempt(result: transportResult(answer), mayHaveArrived: true)
     }
 
     private func transportResult(_ answer: APIAnswer?) -> TransportResult {
@@ -258,7 +264,7 @@ public final class KirokuAPI: @unchecked Sendable {
             return .delivered
         case let .refused(_, code, message):
             return .refused(code: code, message: message)
-        case .later, .noRoute, nil:
+        case .later, .noRoute, .notSent, nil:
             return .later
         case .authExpired:
             return .authExpired
@@ -308,8 +314,14 @@ public final class KirokuAPI: @unchecked Sendable {
     }
     #endif
 
-    /// Make a request and read the answer. Nil when there was no answer, or no
-    /// token to sign the request with.
+    /// Errors from before there was a connection. After any other one the
+    /// server may have had the request.
+    private static let unsentCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive,
+        .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+    ]
+
+    /// Make a request and read the answer. Nil when there was none.
     private func exchange<Body: Encodable>(
         method: String,
         path: String,
@@ -323,11 +335,16 @@ public final class KirokuAPI: @unchecked Sendable {
             body: body,
             idempotencyKey: idempotencyKey,
             signed: signed
-        ), let (data, response) = try? await answer(to: request),
-            let http = response as? HTTPURLResponse else {
-            return nil
+        ) else {
+            return .notSent
         }
-        return APIAnswer(status: http.statusCode, body: data)
+        do {
+            let (data, response) = try await answer(to: request)
+            return (response as? HTTPURLResponse).map { APIAnswer(status: $0.statusCode, body: data) }
+        } catch {
+            let isUnsent = (error as? URLError).map { Self.unsentCodes.contains($0.code) } ?? false
+            return isUnsent ? .notSent : nil
+        }
     }
 
     // MARK: - Internals

@@ -169,6 +169,41 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertEqual(watch.engine.pendingCount, 1)
     }
 
+    func testA401OnThePhonesTokenKeepsEveryDrinkUntilTheNextOne() async {
+        for isStandalone in [true, false] {
+            let id = "s-\(isStandalone)"
+            watch.isStandalone = isStandalone
+            watch.credential = TestWatch.phone(token: "\(id)-1")
+            await watch.relaunch()
+            watch.start(id)
+            watch.add("\(id)-a")
+            await watch.settle()
+
+            server.badTokens["\(id)-1"] = .authRefused(.unspecified)
+            watch.add("\(id)-b")
+            await watch.settle()
+            XCTAssertNil(watch.credential)
+            XCTAssertTrue(watch.engine.needsPhone)
+            XCTAssertEqual(watch.engine.accountUid, TestWatch.uid)
+            XCTAssertEqual(watch.engine.pendingCount, 1)
+            XCTAssertEqual(watch.shownIds, ["\(id)-a", "\(id)-b"])
+
+            // The same one again isn't a reason to try.
+            watch.credential = TestWatch.phone(token: "\(id)-1")
+            let used = server.tokensUsed.count
+            await watch.pass(300_000)
+            XCTAssertEqual(server.tokensUsed.count, used)
+
+            watch.credential = TestWatch.phone(token: "\(id)-2")
+            watch.engine.credentialsChanged()
+            await watch.settle()
+            XCTAssertEqual(server.ids(in: id), ["\(id)-a", "\(id)-b"])
+            watch.end()
+            await watch.settle()
+        }
+        XCTAssertEqual(watch.signedOutByServer, 0)
+    }
+
     func testAnExpiredWatchCredentialGivesWayToThePhonesTokenWithoutLosingAnything() async {
         for reason in [AuthRefusal.expired, .invalid] {
             let token = "own-\(reason.rawValue)"
@@ -922,6 +957,95 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertEqual(server.live?.id, "theirs")
         XCTAssertEqual(server.ids(in: "theirs"), ["a"])
         XCTAssertEqual(server.questions, asked, "it wasn't told that it may ask")
+    }
+
+    // MARK: A start the server may have taken
+
+    /// The phone is in the middle of "theirs", and the watch starts "mine"
+    /// without knowing. It can't ask the server.
+    private func startBesideThePhones(_ fault: FakeServer.Fault) async -> DrinkingSession {
+        watch.isStandalone = false
+        watch.phoneSnapshot = nil
+        await watch.relaunch()
+        server.otherStarts("theirs")
+        server.otherAdds("p", to: "theirs")
+        let theirs = snapshot("theirs", at: clock.now)
+        clock.advance(60_000)
+        server.nextFaults = [fault]
+        server.fault = .offline
+        watch.start("mine")
+        watch.add("a")
+        await watch.pass(10_000)
+        return theirs
+    }
+
+    func testAStartWhoseAnswerWasLostIsRepeatedAndKeepsItsDrinks() async {
+        let theirs = await startBesideThePhones(.answerLost)
+        XCTAssertEqual(server.live?.id, "mine")
+        // Closed by now, but the phone hasn't heard.
+        watch.engine.phoneHas(theirs)
+        watch.phoneSnapshot = theirs
+        await watch.relaunch()
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertEqual(server.live?.id, "mine")
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+        XCTAssertEqual(server.ids(in: "theirs"), ["p"])
+        XCTAssertEqual(watch.engine.session?.id, "mine")
+        XCTAssertEqual(watch.shownIds, ["a"])
+    }
+
+    func testAnAppClosedBeforeTheAnswerRepeatsTheStartToo() async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        server.otherStarts("theirs")
+        let theirs = snapshot("theirs", at: clock.now)
+        clock.advance(60_000)
+        // It arrives, and the app is gone before anything comes back.
+        server.onArrival = { [weak self] in
+            self?.server.onArrival = nil
+            self?.watch.kill()
+        }
+        watch.start("mine")
+        watch.add("a")
+        await watch.settle()
+        XCTAssertEqual(server.live?.id, "mine")
+        watch.phoneSnapshot = theirs
+        await watch.relaunch()
+        await watch.pass(70_000)
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+        XCTAssertEqual(server.ids(in: "theirs"), [])
+    }
+
+    private func checkThatTheStartGivesWay(after fault: FakeServer.Fault) async {
+        let theirs = await startBesideThePhones(fault)
+        XCTAssertNil(server.sessions["mine"])
+        watch.engine.phoneHas(theirs)
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertNil(server.sessions["mine"])
+        XCTAssertEqual(server.live?.id, "theirs", "the phone's night goes on")
+        XCTAssertEqual(server.ids(in: "theirs"), ["a", "p"])
+    }
+
+    func testAStartThatNeverLeftTheWatchStillGivesWay() async {
+        await checkThatTheStartGivesWay(after: .offline)
+    }
+
+    func testAStartThatWasTurnedDownStillGivesWay() async {
+        await checkThatTheStartGivesWay(after: .answers(.authRefused(.unspecified)))
+    }
+
+    func testASessionThePhoneStartedAfterALostAnswerTakesTheDrinks() async {
+        _ = await startBesideThePhones(.answerLost)
+        clock.advance(60_000)
+        server.otherStarts("next")
+        watch.engine.phoneHas(snapshot("next", at: clock.now))
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertEqual(server.live?.id, "next")
+        XCTAssertEqual(server.ids(in: "next"), ["a"])
+        XCTAssertEqual(server.sessions["mine"]?.ongoing, false)
     }
 
     func testStartingAfterEndingOnTheWatchDoesNotGoBackToTheOldSession() async {

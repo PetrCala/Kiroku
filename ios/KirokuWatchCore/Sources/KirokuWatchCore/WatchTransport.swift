@@ -50,6 +50,18 @@ public enum TransportResult: Equatable, Sendable {
     case authRefused(AuthRefusal)
 }
 
+/// How sending one write went, and whether the server may have seen it.
+public struct SendAttempt: Equatable, Sendable {
+    public let result: TransportResult
+    /// False only when it's certain that the write never left the watch.
+    public let mayHaveArrived: Bool
+
+    public init(result: TransportResult, mayHaveArrived: Bool) {
+        self.result = result
+        self.mayHaveArrived = mayHaveArrived
+    }
+}
+
 /// What the server knows about a session the watch asked about by id.
 public struct KnownSession: Equatable, Sendable {
     public enum State: String, Equatable, Sendable {
@@ -92,7 +104,16 @@ public enum RedeemResult: Equatable, Sendable {
 /// the server.
 public protocol WatchTransport: Sendable {
     func send(_ write: QueuedWrite, as credential: SyncCredential) async -> TransportResult
+    /// The same, and whether the write may have arrived when no answer came.
+    func attempt(_ write: QueuedWrite, as credential: SyncCredential) async -> SendAttempt
     func liveSession(known sessionId: String?, as credential: SyncCredential) async -> LiveSessionResult
+}
+
+/// For a transport that can't tell.
+public extension WatchTransport {
+    func attempt(_ write: QueuedWrite, as credential: SyncCredential) async -> SendAttempt {
+        SendAttempt(result: await send(write, as: credential), mayHaveArrived: true)
+    }
 }
 
 /// The requests ``WatchLinker`` makes.
@@ -120,6 +141,10 @@ public struct APIWatchTransport: WatchTransport, WatchLinkService {
 
     public func send(_ write: QueuedWrite, as credential: SyncCredential) async -> TransportResult {
         await api(for: credential).deliver(write)
+    }
+
+    public func attempt(_ write: QueuedWrite, as credential: SyncCredential) async -> SendAttempt {
+        await api(for: credential).attempt(write)
     }
 
     public func liveSession(known sessionId: String?, as credential: SyncCredential) async -> LiveSessionResult {
@@ -152,6 +177,8 @@ enum APIAnswer {
     case noRoute
     case authExpired
     case authRefused(AuthRefusal)
+    /// The request never left the watch.
+    case notSent
 
     init(status: Int, body: Data) {
         let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]

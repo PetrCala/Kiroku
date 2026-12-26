@@ -7,6 +7,7 @@
 //  queue itself are tested in KirokuWatchCore.
 //
 
+import Security
 import XCTest
 @testable import Kiroku_Watch_App
 
@@ -421,6 +422,43 @@ final class WatchStandaloneTests: XCTestCase {
         XCTAssertEqual(redeemed, .later)
     }
 
+    #if os(watchOS)
+    // The real Keychain, so not where these tests run without a watch.
+
+    private let tokenItem: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "cz.kiroku.watch.credential",
+        kSecAttrAccount as String: "firebase-id-token",
+    ]
+
+    /// How each item that holds the phone's token is protected.
+    private func protections() -> [String] {
+        let all: [String: Any] = [kSecMatchLimit as String: kSecMatchLimitAll, kSecReturnAttributes as String: true]
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(tokenItem.merging(all) { $1 } as CFDictionary, &found)
+        XCTAssertEqual(status, errSecSuccess)
+        return (found as? [[String: Any]] ?? []).compactMap { $0[kSecAttrAccessible as String] as? String }
+    }
+
+    func testATokenSavedByTheVersionBeforeIsReadAndReplacedInPlace() throws {
+        let old = StoredCredential(idToken: "old", uid: "uid-1", expiresAt: 5, apiEnv: "dev")
+        let saved: [String: Any] = [
+            kSecValueData as String: try JSONEncoder().encode(old),
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock,
+        ]
+        XCTAssertEqual(SecItemAdd(tokenItem.merging(saved) { $1 } as CFDictionary, nil), errSecSuccess)
+        XCTAssertEqual(CredentialStore.loadPhone(), old)
+        XCTAssertEqual(protections(), [kSecAttrAccessibleAfterFirstUnlock as String], "reading changes nothing")
+
+        let new = StoredCredential(idToken: "new", uid: "uid-1", expiresAt: 6, apiEnv: "dev")
+        CredentialStore.save(new)
+        XCTAssertEqual(CredentialStore.loadPhone(), new)
+        XCTAssertEqual(protections(), [kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String])
+        CredentialStore.clear()
+        XCTAssertNil(CredentialStore.loadPhone())
+    }
+    #endif
+
     // MARK: - SessionSync
 
     private func makeSync(queue: SessionOpStoring = Queue()) -> SessionSync {
@@ -483,6 +521,58 @@ final class WatchStandaloneTests: XCTestCase {
         // closed, and may send too. The key is what makes that harmless.
         XCTAssertEqual(Set(server.sent.map(\.token)), ["id-token-2"])
         XCTAssertEqual(Set(server.sent.map(\.write.id)).count, 1)
+    }
+
+    func testATokenTheServerTurnsDownKeepsTheDrinksUntilTheNextOne() async {
+        for refusal in [TransportResult.authExpired, .authRefused(.unspecified)] {
+            connectivity.apply(context())
+            await settle()
+            let sync = makeSync()
+            sync.start()
+            sync.sceneChanged(isActive: true)
+            server.sendResult = refusal
+            let session = newSession("s")
+            sync.submit([SessionOp.start(session)], session: session)
+            await waitUntil("turned down") { sync.needsPhone }
+            XCTAssertNil(CredentialStore.load(), "\(refusal)")
+            XCTAssertEqual(sync.accountUid, "uid-1", "that isn't a sign-out")
+            XCTAssertEqual(sync.link, .waiting(count: 1))
+            XCTAssertEqual(server.sent.count, 1)
+
+            server.sendResult = .delivered
+            connectivity.apply(context(token: "id-token-2"))
+            await waitUntil("sent with the next token") { sync.link == .ready }
+            XCTAssertEqual(server.sent.map(\.token), ["id-token", "id-token-2"])
+            XCTAssertEqual(Set(server.sent.map(\.write.id)).count, 1)
+            server.sent = []
+            connectivity.apply(signOut)
+            await settle()
+        }
+    }
+
+    /// The server may have the session although no answer came. The phone hasn't
+    /// heard of it, and still shows the one it closed.
+    func testDrinksStayInASessionTheServerMayHaveStarted() async throws {
+        server.sendResult = .later
+        connectivity.apply(context())
+        await settle()
+        let sync = makeSync()
+        sync.start()
+        let now = Int(nowMs)
+        let mine = DrinkingSession.newLive(id: "mine", now: now, schemaV2: true)
+        sync.submit([SessionOp.start(mine)], session: mine)
+        _ = await sync.flush(upTo: 1)
+        XCTAssertGreaterThan(server.sent.count, 0)
+
+        let theirs = DrinkingSession.newLive(id: "theirs", now: now - 3_600_000, schemaV2: true)
+        let json = String(data: try JSONEncoder().encode(theirs), encoding: .utf8)
+        server.sendResult = .delivered
+        connectivity.apply(context(["ongoingSession": json ?? ""]))
+        await settle()
+        let sent = await sync.flush(upTo: 1)
+        XCTAssertTrue(sent)
+        XCTAssertEqual(sync.session?.id, "mine")
+        XCTAssertEqual(Set(server.sent.map(\.write.id)).count, 1, "the same write again")
     }
 
     func testSigningOutAndInAgainOnThePhoneKeepsTheDrinksOfAWatchThatWasAway() async {

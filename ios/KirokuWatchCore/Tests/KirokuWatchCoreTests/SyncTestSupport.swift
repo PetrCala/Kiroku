@@ -96,12 +96,20 @@ final class FakeServer: WatchTransport {
 
     // MARK: WatchTransport
 
-    func send(_ write: QueuedWrite, as credential: SyncCredential) async -> TransportResult {
+    func attempt(_ write: QueuedWrite, as credential: SyncCredential) async -> SendAttempt {
         await onArrival?()
         let fault = nextFaults.isEmpty ? fault : nextFaults.removeFirst()
         if case .offline = fault {
-            return .later
+            return SendAttempt(result: .later, mayHaveArrived: false)
         }
+        return SendAttempt(result: answer(to: write, as: credential, fault: fault), mayHaveArrived: true)
+    }
+
+    func send(_ write: QueuedWrite, as credential: SyncCredential) async -> TransportResult {
+        await attempt(write, as: credential).result
+    }
+
+    private func answer(to write: QueuedWrite, as credential: SyncCredential, fault: Fault?) -> TransportResult {
         tokensUsed.append(credential.token)
         if let bad = badTokens[credential.token] {
             return bad
