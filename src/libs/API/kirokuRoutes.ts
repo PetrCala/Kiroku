@@ -72,6 +72,20 @@ function feedPageQuery(
   return query;
 }
 
+/** A path under one link: `/v1/joined-sessions/:id` and whatever follows it. */
+function toJoinedSessionPath(suffix = '') {
+  return (data: Record<string, unknown>): string =>
+    `/v1/joined-sessions/${encodeURIComponent(String(data.joinedId))}${suffix}`;
+}
+
+/**
+ * Asks for joined sessions as well, on a route that serves an app without them
+ * too. Nothing when the request doesn't, so that its answer stays what it was.
+ */
+function joinedQuery(data: Record<string, unknown>): Record<string, number> {
+  return data.joined === true ? {joined: 1} : {};
+}
+
 const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [WRITE_COMMANDS.OPEN_APP]: {
     method: 'get',
@@ -141,7 +155,7 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   [READ_COMMANDS.OPEN_SESSION_FEED]: {
     method: 'get',
     path: '/v1/feed',
-    toQuery: feedPageQuery,
+    toQuery: data => ({...feedPageQuery(data), ...joinedQuery(data)}),
   },
   // One session of a friend (or the caller's own) for its session page, when
   // neither the feed nor the calendar has it. The session comes back as a
@@ -317,11 +331,14 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
   // sidecar). Runs without a token because web visitors and native users who
   // have not signed in yet open join links too; the server answers it before
   // its auth gate, like the invite preview above. One 404 for every dead code.
+  // Asked for joined sessions too, the code of one answers with a
+  // `joinedPreview` sidecar instead.
   [SIDE_EFFECT_REQUEST_COMMANDS.GET_SHARED_SESSION_PREVIEW]: {
     method: 'get',
     path: '/v1/shared-sessions/join/:code',
     toPath: data =>
       `/v1/shared-sessions/join/${encodeURIComponent(String(data.code))}`,
+    toQuery: joinedQuery,
     requiresAuth: false,
   },
   // Join by code. The new session id rides in the `sessionId` sidecar, and the
@@ -358,6 +375,57 @@ const KIROKU_ROUTES: Record<ApiCommand, KirokuRoute> = {
     path: '/v1/shared-sessions/:sessionId/invite/respond',
     toPath: data =>
       `/v1/shared-sessions/${encodeURIComponent(String(data.sessionId))}/invite/respond`,
+  },
+  // Joined sessions (docs/joined-sessions.md), kiroku-api
+  // `/v1/joined-sessions`. One 404 for everything the caller may not know about.
+  //
+  // The link as its members get it: replaces `joinedSessions_<id>`.
+  [READ_COMMANDS.OPEN_JOINED_SESSION]: {
+    method: 'get',
+    path: '/v1/joined-sessions/:joinedId',
+    toPath: toJoinedSessionPath(),
+  },
+  // The sessions in it the caller may see, a member or not: replaces
+  // `joinedEntries_<id>`.
+  [READ_COMMANDS.OPEN_JOINED_ENTRIES]: {
+    method: 'get',
+    path: '/v1/joined-sessions/:joinedId/entries',
+    toPath: toJoinedSessionPath('/entries'),
+  },
+  // The code of the link the caller's session is in, making both on first use
+  // (`joinedId` and `joinCode` sidecars).
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_JOINED_SESSION_CODE]: {
+    method: 'post',
+    path: '/v1/joined-sessions/code',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_JOINED_SESSION_CODE]: {
+    method: 'post',
+    path: '/v1/joined-sessions/code/reset',
+  },
+  // Invite friends (`joinedId` and `invites` sidecars).
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_JOINED_SESSION]: {
+    method: 'post',
+    path: '/v1/joined-sessions/invite',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.CANCEL_JOINED_INVITE]: {
+    method: 'post',
+    path: '/v1/joined-sessions/:joinedId/invite/cancel',
+    toPath: toJoinedSessionPath('/invite/cancel'),
+  },
+  // Join by code, and answer an invite. The `sessionId` sidecar is the caller's
+  // own session that is in the link now.
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_JOINED_SESSION]: {
+    method: 'post',
+    path: '/v1/joined-sessions/join',
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_JOINED_INVITE]: {
+    method: 'post',
+    path: '/v1/joined-sessions/:joinedId/invite/respond',
+    toPath: toJoinedSessionPath('/invite/respond'),
+  },
+  [SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_JOINED_SESSION]: {
+    method: 'post',
+    path: '/v1/joined-sessions/leave',
   },
   // Groups (docs/groups.md, 8.3), kiroku-api `/v1/groups`. One 404 for
   // everything the caller may not know about.

@@ -103,7 +103,7 @@ type JoinedInvite = {
  * screen, never stored in Onyx.
  */
 type JoinedSessionPreview = {
-  /** When the first two sessions were linked (ms), not when any of them began */
+  /** When the link was made (ms), not when any session in it began */
   start_time: Timestamp;
 
   /** How many people are in it now */

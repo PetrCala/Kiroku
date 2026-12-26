@@ -104,6 +104,8 @@ const READ_COMMANDS = {
   GET_IMAGE_UPLOAD_URL: 'GetImageUploadURL',
   GET_SESSION_PHOTOS: 'GetSessionPhotos',
   OPEN_SHARED_SESSION: 'OpenSharedSession',
+  OPEN_JOINED_SESSION: 'OpenJoinedSession',
+  OPEN_JOINED_ENTRIES: 'OpenJoinedEntries',
   OPEN_GROUP_LIST: 'OpenGroupList',
   OPEN_GROUP: 'OpenGroup',
   OPEN_GROUP_MONTHS: 'OpenGroupMonths',
@@ -127,6 +129,8 @@ type ReadCommandParameters = {
   [READ_COMMANDS.GET_IMAGE_UPLOAD_URL]: Parameters.GetImageUploadURLParams;
   [READ_COMMANDS.GET_SESSION_PHOTOS]: Parameters.GetSessionPhotosParams;
   [READ_COMMANDS.OPEN_SHARED_SESSION]: Parameters.OpenSharedSessionParams;
+  [READ_COMMANDS.OPEN_JOINED_SESSION]: Parameters.JoinedSessionParams;
+  [READ_COMMANDS.OPEN_JOINED_ENTRIES]: Parameters.JoinedSessionParams;
   [READ_COMMANDS.OPEN_GROUP_LIST]: EmptyObject;
   [READ_COMMANDS.OPEN_GROUP]: Parameters.GroupIDParams;
   [READ_COMMANDS.OPEN_GROUP_MONTHS]: Parameters.GroupIDParams;
@@ -149,6 +153,13 @@ const SIDE_EFFECT_REQUEST_COMMANDS = {
   RESET_SESSION_JOIN_CODE: 'ResetSessionJoinCode',
   INVITE_TO_SHARED_SESSION: 'InviteToSharedSession',
   RESPOND_SHARED_SESSION_INVITE: 'RespondSharedSessionInvite',
+  GET_JOINED_SESSION_CODE: 'GetJoinedSessionCode',
+  RESET_JOINED_SESSION_CODE: 'ResetJoinedSessionCode',
+  INVITE_TO_JOINED_SESSION: 'InviteToJoinedSession',
+  CANCEL_JOINED_INVITE: 'CancelJoinedInvite',
+  JOIN_JOINED_SESSION: 'JoinJoinedSession',
+  RESPOND_JOINED_INVITE: 'RespondJoinedInvite',
+  LEAVE_JOINED_SESSION: 'LeaveJoinedSession',
   MARK_NOTIFICATIONS_SEEN: 'MarkNotificationsSeen',
   CREATE_GROUP: 'CreateGroup',
   UPDATE_GROUP: 'UpdateGroup',
@@ -189,6 +200,13 @@ type SideEffectRequestCommandParameters = {
   [SIDE_EFFECT_REQUEST_COMMANDS.RESET_SESSION_JOIN_CODE]: Parameters.SessionJoinCodeParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_SHARED_SESSION]: Parameters.InviteToSharedSessionParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_SHARED_SESSION_INVITE]: Parameters.RespondSharedSessionInviteParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.GET_JOINED_SESSION_CODE]: Parameters.OwnJoinedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESET_JOINED_SESSION_CODE]: Parameters.OwnJoinedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.INVITE_TO_JOINED_SESSION]: Parameters.InviteToJoinedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.CANCEL_JOINED_INVITE]: Parameters.CancelJoinedInviteParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.JOIN_JOINED_SESSION]: Parameters.JoinJoinedSessionParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.RESPOND_JOINED_INVITE]: Parameters.RespondJoinedInviteParams;
+  [SIDE_EFFECT_REQUEST_COMMANDS.LEAVE_JOINED_SESSION]: Parameters.OwnJoinedSessionParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN]: Parameters.MarkNotificationsSeenParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.CREATE_GROUP]: Parameters.CreateGroupParams;
   [SIDE_EFFECT_REQUEST_COMMANDS.UPDATE_GROUP]: Parameters.UpdateGroupParams;
