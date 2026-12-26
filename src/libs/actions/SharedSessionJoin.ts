@@ -211,8 +211,19 @@ function waitForOwnSlice(
   });
 }
 
+/** The user's own session `sessionId`, once it's here (`waitForOwnSlice`). */
+function waitForOwnSession(
+  sessionId: DrinkingSessionId,
+): Promise<DrinkingSessionType | undefined> {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  return userID
+    ? waitForOwnSlice(userID, sessionId)
+    : Promise.resolve(undefined);
+}
+
 /**
- * Put a shared session the user is a member of into the live buffer. Resolves
+ * Put a shared session the user is a member of into the live buffer, or one of
+ * their own that a join has just started for them. Resolves
  * with whether it did: `false` when the user's slice never arrived or the
  * session is no longer live.
  */
@@ -398,5 +409,6 @@ export {
   OwnSessionStillSavingError,
   shareSession,
   shareWithFriends,
+  waitForOwnSession,
 };
 export type {JoinErrorKind, JoinRequest, JoinResult, JoinTarget};
