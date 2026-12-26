@@ -25,9 +25,12 @@ function HeldDrinkRemovalSync() {
   const [sharedSession] = useOnyx(
     `${ONYXKEYS.COLLECTION.SHARED_SESSION}${held?.sessionId}`,
   );
-  const [sessionsByUser] = useCachedDrinkingSessions();
-  const hasOwnSession =
-    !!held?.joinedRemoval && !!sessionsByUser?.[held.userID]?.[held.sessionId];
+  // A drink from a joined session is in either copy of it, and a launch reads
+  // them from storage in any order.
+  const [sessionsByUser, storedMeta] = useCachedDrinkingSessions();
+  const [liveSession, liveMeta] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const areSessionsRead =
+    storedMeta.status === 'loaded' && liveMeta.status === 'loaded';
 
   // Only what was there at launch is left over; `null` once that is settled.
   // On the web, a record that appears later can be another tab's.
@@ -40,7 +43,10 @@ function HeldDrinkRemovalSync() {
       leftoverRef.current = held ?? null;
     }
     const leftover = leftoverRef.current;
-    if (leftover && DrinkRemoval.sendLeftoverDrinkRemoval(leftover)) {
+    if (
+      leftover &&
+      DrinkRemoval.sendLeftoverDrinkRemoval(leftover, areSessionsRead)
+    ) {
       leftoverRef.current = null;
     }
   }, [
@@ -49,7 +55,9 @@ function HeldDrinkRemovalSync() {
     isEnabled,
     isJoinedEnabled,
     sharedSession,
-    hasOwnSession,
+    sessionsByUser,
+    liveSession,
+    areSessionsRead,
   ]);
 
   useEffect(() => {

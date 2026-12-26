@@ -238,6 +238,18 @@ function removeOwnRoundDrink(
   return !!removal && sendRemoval(sessionId, found, removal);
 }
 
+/**
+ * Whether this device has the drink, so that the two removals above can do
+ * something. Right after a launch it may not yet: a drink that hasn't been sent
+ * is only in the live session, which can be read from storage after the others.
+ */
+function hasRoundDrink(
+  sessionId: DrinkingSessionId,
+  entryId: SessionEntryId,
+): boolean {
+  return !!findDrink(sessionId, entryId);
+}
+
 /** A drink of the user's own session, and where the session is. */
 type FoundDrink = {
   userID: UserID;
@@ -256,6 +268,7 @@ function findDrink(
   }
   const live = LiveSessionCache.get();
   const isLive = live?.id === sessionId;
+  // Until the live session is read from storage, the stored copy stands in.
   const session = isLive ? live : DS.getStoredSession(sessionId);
   const entry = session?.entries?.[entryId];
   return session && entry ? {userID, session, entry, isLive} : undefined;
@@ -324,5 +337,5 @@ function removeFromEditBuffer(
   Onyx.merge(ONYXKEYS.EDIT_SESSION_DATA, {entries});
 }
 
-export {addRound, removeOwnRoundDrink, removeRound};
+export {addRound, hasRoundDrink, removeOwnRoundDrink, removeRound};
 export type {JoinedRound, LoggedJoinedRound};

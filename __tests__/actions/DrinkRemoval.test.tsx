@@ -35,22 +35,18 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 jest.mock('@userActions/SharedSessionOps', () => ({
   removeSharedEntries: jest.fn(),
 }));
+let mockIsDrinkHere: boolean;
 jest.mock('@userActions/JoinedRounds', () => ({
+  hasRoundDrink: () => mockIsDrinkHere,
   removeRound: jest.fn(),
   removeOwnRoundDrink: jest.fn(),
 }));
-let mockIsJoinedEnabled = true;
-jest.mock('@libs/JoinedSessionUtils', () => ({
-  isJoinedSessionsEnabled: () => mockIsJoinedEnabled,
-}));
 jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
   __esModule: true,
-  default: () => mockIsJoinedEnabled,
+  default: () => true,
 }));
 let mockHasSharedSession: boolean;
-let mockHasStoredSession: boolean;
 jest.mock('@userActions/DrinkingSession', () => ({
-  getStoredSession: () => (mockHasStoredSession ? {} : undefined),
   getSharedSessionCopies: jest.fn(() => ({
     shared: mockHasSharedSession ? {} : undefined,
   })),
@@ -143,8 +139,7 @@ describe('DrinkRemoval', () => {
     mockAuth.currentUser = {uid: ME};
     jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
     mockHasSharedSession = true;
-    mockHasStoredSession = true;
-    mockIsJoinedEnabled = true;
+    mockIsDrinkHere = true;
     jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation(
@@ -278,39 +273,17 @@ describe('DrinkRemoval', () => {
       expect(removeSharedEntries).not.toHaveBeenCalled();
     });
 
-    it('sends what a closed app left behind, once the session is there', async () => {
-      await Onyx.set(ONYXKEYS.HELD_DRINK_REMOVAL, {
-        ...leftover,
-        id: 'mine',
-        entryIds: ['mine'],
-        joinedRemoval: 'round',
-      });
-      mockHasStoredSession = false;
-      render(<HeldDrinkRemovalSync />);
+    it("keeps the record while the drink isn't here", async () => {
+      const {result} = renderHook(() => useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL));
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'round');
+      mockIsDrinkHere = false;
+      DrinkRemoval.sendHeldDrinkRemoval('mine');
       await settle();
       expect(removeRound).not.toHaveBeenCalled();
-
-      mockHasStoredSession = true;
-      await act(async () => {
-        await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-          [ME]: {[SESSION]: session},
-        });
+      expect(result.current[0]).toMatchObject({
+        id: 'mine',
+        joinedRemoval: 'round',
       });
-      await settle();
-      expect(removeRound).toHaveBeenCalledTimes(1);
-      expect(removeSharedEntries).not.toHaveBeenCalled();
-    });
-
-    it('keeps it for later with joined sessions switched off', async () => {
-      mockIsJoinedEnabled = false;
-      await Onyx.set(ONYXKEYS.HELD_DRINK_REMOVAL, {
-        ...leftover,
-        joinedRemoval: 'own',
-      });
-      render(<HeldDrinkRemovalSync />);
-      await settle();
-      expect(removeOwnRoundDrink).not.toHaveBeenCalled();
-      expect(removeSharedEntries).not.toHaveBeenCalled();
     });
 
     it("doesn't make the next shared one a joined one", async () => {
