@@ -3,6 +3,7 @@ import type TIMEZONES from '@src/TIMEZONES';
 import type {Timestamp, UserID, UserList} from './OnyxCommon';
 import type {DrinkingSessionId} from './DrinkingSession';
 import type FriendRequestList from './FriendRequestList';
+import type {JoinedInvite, JoinedSessionId} from './JoinedSession';
 import type Preferences from './Preferences';
 import type SessionInvite from './SessionInvite';
 import type UserStatus from './UserStatus';
@@ -129,6 +130,13 @@ type UserData = {
    * ignored by the UI unless `SHARED_SESSIONS` is on.
    */
   session_invites?: Record<DrinkingSessionId, SessionInvite>;
+
+  /**
+   * The signed-in user's pending invitations to join sessions with someone,
+   * keyed by the id of the link. Hydrated like `session_invites`, and ignored
+   * by the UI unless `JOINED_SESSIONS` is on.
+   */
+  joined_invites?: Record<JoinedSessionId, JoinedInvite>;
 
   /**
    * The signed-in user's OWN outbound block list: a map of uids this user has

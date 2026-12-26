@@ -4,6 +4,7 @@ import type {
   SessionPhotoId,
   SignedSessionPhoto,
 } from './DrinkingSession';
+import type {JoinedSessionId} from './JoinedSession';
 import type {Timestamp, UserID} from './OnyxCommon';
 import type {SessionEntry, SessionEntryId} from './SessionEntries';
 
@@ -60,6 +61,13 @@ type FeedItem = {
 
   /** Reserved for shared sessions: other friends in the same one */
   with_uids?: UserID[];
+
+  /**
+   * The link between this session and others the viewer may see. The server
+   * sends it only when there are at least two of them, the viewer's own
+   * included.
+   */
+  joined_id?: JoinedSessionId;
 };
 
 /** Friends' sessions on this device. The user's own are never in here. */
