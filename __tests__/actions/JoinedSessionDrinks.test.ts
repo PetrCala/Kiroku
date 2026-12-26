@@ -716,6 +716,36 @@ describe('taking a round back', () => {
   });
 });
 
+describe("removing one drink of a round from the user's own session", () => {
+  it('sends a plain removal while it is live, whoever poured it', async () => {
+    const entries = {
+      round: drink({round_id: '-Nmine', round_targets: {theirs: SAM}}),
+      theirs: poured(),
+    };
+    await seed({stored: ownSession({entries}), live: ownSession({entries})});
+    expect(JoinedRounds.removeOwnRoundDrink(SESSION_ID, 'theirs')).toBe(true);
+    expect(JoinedRounds.removeOwnRoundDrink(SESSION_ID, 'round')).toBe(true);
+    expect(readCache()?.entries?.theirs?.deleted).toBe(true);
+    // Taken out already, there's nothing more to send.
+    expect(JoinedRounds.removeOwnRoundDrink(SESSION_ID, 'theirs')).toBe(false);
+    await goOnline();
+    expect(sentOps()).toMatchObject([
+      {type: OP.DELETE_ENTRY, payload: {entryId: 'theirs'}},
+      {type: OP.DELETE_ENTRY, payload: {entryId: 'round'}},
+    ]);
+  });
+
+  it('works on a session that has ended in the meantime', async () => {
+    const entries = {theirs: poured()};
+    await seed({stored: ownSession({ongoing: false, entries}), live: null});
+    expect(JoinedRounds.removeOwnRoundDrink(SESSION_ID, 'theirs')).toBe(true);
+    await settle();
+    expect((await readStored())?.entries?.theirs?.deleted).toBe(true);
+    await goOnline();
+    expect(sentOps()).toMatchObject([{type: OP.DELETE_ENTRY}]);
+  });
+});
+
 describe('a drink from someone else, while the session is live', () => {
   it('gets to the live screen, the next tap and the units without a new snapshot', async () => {
     // This device has written to the session, so snapshots are held back.

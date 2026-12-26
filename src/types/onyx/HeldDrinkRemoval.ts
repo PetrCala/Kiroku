@@ -4,7 +4,8 @@ import type {SessionEntryId} from './SessionEntries';
 
 /**
  * Drinks the user removed from a live shared session, while the removal can
- * still be undone: a whole round, or their own drink in one
+ * still be undone: a whole round, or their own drink in one. Or the one drink
+ * of a round from their own session, when that is joined with others'.
  */
 type HeldDrinkRemoval = {
   /** The round, or the one drink. The offer to undo has the same id. */
@@ -18,6 +19,12 @@ type HeldDrinkRemoval = {
 
   /** The drinks to remove */
   entryIds: SessionEntryId[];
+
+  /**
+   * Set for a round's drink in the user's own session (`actions/JoinedRounds`):
+   * whether it's removed from there alone, or taken back from everybody.
+   */
+  joinedRemoval?: 'own' | 'round';
 
   /**
    * Which run of the app is holding it. One that belongs to an earlier run was
