@@ -7,7 +7,7 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as Request from '@libs/Request';
 import * as SessionHistory from '@libs/SessionHistory';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {SharedSession} from '@src/types/onyx';
+import type {JoinedSession, SharedSession} from '@src/types/onyx';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type Middleware from './types';
 
@@ -26,15 +26,30 @@ Onyx.connectWithoutView({
   },
 });
 
+let joinedSessions: OnyxCollection<JoinedSession>;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.COLLECTION.JOINED_SESSION,
+  waitForCollectionCallback: true,
+  callback: value => {
+    joinedSessions = value;
+  },
+});
+
 /** Whether the device has the session, and not only a change pushed for it. */
-function isSessionHeld(request: OnyxRequest): boolean {
+function isSessionHeld({command, data}: OnyxRequest): boolean {
+  if (command === READ_COMMANDS.OPEN_JOINED_SESSION) {
+    const joinedKey =
+      `${ONYXKEYS.COLLECTION.JOINED_SESSION}${String(data?.joinedId)}` as const;
+    return !!joinedSessions?.[joinedKey]?.id;
+  }
   const key =
-    `${ONYXKEYS.COLLECTION.SHARED_SESSION}${String(request.data?.sessionId)}` as const;
+    `${ONYXKEYS.COLLECTION.SHARED_SESSION}${String(data?.sessionId)}` as const;
   return !!sharedSessions?.[key]?.members;
 }
 
 /**
- * Reads a shared session again when an update overtook the first read.
+ * Reads a shared session again when an update overtook the first read, and the
+ * link between joined ones, whose members come and go the same way.
  *
  * The answer is the whole session as the server had it when it read it, and it
  * is merged over what the device holds. On a slow connection the session can
@@ -55,7 +70,10 @@ const RepeatOvertakenRead: Middleware = (
   request,
   isFromSequentialQueue,
 ) => {
-  if (request.command !== READ_COMMANDS.OPEN_SHARED_SESSION) {
+  if (
+    request.command !== READ_COMMANDS.OPEN_SHARED_SESSION &&
+    request.command !== READ_COMMANDS.OPEN_JOINED_SESSION
+  ) {
     return response;
   }
   const reads = (readsMade.get(request) ?? 0) + 1;
