@@ -206,8 +206,8 @@ const CONST = {
   },
   // Friend suggestions (docs/friend-suggestions.md, 4).
   FRIEND_SUGGESTIONS: {
-    // The row comes after this many of the feed's sessions, or after the last
-    // one where there are fewer.
+    // The row comes after this many of the feed's cards, or after the last one
+    // where there are fewer. Sessions had together are one card.
     AFTER_SESSION: 2,
     // After this many days on screen without a tap or a swipe the row stays
     // away for `REST_DAYS`.

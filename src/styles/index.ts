@@ -593,10 +593,22 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: variables.avatarSizeSmall / 2,
     },
 
+    avatarSmallNormal: {
+      height: variables.avatarSizeSmallNormal,
+      width: variables.avatarSizeSmallNormal,
+      borderRadius: variables.avatarSizeSmallNormal / 2,
+    },
+
     avatarSmaller: {
       height: variables.avatarSizeSmaller,
       width: variables.avatarSizeSmaller,
       borderRadius: variables.avatarSizeSmaller / 2,
+    },
+
+    avatarSubscript: {
+      height: variables.avatarSizeSubscript,
+      width: variables.avatarSizeSubscript,
+      borderRadius: variables.avatarSizeSubscript / 2,
     },
 
     avatarNormal: {
@@ -1101,6 +1113,93 @@ const staticStyles = (theme: ThemeColors) =>
       right: 0,
       bottom: 0,
       paddingTop: 52,
+    },
+
+    // Sessions had together, as one card (docs/joined-sessions.md, 8.1). The
+    // faces lie over each other in rings of the card's colour. The ring of the
+    // first one reaches into the card's inset, so its photo lines up with the
+    // rest of the card.
+    joinedFeedFaces: {
+      flexDirection: 'row',
+      margin: -2,
+    },
+
+    joinedFeedFace: {
+      borderWidth: 2,
+      borderRadius: variables.avatarSizeSmallNormal / 2 + 2,
+      borderColor: theme.cardBG,
+      backgroundColor: theme.cardBG,
+    },
+
+    // Over the photo before it by 10, and over the two rings between them.
+    joinedFeedFaceOver: {
+      marginLeft: -14,
+    },
+
+    // One person of the card: a row of its own, and their strip under it.
+    joinedFeedRow: {
+      paddingTop: 10,
+    },
+
+    joinedFeedRowContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 48,
+      paddingHorizontal: 12,
+    },
+
+    joinedFeedUnits: {
+      color: theme.text,
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.joinedFeedUnitsFontSize,
+      lineHeight: variables.joinedFeedUnitsLineHeight,
+      fontVariant: ['tabular-nums'],
+    },
+
+    // The way to everybody a card has no row for.
+    joinedFeedMore: {
+      height: variables.touchTargetSize,
+      paddingHorizontal: 12,
+      justifyContent: 'center',
+    },
+
+    // What lies at the bottom of the photos: whose the one on screen is on the
+    // left, and the dots in the middle. The sides are as wide as each other, so
+    // a long name gives way before it reaches the dots.
+    joinedFeedPhotoFooter: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      bottom: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+
+    joinedFeedPhotoFooterSide: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+
+    // The dots without the shade they have over a number.
+    joinedFeedPhotoDots: {
+      height: 24,
+      marginBottom: 0,
+      paddingHorizontal: 10,
+      borderRadius: 12,
+    },
+
+    // Whose photo it is.
+    joinedFeedPhotoOwner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexShrink: 1,
+      gap: 6,
+      height: 24,
+      paddingLeft: 2,
+      paddingRight: 10,
+      borderRadius: 12,
     },
 
     // Between the line under the calendar and the first card.

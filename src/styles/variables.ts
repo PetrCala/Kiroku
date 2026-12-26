@@ -127,6 +127,8 @@ export default {
   sessionUnitCountFontSize: 90,
   sessionSummaryUnitsFontSize: 44,
   sessionSummaryUnitsLineHeight: 48,
+  joinedFeedUnitsFontSize: 24,
+  joinedFeedUnitsLineHeight: 28,
   // The title is 17 and grows with the phone's text size, so its line does too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
   // The session screen's tab bar: the space around its tabs and between them.

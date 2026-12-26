@@ -1,6 +1,7 @@
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import {getFeedEntryKey} from '@libs/SessionFeed';
+import type {FeedEntry} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
-import {getFeedCardType, getFeedItemKey} from './feedList';
+import {getFeedEntryType} from './feedList';
 
 /**
  * The row of friend suggestions among Home's sessions
@@ -10,27 +11,31 @@ import {getFeedCardType, getFeedItemKey} from './feedList';
  */
 const SUGGESTIONS_ROW = {isSuggestionsRow: true} as const;
 
-type HomeFeedRow = SessionFeedItem | typeof SUGGESTIONS_ROW;
+type HomeFeedRow = FeedEntry | typeof SUGGESTIONS_ROW;
 
-function isSessionRow(row: HomeFeedRow): row is SessionFeedItem {
+/** Whether it's a card: one session, or several that were had together. */
+function isSessionRow(row: HomeFeedRow): row is FeedEntry {
   return !('isSuggestionsRow' in row);
 }
 
-/** Where the suggestions go among so many sessions: after the first few. */
-function getSuggestionsIndex(sessionCount: number): number {
-  return Math.min(sessionCount, CONST.FRIEND_SUGGESTIONS.AFTER_SESSION);
+/**
+ * Where the suggestions go among so many cards: after the first few. Sessions
+ * had together are one card, however many people were there.
+ */
+function getSuggestionsIndex(cardCount: number): number {
+  return Math.min(cardCount, CONST.FRIEND_SUGGESTIONS.AFTER_SESSION);
 }
 
-/** Home's rows: the sessions, with the suggestions in their place. */
+/** Home's rows: the feed's cards, with the suggestions in their place. */
 function withSuggestionsRow(
-  items: SessionFeedItem[],
+  entries: FeedEntry[],
   isShown: boolean,
 ): HomeFeedRow[] {
   if (!isShown) {
-    return items;
+    return entries;
   }
-  const index = getSuggestionsIndex(items.length);
-  return [...items.slice(0, index), SUGGESTIONS_ROW, ...items.slice(index)];
+  const index = getSuggestionsIndex(entries.length);
+  return [...entries.slice(0, index), SUGGESTIONS_ROW, ...entries.slice(index)];
 }
 
 /** The first and the last of some rows. Nothing for none. */
@@ -47,11 +52,11 @@ function isSameRange(a: RowRange, b: RowRange): boolean {
 }
 
 function getHomeRowKey(row: HomeFeedRow): string {
-  return isSessionRow(row) ? getFeedItemKey(row) : 'friend-suggestions';
+  return isSessionRow(row) ? getFeedEntryKey(row) : 'friend-suggestions';
 }
 
 function getHomeRowType(row: HomeFeedRow): string {
-  return isSessionRow(row) ? getFeedCardType(row) : 'friend-suggestions';
+  return isSessionRow(row) ? getFeedEntryType(row) : 'friend-suggestions';
 }
 
 export {

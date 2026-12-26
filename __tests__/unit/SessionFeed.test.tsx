@@ -3,9 +3,10 @@
 /**
  * Home around the feed (docs/session-feed.md, 8.2): the button that counts the
  * new ones on a short screen, the one back to the top, when friends are read
- * again, that an empty feed shows nothing, and what the list says at its end.
- * The cards are in `SessionFeedCard.test`, and exactly when the button back to
- * the top shows is in `SessionFeedBackToTop.test`.
+ * again, that an empty feed shows nothing, which card an entry gets, and what
+ * the list says at its end. The cards are in `SessionFeedCard.test` and
+ * `JoinedFeedCard.test`, and exactly when the button back to the top shows is in
+ * `SessionFeedBackToTop.test`.
  */
 import React from 'react';
 import {StyleSheet, View as HomeHeader} from 'react-native';
@@ -18,13 +19,21 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
+import {getFeedEntryType} from '@components/SessionFeed/feedList';
+import type {JoinedFeedCardProps} from '@components/SessionFeed/JoinedFeedCard';
 import {
   getHomeRowKey,
   getHomeRowType,
   SUGGESTIONS_ROW,
 } from '@components/SessionFeed/suggestionsRow';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import {getFeedEntryItems} from '@libs/SessionFeed';
+import type {
+  FeedEntry,
+  JoinedFeedItem,
+  SessionFeedItem,
+} from '@libs/SessionFeed';
+import Navigation from '@libs/Navigation/Navigation';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
@@ -197,9 +206,30 @@ jest.mock('@components/Icon', () => ({
   default: () => null,
 }));
 jest.mock('@components/Icon/KirokuIcons', () => ({ArrowUp: null}));
+const mockJoinedCard = jest.fn<void, [JoinedFeedCardProps]>();
+jest.mock('@components/SessionFeed/JoinedFeedCard', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: (props: JoinedFeedCardProps) => {
+      mockJoinedCard(props);
+      return <View testID={`joint-card-${props.joinedID}`} />;
+    },
+  };
+});
+const mockMenu = jest.fn();
 jest.mock('@components/SessionFeed/SessionFeedMenu', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: unknown) => {
+    mockMenu(props);
+    return null;
+  },
+}));
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
 }));
 jest.mock('@components/SessionFeed/openFeedSession', () => ({
   __esModule: true,
@@ -247,9 +277,20 @@ const makeItem = (sessionId: string): SessionFeedItem => ({
   session: {start_time: 1000},
 });
 
+/** Sessions of these two, had together. The first one is the user's own. */
+const makeJoined = (joinedID: string): JoinedFeedItem => ({
+  joinedID,
+  parts: [
+    {...makeItem(`${joinedID}-own`), ownerID: 'me', isOwn: true, joinedID},
+    {...makeItem(`${joinedID}-ann`), joinedID},
+  ],
+});
+
 function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
+  const entries: FeedEntry[] = feed.entries ?? [makeItem('s1')];
   mockOf('@hooks/useSessionFeed').mockReturnValue({
-    items: [makeItem('s1')],
+    entries,
+    items: entries.flatMap(getFeedEntryItems),
     friendItems: [makeItem('s1')],
     friendIDs: ['ann'],
     hasLoadedFriends: true,
@@ -342,6 +383,7 @@ describe('SessionFeed', () => {
   // The list has no padding of its own, for the suggestions' sake. Whoever takes
   // it from the rest moves Home to the edges of the screen, flag or no flag.
   it('keeps everything but the suggestions off the edges', () => {
+    setFeed({entries: [makeItem('s1'), makeJoined('j1')]});
     setSuggestions(3);
     render(feed());
     const getSidePadding = (testID: string) => {
@@ -360,6 +402,7 @@ describe('SessionFeed', () => {
     };
     expect(getSidePadding('calendar')).toBe(16);
     expect(getSidePadding('card-s1')).toBe(16);
+    expect(getSidePadding('joint-card-j1')).toBe(16);
     expect(getSidePadding('session-feed-end')).toBe(16);
     expect(getSidePadding('card-suggestions')).toBe(0);
   });
@@ -387,7 +430,7 @@ describe('SessionFeed', () => {
     ['when nothing could be read', {hasMore: true}],
     ['without friends', {friendIDs: [], hasLoadedFriends: false}],
   ])('adds nothing to Home when it is empty, %s', (_name, state) => {
-    setFeed({items: [], friendItems: [], ...state});
+    setFeed({entries: [], friendItems: [], ...state});
     render(feed());
     expect(screen.getByTestId('calendar')).toBeTruthy();
     expect(screen.queryByTestId('session-feed-gap')).toBeNull();
@@ -399,7 +442,7 @@ describe('SessionFeed', () => {
   });
 
   it('can still be pulled when it is empty', async () => {
-    setFeed({items: [], friendItems: []});
+    setFeed({entries: [], friendItems: []});
     render(feed());
     refresh.mockClear();
     await act(async () => {
@@ -414,7 +457,9 @@ describe('the row of friend suggestions', () => {
   const sessions = (count: number) =>
     Array.from({length: count}, (_, index) => makeItem(`s${index + 1}`));
   const getOrder = () =>
-    screen.getAllByTestId(/^card-/).map(({props}) => String(props.testID));
+    screen
+      .getAllByTestId(/^(joint-)?card-/)
+      .map(({props}) => String(props.testID));
   /** What the hook was last told: that the row is in view, or not. */
   const isOnScreen = () =>
     (
@@ -442,7 +487,7 @@ describe('the row of friend suggestions', () => {
       ],
     ],
   ])('has its place with %d sessions', (count, order) => {
-    setFeed({items: sessions(count)});
+    setFeed({entries: sessions(count)});
     setSuggestions(3);
     render(feed());
     expect(getOrder()).toEqual(order);
@@ -454,7 +499,7 @@ describe('the row of friend suggestions', () => {
   });
 
   it.each([0, 1, 5])('leaves no trace without people, %d sessions', count => {
-    setFeed({items: sessions(count)});
+    setFeed({entries: sessions(count)});
     render(feed());
     expect(screen.queryByTestId('card-suggestions')).toBeNull();
     expect(screen.queryAllByTestId('session-feed-gap')).toHaveLength(
@@ -470,11 +515,11 @@ describe('the row of friend suggestions', () => {
 
   it('isn’t pushed down by sessions still on their way', () => {
     setSuggestions(3);
-    setFeed({items: sessions(1), hasMore: true});
+    setFeed({entries: sessions(1), hasMore: true});
     const view = render(feed());
     expect(getOrder()).toEqual(['card-s1']);
 
-    setFeed({items: sessions(2), hasMore: true});
+    setFeed({entries: sessions(2), hasMore: true});
     view.rerender(feed());
     expect(getOrder()).toEqual(['card-s1', 'card-s2', 'card-suggestions']);
   });
@@ -482,13 +527,13 @@ describe('the row of friend suggestions', () => {
   it('doesn’t wait for them offline', () => {
     mockOf('@hooks/useNetwork').mockReturnValue({isOffline: true});
     setSuggestions(3);
-    setFeed({items: sessions(1), hasMore: true});
+    setFeed({entries: sessions(1), hasMore: true});
     render(feed());
     expect(getOrder()).toEqual(['card-s1', 'card-suggestions']);
   });
 
   it('is no session to have seen, and is seen when it’s in view', () => {
-    setFeed({items: sessions(2)});
+    setFeed({entries: sessions(2)});
     setSuggestions(3);
     render(feed());
     expect(isOnScreen()).toBe(false);
@@ -503,46 +548,70 @@ describe('the row of friend suggestions', () => {
     expect(isOnScreen()).toBe(false);
   });
 
+  // Sessions had together are one card of the feed, however many were there.
+  it('counts sessions had together as one', () => {
+    const joined = makeJoined('j1');
+    setSuggestions(3);
+    setFeed({entries: [joined], hasMore: true});
+    const view = render(feed());
+    // Two sessions, but one card. The next one is still on its way.
+    expect(getOrder()).toEqual(['joint-card-j1']);
+
+    setFeed({entries: [joined, makeItem('s1'), makeItem('s2')]});
+    view.rerender(feed());
+    expect(getOrder()).toEqual([
+      'joint-card-j1',
+      'card-s1',
+      'card-suggestions',
+      'card-s2',
+    ]);
+    comeIntoView(0, [joined, makeItem('s1')]);
+    expect(isOnScreen()).toBe(false);
+    comeIntoView(0, [joined, makeItem('s1'), SUGGESTIONS_ROW]);
+    expect(isOnScreen()).toBe(true);
+    expect(markSeen).toHaveBeenLastCalledWith([joined, makeItem('s1')]);
+  });
+
   // The list says which rows are in view when their places change. It says
   // nothing when a row takes the place of another.
   it('is in view as soon as it’s put where one was', () => {
     setSuggestions(3);
-    setFeed({items: sessions(1), hasMore: true});
+    setFeed({entries: sessions(1), hasMore: true});
     const view = render(feed());
     comeIntoView(0, [makeItem('s1')]);
     expect(isOnScreen()).toBe(false);
 
-    setFeed({items: sessions(5)});
+    setFeed({entries: sessions(5)});
     view.rerender(feed());
     comeIntoView(1, [makeItem('s2'), makeItem('s3')]);
     expect(isOnScreen()).toBe(true);
 
     // It moves up as sessions go, and out of the same view.
-    setFeed({items: []});
+    setFeed({entries: []});
     view.rerender(feed());
     expect(isOnScreen()).toBe(false);
   });
 
   // A cell of its own, never a session's drawn over.
   it('shares neither key nor type with a session', () => {
-    const session = makeItem('s1');
-    expect(getHomeRowKey(SUGGESTIONS_ROW)).not.toBe(getHomeRowKey(session));
-    expect(getHomeRowType(SUGGESTIONS_ROW)).not.toBe(getHomeRowType(session));
+    const rows = [SUGGESTIONS_ROW, makeItem('s1'), makeJoined('j1')];
+    expect(new Set(rows.map(getHomeRowKey)).size).toBe(3);
+    expect(new Set(rows.map(getHomeRowType)).size).toBe(3);
   });
 
   // With the place unknown there's no row, though its index may be in view.
   it('isn’t in view while it waits for its place', () => {
     setSuggestions(3);
-    setFeed({items: sessions(5)});
+    setFeed({entries: sessions(5)});
     const view = render(feed());
     comeIntoView(0, [makeItem('s1'), makeItem('s2'), SUGGESTIONS_ROW]);
     expect(isOnScreen()).toBe(true);
 
-    setFeed({items: sessions(1), hasMore: true});
+    setFeed({entries: sessions(1), hasMore: true});
     view.rerender(feed());
     expect(isOnScreen()).toBe(false);
 
-    setFeed({items: sessions(5)});
+    setFeed({entries: sessions(5)});
     view.rerender(feed(false));
     expect(isOnScreen()).toBe(false);
   });
@@ -550,7 +619,7 @@ describe('the row of friend suggestions', () => {
   // The list says nothing new when only this changes.
   it('is in view as soon as it’s allowed, and never before', () => {
     setSuggestions(3);
-    setFeed({items: sessions(5)});
+    setFeed({entries: sessions(5)});
     const view = render(feed(true, false));
     comeIntoView(0, [makeItem('s1'), makeItem('s2'), makeItem('s3')]);
     expect(isOnScreen()).toBe(false);
@@ -569,7 +638,7 @@ describe('the row of friend suggestions', () => {
     // Asked once in each render.
     const countRenders = () =>
       mockOf('@hooks/useFriendSuggestions').mock.calls.length;
-    setFeed({items: sessions(5)});
+    setFeed({entries: sessions(5)});
     const view = render(feed(true, false));
     const before = countRenders();
     comeIntoView(0, [makeItem('s1')]);
@@ -593,6 +662,67 @@ describe('the row of friend suggestions', () => {
       true,
       false,
     );
+  });
+});
+
+describe('sessions had together', () => {
+  const joined = makeJoined('j1');
+  const showMixed = () => {
+    setFeed({entries: [makeItem('s1'), joined, makeItem('s2')]});
+    render(feed());
+  };
+
+  it('are one card among the ordinary ones', () => {
+    showMixed();
+    expect(
+      screen.getAllByTestId(/card-/).map(({props}) => props.testID),
+    ).toEqual(['card-s1', 'joint-card-j1', 'card-s2']);
+    expect(
+      mockJoinedCard.mock.lastCall?.[0].people.map(({item}) => item),
+    ).toEqual(joined.parts);
+  });
+
+  it('lead to their page', () => {
+    showMixed();
+    mockJoinedCard.mock.lastCall?.[0].onOpenJoined('j1');
+    expect(Navigation.navigate).toHaveBeenCalledWith('joined/j1');
+  });
+
+  it('are remembered as one, once on screen', () => {
+    showMixed();
+    fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
+      viewableItems: [{item: joined}],
+    });
+    expect(markSeen).toHaveBeenCalledWith([joined]);
+  });
+
+  it("open the menu of the user's own one, with the way out", () => {
+    showMixed();
+    act(() => mockJoinedCard.mock.lastCall?.[0].onOpenMenu(joined.parts[0]));
+    expect(mockMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        item: joined.parts[0],
+        isOnJoinedCard: true,
+        isVisible: true,
+      }),
+    );
+  });
+
+  it('are never recycled as an ordinary card, nor with a photo as without', () => {
+    const photos = {
+      p1: {path: 'p', w: 1, h: 1, added_at: 1, added_by: 'ann'},
+    };
+    const withPhoto = (item: SessionFeedItem): SessionFeedItem => ({
+      ...item,
+      session: {...item.session, photos},
+    });
+    const types = [
+      makeItem('s1'),
+      withPhoto(makeItem('s2')),
+      joined,
+      {...joined, parts: [joined.parts[0], withPhoto(joined.parts[1])]},
+    ].map(getFeedEntryType);
+    expect(new Set(types).size).toBe(4);
   });
 });
 
@@ -839,7 +969,7 @@ describe('the button back to the top', () => {
   });
 
   it.each<[string, Partial<SessionFeedState>, boolean]>([
-    ['without a session', {items: [], friendItems: []}, true],
+    ['without a session', {entries: [], friendItems: []}, true],
     ['before Home is ready', {}, false],
   ])('isn’t there %s', (_name, state, isReady) => {
     setFeed(state);
