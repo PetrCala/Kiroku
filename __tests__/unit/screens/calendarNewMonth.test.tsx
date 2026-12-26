@@ -214,6 +214,7 @@ jest.mock('@hooks/useNetwork', () => mockValue({isOffline: false}));
 jest.mock('@hooks/useReadyAfterScreenTransition', () =>
   mockValue({isReady: true, onEntryTransitionEnd: () => undefined}),
 );
+jest.mock('@hooks/useScrollToTopOnTabPress', () => mockNothing());
 
 jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/ScrollView', () => mockPassThrough());

@@ -5,7 +5,7 @@ import {AT_TOP, getNextBackToTop} from './backToTop';
 
 /**
  * Follows a feed's scrolling and says when its button back to the top shows. The
- * rules are in `backToTop`. Everything it returns but `isShown` is for the list.
+ * rules are in `backToTop`. The handlers it returns are for the list.
  */
 function useBackToTopButton() {
   const [isShown, setIsShown] = useState(false);
@@ -15,11 +15,14 @@ function useBackToTopButton() {
   // Not a scroll that a button or a tab started, and on iOS not the one from a
   // tap on the status bar, which comes without a drag.
   const isByUserRef = useRef(true);
+  // Android reports momentum for the scrolls we start as well, so only the one
+  // that follows a drag is the user's.
+  const isReleasedRef = useRef(false);
 
   const onScroll = useCallback((event: NativeScrollEvent) => {
     const offset = event.contentOffset.y;
-    // Only the user goes down. On web this is what tells that they took over,
-    // since a mouse wheel begins no drag.
+    // Only the user goes down: the list never moves to hold its place. On web
+    // this is what tells that they took over, since a mouse wheel begins no drag.
     if (offset > lastOffsetRef.current) {
       isByUserRef.current = true;
     }
@@ -34,10 +37,18 @@ function useBackToTopButton() {
     setIsShown(stateRef.current.isShown);
   }, []);
 
-  const onUserScrollBegin = useCallback(() => {
+  const onDragBegin = useCallback(() => {
     isByUserRef.current = true;
   }, []);
-  const onUserScrollEnd = useCallback(() => {
+  const onDragEnd = useCallback(() => {
+    isByUserRef.current = false;
+    isReleasedRef.current = true;
+  }, []);
+  const onMomentumBegin = useCallback(() => {
+    isByUserRef.current = isReleasedRef.current;
+    isReleasedRef.current = false;
+  }, []);
+  const onMomentumEnd = useCallback(() => {
     isByUserRef.current = false;
   }, []);
 
@@ -46,7 +57,6 @@ function useBackToTopButton() {
   }, []);
 
   const hide = useCallback(() => {
-    isByUserRef.current = false;
     stateRef.current = {isShown: false, turningPoint: lastOffsetRef.current};
     setIsShown(false);
   }, []);
@@ -54,12 +64,21 @@ function useBackToTopButton() {
   // the button doesn't outlast a visit.
   useFocusEffect(useCallback(() => hide, [hide]));
 
+  /** Hides it for a scroll to the top that we start, until the user takes over. */
+  const hideForScrollToTop = useCallback(() => {
+    isByUserRef.current = false;
+    isReleasedRef.current = false;
+    hide();
+  }, [hide]);
+
   return {
     isShown,
-    hide,
+    hideForScrollToTop,
     onScroll,
-    onUserScrollBegin,
-    onUserScrollEnd,
+    onDragBegin,
+    onDragEnd,
+    onMomentumBegin,
+    onMomentumEnd,
     onEndLayout,
   };
 }
