@@ -551,6 +551,15 @@ describe('SessionInviteScreen', () => {
       expect(screen.getByTestId('session-invite-qr')).toBeTruthy();
     });
 
+    it('says a joined session has to be left first, with no way to try again', async () => {
+      mockFetch.mockRejectedValueOnce({kind: 'leave_joined_required'});
+      await renderScreen();
+      expect(screen.getByTestId('session-invite-error').props.children).toBe(
+        'joinedSession.error.leaveToShare',
+      );
+      expect(screen.queryByTestId('session-invite-retry')).toBeNull();
+    });
+
     it('says the drinks are still saving, and tries again', async () => {
       mockCurrent = {sessionId: 'other', notice: "You'll leave Sam's session."};
       mockFetch.mockRejectedValueOnce({kind: 'still_saving'});

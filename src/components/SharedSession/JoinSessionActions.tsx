@@ -16,6 +16,7 @@ const ERROR_MESSAGES: Record<JoinErrorKind, TranslationPaths> = {
   unprocessable: 'sharedSessionJoin.error.conflict',
   conflict: 'sharedSessionJoin.error.conflict',
   leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+  leave_joined_required: 'joinedSession.error.leaveToShare',
   // Handled by the confirmation itself; listed for completeness.
   needs_friendship: 'sharedSessionJoin.error.generic',
   rate_limited: 'sharedSessionJoin.error.rateLimited',

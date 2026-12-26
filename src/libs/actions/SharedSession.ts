@@ -49,6 +49,12 @@ type SharedSessionErrorKind =
    * call again with it as `leaveSessionId`.
    */
   | 'leave_current_required'
+  /**
+   * 409 `leave_joined_required`: the caller's session is joined with other
+   * people's (`JoinedSession`), so it can't become a shared one until they
+   * leave those.
+   */
+  | 'leave_joined_required'
   /** 460: the caller may not do this, or not any more (a stale admin). */
   | 'permission'
   /** 422: well formed, but not possible as the session stands now. */
@@ -136,6 +142,12 @@ function getSharedSessionErrorKind(error: unknown): SharedSessionErrorKind {
       case CONST.HTTP_STATUS.FORBIDDEN:
         return 'unable';
       case CONST.HTTP_STATUS.CONFLICT:
+        if (
+          error.data?.code ===
+          CONST.JOINED_SESSION.ERROR_CODE.LEAVE_JOINED_REQUIRED
+        ) {
+          return 'leave_joined_required';
+        }
         return isLeaveCurrentRequired(error)
           ? 'leave_current_required'
           : 'conflict';

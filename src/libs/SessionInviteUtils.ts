@@ -261,6 +261,7 @@ const INVITE_ERROR_KEYS: Record<
 > = {
   conflict: 'sharedSessionInvites.picker.error.conflict',
   leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+  leave_joined_required: 'joinedSession.error.leaveToShare',
   not_found: 'sharedSessionInvites.picker.error.conflict',
   unable: 'sharedSessionInvites.picker.error.unable',
   permission: 'sharedSessionInvites.picker.error.unable',

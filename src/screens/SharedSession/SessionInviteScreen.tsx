@@ -69,6 +69,7 @@ const FETCH_ERRORS: Partial<Record<JoinErrorKind, TranslationPaths>> = {
   unable: 'sharedSessionLive.inviteScreen.error.notAllowed',
   permission: 'sharedSessionLive.inviteScreen.error.notAllowed',
   leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+  leave_joined_required: 'joinedSession.error.leaveToShare',
 };
 
 /** The join code split in two halves, the way it is read out. */
