@@ -8,6 +8,7 @@
  */
 import React from 'react';
 import {StyleSheet} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {
   act,
   fireEvent,
@@ -287,16 +288,20 @@ function person(
               }
             : undefined,
         ...session,
-      } as unknown as DrinkingSession,
+      },
     },
-    profile: {display_name: NAMES[who], photo_url: who} as Profile,
+    profile: {display_name: NAMES[who], photo_url: who},
     preferences,
   };
 }
 
+function styleOf({props}: ReturnType<typeof screen.getByTestId>): ViewStyle {
+  return StyleSheet.flatten((props as {style?: StyleProp<ViewStyle>}).style);
+}
+
 /** Photos added this many hours after the evening began, signed or not. */
 function makePhotos(who: string, hours: number[], isSigned = true) {
-  return Object.fromEntries(
+  return Object.fromEntries<SessionPhotos[string]>(
     hours.map(hour => [
       `${who}-${hour}`,
       {
@@ -311,7 +316,7 @@ function makePhotos(who: string, hours: number[], isSigned = true) {
         }),
       },
     ]),
-  ) as SessionPhotos;
+  );
 }
 
 const onOpen = jest.fn();
@@ -481,14 +486,9 @@ describe('the rows', () => {
       person('kuba', 2, {}, makePreferences(PALETTES.ocean)),
     ];
     const getColors = () =>
-      screen.getAllByTestId('session-number-block-0-fill', HIDDEN).map(
-        fill =>
-          (
-            StyleSheet.flatten(fill.props.style as object) as {
-              backgroundColor?: string;
-            }
-          ).backgroundColor,
-      );
+      screen
+        .getAllByTestId('session-number-block-0-fill', HIDDEN)
+        .map(fill => styleOf(fill).backgroundColor);
     render(card(people));
     expect(getColors()).toEqual([
       PALETTES.classic.yellow,
@@ -525,14 +525,7 @@ describe('the rows', () => {
     );
     const radii = screen
       .getAllByTestId('session-number-blackout-fill', HIDDEN)
-      .map(
-        fill =>
-          (
-            StyleSheet.flatten(fill.props.style as object) as {
-              borderBottomLeftRadius?: number;
-            }
-          ).borderBottomLeftRadius,
-      );
+      .map(fill => styleOf(fill).borderBottomLeftRadius);
     expect(radii[0]).toBe(0);
     expect(radii[1]).toBeGreaterThan(0);
   });
