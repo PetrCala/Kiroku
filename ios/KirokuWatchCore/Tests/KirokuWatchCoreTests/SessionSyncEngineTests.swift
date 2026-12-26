@@ -870,6 +870,28 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertEqual(watch.engine.session?.id, "theirs")
     }
 
+    func testAStartThatBecomesAFinishedSessionIsNotAnsweredFromTheRecord() async {
+        // The server took the start, and the watch never heard.
+        server.nextFaults = [.answerLost]
+        watch.start("mine")
+        await watch.settle()
+        XCTAssertNotNil(server.sessions["mine"])
+        server.fault = .offline
+        watch.add("a")
+        clock.advance(3_000)
+        watch.end()
+        await watch.settle()
+        server.otherStarts("theirs")
+        server.receive(QueuedWrite(discarding: "mine"), uid: TestWatch.uid)
+        server.fault = nil
+        await watch.pass(70_000)
+
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+        XCTAssertEqual(server.sessions["mine"]?.type, .edit)
+        XCTAssertEqual(server.live?.id, "theirs")
+        XCTAssertEqual(watch.engine.refusedCount, 0)
+    }
+
     func testALateStartAgainstALegacySessionIsNotMovedWhereItCannotLand() async {
         server.fault = .offline
         watch.start("mine")
@@ -986,6 +1008,25 @@ final class SessionSyncEngineTests: XCTestCase {
             XCTAssertNil(server.live)
             clock.advance(1_000)
         }
+    }
+
+    func testASessionTheWatchStoredAsFinishedDoesNotComeBackFromAnOldSnapshot() async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        let live = snapshot("s", at: clock.now)
+        watch.engine.phoneHas(live)
+        server.fault = .offline
+        watch.add("a")
+        await watch.settle()
+        watch.engine.phoneHas(nil)
+        await watch.pass(10_000)
+        server.fault = nil
+        await watch.pass(120_000)
+        XCTAssertEqual(server.sessions["s"]?.ongoing, false)
+        XCTAssertNil(watch.engine.session)
+
+        watch.engine.phoneHas(live)
+        XCTAssertNil(watch.engine.session)
     }
 
     func testAPhoneThatIsStillStartingUpDoesNotFinishASessionOnItsWay() async {

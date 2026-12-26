@@ -398,6 +398,14 @@ final class KirokuAPIOpsTests: XCTestCase {
         }
     }
 
+    func testOnlyTheAPICanSayThatASessionIsMissing() {
+        func answer(jsonCode: Int?) -> KirokuAPIError {
+            .server(statusCode: 422, jsonCode: jsonCode, message: KirokuAPIError.missingSessionMessage)
+        }
+        XCTAssertTrue(answer(jsonCode: 422).isMissingSession)
+        XCTAssertFalse(answer(jsonCode: nil).isMissingSession)
+    }
+
     func testTransientFailuresAreNotRefusals() {
         // "Later", not "wrong": these keep the op queued.
         for status in [408, 425, 429, 500, 502, 504] {

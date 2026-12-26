@@ -81,6 +81,14 @@ private final class Wire: @unchecked Sendable {
     var sent: [Request] { with { $0.requests } }
     var sentNames: [String] { sent.map(\.kind.name) }
 
+    /// How often this op has been sent.
+    func tries(of opId: String?) -> Int {
+        sent.filter { request in
+            guard case let .op(op) = request.kind else { return false }
+            return op.opId == opId
+        }.count
+    }
+
     /// What the server took, in order.
     var accepted: [Request] { sent.filter { $0.isAccepted == true } }
     var acceptedNames: [String] { accepted.map(\.kind.name) }
@@ -646,6 +654,36 @@ final class SendingTests: XCTestCase {
         XCTAssertEqual(onDisk, [])
     }
 
+    func testEveryMissingSessionGetsTheWholeTime() async {
+        await phonePushes(context())
+        let ends = ["s-1", "s-2"].map { SessionOp.end(sessionId: $0, endTime: 1) }
+        store.save(ends, owner: "uid-a")
+        wire.answer = .missingSession
+        let run = launch(retryMillis: 10, missingSessionGrace: 0.5)
+        await eventually("both dropped") { run.viewModel.pendingOpCount == 0 }
+        for end in ends {
+            XCTAssertGreaterThan(wire.tries(of: end.opId), 1, end.sessionId)
+        }
+    }
+
+    func testASuccessStartsTheTimeForAMissingSessionAnew() async {
+        await phonePushes(context(session: session("s")))
+        wire.answer = .missingSession
+        let run = launch(retryMillis: 10, missingSessionGrace: 0.5)
+        run.viewModel.addUnit()
+        await eventually("refused") { self.wire.sent.first?.isAccepted == false }
+        wire.answer = .accept
+        await eventually("delivered") { self.wire.accepted.count == 1 }
+        await pause(600)
+
+        wire.answer = .missingSession
+        run.viewModel.addUnit()
+        let later = idsOnDisk.last
+        await eventually("tried again") { self.wire.tries(of: later) > 1 }
+        wire.answer = .accept
+        await eventually("delivered too") { self.wire.acceptedIds.last == later }
+    }
+
     // MARK: - When the queue is tried again
 
     func testBecomingActiveSendsTheQueue() async {
@@ -801,7 +839,7 @@ final class SendingTests: XCTestCase {
 
     func testALateAnswerDoesNotBringTheOldQueueBack() async {
         await phonePushes(context(session: session("s-a")))
-        wire.held = ["add_entry"]
+        wire.held = ["add_entry", "start"]
         let run = launch()
         run.viewModel.addUnit()
         run.viewModel.addUnit()
@@ -809,12 +847,19 @@ final class SendingTests: XCTestCase {
         await phonePushes(context(uid: "uid-b", token: "token-b"))
         XCTAssertEqual(onDisk, [])
         run.viewModel.startSession()
-        await eventually("the other account's is delivered") { self.wire.acceptedNames == ["start"] }
-        wire.held = []
-        await eventually("the late one is answered") { self.wire.accepted.count == 2 }
+        await eventually("the other account's is too") { self.wire.sentNames == ["add_entry", "start"] }
+
+        // The other account's op has no answer yet, and this isn't it.
+        wire.held = ["start"]
+        await eventually("the late one is answered") { self.wire.acceptedNames == ["add_entry"] }
         await pause()
+        XCTAssertEqual(run.viewModel.pendingOpCount, 1)
+        XCTAssertEqual(onDisk, ["start"])
+
+        wire.held = []
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(wire.acceptedNames, ["add_entry", "start"])
         XCTAssertEqual(wire.sent.count, 2)
-        XCTAssertEqual(run.viewModel.pendingOpCount, 0)
         XCTAssertEqual(onDisk, [])
         XCTAssertTrue(run.viewModel.isActive)
     }
