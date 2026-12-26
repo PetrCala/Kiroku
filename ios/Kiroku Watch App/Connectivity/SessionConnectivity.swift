@@ -205,7 +205,7 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
         let isAnotherAccount = newCredential.map { lastUid != nil && $0.uid != lastUid } ?? false
         if isSignOut || isAnotherAccount {
             // The queue is kept per account.
-            SessionOpStore(defaults: defaults).save([])
+            SessionOpStore(defaults: defaults).clear()
             defaults.removeObject(forKey: Self.accountUidKey)
         }
         if let newCredential {
@@ -341,7 +341,7 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
         if let last = defaults.dictionary(forKey: Self.lastContextKey) {
             defaults.set(last, forKey: Self.signedOutKey)
         }
-        SessionOpStore(defaults: defaults).save([])
+        SessionOpStore(defaults: defaults).clear()
         defaults.removeObject(forKey: Self.accountUidKey)
         accountUid = nil
         linker.signedOut()

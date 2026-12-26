@@ -1174,6 +1174,46 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertEqual(server.arrivedOps, ["start", "add_entry", "add_entry"])
     }
 
+    private func olderDrinks(in id: String) -> (ops: [SessionOp], ids: Set<String>) {
+        let ops = [phoneAdd("a", to: id, now: clock.now), phoneAdd("b", to: id, now: clock.now),
+                   SessionOp.end(sessionId: id, endTime: clock.now, now: clock.now)]
+        return (ops, Set(ops.map(\.opId)))
+    }
+
+    func testNoSessionIsStartedForOpsThatNeedOneThatIsThere() async {
+        let old = olderDrinks(in: "s")
+        server.fault = .offline
+        XCTAssertTrue(watch.engine.takeOver(old.ops, onlyIfThere: old.ids))
+        XCTAssertNil(watch.engine.session)
+        await watch.relaunch()
+        watch.start("t")
+        watch.add("c")
+        server.fault = nil
+        await watch.pass(20_000)
+        XCTAssertNil(server.sessions["s"])
+        XCTAssertEqual(server.arrived.filter { $0.isOp(.start) }.map(\.sessionId), ["t"])
+        XCTAssertEqual(server.ids(in: "t"), ["c"], "what comes after them goes on")
+        XCTAssertEqual(watch.engine.pendingCount, 0)
+    }
+
+    func testOpsThatNeedASessionReachItWhenItIsThere() async {
+        server.otherStarts("s")
+        let old = olderDrinks(in: "s")
+        XCTAssertTrue(watch.engine.takeOver(old.ops, onlyIfThere: old.ids))
+        await watch.settle()
+        XCTAssertEqual(server.ids(in: "s"), ["a", "b"])
+        XCTAssertEqual(server.sessions["s"]?.ongoing, false)
+    }
+
+    func testASessionThePhoneShowsIsOneThatIsThere() async {
+        let live = snapshot("s", at: clock.now)
+        watch.engine.phoneHas(live)
+        let old = olderDrinks(in: "s")
+        XCTAssertTrue(watch.engine.takeOver(Array(old.ops.prefix(2)), onlyIfThere: old.ids))
+        await watch.pass(20_000)
+        XCTAssertEqual(server.ids(in: "s"), ["a", "b"], "its own start is late, so the watch makes it")
+    }
+
     func testAnOlderQueueIsLeftWhereItIsUntilItIsSafelyStored() async {
         watch.disk.isFull = true
         XCTAssertFalse(watch.engine.takeOver([phoneAdd("a", to: "s", now: clock.now)]))

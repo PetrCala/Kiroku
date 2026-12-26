@@ -316,7 +316,10 @@ public final class SessionSyncEngine {
 
     /// Queue ops an older version of the app saved, ahead of anything newer.
     /// Returns whether they are safely stored.
-    public func takeOver(_ ops: [SessionOp]) -> Bool {
+    ///
+    /// - Parameter onlyIfThere: the ids of ops that are only good for a session
+    ///   the server or the phone has. This watch doesn't start one for them.
+    public func takeOver(_ ops: [SessionOp], onlyIfThere: Set<String> = []) -> Bool {
         load()
         guard isLoaded, state.uid != nil else {
             return false
@@ -328,6 +331,7 @@ public final class SessionSyncEngine {
            state.replica(of: started)?.ongoing == true {
             state.liveId = started
         }
+        state.onlyIfThere.formUnion(onlyIfThere)
         let isSaved = changed()
         workNow()
         return isSaved
@@ -842,6 +846,12 @@ public final class SessionSyncEngine {
             return false
         }
         missingSessionTries[write.id] = nil
+        guard state.phoneSessionId == id || !state.onlyIfThere.contains(write.id) else {
+            // The same goes for the others like it.
+            state.writes.filter { $0.sessionId == id && state.onlyIfThere.contains($0.id) }
+                .forEach { drop($0, refusedWith: code ?? "") }
+            return true
+        }
         guard let start = makeStart(for: write) else {
             drop(write, refusedWith: code ?? "")
             return true

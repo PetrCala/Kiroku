@@ -46,6 +46,28 @@ struct StoredCredential: Codable, Equatable {
         isStale(nowMs: Date().timeIntervalSince1970 * 1000)
     }
 
+    /// When this account signed in on the phone, read from the token itself.
+    /// Every token of one sign-in has the same, also after it ran out. Nil when
+    /// the token can't be read.
+    var signedInAtMs: Double? {
+        struct Claims: Decodable {
+            let signedInAt: Double
+
+            enum CodingKeys: String, CodingKey {
+                case signedInAt = "auth_time"
+            }
+        }
+        let parts = idToken.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else {
+            return nil
+        }
+        var payload = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        payload += String(repeating: "=", count: (4 - payload.count % 4) % 4)
+        return Data(base64Encoded: payload)
+            .flatMap { try? JSONDecoder().decode(Claims.self, from: $0) }
+            .map { $0.signedInAt * 1000 }
+    }
+
     /// The `KirokuAPI` environment matching the phone's backend selection.
     /// Defaults to prod for unknown values; a prod token is rejected by the dev
     /// API (and vice versa), so guessing wrong fails loudly rather than writing

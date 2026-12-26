@@ -129,6 +129,8 @@ struct SyncState: Equatable {
     var moved: [String: String] = [:]
     /// The live session of the phone's last snapshot.
     var phoneSessionId: String?
+    /// Waiting writes that no session is started for if theirs isn't there.
+    var onlyIfThere: Set<String> = []
     /// The last writes the server refused, for a look at what went wrong.
     var refused: [QueuedWrite] = []
     var refusedDrinks = 0
@@ -140,7 +142,7 @@ struct SyncState: Equatable {
 extension SyncState: Codable {
     private enum CodingKeys: String, CodingKey {
         case version, uid, writes, liveId, confirmed, finished, onServer, gone, moved
-        case phoneSessionId, refused, refusedDrinks
+        case phoneSessionId, onlyIfThere, refused, refusedDrinks
     }
 
     /// Reads one element without letting a bad one spoil the list it's in.
@@ -177,6 +179,7 @@ extension SyncState: Codable {
         gone = (try? container.decodeIfPresent(RecentIDs.self, forKey: .gone)) ?? RecentIDs()
         moved = (try? container.decodeIfPresent([String: String].self, forKey: .moved)) ?? [:]
         phoneSessionId = try? container.decodeIfPresent(String.self, forKey: .phoneSessionId)
+        onlyIfThere = (try? container.decodeIfPresent(Set<String>.self, forKey: .onlyIfThere)) ?? []
         let turnedDown = try? container.decodeIfPresent([Lossy<QueuedWrite>].self, forKey: .refused)
         refused = (turnedDown ?? []).compactMap(\.value)
         refusedDrinks = (try? container.decodeIfPresent(Int.self, forKey: .refusedDrinks)) ?? 0
@@ -194,6 +197,7 @@ extension SyncState: Codable {
         try container.encode(gone, forKey: .gone)
         try container.encode(moved, forKey: .moved)
         try container.encodeIfPresent(phoneSessionId, forKey: .phoneSessionId)
+        try container.encode(onlyIfThere.sorted(), forKey: .onlyIfThere)
         try container.encode(refused, forKey: .refused)
         try container.encode(refusedDrinks, forKey: .refusedDrinks)
     }
@@ -237,6 +241,7 @@ extension SyncState {
     /// Forget the copies nothing needs any more.
     mutating func prune() {
         confirmed = confirmed.filter { id, _ in id == liveId || hasWrites(for: id) }
+        onlyIfThere.formIntersection(writes.map(\.id))
         if moved.count > RecentIDs.limit {
             moved = moved.filter { finished.contains($0.key) }
         }

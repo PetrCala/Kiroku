@@ -262,9 +262,10 @@ final class SessionSync: ObservableObject {
         guard isStarted, let uid = engine.accountUid else {
             return
         }
+        oldQueue.adoptUnowned(for: uid, with: CredentialStore.loadPhone())
         let ops = oldQueue.load()
         let isOurs = oldQueue.owner().map { $0 == uid } ?? true
-        if !ops.isEmpty, !isOurs || engine.takeOver(ops) {
+        if !ops.isEmpty, !isOurs || engine.takeOver(ops, onlyIfThere: oldQueue.onlyIfThere()) {
             oldQueue.save([])
         }
     }

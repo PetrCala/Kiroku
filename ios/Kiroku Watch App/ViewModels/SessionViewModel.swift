@@ -125,8 +125,9 @@ final class SessionViewModel: ObservableObject {
         isConnecting = !connectivity.isActivated
         // Ops queued before the app was killed are still owed to the server;
         // pick them up and keep draining. The queue is kept per account.
+        accountUid = connectivity.accountUid ?? opStore.owner()
+        opStore.adoptUnowned(for: accountUid, with: CredentialStore.loadPhone())
         let owner = opStore.owner()
-        accountUid = connectivity.accountUid ?? owner
         if owner == nil || owner == accountUid {
             outbox.restore(opStore.load())
         } else {
@@ -355,6 +356,14 @@ final class SessionViewModel: ObservableObject {
     /// The stored queue mirrors the one here. If only that one has ops, it
     /// couldn't be read at launch: they go first, before the next save.
     private func loadQueueIfUnread() {
+        // Not while something is on its way, because these go first.
+        if opSendTask == nil, !isBusy,
+           opStore.adoptUnowned(for: knownAccount(), with: CredentialStore.loadPhone()) {
+            let stored = opStore.load()
+            let others = outbox.snapshot().filter { op in !stored.contains { $0.opId == op.opId } }
+            outbox.restore(stored + others)
+            return
+        }
         guard outbox.pendingCount == 0 else { return }
         let ops = opStore.load()
         let owner = opStore.owner()

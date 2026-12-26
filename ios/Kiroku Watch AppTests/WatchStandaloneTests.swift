@@ -235,7 +235,7 @@ final class WatchStandaloneTests: XCTestCase {
         connectivity.apply(context(["standalone": true, "linkCode": "code-1"]))
         await settle()
         let queue = SessionOpStore(defaults: defaults)
-        queue.save([SessionOp.end(sessionId: "s", endTime: 1)])
+        queue.save([SessionOp.end(sessionId: "s", endTime: 1)], owner: "uid-1")
         connectivity.apply(signOut)
         await settle()
         XCTAssertNil(CredentialStore.load())
@@ -265,7 +265,7 @@ final class WatchStandaloneTests: XCTestCase {
         connectivity.apply(context(["standalone": true, "linkCode": "code-1"]))
         await settle()
         let queue = SessionOpStore(defaults: defaults)
-        queue.save([SessionOp.end(sessionId: "s", endTime: 1)])
+        queue.save([SessionOp.end(sessionId: "s", endTime: 1)], owner: "uid-1")
 
         // The phone had another account when it was signed out.
         connectivity.apply(noToken(afterSignOutOf: "uid-2"))
@@ -734,6 +734,34 @@ final class WatchStandaloneTests: XCTestCase {
         sync.start()
         XCTAssertTrue(queue.ops.isEmpty)
         XCTAssertEqual(sync.link, .waiting(count: 2))
+    }
+
+    func testStartTakesOverAQueueWithoutAnOwnerOnceItCanBeRead() async {
+        server.sendResult = .later
+        let signIn = 1_750_000_000_000
+        connectivity.apply(context())
+        await settle()
+        let queue = SessionOpStore(defaults: defaults)
+        let before = SessionOp.end(sessionId: "s-1", endTime: signIn - 1, now: signIn - 1)
+        let since = SessionOp.start(newSession("s-2"), now: signIn + 1)
+        queue.save([SessionOp.start(newSession("s-1"), now: signIn - 2), before, since])
+        let sync = makeSync(queue: queue)
+        sync.start()
+        await settle()
+        XCTAssertEqual(sync.link, .ready, "this token can't be read")
+        XCTAssertNotNil(defaults.data(forKey: SessionOpStore.unownedKey))
+
+        connectivity.apply(context(token: phoneToken(signedInAt: signIn)))
+        await settle()
+        XCTAssertEqual(sync.link, .waiting(count: 2))
+        XCTAssertTrue(queue.load().isEmpty)
+        XCTAssertNil(defaults.data(forKey: SessionOpStore.unownedKey))
+        guard case let .data(data) = SyncFileStorage(directory: folder).read(),
+              let state = try? JSONDecoder().decode(SyncState.self, from: data) else {
+            return XCTFail("nothing stored")
+        }
+        XCTAssertEqual(state.writes.map(\.id), [before.opId, since.opId])
+        XCTAssertEqual(state.onlyIfThere, [before.opId])
     }
 
     func testStartTakesNothingOverThatIsAnotherAccounts() async {
