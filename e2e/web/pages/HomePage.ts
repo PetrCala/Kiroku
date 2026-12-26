@@ -98,6 +98,11 @@ export class HomePage {
     return this.page.getByTestId(`session-feed-card-${sessionId}`);
   }
 
+  /** The "..." on a session's card. */
+  feedCardMenu(sessionId: string): Locator {
+    return this.page.getByTestId(`session-feed-menu-${sessionId}`);
+  }
+
   /** The live badge on a session's card. */
   feedLiveBadge(sessionId: string): Locator {
     return this.feedCard(sessionId).getByTestId('session-feed-live');
