@@ -15,9 +15,11 @@ import type {
   ViewStyle,
 } from 'react-native';
 import {View} from 'react-native';
+import FriendSuggestionsRow from '@components/FriendSuggestions/FriendSuggestionsRow';
 import {useUserData} from '@components/OnyxProvider';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useFriendSuggestions from '@hooks/useFriendSuggestions';
 import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
 import useSessionFeed from '@hooks/useSessionFeed';
@@ -25,12 +27,18 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {getFeedCardType, getFeedItemKey} from './feedList';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
+import {
+  getHomeRowKey,
+  getHomeRowType,
+  isSessionRow,
+  withSuggestionsRow,
+} from './suggestionsRow';
+import type {HomeFeedRow} from './suggestionsRow';
 
 /**
  * Fetch the next page once the user is within this fraction of the visible
@@ -72,7 +80,13 @@ type SessionFeedProps = {
   /** Whether the header's data has resolved, so the feed may show its own states. */
   isReady: boolean;
 
-  /** Padding of the whole scrollable content, as the plain ScrollView had it. */
+  /** Whether Home has a place for friend suggestions now. */
+  areSuggestionsAllowed: boolean;
+
+  /**
+   * Padding of the whole scrollable content. Not at the sides: everything but
+   * the suggestions, which run to the edges, brings Home's 16 itself.
+   */
   contentContainerStyle: StyleProp<ViewStyle>;
 
   /** Where the floating button goes to be level with the start button. */
@@ -94,6 +108,7 @@ function SessionFeed({
   userID,
   header,
   isReady,
+  areSuggestionsAllowed,
   contentContainerStyle,
   newButtonBottom,
 }: SessionFeedProps) {
@@ -101,7 +116,7 @@ function SessionFeed({
   const isFocused = useIsFocused();
   const userDataList = useUserData();
   const ownPreferences = useCurrentUserPreferences();
-  const listRef = useRef<FlashListRef<SessionFeedItem>>(null);
+  const listRef = useRef<FlashListRef<HomeFeedRow>>(null);
 
   const {
     items,
@@ -159,7 +174,7 @@ function SessionFeed({
       arrive();
     }, [isFocused, arrive]),
   );
-  useNetwork({
+  const {isOffline} = useNetwork({
     onReconnect: () => {
       readFirstPage();
     },
@@ -181,6 +196,22 @@ function SessionFeed({
     setVisit(previous => previous + 1);
     readFirstPage().finally(() => setIsPulling(false));
   };
+
+  const [areSuggestionsInView, setAreSuggestionsInView] = useState(false);
+  const suggestions = useFriendSuggestions(
+    userID,
+    areSuggestionsAllowed,
+    areSuggestionsInView,
+  );
+  // With too few sessions the row waits for those still on their way, which
+  // would push it down.
+  const isPlaceKnown =
+    items.length >= CONST.FRIEND_SUGGESTIONS.AFTER_SESSION ||
+    !hasMore ||
+    isOffline;
+  const hasSuggestions =
+    isReady && isPlaceKnown && suggestions.people.length > 0;
+  const rows = withSuggestionsRow(items, hasSuggestions);
 
   // Where the feed starts, and how much of Home is in view, to tell whether the
   // first card is on the first screen. It is once its top row fits, which says
@@ -221,10 +252,20 @@ function SessionFeed({
     setIsMenuVisible(true);
   }, []);
 
-  const renderItem = useCallback(
-    ({item}: ListRenderItemInfo<SessionFeedItem>) => {
-      const owner = userDataList?.[item.ownerID];
+  const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => {
+    if (!isSessionRow(item)) {
       return (
+        <FriendSuggestionsRow
+          people={suggestions.people}
+          getOffset={suggestions.getOffset}
+          onScrolled={suggestions.onScrolled}
+          onUse={suggestions.onUse}
+        />
+      );
+    }
+    const owner = userDataList?.[item.ownerID];
+    return (
+      <View style={styles.ph4}>
         <SessionFeedCard
           item={item}
           profile={owner?.profile}
@@ -233,14 +274,16 @@ function SessionFeed({
           onOpen={openFeedSession}
           onOpenMenu={openMenu}
         />
-      );
-    },
-    [userDataList, ownPreferences, now, openMenu],
-  );
+      </View>
+    );
+  };
 
   const onViewableItemsChanged = useCallback(
-    ({viewableItems}: {viewableItems: Array<ViewToken<SessionFeedItem>>}) =>
-      markSeen(viewableItems.map(({item}) => item)),
+    ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
+      const inView = viewableItems.map(({item}) => item);
+      markSeen(inView.filter(isSessionRow));
+      setAreSuggestionsInView(!inView.every(isSessionRow));
+    },
     [markSeen],
   );
 
@@ -248,14 +291,14 @@ function SessionFeed({
     <>
       <FlashList
         ref={listRef}
-        data={isReady ? items : undefined}
+        data={isReady ? rows : undefined}
         renderItem={renderItem}
-        keyExtractor={getFeedItemKey}
-        getItemType={getFeedCardType}
+        keyExtractor={getHomeRowKey}
+        getItemType={getHomeRowType}
         ListHeaderComponent={
-          <View>
+          <View style={styles.ph4}>
             {header}
-            {!!hasCards && (
+            {!!(hasCards || hasSuggestions) && (
               <View
                 style={styles.sessionFeedGap}
                 onLayout={({nativeEvent}) => setGap(nativeEvent.layout)}
@@ -266,13 +309,15 @@ function SessionFeed({
         }
         ListFooterComponent={
           hasCards ? (
-            <SessionFeedFooter
-              isLoadingMore={isLoadingMore}
-              hasMore={hasMore}
-              onBackToTop={() =>
-                listRef.current?.scrollToOffset({offset: 0, animated: true})
-              }
-            />
+            <View style={styles.ph4}>
+              <SessionFeedFooter
+                isLoadingMore={isLoadingMore}
+                hasMore={hasMore}
+                onBackToTop={() =>
+                  listRef.current?.scrollToOffset({offset: 0, animated: true})
+                }
+              />
+            </View>
           ) : null
         }
         onEndReached={isReady ? loadMore : undefined}

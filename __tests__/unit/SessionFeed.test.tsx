@@ -16,6 +16,11 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
+import {
+  getHomeRowKey,
+  getHomeRowType,
+  SUGGESTIONS_ROW,
+} from '@components/SessionFeed/suggestionsRow';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {ThemeStyles} from '@styles/index';
@@ -47,6 +52,10 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   default: jest.fn(),
 }));
 jest.mock('@hooks/useNetwork', () => ({__esModule: true, default: jest.fn()}));
+jest.mock('@hooks/useFriendSuggestions', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 jest.mock('@hooks/useAppFocusEvent', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -142,6 +151,12 @@ jest.mock('@components/SessionFeed/SessionFeedCard', () => {
     ),
   };
 });
+jest.mock('@components/FriendSuggestions/FriendSuggestionsRow', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {__esModule: true, default: () => <View testID="card-suggestions" />};
+});
 jest.mock('@components/SessionFeed/SessionFeedMenu', () => ({
   __esModule: true,
   default: () => null,
@@ -213,11 +228,24 @@ function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
   });
 }
 
+/** How many people there are to suggest. The people are in `FriendSuggestions`. */
+function setSuggestions(count: number) {
+  mockOf('@hooks/useFriendSuggestions').mockReturnValue({
+    people: Array.from({length: count}, (_, index) => ({
+      userID: `p${index}`,
+    })),
+    getOffset: () => 0,
+    onScrolled: jest.fn(),
+    onUse: jest.fn(),
+  });
+}
+
 const feed = (isReady = true) => (
   <SessionFeed
     userID="me"
     header={<HomeHeader testID="calendar" />}
     isReady={isReady}
+    areSuggestionsAllowed
     contentContainerStyle={undefined}
     newButtonBottom={20}
   />
@@ -250,7 +278,9 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => clock);
   mockOf('@hooks/useTheme').mockReturnValue(theme);
   mockOf('@hooks/useThemeStyles').mockReturnValue(createStyles(theme));
+  mockOf('@hooks/useNetwork').mockReturnValue({isOffline: false});
   setFeed();
+  setSuggestions(0);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -304,6 +334,114 @@ describe('SessionFeed', () => {
       fireEvent(screen.getByTestId('list'), 'refresh');
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+// docs/friend-suggestions.md, 4 and 7.
+describe('the row of friend suggestions', () => {
+  const sessions = (count: number) =>
+    Array.from({length: count}, (_, index) => makeItem(`s${index + 1}`));
+  const getOrder = () =>
+    screen.getAllByTestId(/^card-/).map(({props}) => String(props.testID));
+
+  it.each([
+    [0, ['card-suggestions']],
+    [1, ['card-s1', 'card-suggestions']],
+    [2, ['card-s1', 'card-s2', 'card-suggestions']],
+    [
+      5,
+      [
+        'card-s1',
+        'card-s2',
+        'card-suggestions',
+        'card-s3',
+        'card-s4',
+        'card-s5',
+      ],
+    ],
+  ])('has its place with %d sessions', (count, order) => {
+    setFeed({items: sessions(count)});
+    setSuggestions(3);
+    render(feed());
+    expect(getOrder()).toEqual(order);
+    expect(screen.getByTestId('session-feed-gap')).toBeTruthy();
+    // The end of the feed is about sessions.
+    expect(screen.queryAllByTestId('session-feed-end')).toHaveLength(
+      count > 0 ? 1 : 0,
+    );
+  });
+
+  it.each([0, 1, 5])('leaves no trace without people, %d sessions', count => {
+    setFeed({items: sessions(count)});
+    render(feed());
+    expect(screen.queryByTestId('card-suggestions')).toBeNull();
+    expect(screen.queryAllByTestId('session-feed-gap')).toHaveLength(
+      count > 0 ? 1 : 0,
+    );
+  });
+
+  it('waits with the rest of the feed', () => {
+    setSuggestions(3);
+    render(feed(false));
+    expect(screen.queryByTestId('card-suggestions')).toBeNull();
+  });
+
+  it('isn’t pushed down by sessions still on their way', () => {
+    setSuggestions(3);
+    setFeed({items: sessions(1), hasMore: true});
+    const view = render(feed());
+    expect(getOrder()).toEqual(['card-s1']);
+
+    setFeed({items: sessions(2), hasMore: true});
+    view.rerender(feed());
+    expect(getOrder()).toEqual(['card-s1', 'card-s2', 'card-suggestions']);
+  });
+
+  it('doesn’t wait for them offline', () => {
+    mockOf('@hooks/useNetwork').mockReturnValue({isOffline: true});
+    setSuggestions(3);
+    setFeed({items: sessions(1), hasMore: true});
+    render(feed());
+    expect(getOrder()).toEqual(['card-s1', 'card-suggestions']);
+  });
+
+  it('is no session to have seen, and is seen when it’s in view', () => {
+    setFeed({items: sessions(2)});
+    setSuggestions(3);
+    render(feed());
+    const isOnScreen = () =>
+      (
+        mockOf('@hooks/useFriendSuggestions').mock.lastCall as
+          unknown[] | undefined
+      )?.at(2);
+    const comeIntoView = (items: unknown[]) =>
+      fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
+        viewableItems: items.map(item => ({item})),
+      });
+    expect(isOnScreen()).toBe(false);
+
+    comeIntoView([makeItem('s2'), SUGGESTIONS_ROW]);
+    expect(markSeen).toHaveBeenLastCalledWith([makeItem('s2')]);
+    expect(isOnScreen()).toBe(true);
+
+    comeIntoView([makeItem('s1')]);
+    expect(isOnScreen()).toBe(false);
+  });
+
+  // A cell of its own, never a session's drawn over.
+  it('shares neither key nor type with a session', () => {
+    const session = makeItem('s1');
+    expect(getHomeRowKey(SUGGESTIONS_ROW)).not.toBe(getHomeRowKey(session));
+    expect(getHomeRowType(SUGGESTIONS_ROW)).not.toBe(getHomeRowType(session));
+  });
+
+  it('is asked about only when Home has a place for it', () => {
+    render(feed());
+    expect(mockOf('@hooks/useFriendSuggestions')).toHaveBeenLastCalledWith(
+      'me',
+      true,
+      false,
+    );
   });
 });
 

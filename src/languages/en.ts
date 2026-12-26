@@ -28,6 +28,8 @@ import type {
   GroupInviteLinkParams,
   GroupNameParams,
   GroupPeopleParams,
+  FriendsInCommonParams,
+  SuggestedPersonParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -429,6 +431,37 @@ export default {
       couldNotUnfriend: 'Could not remove this friend. Please try again.',
       couldNotBlockUser: 'Could not block this user. Please try again.',
       couldNotUnblockUser: 'Could not unblock this user. Please try again.',
+    },
+  },
+  friendSuggestions: {
+    title: 'People you may know',
+    friendsInCommon: ({count}: FriendsInCommonParams) =>
+      `${count} ${Str.pluralize('friend', 'friends', count)} in common`,
+    addFriend: 'Add friend',
+    requestSent: 'Request sent',
+    requestFailed: "Couldn't send the request. Try again.",
+    findFriendsPrompt: 'Looking for someone else?',
+    findFriends: 'Find friends',
+    showPrevious: 'Show previous people',
+    showNext: 'Show more people',
+    person: ({displayName, reason, friendNames}: SuggestedPersonParams) =>
+      `${displayName}, ${reason}${friendNames ? `: ${friendNames}` : ''}`,
+    addPerson: ({displayName}: InviteDisplayNameParams) =>
+      `Add friend, ${displayName}`,
+    dismissPerson: ({displayName}: InviteDisplayNameParams) =>
+      `Don't suggest ${displayName}`,
+    menu: {
+      open: 'Suggestion options',
+      hide: 'Hide for 30 days',
+      settings: 'Suggestion settings',
+    },
+    showMe: {
+      label: 'Show me friend suggestions',
+      description: 'On Home, picked from the friends of your friends.',
+    },
+    suggestMe: {
+      label: 'Suggest me to friends of my friends',
+      description: 'They see your name, your photo and the friends you share.',
     },
   },
   addFriendsScreen: {
