@@ -55,6 +55,9 @@ type SessionDrinkRowProps = {
 
   /** Who had the drink, in a shared session. A solo session's rows have none. */
   owner?: SessionDrinkOwner;
+
+  /** Who logged the drink for the user, or whom else they logged it for */
+  roundNote?: string;
 };
 
 /**
@@ -120,6 +123,7 @@ function SessionDrinkRow({
   shouldFlash = false,
   testID,
   owner,
+  roundNote,
 }: SessionDrinkRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -139,6 +143,7 @@ function SessionDrinkRow({
   const ownerName = getOwnerName(owner, translate);
   const details = [
     ownerName,
+    roundNote,
     serving && hasCustomServing(entry)
       ? translate('liveSessionScreen.serving', getServingLabelParams(serving))
       : null,
@@ -148,9 +153,9 @@ function SessionDrinkRow({
     drink: drinkName,
     time,
   });
-  const accessibilityLabel = ownerName
-    ? `${entryLabel}, ${ownerName}`
-    : entryLabel;
+  const accessibilityLabel = [entryLabel, ownerName, roundNote]
+    .filter(Boolean)
+    .join(', ');
   const isReadOnly = !onPress && !onRemove;
 
   const content = (

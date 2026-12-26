@@ -1,5 +1,7 @@
 import React from 'react';
 import useLocalize from '@hooks/useLocalize';
+import type {RoundProfiles} from '@hooks/useRoundProfiles';
+import {getRoundNote} from '@libs/JoinedRoundText';
 import {isLoggedByOther} from '@libs/SessionRounds';
 import type {SessionListItem} from '@libs/SessionRounds';
 import {
@@ -48,6 +50,12 @@ type SessionListRowProps = {
    */
   isLive?: boolean;
 
+  /**
+   * The people behind the rounds of a joined session, where a drink says who it
+   * came from, or who else got one. Absent when joined sessions are off.
+   */
+  roundProfiles?: RoundProfiles;
+
   /** What the row's test id starts with; the drink's or round's id follows */
   testIDPrefix: string;
 };
@@ -68,6 +76,7 @@ function SessionListRow({
   sharedSession,
   userID,
   isLive = false,
+  roundProfiles,
   testIDPrefix,
 }: SessionListRowProps) {
   const {translate} = useLocalize();
@@ -97,7 +106,9 @@ function SessionListRow({
     ? getSessionDrinkOwner(entry, sharedSession, userID)
     : undefined;
   const isOwn = !owner || owner.kind === 'self';
-  const isDeclinable = isLive && isLoggedByOther(entry, sharedSession, userID);
+  const isDeclinable =
+    (isLive && isLoggedByOther(entry, sharedSession, userID)) ||
+    (!!roundProfiles && !!entry.poured_by);
   // One the user logged goes the way their round does; what the host takes out
   // of someone else's evening asks for the sheet and its button.
   const canRemove = isLive && canEditSharedEntry(sharedSession, entry, userID);
@@ -116,6 +127,7 @@ function SessionListRow({
       }
       shouldFlash={entry.id === highlightedEntryId}
       owner={owner}
+      roundNote={getRoundNote(entry, roundProfiles, userID, translate)}
       testID={testID}
     />
   );
