@@ -59,6 +59,8 @@ This document is the plan for reworking drinking sessions: how drinks are captur
 | 23  | Account deletion inside shared sessions                | **Entries targeting the deleted user are removed**; entries they logged for others stay, with the author anonymized.                                                 |
 | 24  | Sharing a session after it ended                       | **Not in v2.** Join codes exist only while a session is live.                                                                                                        |
 
+Since 2026-12-26 there's an alternative to decision 2, behind a flag of its own so the two can be compared: everybody keeps their own session and the sessions are linked. See [`joined-sessions.md`](./joined-sessions.md).
+
 ---
 
 ## 3. Where we start from
