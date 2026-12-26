@@ -11,6 +11,7 @@ const KINDS: GroupSessionErrorKind[] = [
   'not_sharing',
   'session_not_live',
   'leave_current_required',
+  'leave_joined_required',
   'conflict',
   'profanity',
   'invalid',

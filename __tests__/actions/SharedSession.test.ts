@@ -121,6 +121,17 @@ describe('getCurrentSharedSessionId', () => {
     expect(SharedSession.getCurrentSharedSessionId(error)).toBe('-Ncurrent');
   });
 
+  it('sets apart a session that is joined with others', () => {
+    const error = conflict({
+      code: 'leave_joined_required',
+      current_joined_id: '-Njoined',
+    });
+    expect(SharedSession.getSharedSessionErrorKind(error)).toBe(
+      'leave_joined_required',
+    );
+    expect(SharedSession.getCurrentSharedSessionId(error)).toBeUndefined();
+  });
+
   it('names nothing for any other failure', () => {
     expect(
       SharedSession.getSharedSessionErrorKind(

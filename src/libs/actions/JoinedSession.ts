@@ -77,6 +77,8 @@ type JoinedSessionFailure =
         | 'too_far_apart'
         /** 409: the session is over, and a code needs a live one. */
         | 'session_ended'
+        /** 422: somebody is still out, so there's no past evening to add yet. */
+        | 'joined_still_live'
         /** 409: no room for one more. */
         | 'full'
         /** 404: a dead code, an invite that expired, a link they aren't in. */
@@ -209,6 +211,7 @@ function getJoinedSessionFailure(error: unknown): JoinedSessionFailure {
     case ERROR_CODE.OWN_SESSION_SHARED:
     case ERROR_CODE.TOO_FAR_APART:
     case ERROR_CODE.SESSION_ENDED:
+    case ERROR_CODE.JOINED_STILL_LIVE:
       return {kind: code};
     case ERROR_CODE.OWN_SESSION_REQUIRED:
       return {kind: 'unknown'};
@@ -225,7 +228,9 @@ function getJoinedSessionFailure(error: unknown): JoinedSessionFailure {
     case 'rate_limited':
     case 'offline':
       return {kind};
+    // The second is told apart by its code above, with who they'd leave.
     case 'leave_current_required':
+    case 'leave_joined_required':
     case 'needs_friendship':
     case 'unprocessable':
     case 'unknown':
