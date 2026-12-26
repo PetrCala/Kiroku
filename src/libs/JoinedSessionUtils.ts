@@ -15,6 +15,8 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import * as FeatureFlags from './FeatureFlags';
 import {isSchemaV2Session} from './SessionEntries';
 
+const MS_PER_HOUR = 3_600_000;
+
 /** Someone whose session is in the link, with the uid they're keyed by. */
 type JoinedPerson = {
   /** Their user ID. */
@@ -174,9 +176,6 @@ function withoutRoundPeople<TEntry extends Partial<SessionEntry>>(
   );
 }
 
-/** How far from an evening a session may be to have been had on it. */
-const SAME_EVENING_WINDOW_MS = CONST.JOINED_SESSION.MAX_HOURS_APART * 3_600_000;
-
 /** From when to when a session went on. One that's running, until now. */
 function getInterval(
   session: Pick<DrinkingSession, 'start_time' | 'end_time' | 'ongoing'>,
@@ -197,10 +196,11 @@ function getSessionsForInvite(
   invite: Pick<JoinedInvite, 'start_time' | 'end_time' | 'ongoing'>,
   now: number,
 ): SessionForInvite[] {
+  const maxDistance = CONST.JOINED_SESSION.MAX_HOURS_APART * MS_PER_HOUR;
   // An invite says how things were when it was sent, and can be a week old.
   const [start, end] = getInterval(
     {...invite, end_time: invite.end_time ?? invite.start_time},
-    Math.min(now, invite.start_time + SAME_EVENING_WINDOW_MS),
+    Math.min(now, invite.start_time + maxDistance),
   );
   return Object.entries(sessions ?? {})
     .filter(
@@ -217,7 +217,7 @@ function getSessionsForInvite(
         distance: Math.max(0, start - ownEnd, ownStart - end),
       };
     })
-    .filter(({distance}) => distance <= SAME_EVENING_WINDOW_MS)
+    .filter(({distance}) => distance <= maxDistance)
     .sort(
       (a, b) =>
         a.distance - b.distance ||
@@ -238,7 +238,7 @@ function getPendingJoinedInvites(
   now: number,
 ): JoinedInvite[] {
   const oldest =
-    now - CONST.JOINED_SESSION.INVITE_LIFETIME_DAYS * 24 * 3_600_000;
+    now - CONST.JOINED_SESSION.INVITE_LIFETIME_DAYS * 24 * MS_PER_HOUR;
   return Object.values(invites ?? {})
     .filter(
       (invite): invite is JoinedInvite =>
