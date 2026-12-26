@@ -341,6 +341,14 @@ const InviteScreen =
     route: {params: {joinedId: string}};
   }>;
 
+/** A session of the user's own that is over. */
+const evening = (id: string, startHoursAgo: number, endHoursAgo: number) =>
+  session(id, {
+    ongoing: false,
+    start_time: NOW - startHoursAgo * HOUR,
+    end_time: NOW - endHoursAgo * HOUR,
+  });
+
 async function openCode() {
   const view = render(<CodeScreen route={{params: {code: CODE}}} />);
   await act(async () => {});
@@ -475,6 +483,21 @@ describe('joining by a code', () => {
     expect(screen.queryByTestId('joined-join-error')).toBeNull();
     await press('joined-leave-current-confirm');
     expect(mockJoin).toHaveBeenLastCalledWith(CODE, {leaveCurrent: true});
+  });
+
+  it('joins once, however often it is tapped, and opens it once', async () => {
+    haveLive(session('mine'));
+    const {rerender} = await openCode();
+    await press('joined-join-confirm');
+    await press('joined-join-confirm');
+    // The answer has put their session in the link the code is of.
+    haveLive(session('mine', {joined_id: LINK}));
+    link(LINK, [KUBA], {join_code: CODE});
+    rerender(<CodeScreen route={{params: {code: CODE}}} />);
+    await act(async () => {});
+    expect(mockJoin).toHaveBeenCalledTimes(1);
+    expect(mockOpenOwn).not.toHaveBeenCalled();
+    expect(navigateToJoinedSession).toHaveBeenCalledTimes(1);
   });
 
   it('says that a shared session has to be left first, and sends nothing', async () => {
@@ -612,6 +635,27 @@ describe('an invite while people are out', () => {
     expect(navigateToJoinedSession).toHaveBeenCalledWith('mine', true);
   });
 
+  it('asks which evening it was once it turns out that everybody has ended', async () => {
+    mockStored = {that: evening('that', 5, 2)};
+    mockInvites = {[LINK]: invite()};
+    mockAccept.mockResolvedValueOnce({kind: 'session_ended'});
+    await openInvite();
+    expect(screen.getByTestId('joined-join-starts')).toBeTruthy();
+    await press('joined-join-confirm');
+    expect(mockAccept).toHaveBeenCalledWith(LINK, {leaveCurrent: false});
+    expect(navigateToJoinedSession).not.toHaveBeenCalled();
+
+    expect(screen.queryByTestId('joined-join-error')).toBeNull();
+    expect(screen.queryByTestId('joined-join-starts')).toBeNull();
+    expect(screen.getByTestId('joined-evening-that')).toBeChecked();
+    expect(screen.getByTestId('joined-evening-new')).toBeTruthy();
+    await press('joined-join-confirm');
+    expect(mockAccept).toHaveBeenLastCalledWith(LINK, {
+      sessionId: 'that',
+      leaveCurrent: false,
+    });
+  });
+
   it('declines, and goes back', async () => {
     mockInvites = {[LINK]: invite()};
     await openInvite();
@@ -633,13 +677,6 @@ describe('an invite while people are out', () => {
 });
 
 describe('an invite to an evening that is over', () => {
-  const evening = (id: string, startHoursAgo: number, endHoursAgo: number) =>
-    session(id, {
-      ongoing: false,
-      start_time: NOW - startHoursAgo * HOUR,
-      end_time: NOW - endHoursAgo * HOUR,
-    });
-
   it('offers the sessions from around then, the closest chosen', async () => {
     mockStored = {
       before: evening('before', 48, 45),
