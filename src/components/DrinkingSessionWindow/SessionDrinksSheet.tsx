@@ -13,6 +13,7 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
+import type {RoundProfiles} from '@hooks/useRoundProfiles';
 import {getItemTime} from '@libs/SessionRounds';
 import type {SessionListItem} from '@libs/SessionRounds';
 import CONST from '@src/CONST';
@@ -28,7 +29,7 @@ const MAX_HEIGHT_RATIO = 0.88;
 
 /** When the drink or round an undo puts back was, if it puts one back. */
 function getRestoredTime(offer: UndoOffer): number | undefined {
-  if (offer.kind === 'drinkRemoved') {
+  if (offer.kind === 'drinkRemoved' || offer.kind === 'joinedRoundRemoved') {
     return offer.entry.ts;
   }
   return offer.kind === 'roundRemoved' ? offer.round.drink.ts : undefined;
@@ -73,6 +74,9 @@ type SessionDrinksSheetProps = {
 
   /** Whether the session is running */
   isLive?: boolean;
+
+  /** The people behind the rounds of a joined session */
+  roundProfiles?: RoundProfiles;
 };
 
 /**
@@ -97,6 +101,7 @@ function SessionDrinksSheet({
   sharedSession,
   userID,
   isLive = false,
+  roundProfiles,
 }: SessionDrinksSheetProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -174,6 +179,7 @@ function SessionDrinksSheet({
                 sharedSession={sharedSession}
                 userID={userID}
                 isLive={isLive}
+                roundProfiles={roundProfiles}
                 testIDPrefix="session-drinks-entry"
               />
             ))}

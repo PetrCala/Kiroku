@@ -5,6 +5,7 @@ import type {SessionEntryWithId} from '@libs/SessionEntries';
 import type {SessionRound} from '@libs/SessionRounds';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
+import * as JoinedRounds from '@userActions/JoinedRounds';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -32,9 +33,13 @@ type UndoOffer =
       entryIds: SessionEntryId[];
       drinkKey: DrinkKey;
       count: number;
+      /** Logged in a joined session, where `id` is the user's own drink */
+      isJoined?: boolean;
     }
   /** The user removed a whole round */
   | {kind: 'roundRemoved'; id: string; round: SessionRound}
+  /** The same in a joined session, by the user's own drink of the round */
+  | {kind: 'joinedRoundRemoved'; id: string; entry: SessionEntryWithId}
   /** The user's round went over their own limit, so nothing was logged. There
    *  is nothing to take back: the line only says why. */
   | {kind: 'roundRefused'; id: string}
@@ -56,6 +61,7 @@ type SessionUndo = {
 function isHeldRemoval(offer: UndoOffer): boolean {
   return (
     offer.kind === 'roundRemoved' ||
+    offer.kind === 'joinedRoundRemoved' ||
     (offer.kind === 'drinkRemoved' && !!offer.isHeld)
   );
 }
@@ -145,7 +151,15 @@ function useSessionUndo(
         DrinkRemoval.undoDrinkRemoval(taken.id);
         onRestored(taken.round.drink.id);
         return;
+      case 'joinedRoundRemoved':
+        DrinkRemoval.undoDrinkRemoval(taken.id);
+        onRestored(taken.entry.id);
+        return;
       case 'roundAdded':
+        if (taken.isJoined) {
+          JoinedRounds.removeRound(sessionId, taken.id);
+          return;
+        }
         SharedSessionOps.removeSharedEntries(sessionId, taken.entryIds);
         return;
       // The drink is nobody's now, so taking it back is claiming it.

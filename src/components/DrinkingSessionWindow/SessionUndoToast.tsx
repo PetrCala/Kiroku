@@ -41,6 +41,8 @@ function getMessage(
       });
     case 'roundRemoved':
       return translate('sharedSessionTable.roundRemoved');
+    case 'joinedRoundRemoved':
+      return translate('joinedSession.rounds.removedForAll');
     case 'roundRefused':
       return translate('sharedSessionTable.roundOverLimit', {
         count: CONST.MAX_ALLOWED_UNITS,

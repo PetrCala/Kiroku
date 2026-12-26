@@ -142,7 +142,7 @@ function getRoundTargetIDs(round: SessionRound, userID?: UserID): UserID[] {
  * deleted account, or a document that hasn't brought the profiles along).
  */
 function getMemberName(
-  shared: SharedSession | null | undefined,
+  shared: Pick<SharedSession, 'member_profiles'> | null | undefined,
   memberID: UserID,
 ): string | undefined {
   const name = shared?.member_profiles?.[memberID]?.display_name?.trim();
