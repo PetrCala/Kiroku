@@ -27,6 +27,12 @@ type HeldDrinkRemoval = {
   joinedRemoval?: 'own' | 'round';
 
   /**
+   * When they removed it (ms), with `joinedRemoval`: a removal whose drink never
+   * turns up again is given up on in the end.
+   */
+  removedAt?: number;
+
+  /**
    * Which run of the app is holding it. One that belongs to an earlier run was
    * left behind when the app closed, and is sent without another offer.
    */
