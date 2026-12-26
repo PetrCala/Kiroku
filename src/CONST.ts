@@ -520,6 +520,10 @@ const CONST = {
     MAX_HOURS_APART: 24,
     // How long an invite can be answered for.
     INVITE_LIFETIME_DAYS: 7,
+    // How long the live screen says that somebody logged a drink for the user.
+    // Longer than an undo offer: the user wasn't doing anything and may only
+    // now be looking.
+    POURED_NOTE_MS: 8000,
     MEMBER_STATUS: {
       ACTIVE: 'active',
       INVITED: 'invited',
@@ -543,6 +547,9 @@ const CONST = {
       TOO_FAR_APART: 'too_far_apart',
       // The session is over, and a code needs a live one (409).
       SESSION_ENDED: 'session_ended',
+      // A session for a past evening was asked for while somebody in the link
+      // is still out (422). They can be joined live.
+      JOINED_STILL_LIVE: 'joined_still_live',
     },
   },
 

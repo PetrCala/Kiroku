@@ -6,9 +6,11 @@ import {PressableWithFeedback} from '@components/Pressable';
 import ClaimDrinksDoor from '@components/SharedSession/ClaimDrinksDoor';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import type {RoundProfiles} from '@hooks/useRoundProfiles';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
+import {isOwnPouredRound} from '@libs/JoinedSessionUtils';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
@@ -68,6 +70,10 @@ type SessionDrinkListProps = {
 
   /** The signed-in user, whose drinks and rounds are the ones they can change */
   userID?: UserID;
+
+  /** The people behind the rounds of a joined session. Absent when joined
+   *  sessions are off: a round's drink is then a drink like any other. */
+  roundProfiles?: RoundProfiles;
 };
 
 /**
@@ -95,6 +101,7 @@ function SessionDrinkList({
   onUndo,
   sharedSession,
   userID,
+  roundProfiles,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -141,6 +148,18 @@ function SessionDrinkList({
     setSheet(current => ({...current, isVisible: false}));
 
   const removeDrink = (entry: SessionEntryWithId) => {
+    // The same in a joined session: logged again, it would be a drink of the
+    // user's own that says nothing of the round.
+    if (
+      isLive &&
+      session.id &&
+      roundProfiles &&
+      (!!entry.poured_by || isOwnPouredRound(entry))
+    ) {
+      DrinkRemoval.holdJoinedDrinkRemoval(session.id, entry.id, 'own');
+      onUndoOffer({kind: 'drinkRemoved', id: entry.id, entry, isHeld: true});
+      return;
+    }
     // Logging it again would put it outside its round, or make it the user's,
     // so its removal waits.
     const isHeld =
@@ -189,6 +208,14 @@ function SessionDrinkList({
       round.entries.map(entry => entry.id),
     );
     onUndoOffer({kind: 'roundRemoved', id: round.id, round});
+  };
+
+  const removeJoinedRound = (entry: SessionEntryWithId) => {
+    if (!session.id) {
+      return;
+    }
+    DrinkRemoval.holdJoinedDrinkRemoval(session.id, entry.id, 'round');
+    onUndoOffer({kind: 'joinedRoundRemoved', id: entry.id, entry});
   };
 
   const removeItem = (item: SessionListItem) => {
@@ -267,6 +294,7 @@ function SessionDrinkList({
             sharedSession={sharedSession}
             userID={userID}
             isLive={isLive}
+            roundProfiles={roundProfiles}
             testIDPrefix="timeline-entry"
           />
         ) : (
@@ -293,6 +321,7 @@ function SessionDrinkList({
         sharedSession={sharedSession}
         userID={userID}
         isLive={isLive}
+        roundProfiles={roundProfiles}
       />
       <DrinkSheet
         isVisible={isSheetVisible}
@@ -317,6 +346,11 @@ function SessionDrinkList({
         onClaim={entry => {
           closeSheet();
           claimDrink(entry);
+        }}
+        roundProfiles={roundProfiles}
+        onRemoveJoinedRound={entry => {
+          closeSheet();
+          removeJoinedRound(entry);
         }}
       />
     </View>
