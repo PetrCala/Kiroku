@@ -77,6 +77,10 @@ Without the feed no days are counted, so the row under the calendar never rests.
 
 ## 5. The look
 
+![Home as it opens, the row in light, in dark and in Czech](images/friend-suggestions.webp)
+
+![A sent and a refused request, the end of the row, its menu, Privacy, a stranger's profile](images/friend-suggestions-states.webp)
+
 The cards are the feed's own: same surface, same corners. The heading is a heading of the feed's text, not a bar.
 
 ```text
