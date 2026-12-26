@@ -1,0 +1,108 @@
+import React from 'react';
+import {View} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
+import Text from '@components/Text';
+import useLocalize from '@hooks/useLocalize';
+import useStyleUtils from '@hooks/useStyleUtils';
+import useTheme from '@hooks/useTheme';
+import useThemeStyles from '@hooks/useThemeStyles';
+import formatKnownDuration from '@libs/formatKnownDuration';
+import type {SessionNumbers} from '@libs/SessionNumbers';
+import SessionNumberDrinks from './SessionNumberDrinks';
+import SessionNumberScale from './SessionNumberScale';
+
+type SessionNumberBlockProps = {
+  /** What to draw, from `getSessionNumbers`. */
+  numbers: SessionNumbers;
+
+  /** Whether the block lies on a photo, where it's white in both themes. */
+  isOnPhoto?: boolean;
+
+  /**
+   * The colour behind the block when it isn't on a photo, which the bar has
+   * to show against. Defaults to a card's.
+   */
+  surfaceColor?: string;
+
+  /** The inset of the number row. The bar has none of its own. */
+  rowStyle?: StyleProp<ViewStyle>;
+
+  /** The gap between the row and the bar. */
+  scaleStyle?: StyleProp<ViewStyle>;
+
+  /**
+   * The radius of the card whose bottom edge the bar is. The card cuts the
+   * bar's corners off, so the outline has to follow them.
+   */
+  cardRadius?: number;
+};
+
+/**
+ * A session's number and its bar (docs/session-feed.md, 8.5): the units with
+ * the duration beside them, the drinks by type on the right, and under them
+ * the night drink by drink (`SessionNumberScale`).
+ *
+ * The feed card, the session page and the photo viewer all draw it, each with
+ * its own spacing. The bar is hidden from screen readers, so a blackout has
+ * to be said by whatever labels the card or the page.
+ */
+function SessionNumberBlock({
+  numbers,
+  isOnPhoto = false,
+  surfaceColor,
+  rowStyle,
+  scaleStyle,
+  cardRadius,
+}: SessionNumberBlockProps) {
+  const styles = useThemeStyles();
+  const theme = useTheme();
+  const StyleUtils = useStyleUtils();
+  const {translate} = useLocalize();
+  const {units, drinkCounts} = numbers;
+  const duration = formatKnownDuration(numbers, translate);
+
+  const supportingTextStyle = [
+    styles.mutedTextLabel,
+    StyleUtils.getTextColorStyle(
+      isOnPhoto ? theme.white : theme.textSupporting,
+    ),
+  ];
+
+  return (
+    <View>
+      <View style={[styles.sessionNumberRow, rowStyle]}>
+        <Text
+          style={[styles.sessionSummaryUnits, isOnPhoto && styles.textOnPhoto]}
+          testID="session-number-units">
+          {units}
+        </Text>
+        <View style={[styles.flexShrink0, styles.ml2]}>
+          <Text style={supportingTextStyle} numberOfLines={1}>
+            {translate('sessionNumbers.units', {unitCount: units})}
+          </Text>
+          {duration === undefined ? null : (
+            <Text
+              style={supportingTextStyle}
+              numberOfLines={1}
+              testID="session-number-duration">
+              {duration}
+            </Text>
+          )}
+        </View>
+        <SessionNumberDrinks drinkCounts={drinkCounts} isOnPhoto={isOnPhoto} />
+      </View>
+      <SessionNumberScale
+        numbers={numbers}
+        isOnPhoto={isOnPhoto}
+        surfaceColor={surfaceColor}
+        style={scaleStyle}
+        cardRadius={cardRadius}
+      />
+    </View>
+  );
+}
+
+SessionNumberBlock.displayName = 'SessionNumberBlock';
+
+export default SessionNumberBlock;
+export type {SessionNumberBlockProps};
