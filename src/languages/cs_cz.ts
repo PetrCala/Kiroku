@@ -41,6 +41,8 @@ import type {
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1532,6 +1534,21 @@ export default {
     dayWithYearFormat: 'd. MMMM yyyy',
     deleted: ({sessionName}: SessionNameParams) => `Smazáno: ${sessionName}`,
   },
+  joinedSessionPage: {
+    title: 'Propojené relace',
+    alsoThere: ({people}: PeopleParams) => `Také u toho: ${people}`,
+    alone: 'S vaší relací teď není propojená žádná jiná.',
+    gone: 'Tyto relace už se neukazují společně.',
+    offline: 'Jste offline. Relace se tu ukážou, až budete zase online.',
+    couldNotLoad: 'Relace se nepodařilo načíst.',
+    tryAgain: 'Zkusit znovu',
+    leave: 'Odpojit se',
+    leaveDescription: 'Vaše relace zůstane, jen samostatně',
+    leaveTitle: 'Odpojit se od ostatních?',
+    leavePrompt:
+      'Vaše relace zůstane, jak je, i se všemi drinky. Jen už se nebude ukazovat společně s ostatními.',
+    stay: 'Zůstat',
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     picker: {
@@ -2018,6 +2035,16 @@ export default {
         openProfile: ({displayName}: InviteDisplayNameParams) =>
           `Otevřít profil (${displayName})`,
         report: 'Nahlásit tuto relaci',
+      },
+      joined: {
+        people: ({names}: PeopleNamesParams) =>
+          names.length > 1
+            ? `${names.slice(0, -1).join(', ')} a ${names.at(-1)}`
+            : names.join(''),
+        others: ({count}: EntryCountParams) =>
+          `a ${count} ${pluralizeCzech('další', 'další', 'dalších', count)}`,
+        more: ({count}: EntryCountParams) =>
+          `${count} ${pluralizeCzech('další', 'další', 'dalších', count)}`,
       },
     },
     banners: {
@@ -2792,6 +2819,11 @@ export default {
       discardFailed: {
         title: 'Chyba při zahazování relace',
         message: 'Nepodařilo se zahodit relaci. Zkuste to prosím znovu.',
+      },
+      leaveJoinedFailed: {
+        title: 'Odpojení se nezdařilo',
+        message:
+          'Vaše relace je pořád propojená s ostatními. Zkontrolujte připojení a zkuste to znovu.',
       },
       loadFailed: {
         title: 'Chyba při načítání relace',

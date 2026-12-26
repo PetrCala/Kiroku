@@ -40,6 +40,8 @@ import type {
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1484,6 +1486,23 @@ export default {
     // Stands beside "Undo" for a few seconds.
     deleted: ({sessionName}: SessionNameParams) => `${sessionName} deleted`,
   },
+  // Sessions people had together, each with their own (docs/joined-sessions.md).
+  joinedSessionPage: {
+    title: 'Joined sessions',
+    // The people who were there and whose session isn't shown.
+    alsoThere: ({people}: PeopleParams) => `Also there: ${people}`,
+    alone: "Nobody else's session is joined with yours.",
+    gone: "These sessions aren't shown together any more.",
+    offline: "You're offline. The sessions show up here once you're back.",
+    couldNotLoad: "Couldn't load the sessions.",
+    tryAgain: 'Try again',
+    leave: 'Leave',
+    leaveDescription: 'Your session stays, just on its own',
+    leaveTitle: 'Leave the others?',
+    leavePrompt:
+      "Your session stays as it is, with every drink in it. It just won't show up together with theirs any more.",
+    stay: 'Stay',
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     // Picking friends to invite into the session you're in.
@@ -1998,6 +2017,18 @@ export default {
         openProfile: ({displayName}: InviteDisplayNameParams) =>
           `Open ${displayName}'s profile`,
         report: 'Report this session',
+      },
+      // Sessions had together, on one card.
+      joined: {
+        people: ({names}: PeopleNamesParams) =>
+          names.length > 1
+            ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+            : names.join(''),
+        // Closes a list of names that would be too long: "You, Kuba" "and 3 others".
+        others: ({count}: EntryCountParams) =>
+          `and ${count} ${Str.pluralize('other', 'others', count)}`,
+        // The people a card has no row for.
+        more: ({count}: EntryCountParams) => `${count} more`,
       },
     },
     banners: {
@@ -2840,6 +2871,11 @@ export default {
       discardFailed: {
         title: 'Session Discard Error',
         message: 'Failed to discard the session. Please try again.',
+      },
+      leaveJoinedFailed: {
+        title: "You're Still In",
+        message:
+          "Your session couldn't be taken out. Check your connection and try again.",
       },
       loadFailed: {
         title: 'Session Load Error',

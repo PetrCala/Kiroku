@@ -249,6 +249,16 @@ type UnitCountParams = {
 };
 
 /** How long a session has run, already formatted ("1h 10m"). */
+type PeopleNamesParams = {
+  /** Their names in order, "You" included */
+  names: string[];
+};
+
+type PeopleParams = {
+  /** Several names, put together already */
+  people: string;
+};
+
 type SessionDurationParams = {
   duration: string;
 };
@@ -358,6 +368,8 @@ export type {
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
