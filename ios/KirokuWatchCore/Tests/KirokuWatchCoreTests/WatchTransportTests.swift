@@ -78,9 +78,13 @@ final class WatchTransportTests: XCTestCase {
         XCTAssertEqual(result, .later)
     }
 
-    func testOnlyARequestThatNeverLeftIsSaidNotToHaveArrived() async {
+    func testOnlyARequestThatNeverLeftOrWasTurnedAwayIsSaidNotToHaveArrived() async {
         let write = QueuedWrite(op: op)
-        for code in [URLError.Code.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed] {
+        for code in [
+            URLError.Code.notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dataNotAllowed,
+            .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+            .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+        ] {
             MockURLProtocol.handler = { _ in throw URLError(code) }
             let attempt = await transport.attempt(write, as: own)
             XCTAssertEqual(attempt, SendAttempt(result: .later, mayHaveArrived: false), "\(code)")
@@ -93,6 +97,12 @@ final class WatchTransportTests: XCTestCase {
         answer(503, "Service Unavailable")
         let unavailable = await transport.attempt(write, as: own)
         XCTAssertEqual(unavailable, SendAttempt(result: .later, mayHaveArrived: true))
+        answer(429, #"{"jsonCode":429,"message":"Too many requests"}"#)
+        let turnedAway = await transport.attempt(write, as: own)
+        XCTAssertEqual(turnedAway, SendAttempt(result: .later, mayHaveArrived: false))
+        answer(429, "Too Many Requests")
+        let bySomebodyElse = await transport.attempt(write, as: own)
+        XCTAssertEqual(bySomebodyElse, SendAttempt(result: .later, mayHaveArrived: true), "not the API's word")
         answer(200, #"{"jsonCode":200}"#)
         let applied = await transport.attempt(write, as: own)
         XCTAssertEqual(applied.result, .delivered)

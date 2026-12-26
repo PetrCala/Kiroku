@@ -200,7 +200,7 @@ public final class KirokuAPI: @unchecked Sendable {
             return .linked(credential: credential, uid: uid, expiresAt: expiresAt)
         case let .refused(_, code, _):
             return .refused(code: code)
-        case .later, .noRoute, .authExpired, .authRefused, .notSent, nil:
+        case .later, .turnedAway, .noRoute, .authExpired, .authRefused, .notSent, nil:
             return .later
         }
     }
@@ -224,7 +224,7 @@ public final class KirokuAPI: @unchecked Sendable {
             return Self.parseLiveSession(json)
         case .noRoute:
             return .unsupported
-        case .refused:
+        case .refused, .turnedAway:
             return .later(answered: true)
         case let .later(answered):
             return .later(answered: answered)
@@ -252,10 +252,12 @@ public final class KirokuAPI: @unchecked Sendable {
             let body = DeleteSessionRequest(sessionId: write.sessionId, sessionIsLive: true)
             answer = await exchange(method: "POST", path: "/v1/sessions/delete", body: body, idempotencyKey: write.id)
         }
-        if case .notSent = answer {
+        switch answer {
+        case .notSent, .turnedAway:
             return SendAttempt(result: .later, mayHaveArrived: false)
+        default:
+            return SendAttempt(result: transportResult(answer), mayHaveArrived: true)
         }
-        return SendAttempt(result: transportResult(answer), mayHaveArrived: true)
     }
 
     private func transportResult(_ answer: APIAnswer?) -> TransportResult {
@@ -264,7 +266,7 @@ public final class KirokuAPI: @unchecked Sendable {
             return .delivered
         case let .refused(_, code, message):
             return .refused(code: code, message: message)
-        case .later, .noRoute, .notSent, nil:
+        case .later, .turnedAway, .noRoute, .notSent, nil:
             return .later
         case .authExpired:
             return .authExpired
@@ -314,11 +316,13 @@ public final class KirokuAPI: @unchecked Sendable {
     }
     #endif
 
-    /// Errors from before there was a connection. After any other one the
+    /// Errors from before there was a secure connection. After any other one the
     /// server may have had the request.
     private static let unsentCodes: Set<URLError.Code> = [
         .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive,
         .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+        .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+        .serverCertificateHasBadDate, .serverCertificateNotYetValid,
     ]
 
     /// Make a request and read the answer. Nil when there was none.

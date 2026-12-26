@@ -50,10 +50,11 @@ public enum TransportResult: Equatable, Sendable {
     case authRefused(AuthRefusal)
 }
 
-/// How sending one write went, and whether the server may have seen it.
+/// How one try at sending a write went, and whether the server may have applied it.
 public struct SendAttempt: Equatable, Sendable {
     public let result: TransportResult
-    /// False only when it's certain that the write never left the watch.
+    /// False only when it's certain that this try changed nothing: the write
+    /// never left the watch, or it was turned away. An earlier try may have.
     public let mayHaveArrived: Bool
 
     public init(result: TransportResult, mayHaveArrived: Bool) {
@@ -174,6 +175,8 @@ enum APIAnswer {
     case ok([String: Any])
     case refused(status: Int, code: String?, message: String?)
     case later(answered: Bool)
+    /// "Slow down", said before the request is looked at.
+    case turnedAway
     case noRoute
     case authExpired
     case authRefused(AuthRefusal)
@@ -195,8 +198,10 @@ enum APIAnswer {
             self = .authRefused((json["code"] as? String).flatMap(AuthRefusal.init(rawValue:)) ?? .unspecified)
         case 407:
             self = .authExpired
-        case 408, 425, 429:
+        case 408, 425:
             self = .later(answered: true)
+        case 429:
+            self = .turnedAway
         case 400..<500:
             self = .refused(
                 status: jsonCode,

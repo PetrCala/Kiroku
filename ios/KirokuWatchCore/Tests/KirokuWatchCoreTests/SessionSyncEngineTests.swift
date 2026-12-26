@@ -1036,6 +1036,32 @@ final class SessionSyncEngineTests: XCTestCase {
         await checkThatTheStartGivesWay(after: .answers(.authRefused(.unspecified)))
     }
 
+    /// What the server says is live now goes, also after a try that may have
+    /// arrived: here it didn't.
+    func testTheServersWordGoesBeforeRepeatingAStart() async {
+        server.otherStarts("theirs")
+        server.otherAdds("p", to: "theirs")
+        clock.advance(60_000)
+        // The watch can't ask yet, so the start goes out as it is.
+        watch.isStandalone = false
+        watch.phoneSnapshot = nil
+        await watch.relaunch()
+        server.nextFaults = [.answers(.later)]
+        server.fault = .offline
+        watch.start("mine")
+        watch.add("a")
+        await watch.pass(10_000)
+        XCTAssertNil(server.sessions["mine"])
+
+        watch.isStandalone = true
+        await watch.relaunch()
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertNil(server.sessions["mine"])
+        XCTAssertEqual(server.live?.id, "theirs", "the phone's night goes on")
+        XCTAssertEqual(server.ids(in: "theirs"), ["a", "p"])
+    }
+
     func testASessionThePhoneStartedAfterALostAnswerTakesTheDrinks() async {
         _ = await startBesideThePhones(.answerLost)
         clock.advance(60_000)
@@ -1281,7 +1307,7 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertTrue(server.arrived.isEmpty)
     }
 
-    // MARK: - The queue of an older version
+    // MARK: - The queue of the older screens
 
     func testAnOlderQueueIsTakenOverAheadOfAnythingNewer() async {
         server.fault = .offline
@@ -1317,6 +1343,15 @@ final class SessionSyncEngineTests: XCTestCase {
         XCTAssertNil(server.sessions["s"])
         XCTAssertEqual(server.arrived.filter { $0.isOp(.start) }.map(\.sessionId), ["t"])
         XCTAssertEqual(server.ids(in: "t"), ["c"], "what comes after them goes on")
+        XCTAssertEqual(watch.engine.pendingCount, 0)
+    }
+
+    func testDrinksThatDoNotNeedASessionToBeThereStayWhenOthersOfItAreDropped() async {
+        let old = olderDrinks(in: "s")
+        let since = phoneAdd("c", to: "s", now: clock.now)
+        XCTAssertTrue(watch.engine.takeOver(Array(old.ops.prefix(2)) + [since], onlyIfThere: old.ids))
+        await watch.pass(20_000)
+        XCTAssertEqual(server.ids(in: "s"), ["c"])
         XCTAssertEqual(watch.engine.pendingCount, 0)
     }
 

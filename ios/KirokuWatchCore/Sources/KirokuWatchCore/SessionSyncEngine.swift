@@ -319,7 +319,7 @@ public final class SessionSyncEngine {
         workNow()
     }
 
-    /// Queue ops an older version of the app saved, ahead of anything newer.
+    /// Queue the ops of the older screens, ahead of anything newer.
     /// Returns whether they are safely stored.
     ///
     /// - Parameter onlyIfThere: the ids of ops that are only good for a session
