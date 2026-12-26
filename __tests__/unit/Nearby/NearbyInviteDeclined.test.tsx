@@ -59,7 +59,7 @@ jest.mock('@hooks/useNearbyFriends', () => ({
 }));
 jest.mock('@hooks/useMissingProfiles', () => ({
   __esModule: true,
-  default: jest.fn(),
+  default: () => ({pendingIDs: new Set()}),
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -90,6 +90,9 @@ function mockUi(name: string) {
 jest.mock('@hooks/useLocalize', () => mockUi('localize'));
 jest.mock('@hooks/useThemeStyles', () => mockUi('styles'));
 jest.mock('@hooks/useTheme', () => mockUi('theme'));
+jest.mock('@components/OnyxProvider', () => ({
+  useUserData: () => undefined,
+}));
 jest.mock('@components/Icon', () => mockUi('nothing'));
 jest.mock('@components/Icon/KirokuIcons', () => ({}));
 jest.mock('@components/ProfileImage', () => mockUi('nothing'));
