@@ -82,10 +82,11 @@ function InviteAnswer({
   const joinedID = invite.joined_id;
   useMissingProfiles([invite.invited_by]);
 
-  // The server refuses to add a past evening while somebody is still out, and
-  // then the invite is to join them.
-  const [isStillLive, setIsStillLive] = useState(false);
-  const isLive = isStillLive || isLiveInvite(invite, now);
+  // Whether anybody is out is a guess from when the invite was sent, until the
+  // server says otherwise: it adds no past evening while somebody still is, and
+  // starts no session once nobody is.
+  const [isAnybodyOut, setIsAnybodyOut] = useState<boolean>();
+  const isLive = isAnybodyOut ?? isLiveInvite(invite, now);
   const liveSession = useOwnLiveSession();
   const candidates = useSessionsForInvite(invite, now);
   const [picked, setPicked] = useState<Evening>();
@@ -135,7 +136,12 @@ function InviteAnswer({
           onAnswering(false);
         }
         if (result.kind === 'joined_still_live') {
-          setIsStillLive(true);
+          setIsAnybodyOut(true);
+        }
+        if (isLive && result.kind === 'session_ended') {
+          // The question about a past evening takes over, with nothing to say.
+          setIsAnybodyOut(false);
+          return undefined;
         }
         return result;
       });

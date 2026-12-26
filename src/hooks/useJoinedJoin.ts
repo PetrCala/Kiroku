@@ -16,10 +16,14 @@ import useJoinedSession from './useJoinedSession';
 import useOpenJoinedSession from './useOpenJoinedSession';
 
 type UseJoinedJoinParams = {
-  /** Sends the join. `leaveCurrent` once the user knows whom they leave. */
+  /**
+   * Sends the join. `leaveCurrent` once the user knows whom they leave. Comes
+   * back with nothing when the screen has already dealt with the answer, by
+   * asking something else.
+   */
   send: (options: {
     leaveCurrent: boolean;
-  }) => Promise<JoinedSessionResult<JoinedSessionJoin>>;
+  }) => Promise<JoinedSessionResult<JoinedSessionJoin> | undefined>;
 
   /** The user's own session that goes in, unless joining makes one */
   ownSession: DrinkingSession | undefined;
@@ -39,7 +43,7 @@ type UseJoinedJoinResult = {
   /** The own session is a shared one, which has to be left first */
   isInSharedSession: boolean;
 
-  /** Whether the join is on its way */
+  /** Whether the join is on its way, or done and opening what it came to */
   isJoining: boolean;
 
   /** Why the last try did nothing */
@@ -111,12 +115,14 @@ function useJoinedJoin({
     setIsJoining(true);
     setFailure(undefined);
     send({leaveCurrent: !!peopleToLeave}).then(result => {
-      isJoiningRef.current = false;
-      setIsJoining(false);
-      if (result.kind === 'ok') {
+      // Stays busy: the screen is on its way out, and another tap would join
+      // a second time.
+      if (result?.kind === 'ok') {
         openJoined(result);
         return;
       }
+      isJoiningRef.current = false;
+      setIsJoining(false);
       setFailure(result);
     });
   };
