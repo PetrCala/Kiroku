@@ -106,6 +106,15 @@ describe('getLatestServings', () => {
     expect(latest(sessions, 'tonight').beer?.abv).toBe(0.06);
   });
 
+  it('leaves out a drink from somebody else’s round', () => {
+    const sessions = {
+      older: night(7, [{key: 'wine', volume_ml: 200}]),
+      newer: night(2, [{key: 'wine', volume_ml: 300, poured_by: JANA}]),
+    };
+    expect(latest(sessions).wine?.ml).toBe(200);
+    expect(recent(sessions).wine?.map(({volume_ml: ml}) => ml)).toEqual([200]);
+  });
+
   it('counts the drinks of a legacy session, which name nobody', () => {
     const legacy = night(3, [], {
       schema_version: undefined,

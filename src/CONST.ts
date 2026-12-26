@@ -527,8 +527,9 @@ const CONST = {
     // Why the server refused a join, from the `code` in the failure body.
     ERROR_CODE: {
       // The own session is in another link with somebody else in it (409,
-      // `current_joined_id`).
-      LEAVE_CURRENT_REQUIRED: 'leave_current_required',
+      // `current_joined_id`). A code of its own, because `SHARED_SESSION`'s
+      // means a shared session, in app versions that know no other kind too.
+      LEAVE_JOINED_REQUIRED: 'leave_joined_required',
       // The own session named is a shared one (409).
       OWN_SESSION_SHARED: 'own_session_shared',
       // Neither an own session nor a new one was named (409).

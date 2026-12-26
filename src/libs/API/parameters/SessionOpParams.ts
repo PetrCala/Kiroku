@@ -1,5 +1,6 @@
 import type {ValueOf} from 'type-fest';
 import type CONST from '@src/CONST';
+import type {JoinedSessionId} from '@src/types/onyx/JoinedSession';
 import type {
   SessionEntry,
   SessionEntryId,
@@ -38,6 +39,13 @@ type AddRoundOpPayload = SessionOpPayload &
 
     /** Whose each drink is, by the drink's id. */
     entries: Record<SessionEntryId, SessionEntryTarget>;
+
+    /**
+     * The link the round was logged in, on a joined session. It goes to the
+     * people in that one, even when the caller has joined others since, and
+     * the caller's own drink is logged whatever became of it.
+     */
+    joined_id?: JoinedSessionId;
   };
 
 /**

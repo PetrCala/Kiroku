@@ -103,16 +103,13 @@ type JoinedInvite = {
  * screen, never stored in Onyx.
  */
 type JoinedSessionPreview = {
-  /** When their session started (ms) */
+  /** When the first two sessions were linked (ms), not when any of them began */
   start_time: Timestamp;
-
-  /** Their session's timezone */
-  timezone?: SelectedTimezone;
 
   /** How many people are in it now */
   member_count: number;
 
-  /** Whoever has been in it the longest */
+  /** Whoever made the code. The one longest in the link, if they've left. */
   person: {
     /** Their user ID */
     userID: UserID;
