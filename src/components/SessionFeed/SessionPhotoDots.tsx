@@ -1,5 +1,6 @@
 import React from 'react';
 import {View} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -51,6 +52,8 @@ type SessionPhotoDotsProps = {
   /** The one on screen */
   current: number;
 
+  style?: StyleProp<ViewStyle>;
+
   testID?: string;
 };
 
@@ -60,7 +63,12 @@ type SessionPhotoDotsProps = {
  * like everything else there, and lets touches through. The count beside the
  * photo says the same to a screen reader, so the dots are hidden from one.
  */
-function SessionPhotoDots({count, current, testID}: SessionPhotoDotsProps) {
+function SessionPhotoDots({
+  count,
+  current,
+  style,
+  testID,
+}: SessionPhotoDotsProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
@@ -78,7 +86,7 @@ function SessionPhotoDots({count, current, testID}: SessionPhotoDotsProps) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       aria-hidden
-      style={[styles.sessionPhotoDots, styles.pointerEventsNone]}
+      style={[styles.sessionPhotoDots, styles.pointerEventsNone, style]}
       testID={testID}>
       {dots.map(({index, isCurrent, isSmall}) => (
         <View
