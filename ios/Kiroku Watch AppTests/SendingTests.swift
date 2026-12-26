@@ -909,6 +909,32 @@ final class SendingTests: XCTestCase {
         XCTAssertEqual(Array(wire.acceptedIds.dropFirst()), ops.map(\.opId) + waiting)
     }
 
+    func testAQueueWithoutAnOwnerWaitsForTheAnswerThatIsStillOut() async {
+        CredentialStore.saveOwn(OwnCredential(
+            token: "own-token", uid: "uid-a", apiEnv: "dev", expiresAt: 5, linkedWith: "0123456789abcdef", linkedAt: 6
+        ))
+        connectivity = makeConnectivity()
+        let ops = night("s-1", at: Self.signIn + Self.hour)
+        store.save(ops)
+        await phonePushes(context(token: "token-a", session: session("s-2")))
+        wire.held = ["add_entry"]
+        let run = launch()
+        run.viewModel.addUnit()
+        let tapped = idsOnDisk
+        await eventually("on its way") { self.wire.sent.count == 1 }
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn), session: session("s-2")))
+        run.viewModel.resumeOutbox()
+        await pause()
+        XCTAssertEqual(wire.sent.count, 1)
+
+        wire.held = []
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        run.viewModel.resumeOutbox()
+        await eventually("the rest too") { self.wire.accepted.count == 5 }
+        XCTAssertEqual(wire.acceptedIds, tapped + ops.map(\.opId))
+        XCTAssertEqual(onDisk, [])
+    }
+
     func testAQueueWithoutAnOwnerGoesWithASignOut() async {
         await phonePushes(context())
         store.save(night("s", at: Self.signIn + Self.hour))
