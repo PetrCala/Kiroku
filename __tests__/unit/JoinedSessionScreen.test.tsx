@@ -226,7 +226,7 @@ const part = (
     start_time: Date.UTC(2026, 11, 25, 19),
     timezone: 'Europe/Prague',
     ...session,
-  } as DrinkingSession,
+  },
 });
 
 const NOTHING: JoinedEntriesState = {
@@ -255,11 +255,11 @@ const setRead = (kind: string) =>
     .mocked(openJoinedEntries)
     .mockResolvedValue({kind} as JoinedSessionResult);
 
+type ScreenProps = React.ComponentProps<typeof JoinedSessionScreen>;
 const page = (
   <JoinedSessionScreen
-    {...({
-      route: {params: {joinedId: 'j1'}},
-    } as unknown as React.ComponentProps<typeof JoinedSessionScreen>)}
+    route={{params: {joinedId: 'j1'}} as unknown as ScreenProps['route']}
+    navigation={{} as ScreenProps['navigation']}
   />
 );
 /** Open the page and wait for what it reads. */
