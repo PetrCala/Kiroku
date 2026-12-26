@@ -64,6 +64,7 @@ const mockTranslated: unknown[] = [];
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
   useIsFocused: () => true,
+  createNavigationContainerRef: () => ({}),
 }));
 jest.mock('@context/global/FirebaseContext', () => {
   const auth = {currentUser: {uid: 'me'}};
@@ -332,6 +333,7 @@ async function open(
   const view = render(profile());
   await settle();
   return {
+    unmount: view.unmount,
     rerender: async () => {
       view.rerender(profile());
       await settle();
@@ -868,6 +870,21 @@ describe('"Add friend" on a stranger’s profile', () => {
     await open(me);
     expect(isOffered()).toBe(false);
     expect(screen.queryByText(SENT)).toBeNull();
+  });
+
+  // It would come up where Decline was, and a second tap would ask somebody who
+  // was only just declined.
+  it('stays away for the visit in which a request was declined', async () => {
+    const {unmount} = await open({friend_requests: {[ANN]: 'received'}});
+    press(DECLINE);
+    await settle();
+    await answerWrite('successData');
+    expectNoAnswer();
+    expect(isOffered()).toBe(false);
+
+    unmount();
+    await open({});
+    expect(isOffered()).toBe(true);
   });
 
   it('isn’t there with the feature off', async () => {

@@ -191,6 +191,10 @@ function ProfileScreen({route}: ProfileScreenProps) {
     !!user &&
     userDataList?.[user.uid]?.friend_requests?.[userID] ===
       CONST.FRIEND_REQUEST_STATUS.RECEIVED;
+  const [askedDuringVisit, setAskedDuringVisit] = useState<string>();
+  if (isRequestWaiting && askedDuringVisit !== userID) {
+    setAskedDuringVisit(userID);
+  }
   // The common-friends count compares the viewed user's friends against the
   // viewer's OWN. On your own profile they're the same list; otherwise read the
   // viewer's own friends back from Onyx (hydrated below via `openFriendList`).
@@ -421,9 +425,11 @@ function ProfileScreen({route}: ProfileScreenProps) {
         )}
         <View style={styles.ph2}>
           {/* What moves up under the finger once it's answered is the private
-              notice, and that can't be pressed. */}
+              notice, and that can't be pressed. "Add friend" could be, and would
+              ask somebody who was only just declined. So where a request was
+              waiting it stays away for the rest of the visit. */}
           {!isSelf && <FriendRequestAnswer userID={userID} />}
-          {!isSelf && !!profileData && (
+          {!isSelf && askedDuringVisit !== userID && !!profileData && (
             <AddFriendButton userID={userID} name={profileData.display_name} />
           )}
           {!!(isReadingPreferences || isReadingSessions) && (
