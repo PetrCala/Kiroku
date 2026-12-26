@@ -1638,7 +1638,8 @@ export default {
         `Lidé v propojených relacích: ${count}`,
       joined: ({count}: EntryCountParams) => `Připojení (${count})`,
       stillOut: 'Relace ještě běží',
-      endedAt: ({time}: SessionStartedAtParams) => `Konec v ${time}`,
+      // A colon, since "v" turns into "ve" before some hours.
+      endedAt: ({time}: SessionStartedAtParams) => `Konec: ${time}`,
       showEverybody: 'Zobrazit drinky všech',
       takeBack: 'Zrušit',
       takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
