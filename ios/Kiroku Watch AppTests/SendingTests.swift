@@ -34,6 +34,8 @@ private final class Wire: @unchecked Sendable {
         case offline
         case expired
         case missingSession
+        /// Like the server: a session is there from its `start` on.
+        case missingUntilStarted
     }
 
     struct Request {
@@ -45,6 +47,7 @@ private final class Wire: @unchecked Sendable {
 
     private struct State {
         var requests: [Request] = []
+        var started: Set<String> = []
         var answer = Answer.accept
         var held: Set<String> = []
         var expiredTokens: Set<String> = []
@@ -111,12 +114,16 @@ private final class Wire: @unchecked Sendable {
             try? await Task.sleep(nanoseconds: 2_000_000)
         }
         let answer = with { state in
-            let answer = state.expiredTokens.contains(token) ? .expired : state.answer
+            var answer = state.expiredTokens.contains(token) ? .expired : state.answer
+            if answer == .missingUntilStarted, case let .op(op) = kind {
+                if op.type == "start" { state.started.insert(op.sessionId) }
+                answer = state.started.contains(op.sessionId) ? .accept : .missingSession
+            }
             state.requests[index].isAccepted = answer == .accept
             return answer
         }
         switch answer {
-        case .accept: return KirokuAPIResponse(statusCode: 200, jsonCode: 200, body: Data())
+        case .accept, .missingUntilStarted: return KirokuAPIResponse(statusCode: 200, jsonCode: 200, body: Data())
         case .offline: throw KirokuAPIError.network(message: "offline")
         case .expired: throw KirokuAPIError.tokenExpired
         case .missingSession: throw KirokuAPIError.server(statusCode: 422, jsonCode: 422, message: "No such session")
@@ -345,7 +352,7 @@ final class SendingTests: XCTestCase {
         }
     }
 
-    /// Whether ops without an owner are still where the version before left them.
+    /// Whether there are still ops without an account.
     private var hasUnowned: Bool { defaults.data(forKey: SessionOpStore.unownedKey) != nil }
 
     private var onDisk: [String] { store.load().map(\.type) }
@@ -786,7 +793,7 @@ final class SendingTests: XCTestCase {
         XCTAssertNil(store.owner())
     }
 
-    // MARK: - A queue that doesn't say whose it is
+    // MARK: - A queue without an account
 
     private static let signIn = 1_750_000_000_000
     private static let hour = 3_600_000
@@ -832,6 +839,90 @@ final class SendingTests: XCTestCase {
         await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
         XCTAssertEqual(wire.acceptedNames, ["add_entry", "add_entry", "end"])
     }
+
+    // MARK: Signing in again before the watch app is opened
+
+    /// The phone's token on the watch, as an earlier launch left it.
+    private func keepToken(signedInAt millis: Int, uid: String = "uid-a") {
+        CredentialStore.save(
+            StoredCredential(idToken: phoneToken(signedInAt: millis), uid: uid, expiresAt: 5, apiEnv: "dev")
+        )
+    }
+
+    func testANightGoesByTheTokenThatIsThereAtLaunch() async {
+        keepToken(signedInAt: Self.signIn)
+        let ops = night("s", at: Self.signIn + Self.hour)
+        store.save(ops)
+        connectivity = makeConnectivity()
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn + 20 * Self.hour)))
+        let run = launch()
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(wire.acceptedIds, ops.map(\.opId))
+    }
+
+    func testANightGoesByTheFirstTokenWhenNoneIsThereAtLaunch() async {
+        let ops = night("s", at: Self.signIn + Self.hour)
+        store.save(ops)
+        connectivity = makeConnectivity()
+        XCTAssertTrue(hasUnowned)
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn + 20 * Self.hour)))
+        let run = launch()
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(wire.acceptedIds, ops.dropFirst().map(\.opId), "only for a session that is there")
+    }
+
+    func testAQueueMatchedAtLaunchGoesWithItsAccount() async {
+        keepToken(signedInAt: Self.signIn)
+        store.save(night("s", at: Self.signIn + Self.hour))
+        connectivity = makeConnectivity()
+        XCTAssertEqual(store.owner(), "uid-a")
+        await phonePushes(context(uid: "uid-b", token: phoneToken(signedInAt: Self.signIn)))
+        XCTAssertEqual(onDisk, [])
+        XCTAssertFalse(hasUnowned)
+        let run = launch()
+        await pause()
+        XCTAssertEqual(run.viewModel.pendingOpCount, 0)
+        XCTAssertTrue(wire.sent.isEmpty)
+    }
+
+    func testAQueueIsMatchedOnlyWithTheTokenOfItsAccount() throws {
+        store.save(night("s", at: Self.signIn + Self.hour))
+        keepToken(signedInAt: Self.signIn, uid: "uid-b")
+        let token = try XCTUnwrap(CredentialStore.loadPhone())
+        XCTAssertFalse(store.adoptUnowned(for: "uid-a", with: token))
+        XCTAssertTrue(hasUnowned)
+        XCTAssertEqual(onDisk, [])
+    }
+
+    func testANightAcrossTheSignInStartsWithTheFirstDrinkSince() async throws {
+        let before = Array(night("s", at: Self.signIn - Self.hour).dropLast())
+        let since = drinks(in: "s", at: Self.signIn + Self.hour)
+            + [SessionOp.end(sessionId: "s", endTime: Self.signIn + 2 * Self.hour, now: Self.signIn + 2 * Self.hour)]
+        store.save(before + since)
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn)))
+        wire.answer = .missingUntilStarted
+        let run = launch(retryMillis: 10, missingSessionGrace: 0.2)
+        let queued = store.load()
+        XCTAssertEqual(queued.map(\.type), ["add_entry", "add_entry", "start", "add_entry", "add_entry", "end"])
+        XCTAssertEqual(store.onlyIfThere(), Set(queued.prefix(2).map(\.opId)))
+        let start = try XCTUnwrap(queued.first { $0.type == "start" })
+        XCTAssertEqual(start.payload.startTime, Self.signIn + Self.hour)
+        XCTAssertEqual(start.payload.endTime, Self.signIn + Self.hour)
+        XCTAssertEqual(start.payload.timezone, before.first?.payload.timezone)
+        await eventually("sent") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(wire.acceptedIds, queued.dropFirst(2).map(\.opId))
+    }
+
+    func testANightWithoutDrinksSinceTheSignInIsNotStarted() async {
+        let ops = Array(night("s", at: Self.signIn - Self.hour).dropLast())
+            + [SessionOp.end(sessionId: "s", endTime: Self.signIn + Self.hour, now: Self.signIn + Self.hour)]
+        store.save(ops)
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn)))
+        _ = launch()
+        XCTAssertEqual(onDisk, ["add_entry", "add_entry", "end"])
+    }
+
+    // MARK: More than one time in a queue
 
     func testEachOpGoesByItsOwnTime() async {
         let before = night("s-1", at: Self.signIn - Self.hour)
@@ -932,6 +1023,32 @@ final class SendingTests: XCTestCase {
         run.viewModel.resumeOutbox()
         await eventually("the rest too") { self.wire.accepted.count == 5 }
         XCTAssertEqual(wire.acceptedIds, tapped + ops.map(\.opId))
+        XCTAssertEqual(onDisk, [])
+    }
+
+    func testAQueueWithoutAnOwnerWaitsForADiscardThatIsStillOut() async {
+        CredentialStore.saveOwn(OwnCredential(
+            token: "own-token", uid: "uid-a", apiEnv: "dev", expiresAt: 5, linkedWith: "0123456789abcdef", linkedAt: 6
+        ))
+        connectivity = makeConnectivity()
+        let ops = night("s-1", at: Self.signIn + Self.hour)
+        store.save(ops)
+        await phonePushes(context(token: "token-a", session: session("s-2")))
+        wire.held = ["discard"]
+        let run = launch()
+        run.viewModel.discardSession()
+        await eventually("on its way") { self.wire.sentNames == ["discard"] }
+        await phonePushes(context(token: phoneToken(signedInAt: Self.signIn), session: session("s-2")))
+        run.viewModel.resumeOutbox()
+        await pause()
+        XCTAssertTrue(hasUnowned)
+        XCTAssertEqual(wire.sentNames, ["discard"])
+
+        wire.held = []
+        await eventually("discarded") { !run.viewModel.isActive }
+        run.viewModel.resumeOutbox()
+        await eventually("the rest too") { self.wire.accepted.count == 5 }
+        XCTAssertEqual(wire.acceptedIds, ops.map(\.opId))
         XCTAssertEqual(onDisk, [])
     }
 

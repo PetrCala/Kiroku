@@ -158,6 +158,9 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
         // What the phone last said, so a session started before it says it
         // again gets the right shape.
         sessionsV2Schema = defaults.bool(forKey: Self.sessionsV2SchemaKey)
+        // Before the phone is heard: its next token can be from a later sign-in,
+        // and what was logged since the earlier one would count as older.
+        SessionOpStore(defaults: defaults).adoptUnowned(for: accountUid, with: CredentialStore.loadPhone())
         guard isConnected, WCSession.isSupported() else {
             return
         }

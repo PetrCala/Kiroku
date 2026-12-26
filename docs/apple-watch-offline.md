@@ -65,7 +65,7 @@ Until `WATCH_REBUILD` is on, the watch shows its older screens. They keep their 
 - The queue goes out again when the app becomes active and when a good token arrives, not only when a timer fires.
 - A discard takes the session's queued drinks with it only once the server has deleted the session.
 - Signing out on the phone, or signing in to another account, empties the queue and takes the session off the screen.
-- A queue saved by the version before this one doesn't say whose it is. The phone's token says when its account signed in there. What was logged since then is that account's and goes out complete. What was logged before goes out without its `start`, so it only reaches a session the account already has, and no session is made for it. Until there's a token to read this from, such a queue stays where it is.
+- A queue without an account is matched by time: what was logged since the sign-in goes out complete, the rest only into sessions the account has. The time of the sign-in is in the phone's token. If a session was started before the sign-in and drinks were logged in it since, it starts with the first of those drinks. Until there's a token to read the time from, such a queue stays where it is.
 
 What they don't do is read the live session from the server: while a session is on the screen, drinks logged on the phone don't show. `SessionSync` takes their queue over when the new screens start.
 

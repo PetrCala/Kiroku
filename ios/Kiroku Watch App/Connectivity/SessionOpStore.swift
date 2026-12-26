@@ -11,10 +11,8 @@
 import Foundation
 
 /// Where the watch keeps its queued ops between launches. A queue belongs to
-/// one account.
-///
-/// The version before this one didn't note the account. What it left waits
-/// beside the queue until ``adoptUnowned(for:with:)`` can tell whose it is.
+/// one account. One without an account waits beside it until
+/// ``adoptUnowned(for:with:)`` can match it by time.
 protocol SessionOpStoring {
     /// The ops persisted by the last ``save(_:)``, oldest first.
     func load() -> [SessionOp]
@@ -32,9 +30,10 @@ protocol SessionOpStoring {
     /// already has. No session is made for them.
     func onlyIfThere() -> Set<String>
 
-    /// Read whose the ops without an owner are, and put `uid`'s ahead of the
-    /// persisted queue. As long as that can't be told, they stay where they are
-    /// and nothing of them is sent. Returns whether the queue has changed.
+    /// Match the ops without an account by time, and put them ahead of the
+    /// persisted queue. As long as there's no time to go by, they stay where
+    /// they are and nothing of them is sent. Returns whether the queue has
+    /// changed.
     ///
     /// - Parameter credential: the phone's token, which may have run out.
     @discardableResult
@@ -60,11 +59,10 @@ extension SessionOpStoring {
 /// is the only reader. A write happens once per queue change, which is once per
 /// tap at worst.
 struct SessionOpStore: SessionOpStoring {
-    /// The defaults key holding the queue and whose it is, in one value so that
+    /// The defaults key holding the queue and its account, in one value so that
     /// the two always belong together.
     static let key = "kiroku.sessionOpOutbox.v2"
-    /// The defaults key holding ops that don't say whose they are. The version
-    /// before this one kept its queue here.
+    /// The defaults key holding ops without an account.
     static let unownedKey = "kiroku.sessionOpOutbox.v1"
 
     private struct Queue: Codable {
@@ -122,13 +120,14 @@ struct SessionOpStore: SessionOpStoring {
         defaults.removeObject(forKey: Self.unownedKey)
     }
 
-    /// The ops don't name an account, but each has the time it was logged, and
-    /// the phone's token has the time its account signed in. What was logged
-    /// since then is that account's, all of it.
+    /// Each op has the time it was logged, and the phone's token has the time
+    /// its account signed in. What was logged since then goes out complete, the
+    /// rest only into sessions the account has.
     ///
-    /// What was logged before may be somebody else's, so nothing is made from
-    /// it: a `start` makes a session for whoever sends it and is left out. The
-    /// server takes the rest only for a session this account already has.
+    /// So a `start` from before is left out. If drinks were logged in its
+    /// session since, the session starts with the first of those. That changes
+    /// nothing for one the account has.
+    @discardableResult
     func adoptUnowned(for uid: String?, with credential: StoredCredential?) -> Bool {
         let found = unowned
         guard !found.isEmpty, let uid, let credential, credential.uid == uid,
@@ -138,9 +137,22 @@ struct SessionOpStore: SessionOpStoring {
         func isLoggedSince(_ op: SessionOp) -> Bool { Double(op.clientTs) >= signedInAt }
 
         var queue = queue.flatMap { $0.owner == uid ? $0 : nil } ?? Queue(owner: uid)
-        let adopted = found.filter { op in
-            !queue.ops.contains { $0.opId == op.opId }
-                && (isLoggedSince(op) || op.type != SessionOp.OpType.start.rawValue)
+        var adopted: [SessionOp] = []
+        var leftOut: [String: SessionOp] = [:]
+        for op in found where !queue.ops.contains(where: { $0.opId == op.opId }) {
+            if op.type == SessionOp.OpType.start.rawValue, !isLoggedSince(op) {
+                leftOut[op.sessionId] = op
+                continue
+            }
+            if op.type == SessionOp.OpType.addEntry.rawValue, isLoggedSince(op),
+               var start = leftOut.removeValue(forKey: op.sessionId) {
+                let time = op.payload.ts ?? op.clientTs
+                start.payload.startTime = time
+                start.payload.endTime = time
+                start.clientTs = op.clientTs
+                adopted.append(start)
+            }
+            adopted.append(op)
         }
         queue.ops = adopted + queue.ops
         queue.onlyIfThere.formUnion(adopted.filter { !isLoggedSince($0) }.map(\.opId))
