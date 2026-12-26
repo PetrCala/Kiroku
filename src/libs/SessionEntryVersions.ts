@@ -8,6 +8,12 @@ function getEntryStamp(entry: SessionEntry): number {
   return entry.edited_at ?? entry.created_at ?? 0;
 }
 
+/** Whether two versions of a drink say the same, whenever each was stamped. */
+function isSameDrink(a: SessionEntry, b: SessionEntry): boolean {
+  const unstamped = {created_at: 0, edited_at: 0};
+  return isEqual({...a, ...unstamped}, {...b, ...unstamped});
+}
+
 /**
  * Whether `theirs`, the server's version of one of the user's drinks, is behind
  * `mine`, the live buffer's. The user's own change to a drink goes to the
@@ -23,10 +29,8 @@ function isOlderVersion(theirs: SessionEntry, mine: SessionEntry): boolean {
   if (!!theirs.deleted !== !!mine.deleted) {
     return !!mine.deleted;
   }
-  const unstamped = {created_at: 0, edited_at: 0};
   return (
-    !isEqual({...theirs, ...unstamped}, {...mine, ...unstamped}) &&
-    getEntryStamp(theirs) < getEntryStamp(mine)
+    !isSameDrink(theirs, mine) && getEntryStamp(theirs) < getEntryStamp(mine)
   );
 }
 
@@ -61,4 +65,4 @@ function getEntryPatch(
   return getMergePatch(theirs, mine ?? {});
 }
 
-export {getEntryPatch, isOlderVersion};
+export {getEntryPatch, isOlderVersion, isSameDrink};
