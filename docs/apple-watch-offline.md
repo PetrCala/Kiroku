@@ -46,7 +46,7 @@ The phone says `signedIn: false` only once Firebase has loaded the stored user a
 
 `SessionSync` is what screens and intents use. It holds one `SessionSyncEngine` (in `ios/KirokuWatchCore`, tested without a watch).
 
-- **Saved first, sent second.** `submit` writes the change to a file before it returns.
+- **Saved first, sent second.** `submit` writes the change to a file before it returns. When that fails (the disk is full), or the watch hasn't been unlocked since it started, the change stays in memory. It counts all the same and is saved with the next try. It's lost only if the app ends before that.
 - **In order, one at a time.** A failed send blocks the ones behind it, so an edit never overtakes the drink it edits.
 - **Once each.** Every op carries its `opId` as the `Idempotency-Key`. If the answer gets lost, the op is sent again with the same key and the server answers from its record.
 - **Kept or dropped.** No network, no valid credential, a server error or "slow down" keep the op. Only a clear refusal in the API's own format drops it, and it's counted in `refusedCount`. Anything without the API's `jsonCode` (a Wi-Fi sign-in page, a proxy's error) is no answer, whatever its status says.
@@ -65,12 +65,13 @@ Until `WATCH_REBUILD` is on, the watch shows its older screens. They keep their 
 - The queue goes out again when the app becomes active and when a good token arrives, not only when a timer fires.
 - A discard takes the session's queued drinks with it only once the server has deleted the session.
 - Signing out on the phone, or signing in to another account, empties the queue and takes the session off the screen.
+- A queue saved by the version before this one doesn't say whose it is. The phone's token says when its account signed in there. What was logged since then is that account's and goes out complete. What was logged before goes out without its `start`, so it only reaches a session the account already has, and no session is made for it. Until there's a token to read this from, such a queue stays where it is.
 
 What they don't do is read the live session from the server: while a session is on the screen, drinks logged on the phone don't show. `SessionSync` takes their queue over when the new screens start.
 
 ## Two devices, one night
 
-Every drink has its own id, so two devices logging at once can't overwrite each other. The watch asks for the live session when it becomes active, when its queue empties, and once a minute while it's open. It shows that session with its own unsent drinks laid over it.
+Every drink has its own id, so two devices logging at once can't overwrite each other. The watch asks for the live session when it becomes active, when its queue empties, and once a minute while the app is open and a session is shown. It shows that session with its own unsent drinks laid over it.
 
 | What happened | What the watch does |
 | --- | --- |
@@ -80,6 +81,7 @@ Every drink has its own id, so two devices logging at once can't overwrite each 
 | The same, but the watch didn't know that | The watch leaves it. Drinks still waiting are kept: the session is stored as a finished one with them in it |
 | The phone removed one of the watch's drinks | It's gone on the watch too |
 | Both started a session while apart | The watch's drinks move into the session that's live on the phone |
+| Both did, and the answer to the watch's start got lost | With `WATCH_STANDALONE`, the watch asks the server which one is live. Without it, the watch sends the same start again. If the server had it already, that session is the live one, and the drinks stay in it |
 | The watch started and ended a session offline, and the phone has one going | The watch's session is stored as a finished one, and the phone's keeps going |
 | The phone started a session that hasn't reached the server yet, and the watch logs into it | The watch waits briefly, then creates the session itself. The phone's own start changes nothing after that |
 | The same, but the phone no longer shows that session: it was ended or discarded there while offline | The watch waits briefly, then stores it as a finished one with the watch's drinks in it |

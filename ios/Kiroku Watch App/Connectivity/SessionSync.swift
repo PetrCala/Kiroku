@@ -12,7 +12,7 @@ import Foundation
 import WatchKit
 
 /// Everything the user logs on the watch goes in here, and the live session to
-/// show comes out. A drink is on disk when ``submit(_:session:)`` returns, and
+/// show comes out. ``submit(_:session:)`` saves a drink before it's sent, and it
 /// reaches the server when it can.
 @MainActor
 final class SessionSync: ObservableObject {
@@ -105,9 +105,13 @@ final class SessionSync: ObservableObject {
         publish()
     }
 
-    /// Everything the user logs: start, add, edit, delete, end. On disk before
-    /// it returns, sent in order, each exactly once. `session` is the caller's
+    /// Everything the user logs: start, add, edit, delete, end. Saved before
+    /// it's sent, sent in order, each exactly once. `session` is the caller's
     /// copy after the change.
+    ///
+    /// A change that can't be saved (the disk is full, or the watch hasn't been
+    /// unlocked since it started) counts all the same. It stays in memory and is
+    /// saved with the next try, so it's lost only if the app ends before that.
     func submit(_ ops: [SessionOp], session: DrinkingSession) {
         run()
         engine.submit(ops, session: session)
