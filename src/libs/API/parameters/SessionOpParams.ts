@@ -40,6 +40,15 @@ type AddRoundOpPayload = SessionOpPayload &
     entries: Record<SessionEntryId, SessionEntryTarget>;
   };
 
+/**
+ * What a `remove_round` op carries: the caller's own drink of a round they
+ * poured in a joined session. The server knows the others by it.
+ */
+type RemoveRoundOpPayload = SessionOpPayload & {
+  /** The caller's own drink of the round. */
+  entryId: SessionEntryId;
+};
+
 /** The session op envelope, sent to `POST /v1/sessions/ops`. */
 type SessionOpParams = {
   /** Client-generated op id. Also the request's idempotency key. */
@@ -68,6 +77,7 @@ export default SessionOpParams;
 export type {
   AddEntryOpPayload,
   AddRoundOpPayload,
+  RemoveRoundOpPayload,
   SessionOpPayload,
   SessionOpType,
 };

@@ -840,6 +840,7 @@ function markSessionOpRejectionTold(opId: SessionOpId): void {
 export {
   addRound,
   addUnclaimedDrink,
+  buildEntry,
   claimEntries,
   declineEntry,
   deleteSharedSessionCopy,
