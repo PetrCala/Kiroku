@@ -56,6 +56,13 @@ flows the web surface can exercise:
   it, accepting a request there, the way back from a session it opened, and both
   on a server without the routes. Each case sets the `NOTIFICATION_BELL` flag and
   makes up its data in the browser.
+- **Friend suggestions** (`friend-suggestions.spec.ts`): the row "People you may
+  know" after the second session of the feed, moving it with a wheel, a finger
+  and its arrows, sending a request from it, dismissing somebody, hiding it for
+  30 days, and no trace of it on a server without the routes. Each case sets the
+  `FRIEND_SUGGESTIONS` flag, makes up its people and sessions in the browser and
+  answers every write there. A write it has no answer for is stopped and fails
+  the case.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A
