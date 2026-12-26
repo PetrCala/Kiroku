@@ -357,7 +357,9 @@ describe('sessions had together', () => {
   it('are one card among the ordinary ones', () => {
     showMixed();
     expect(
-      screen.getAllByTestId(/card-/).map(({props}) => props.testID),
+      screen
+        .getAllByTestId(/card-/)
+        .map(({props}) => (props as {testID: string}).testID),
     ).toEqual(['card-s1', 'joint-card-j1', 'card-s2']);
     expect(
       mockJoinedCard.mock.lastCall?.[0].people.map(({item}) => item),
