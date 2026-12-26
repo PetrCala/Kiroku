@@ -229,6 +229,9 @@ type MenuItemBaseProps = {
 
   /** Handles what to do when the item is focused */
   onFocus?: () => void;
+
+  /** Test ID of the row */
+  testID?: string;
 };
 
 type MenuItemProps = (IconProps | AvatarProps | NoIcon) & MenuItemBaseProps;
@@ -294,6 +297,7 @@ function MenuItem(
     isPaneMenu = false,
     shouldPutLeftPaddingWhenNoIcon = false,
     onFocus,
+    testID,
   }: MenuItemProps,
   ref: PressableRef,
 ) {
@@ -407,6 +411,7 @@ function MenuItem(
               ControlSelection.block()
             }
             onPressOut={ControlSelection.unblock}
+            testID={testID}
             wrapperStyle={[
               isTouchWeb && [styles.userSelectNone, styles.noSelect],
               outerWrapperStyle,
