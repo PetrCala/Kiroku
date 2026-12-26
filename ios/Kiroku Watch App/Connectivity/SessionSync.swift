@@ -324,7 +324,8 @@ final class SessionSync: ObservableObject {
         WKApplication.shared().scheduleBackgroundRefresh(
             withPreferredDate: Date(timeIntervalSinceNow: 15 * 60),
             userInfo: Self.refreshTask as NSString
-        ) { error in
+        ) { @Sendable error in
+            // WatchKit doesn't say on which thread it calls this.
             if let error {
                 NSLog("[SessionSync] no background refresh: %@", error.localizedDescription)
             }
