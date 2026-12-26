@@ -609,18 +609,39 @@ function matchLiveBufferToStoredSession(): void {
   Onyx.update([liveBufferApplier()(change)]);
 }
 
+/** The session the edit screen was last opened with, as it was then. */
+let editStartedFrom:
+  {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
+
 /**
  * `session` with the drinks others have put into it that its buffer hasn't
  * taken in yet: a write of the user's own was on its way, or the drink got here
  * a moment ago. For whatever ends, saves or counts the session as a whole.
+ *
+ * @param isEdit Whether it comes from the edit screen, whose changes nobody has
+ *   been told of yet
  */
 function withDrinksFromOthers(
   session: DrinkingSession,
   sessionId: DrinkingSessionId | undefined = session.id,
+  isEdit = false,
 ): DrinkingSession {
-  return sessionId && isJoinedSessionsEnabled() && !isSharedSessionId(sessionId)
-    ? withArrivedEntries(session, getStoredSession(sessionId))
-    : session;
+  if (
+    !sessionId ||
+    !isJoinedSessionsEnabled() ||
+    isSharedSessionId(sessionId)
+  ) {
+    return session;
+  }
+  const stored = getStoredSession(sessionId);
+  if (!isEdit) {
+    return withArrivedEntries(session, stored);
+  }
+  // Not known after a restart. What the user has open is all there is to go by
+  // then.
+  const startedFrom =
+    editStartedFrom?.sessionId === sessionId ? editStartedFrom.session : stored;
+  return withArrivedEntries(session, stored, startedFrom);
 }
 
 let isMatchScheduled = false;
@@ -2090,7 +2111,7 @@ async function saveDrinkingSessionData(
   const sessionData = withCachedPhotos(
     userID,
     sessionKey,
-    withDrinksFromOthers(newSessionData, sessionKey),
+    withDrinksFromOthers(newSessionData, sessionKey, !sessionIsLive),
   );
 
   if (shouldUseSessionOps(sessionData)) {
@@ -3179,6 +3200,9 @@ async function navigateToEditSessionScreen(
     throw new Error(Localize.translateLocal('drinkingSession.error.missingId'));
   }
 
+  if (session) {
+    editStartedFrom = {sessionId, session};
+  }
   await updateLocalSessionDataAndNavigate(
     sessionId,
     session,
