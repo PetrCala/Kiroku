@@ -1,5 +1,5 @@
 import type {StackScreenProps} from '@react-navigation/stack';
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import type {ComponentProps, ReactNode} from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
@@ -18,6 +18,7 @@ import useLocalize from '@hooks/useLocalize';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
 import useSharedSessionPreview from '@hooks/useSharedSessionPreview';
+import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -28,6 +29,9 @@ import {
   findSessionOfPreview,
 } from '@libs/SharedSessionJoinUtils';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
+import JoinJoinedSession, {
+  JoinedPreviewHeader,
+} from '@screens/JoinedSession/JoinJoinedSession';
 import * as FriendInvite from '@userActions/FriendInvite';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import {
@@ -203,8 +207,11 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
   const [sharedSessions] = useOnyx(ONYXKEYS.COLLECTION.SHARED_SESSION);
   const storedSessions = useCurrentUserDrinkingSessions();
   const [pendingInvite] = useOnyx(ONYXKEYS.PENDING_FRIEND_INVITE);
+  const areSharedSessionsOn = useSharedSessionsEnabled();
+  const [hasCodeDied, setHasCodeDied] = useState(false);
   const code = normalizeJoinCode(rawCode);
-  const {preview, loadError, isOffline, retry} = useSharedSessionPreview(code);
+  const {preview, joinedPreview, loadError, isOffline, retry} =
+    useSharedSessionPreview(code);
 
   const hostID = preview?.host.userID;
   const isHost = !!hostID && hostID === currentUserID;
@@ -310,12 +317,28 @@ function SignedInJoin({rawCode, currentUserID}: SignedInJoinProps) {
     };
   };
 
+  if (joinedPreview && code && !hasCodeDied) {
+    return (
+      <JoinJoinedSession
+        testID={JoinSharedSessionScreen.displayName}
+        code={code}
+        preview={joinedPreview}
+        onBack={goBack}
+        onNotFound={() => setHasCodeDied(true)}
+      />
+    );
+  }
+
+  if (preview && !areSharedSessionsOn) {
+    return <JoinUnavailable onBack={goBack} />;
+  }
+
   if (!preview) {
     return (
       <JoinLayout onBack={goBack}>
         <PreviewStatus
           code={code}
-          loadError={loadError}
+          loadError={hasCodeDied ? 'not_found' : loadError}
           isOffline={isOffline}
           onRetry={retry}
           canEnterCode
@@ -346,8 +369,10 @@ type SignedOutJoinProps = {
 function SignedOutJoin({rawCode}: SignedOutJoinProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  const areSharedSessionsOn = useSharedSessionsEnabled();
   const code = normalizeJoinCode(rawCode);
-  const {preview, loadError, isOffline, retry} = useSharedSessionPreview(code);
+  const {preview, joinedPreview, loadError, isOffline, retry} =
+    useSharedSessionPreview(code);
 
   useEffect(() => {
     if (!code) {
@@ -361,7 +386,11 @@ function SignedOutJoin({rawCode}: SignedOutJoinProps) {
 
   const goBack = () => Navigation.goBack();
 
-  if (!preview) {
+  if (preview && !areSharedSessionsOn) {
+    return <JoinUnavailable onBack={goBack} />;
+  }
+
+  if (!preview && !joinedPreview) {
     return (
       <JoinLayout onBack={goBack}>
         <PreviewStatus
@@ -377,18 +406,21 @@ function SignedOutJoin({rawCode}: SignedOutJoinProps) {
 
   return (
     <JoinLayout onBack={goBack}>
-      <JoinSessionHeader
-        photoUrl={preview.host.profile.photo_url}
-        isHost
-        title={getPreviewName(preview)}
-        lines={[
-          translate('sharedSessionJoin.hostedBy', {
-            displayName: getHostName(preview) ?? translate('common.unknown'),
-          }),
-        ]}
-        startTime={preview.start_time}
-        memberCount={preview.member_count}
-      />
+      {joinedPreview ? <JoinedPreviewHeader preview={joinedPreview} /> : null}
+      {preview ? (
+        <JoinSessionHeader
+          photoUrl={preview.host.profile.photo_url}
+          isHost
+          title={getPreviewName(preview)}
+          lines={[
+            translate('sharedSessionJoin.hostedBy', {
+              displayName: getHostName(preview) ?? translate('common.unknown'),
+            }),
+          ]}
+          startTime={preview.start_time}
+          memberCount={preview.member_count}
+        />
+      ) : null}
       <Button
         success
         large
@@ -415,7 +447,7 @@ type JoinUnavailableProps = {
   onBack: () => void;
 };
 
-/** With `SHARED_SESSIONS` off: say so, plainly, instead of a dead end. */
+/** With the feature behind the link off: say so, instead of a dead end. */
 function JoinUnavailable({onBack}: JoinUnavailableProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -438,9 +470,12 @@ function JoinUnavailable({onBack}: JoinUnavailableProps) {
  * encodes), registered in both root stacks: signed in it joins, signed out it
  * shows the preview and keeps the code through sign-in. Behind
  * `SHARED_SESSIONS`: with it off, the link says joining isn't available yet.
+ *
+ * With `JOINED_SESSIONS` on, the code can also be one to join sessions with. The
+ * server tells which it is, and `JoinJoinedSession` takes over.
  */
 function JoinSharedSessionScreen({route}: JoinSharedSessionScreenProps) {
-  const isEnabled = useSharedSessionsEnabled();
+  const isEnabled = useSessionCodesEnabled();
   const {auth} = useFirebase();
   const currentUserID = auth?.currentUser?.uid;
   const rawCode = route.params?.code;

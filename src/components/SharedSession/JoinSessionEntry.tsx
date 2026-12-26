@@ -4,7 +4,7 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -17,13 +17,13 @@ import ROUTES from '@src/ROUTES';
  * of the friend list: "Have a session code? Join with a code". Typing a code
  * is the fallback way into a shared session (links, QR codes and invites do
  * most of the work), so it closes the list instead of standing above it.
- * Renders nothing while `SHARED_SESSIONS` is off.
+ * Renders nothing while neither shared nor joined sessions are on.
  */
 function JoinSessionEntry() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const theme = useTheme();
-  const isEnabled = useSharedSessionsEnabled();
+  const isEnabled = useSessionCodesEnabled();
   if (!isEnabled) {
     return null;
   }
