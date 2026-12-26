@@ -35,6 +35,7 @@ import SessionFeedMenu from './SessionFeedMenu';
 import {
   getHomeRowKey,
   getHomeRowType,
+  getSuggestionsIndex,
   isSessionRow,
   withSuggestionsRow,
 } from './suggestionsRow';
@@ -197,20 +198,28 @@ function SessionFeed({
     readFirstPage().finally(() => setIsPulling(false));
   };
 
-  const [areSuggestionsInView, setAreSuggestionsInView] = useState(false);
-  const suggestions = useFriendSuggestions(
-    userID,
-    areSuggestionsAllowed,
-    areSuggestionsInView,
-  );
-  // With too few sessions the row waits for those still on their way, which
-  // would push it down.
+  // With too few sessions the row of suggestions waits for those still on their
+  // way, which would push it down.
   const isPlaceKnown =
     items.length >= CONST.FRIEND_SUGGESTIONS.AFTER_SESSION ||
     !hasMore ||
     isOffline;
+  const hasPlaceForSuggestions = isReady && isPlaceKnown;
+  // The first and the last row in view. The list only tells when these change,
+  // not when another row takes a place among them, so whether the suggestions
+  // are in view is worked out from the rows there are now.
+  const [rangeInView, setRangeInView] = useState<[number, number]>();
+  const suggestionsIndex = getSuggestionsIndex(items.length);
+  const suggestions = useFriendSuggestions(
+    userID,
+    areSuggestionsAllowed,
+    hasPlaceForSuggestions &&
+      rangeInView !== undefined &&
+      suggestionsIndex >= rangeInView[0] &&
+      suggestionsIndex <= rangeInView[1],
+  );
   const hasSuggestions =
-    isReady && isPlaceKnown && suggestions.people.length > 0;
+    hasPlaceForSuggestions && suggestions.people.length > 0;
   const rows = withSuggestionsRow(items, hasSuggestions);
 
   // Where the feed starts, and how much of Home is in view, to tell whether the
@@ -280,9 +289,13 @@ function SessionFeed({
 
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
-      const inView = viewableItems.map(({item}) => item);
-      markSeen(inView.filter(isSessionRow));
-      setAreSuggestionsInView(!inView.every(isSessionRow));
+      markSeen(viewableItems.map(({item}) => item).filter(isSessionRow));
+      const indices = viewableItems.map(({index}) => index ?? 0);
+      setRangeInView(
+        indices.length > 0
+          ? [Math.min(...indices), Math.max(...indices)]
+          : undefined,
+      );
     },
     [markSeen],
   );
