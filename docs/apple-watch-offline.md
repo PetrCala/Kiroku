@@ -38,7 +38,7 @@ Added to the payload in `src/libs/WatchBridge/types.ts`. A missing key means "le
 | `linkedUid` | watch to phone | The account the watch is linked to. Missing when it isn't. |
 | `linkedWith` | watch to phone | A fingerprint of the code it used, so the phone knows which of its codes the watch is talking about. |
 
-The phone says `signedIn: false` only once Firebase has loaded the stored user and there is none. Before that it says nothing.
+The phone says `signedIn: false` only once Firebase has loaded the stored user and there is none. Before that it says nothing. It sends its first credential only once it knows whether it has a live session, because a context without `ongoingSession` says that there is none.
 
 `signedIn: false` alone means that the phone has no token to give: its login ended by itself. The watch drops the phone's token and keeps everything else, which is the account, the session on the screen, the queue and its own credential. On the phone's word, only `signedOut`, the watch's own account in `signedOutUid`, or a sign-in to another account clears those.
 

@@ -39,6 +39,12 @@ let ongoingSessionJson: string | undefined;
 let lastPayloadKey: string | undefined;
 let isInitialized = false;
 
+/** Resolves once Onyx has said for the first time whether a session is live. */
+let reportFirstSession: () => void = () => {};
+const firstSessionReport = new Promise<void>(resolve => {
+  reportFirstSession = resolve;
+});
+
 /**
  * Serialize the ongoing session into the exact shape the watch's Codable model
  * (ios/KirokuWatchCore .../DrinkingSession.swift) decodes: every non-optional
@@ -173,7 +179,14 @@ async function pushCredentialToWatch(): Promise<void> {
 // Leading edge makes the first trigger of a burst (e.g. login) push
 // immediately; the trailing edge guarantees the final state of a tap burst
 // lands. 2s keeps the watch close behind while capping WCSession traffic.
-const throttledPush = throttle(pushCredentialToWatch, 2000);
+//
+// A payload without `ongoingSession` says that there is no session, so the
+// first push waits until that is known: for one read of the storage that the
+// app's screens wait for too.
+const throttledPush = throttle(
+  () => firstSessionReport.then(pushCredentialToWatch),
+  2000,
+);
 
 /** Get the watch a link code if it needs one, and send it. */
 async function updateWatchLink(): Promise<void> {
@@ -261,6 +274,7 @@ function init(): void {
     key: ONYXKEYS.ONGOING_SESSION_DATA,
     callback: value => {
       ongoingSessionJson = serializeOngoingSession(value ?? undefined);
+      reportFirstSession();
       throttledPush();
     },
   });

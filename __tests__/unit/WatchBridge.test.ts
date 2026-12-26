@@ -187,6 +187,14 @@ function trigger(
   callback(argument);
 }
 
+/** Onyx says which session is live, if any. */
+function reportSession(session?: DrinkingSession): void {
+  const [{callback}] = connectToOnyx.mock.calls.at(-1) as [
+    {callback: (value?: DrinkingSession) => void},
+  ];
+  callback(session);
+}
+
 /** Everything handed to the native module, oldest first. */
 function sentPayloads(): Array<Record<string, unknown>> {
   return mockUpdateCredential.mock.calls.map(
@@ -493,6 +501,7 @@ describe('WatchBridge', () => {
       mockFlags.standalone = true;
       const auth = mockAuth(user);
       WatchBridge.init();
+      reportSession();
       return auth;
     }
 
@@ -991,10 +1000,7 @@ describe('WatchBridge', () => {
       mockFlags.standalone = true;
       const auth = mockAuth(null, () => ready.promise);
       WatchBridge.init();
-      const [{callback}] = connectToOnyx.mock.calls[0] as [
-        {callback: (value: DrinkingSession | null) => void},
-      ];
-      callback(null);
+      reportSession();
       comeToForeground();
       await waitForPush();
       expect(mockClearCredential).not.toHaveBeenCalled();
@@ -1005,6 +1011,65 @@ describe('WatchBridge', () => {
       await waitForPush();
       expect(mockClearCredential).not.toHaveBeenCalled();
       expect(sentPayloads().at(-1)).toMatchObject({linkCode: 'code-1'});
+    });
+  });
+
+  describe('the live session', () => {
+    const waitForPush = () => jest.advanceTimersByTimeAsync(2500);
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it.each<[string, DrinkingSession | undefined]>([
+      ['there is one', liveSession],
+      ['there is none', undefined],
+    ])(
+      'is known before the first push, which follows at once when %s',
+      async (_what, session) => {
+        const auth = mockAuth(makeUser());
+        WatchBridge.init();
+        trigger(auth.onIdTokenChanged, 0, auth.currentUser);
+        await waitForPush();
+        expect(mockUpdateCredential).not.toHaveBeenCalled();
+
+        reportSession(session);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(sentPayloads()).toEqual([
+          expect.objectContaining({uid: 'uid-42'}),
+        ]);
+        expect(sentPayloads().at(0)?.ongoingSession).toBe(
+          serializeOngoingSession(session),
+        );
+      },
+    );
+
+    it('does not hold back a sign-out', async () => {
+      const auth = mockAuth(null);
+      WatchBridge.init();
+      trigger(auth.onIdTokenChanged, 0, null);
+      await waitForPush();
+      expect(mockClearCredential).toHaveBeenCalledTimes(1);
+    });
+
+    it('that changed during a sign-out goes out when that failed', async () => {
+      mockAuth(makeUser());
+      WatchBridge.init();
+      reportSession();
+      await waitForPush();
+      await WatchBridge.markSignOut();
+      reportSession(liveSession);
+      await waitForPush();
+      expect(sentPayloads()).toHaveLength(1);
+
+      WatchBridge.cancelSignOut();
+      await waitForPush();
+      expect(sentPayloads()).toHaveLength(2);
+      expect(sentPayloads().at(-1)).toHaveProperty('ongoingSession');
     });
   });
 
@@ -1202,6 +1267,7 @@ describe('WatchBridge', () => {
         requestLinkCode.mockReturnValueOnce(answer.promise);
         const auth = mockAuth(makeUser());
         WatchBridge.init();
+        reportSession();
         trigger(addBecameActiveListener, 0);
         await jest.advanceTimersByTimeAsync(2500);
         expect(requestLinkCode).toHaveBeenCalledTimes(1);
