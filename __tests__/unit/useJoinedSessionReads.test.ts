@@ -10,9 +10,11 @@ import {act, renderHook} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import useJoinedEntries from '@hooks/useJoinedEntries';
 import useJoinedSession from '@hooks/useJoinedSession';
+import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useSessionFeed from '@hooks/useSessionFeed';
 import useSessionsForInvite from '@hooks/useSessionsForInvite';
 import {getFeedEntryItems, getFeedItemId} from '@libs/SessionFeed';
+import {openJoinedSession} from '@userActions/JoinedSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -59,6 +61,21 @@ jest.mock('@userActions/SessionFeed', () => ({
   __esModule: true,
   fetchSessionsPage: jest.fn(() => new Promise(() => {})),
   fetchFeedPage: jest.fn(() => new Promise(() => {})),
+}));
+
+let mockIsFocused = true;
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockIsFocused,
+}));
+
+let mockIsOffline = false;
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: () => ({isOffline: mockIsOffline}),
+}));
+
+jest.mock('@userActions/JoinedSession', () => ({
+  openJoinedSession: jest.fn(),
 }));
 
 const settle = () =>
@@ -117,7 +134,10 @@ const hold = (sessionId: string | null) =>
 
 beforeAll(() => Onyx.init({keys: ONYXKEYS}));
 beforeEach(async () => {
+  jest.clearAllMocks();
   mockIsEnabled = true;
+  mockIsFocused = true;
+  mockIsOffline = false;
   mockFriends = {[ANN]: true, [BOB]: true};
   mockBlocked = undefined;
   await Onyx.clear();
@@ -310,9 +330,12 @@ describe('useJoinedSession', () => {
     expect(await render('-Other')).toBeUndefined();
     expect(await render(undefined)).toBeUndefined();
 
-    // A change to a link this device was never sent.
+    // News of somebody in a link this device was never sent.
     await Onyx.set(LINK_KEY, null);
-    await Onyx.merge(LINK_KEY, {members: link.members});
+    await Onyx.merge(LINK_KEY, {
+      id: LINK,
+      members: {[ANN]: {status: 'active', session_id: 'anns', joined_at: 2}},
+    });
     expect(await render(LINK)).toBeUndefined();
   });
 
@@ -320,6 +343,42 @@ describe('useJoinedSession', () => {
     await Onyx.set(LINK_KEY, link);
     mockIsEnabled = false;
     expect(await render(LINK)).toBeUndefined();
+  });
+});
+
+describe('useOpenJoinedSession', () => {
+  it('reads the link when the screen comes into focus, and back online', () => {
+    const view = renderHook(
+      ({joinedID}: {joinedID: string | undefined}) =>
+        useOpenJoinedSession(joinedID),
+      {initialProps: {joinedID: undefined as string | undefined}},
+    );
+    const update = (joinedID: string | undefined = LINK) =>
+      view.rerender({joinedID});
+    expect(openJoinedSession).not.toHaveBeenCalled();
+    update();
+    expect(jest.mocked(openJoinedSession).mock.calls).toEqual([[LINK]]);
+    update();
+    expect(openJoinedSession).toHaveBeenCalledTimes(1);
+
+    mockIsFocused = false;
+    update();
+    mockIsFocused = true;
+    update();
+    expect(openJoinedSession).toHaveBeenCalledTimes(2);
+
+    mockIsOffline = true;
+    update();
+    expect(openJoinedSession).toHaveBeenCalledTimes(2);
+    mockIsOffline = false;
+    update();
+    expect(openJoinedSession).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads nothing with joined sessions off', () => {
+    mockIsEnabled = false;
+    renderHook(() => useOpenJoinedSession(LINK));
+    expect(openJoinedSession).not.toHaveBeenCalled();
   });
 });
 
