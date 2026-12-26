@@ -65,6 +65,8 @@ type GroupErrorKind =
    * which one.
    */
   | 'leave_current_required'
+  /** 409 `leave_joined_required`: their session is joined with other people's. */
+  | 'leave_joined_required'
   /** Any other 409: an id that's taken, or sharing refused for its own reasons. */
   | 'conflict'
   /** 400 for bad language in the name. */
@@ -111,6 +113,7 @@ function getGroupErrorKind(error: unknown): GroupErrorKind {
     kind === 'offline' ||
     kind === 'not_found' ||
     kind === 'leave_current_required' ||
+    kind === 'leave_joined_required' ||
     kind === 'rate_limited'
   ) {
     return kind;

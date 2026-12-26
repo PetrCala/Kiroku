@@ -141,6 +141,7 @@ describe('getGroupErrorKind', () => {
     [409, {reason: 'not_sharing'}, 'not_sharing'],
     [409, {reason: 'session_not_live'}, 'session_not_live'],
     [409, {code: 'leave_current_required'}, 'leave_current_required'],
+    [409, {code: 'leave_joined_required'}, 'leave_joined_required'],
     [409, {reason: 'something_new'}, 'conflict'],
     [409, undefined, 'conflict'],
     [429, undefined, 'rate_limited'],

@@ -14,6 +14,7 @@ const GROUP_ERROR_TEXT_PATHS: Record<GroupSessionErrorKind, TranslationPaths> =
     not_sharing: 'groups.error.notSharing',
     session_not_live: 'groups.error.sessionNotLive',
     leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+    leave_joined_required: 'joinedSession.error.leaveToShare',
     conflict: 'groups.error.conflict',
     profanity: 'groups.error.profanity',
     invalid: 'groups.error.invalid',

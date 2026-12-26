@@ -462,6 +462,7 @@ describe('joining with a code', () => {
     ['own_session_shared', refusal(409, {code: 'own_session_shared'})],
     ['too_far_apart', refusal(422, {code: 'too_far_apart'})],
     ['session_ended', refusal(409, {code: 'session_ended'})],
+    ['joined_still_live', refusal(422, {code: 'joined_still_live'})],
     ['full', refusal(409)],
     ['not_found', refusal(404)],
     ['unable', refusal(403)],
