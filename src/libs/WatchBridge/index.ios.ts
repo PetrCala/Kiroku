@@ -45,6 +45,15 @@ const WatchBridge: WatchBridgeModule | undefined = NativeModules?.WatchBridge;
 
 const SIGNED_OUT_SENTINEL = 'signed-out';
 
+/** The longest the first push waits for the store. */
+const FIRST_SESSION_TIMEOUT_MS = 10 * 1000;
+
+/**
+ * No session is written like this. The rebuilt screens take it as "no news",
+ * the old ones as no session.
+ */
+const UNREAD_SESSION = 'unread';
+
 /** What a push is put together from, besides the account. */
 type Source =
   | 'auth'
@@ -61,6 +70,10 @@ type Source =
  * session that isn't read yet would look like an ended one, a flag like one
  * that is off, and an account Firebase hasn't restored like a sign-out. On a
  * device they can arrive in any order.
+ *
+ * A read that fails at launch can leave Onyx silent for the whole run. So after
+ * `FIRST_SESSION_TIMEOUT_MS` the push goes out with what there is. Only the
+ * account is waited for longer: without it there is no token to send.
  */
 const unheardSources = new Set<Source>([
   'auth',
@@ -71,6 +84,7 @@ const unheardSources = new Set<Source>([
   ONYXKEYS.NVP_PREFERRED_LOCALE,
   ONYXKEYS.CONFIG,
 ]);
+let isStoreOverdue = false;
 let isReadyToPush = false;
 
 let ongoingSession: DrinkingSession | undefined;
@@ -194,10 +208,16 @@ async function pushCredentialToWatch(): Promise<void> {
       user.uid
     ];
     const ongoingSessionId = ongoingSession?.id;
-    const ongoingSessionJson = serializeOngoingSession(ongoingSession, {
-      storedCopy: ongoingSessionId ? sessions?.[ongoingSessionId] : undefined,
-      onlyDrinksOf: watchRebuild ? user.uid : undefined,
-    });
+    const isSessionUnread =
+      isStoreOverdue && unheardSources.has(ONYXKEYS.ONGOING_SESSION_DATA);
+    const ongoingSessionJson = isSessionUnread
+      ? UNREAD_SESSION
+      : serializeOngoingSession(ongoingSession, {
+          storedCopy: ongoingSessionId
+            ? sessions?.[ongoingSessionId]
+            : undefined,
+          onlyDrinksOf: watchRebuild ? user.uid : undefined,
+        });
     const profileJson = watchRebuild
       ? JSON.stringify(
           buildWatchProfile({
@@ -253,10 +273,12 @@ function requestPush(): void {
   }
 }
 
-/** A source has said something, for the first time or again. */
-function onSourceChange(source: Source): void {
-  requestPush();
-  if (!unheardSources.delete(source) || unheardSources.size > 0) {
+/** Let the pushes go once there is nothing left to wait for. */
+function stopWaitingIfReady(): void {
+  const isWaiting = isStoreOverdue
+    ? unheardSources.has('auth')
+    : unheardSources.size > 0;
+  if (isReadyToPush || isWaiting) {
     return;
   }
   // Onyx can report a key as empty first and its value a tick later.
@@ -266,11 +288,23 @@ function onSourceChange(source: Source): void {
   }, 0);
 }
 
+/** A source has said something, for the first time or again. */
+function onSourceChange(source: Source): void {
+  requestPush();
+  if (unheardSources.delete(source)) {
+    stopWaitingIfReady();
+  }
+}
+
 function init(): void {
   if (isInitialized || !WatchBridge) {
     return;
   }
   isInitialized = true;
+  setTimeout(() => {
+    isStoreOverdue = true;
+    stopWaitingIfReady();
+  }, FIRST_SESSION_TIMEOUT_MS);
 
   // Fires on login, sign-out, and every token refresh, including the forced
   // `getIdToken(true)` the 407 path runs in Middleware/Reauthentication.ts,
