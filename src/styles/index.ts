@@ -1109,11 +1109,27 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // Level with the start button on the other side, and never as far as it.
-    sessionFeedNewButtonContainer: {
+    sessionFeedFloatingButtonContainer: {
       position: 'absolute',
       left: 20,
       right: 20 + variables.floatingActionButtonSize + 12,
       flexDirection: 'row',
+    },
+
+    // Beside the button the list stays touchable, and all of it once the button
+    // has faded out. Two created styles, and not on an animated view: on web only
+    // a class can say box-none.
+    sessionFeedFloatingButtonShown: {
+      pointerEvents: 'box-none',
+    },
+
+    sessionFeedFloatingButtonHidden: {
+      pointerEvents: 'none',
+    },
+
+    sessionFeedNewButton: {
+      paddingLeft: 8,
+      paddingRight: 14,
     },
 
     // A face in a ring of the background, so the ones behind it read as behind.
@@ -4584,13 +4600,6 @@ const dynamicStyles = (theme: ThemeColors) =>
       } satisfies ViewStyle;
     },
 
-    // A plain object on purpose. A created style would also set the pointer
-    // events of the children on web.
-    sessionFeedNewButtonTouches: (isVisible: boolean) =>
-      ({
-        pointerEvents: isVisible ? 'box-none' : 'none',
-      }) satisfies ViewStyle,
-
     maintenanceBeaverImage: (smallerScreenSize: number) =>
       ({
         width: smallerScreenSize * 0.75,
@@ -4744,19 +4753,17 @@ const plainStyles = (theme: ThemeColors) =>
       outlineWidth: 0,
     },
 
-    sessionFeedNewButton: {
+    sessionFeedFloatingButton: {
       flexDirection: 'row',
       alignItems: 'center',
       flexShrink: 1,
       gap: 8,
       height: variables.touchTargetSize,
-      paddingLeft: 8,
-      paddingRight: 14,
       borderWidth: 1,
       borderRadius: variables.touchTargetSize / 2,
       borderColor: theme.border,
       backgroundColor: theme.appBG,
-      boxShadow: shadows.sessionFeedNewButton,
+      boxShadow: shadows.sessionFeedFloatingButton,
     },
 
     // As a created style it would log a warning on web each time the app starts:

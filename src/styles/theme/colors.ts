@@ -181,7 +181,7 @@ const shadows = {
   popoverMenu: '0px 4px 12px 0px rgba(0, 0, 0, 0.06)',
   // Upward, onto what the number pad covers.
   servingPad: '0 -10px 32px rgba(0, 0, 0, 0.4)',
-  sessionFeedNewButton: '0 4px 12px rgba(0, 0, 0, 0.16)',
+  sessionFeedFloatingButton: '0 4px 12px rgba(0, 0, 0, 0.16)',
   toast: '0 8px 24px rgba(0, 0, 0, 0.45)',
 } satisfies Record<string, string>;
 
