@@ -174,6 +174,7 @@ const CONST = {
       FRIEND_REQUEST_ACCEPTED: 'friend_request_accepted',
       FRIEND_VIA_INVITE_LINK: 'friend_via_invite_link',
       SESSION_INVITE: 'session_invite',
+      JOINED_INVITE: 'joined_invite',
       SESSION_AUTO_CLOSED: 'session_auto_closed',
       GROUP_INVITE: 'group_invite',
       GROUP_MEMBER_JOINED: 'group_member_joined',
@@ -520,6 +521,9 @@ const CONST = {
     MAX_HOURS_APART: 24,
     // How long an invite can be answered for.
     INVITE_LIFETIME_DAYS: 7,
+    // How long an invite sent during an evening is taken to be about one that is
+    // still going on. The invite says how things were when it was sent.
+    INVITE_LIVE_HOURS: 6,
     // How long the live screen says that somebody logged a drink for the user.
     // Longer than an undo offer: the user wasn't doing anything and may only
     // now be looking.

@@ -9,8 +9,7 @@ import HttpsError from '@libs/Errors/HttpsError';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import generatePushID from '@libs/generatePushID';
 import {
-  getJoinedMemberName,
-  getJoinedPeople,
+  getOtherJoinedPeople,
   isJoinedSessionsEnabled,
 } from '@libs/JoinedSessionUtils';
 import type {RoundPerson} from '@libs/JoinedSessionUtils';
@@ -241,15 +240,10 @@ function getJoinedSessionFailure(error: unknown): JoinedSessionFailure {
 
 /** Everybody but the user in a link this device holds. */
 function getOtherPeople(joinedID: JoinedSessionId): RoundPerson[] {
-  const joined =
-    joinedSessions?.[`${ONYXKEYS.COLLECTION.JOINED_SESSION}${joinedID}`];
-  const userID = getFirebaseAuth().currentUser?.uid;
-  return getJoinedPeople(joined)
-    .filter(person => person.userID !== userID)
-    .map(person => ({
-      userID: person.userID,
-      name: getJoinedMemberName(joined, person.userID),
-    }));
+  return getOtherJoinedPeople(
+    joinedSessions?.[`${ONYXKEYS.COLLECTION.JOINED_SESSION}${joinedID}`],
+    getFirebaseAuth().currentUser?.uid,
+  );
 }
 
 /** Do what `call` does and say what came of it. Only while the flag is on. */
