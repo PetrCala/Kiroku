@@ -76,6 +76,7 @@ function SessionCompanions({sessionId, session}: SessionCompanionsProps) {
       <MenuItem
         wrapperStyle={[styles.ph0, styles.pv1]}
         title={translate('joinedSession.people.add')}
+        numberOfLinesTitle={2}
         icon={KirokuIcons.AddUser}
         shouldShowRightIcon
         onPress={() =>
