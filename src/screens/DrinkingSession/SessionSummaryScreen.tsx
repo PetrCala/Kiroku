@@ -57,6 +57,7 @@ import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import SessionOpRejectionToast from '@components/DrinkingSessionWindow/SessionOpRejectionToast';
+import SessionCompanions from '@components/JoinedSession/SessionCompanions';
 import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
 import type {TranslationPaths} from '@src/languages/types';
 import MenuItemGroup from '@components/MenuItemGroup';
@@ -483,6 +484,8 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           {isShared && !formerStatus ? (
             <SharedSessionPeople sessionId={sessionId} session={session} />
           ) : null}
+          {/* Who the user was with, each with a session of their own. */}
+          <SessionCompanions sessionId={sessionId} session={session} />
           {/* What was drunk, per type, straight off the entries. One row per
               type: the counts line up in a column, so they can be compared,
               and seven types still read as a list rather than a ragged wrap. */}

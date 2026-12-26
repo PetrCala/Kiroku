@@ -1,8 +1,9 @@
-import React, {useRef} from 'react';
+import React, {useRef, useState} from 'react';
 import {View} from 'react-native';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
+import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessionModal';
 import ProfileImage from '@components/ProfileImage';
 import SessionMenu from '@components/SessionMenu';
 import Text from '@components/Text';
@@ -26,18 +27,23 @@ type SessionFeedMenuProps = {
 
   isVisible: boolean;
 
+  /** Whether it opens from a joint card, where the user can also leave */
+  isOnJoinedCard?: boolean;
+
   onClose: () => void;
 };
 
 /**
  * What "..." on a feed card opens (docs/session-feed.md, 8.9). The feed has one
  * for all of its cards. On the user's own it's the menu a session has
- * everywhere, with the card's title row on top.
+ * everywhere, with the card's title row on top. From a card with several people
+ * it's about the user's session on it, and that can be taken out of the others.
  */
 function SessionFeedMenu({
   item,
   profile,
   isVisible,
+  isOnJoinedCard = false,
   onClose,
 }: SessionFeedMenuProps) {
   const styles = useThemeStyles();
@@ -46,6 +52,7 @@ function SessionFeedMenu({
   const today = useToday();
   const {windowHeight} = useWindowDimensions();
   const anchorRef = useRef<View>(null);
+  const [isLeaveVisible, setIsLeaveVisible] = useState(false);
   const {ownerID, sessionId, session, isOwn} = item;
   const {ownerName, sessionName, day} = describeFeedItem(
     item,
@@ -88,13 +95,37 @@ function SessionFeedMenu({
 
   if (isOwn) {
     return (
-      <SessionMenu
-        sessionId={sessionId}
-        session={session}
-        isVisible={isVisible}
-        onClose={onClose}
-        header={header}
-      />
+      <>
+        <SessionMenu
+          sessionId={sessionId}
+          session={session}
+          isVisible={isVisible}
+          onClose={onClose}
+          header={header}
+          extraItems={
+            isOnJoinedCard
+              ? [
+                  {
+                    text: translate('joinedSessionPage.leave'),
+                    description: translate(
+                      'joinedSessionPage.leaveDescription',
+                    ),
+                    icon: KirokuIcons.Exit,
+                    iconFill: theme.icon,
+                    onSelected: () => setIsLeaveVisible(true),
+                  },
+                ]
+              : undefined
+          }
+        />
+        {!!isOnJoinedCard && (
+          <LeaveJoinedSessionModal
+            sessionId={sessionId}
+            isVisible={isLeaveVisible}
+            onClose={() => setIsLeaveVisible(false)}
+          />
+        )}
+      </>
     );
   }
 

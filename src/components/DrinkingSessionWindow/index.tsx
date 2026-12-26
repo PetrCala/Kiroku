@@ -39,7 +39,9 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
+import useRoundProfiles from '@hooks/useRoundProfiles';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import LeaveSessionModal from '@components/SharedSession/LeaveSessionModal';
 import getFormerMemberNotice from '@libs/getFormerMemberNotice';
@@ -54,13 +56,14 @@ import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
 import SessionOpRejectionToast from './SessionOpRejectionToast';
-import SessionPeopleButton from './SessionPeopleButton';
 import SessionDetailsTab from './SessionDetailsTab';
 import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabPager from './SessionTabPager';
 import {getTabPosition} from './sessionTabPosition';
+import LivePeopleButton from './LivePeopleButton';
+import PouredDrinkNote from './PouredDrinkNote';
 import SessionUndoToast from './SessionUndoToast';
 import useSessionUndo from './useSessionUndo';
 import type {SessionTab} from './SessionTabs';
@@ -133,6 +136,9 @@ function DrinkingSessionWindow({
   // session keeps the screen it has always had, further down.
   const shouldShowCaptureUI = useShouldShowCaptureUI(session);
   useOpenSharedSession(sessionId, isShared && !membershipEnd);
+  // Rounds go to the people this device knows are out, so it asks who that is.
+  useOpenJoinedSession(session.joined_id);
+  const roundProfiles = useRoundProfiles(session);
   const onLeavePress =
     canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
   // Someone who left may still change what is theirs alone, which is all on the
@@ -165,6 +171,9 @@ function DrinkingSessionWindow({
     shownTab === CONST.SESSION.SCREEN_TABS.ADD &&
     !isAllDrinksVisible &&
     !isDrinkSheetVisible;
+  // The note about a drink from somebody else has the place of the offer to undo.
+  const canShowPouredNote =
+    type === CONST.SESSION.TYPES.LIVE && isAddTabInUse && !undoOffer;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -172,6 +181,10 @@ function DrinkingSessionWindow({
   const hasSessionChanged = () => !isEqual(sessionRef.current, session);
 
   const isSaveDisabled = totalUnits <= 0 && !formerStatus;
+  // They may never have logged that many themselves.
+  const hasPouredDrinks = Object.values(session.entries ?? {}).some(
+    entry => !!entry?.poured_by && !entry.deleted,
+  );
 
   const saveSession = (usr: User | null) => {
     (async () => {
@@ -188,9 +201,12 @@ function DrinkingSessionWindow({
         Log.warn('DrinkingSessionWindow - saveSession - Max units exceeded');
         showAlert(
           translate('liveSessionScreen.tooManyUnits.title'),
-          translate('liveSessionScreen.tooManyUnits.message', {
-            maxUnits: CONST.MAX_ALLOWED_UNITS,
-          }),
+          translate(
+            hasPouredDrinks
+              ? 'liveSessionScreen.tooManyUnits.messageWithPoured'
+              : 'liveSessionScreen.tooManyUnits.message',
+            {maxUnits: CONST.MAX_ALLOWED_UNITS},
+          ),
         );
         return null;
       }
@@ -427,12 +443,12 @@ function DrinkingSessionWindow({
           shouldShowFinish={shouldShowFinish}
           onLeavePress={onLeavePress}
           accessory={
-            type === CONST.SESSION.TYPES.LIVE &&
-            !isHeldCopy &&
-            (hasSharedDocument || canInvite) ? (
-              <SessionPeopleButton
+            type === CONST.SESSION.TYPES.LIVE && !isHeldCopy ? (
+              <LivePeopleButton
                 sessionId={sessionId}
+                session={session}
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
+                canInvite={canInvite}
               />
             ) : null
           }
@@ -478,6 +494,27 @@ function DrinkingSessionWindow({
                   offer={isAllDrinksVisible ? null : undoOffer}
                   onUndo={undo}
                 />
+                {!isShared && (
+                  <PouredDrinkNote
+                    session={session}
+                    profiles={roundProfiles}
+                    isVisible={canShowPouredNote}
+                    onNotMine={({entryId, entry}) => {
+                      DrinkRemoval.holdJoinedDrinkRemoval(
+                        sessionId,
+                        entryId,
+                        'own',
+                      );
+                      setUndoOffer({
+                        kind: 'drinkRemoved',
+                        id: entryId,
+                        entry: {...entry, id: entryId},
+                        isHeld: true,
+                      });
+                    }}
+                    onShow={() => setIsAllDrinksVisible(true)}
+                  />
+                )}
               </View>
               {/* Only the last drink stays in sight, in a strip of one height
                 from before the first drink on. */}
@@ -492,6 +529,7 @@ function DrinkingSessionWindow({
                 onUndo={undo}
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
                 userID={user?.uid}
+                roundProfiles={roundProfiles}
               />
               {/* The rest of the screen is for adding a drink. */}
               <AddDrinkPanel

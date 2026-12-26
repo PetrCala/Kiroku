@@ -26,6 +26,9 @@ type StepDirection = -1 | 1;
  * Drinks at the same time fall back to when they were logged, then to their
  * id. That is what orders a session entered after the fact, where every drink
  * lands on the session's own time.
+ *
+ * A drink somebody else logged for the user is left out: it says what the round
+ * was, not what they drink.
  */
 function getLatestEntry(
   session: DrinkingSession | null | undefined,
@@ -33,7 +36,7 @@ function getLatestEntry(
 ): SessionEntryWithId | undefined {
   let latest: SessionEntryWithId | undefined;
   for (const entry of getSessionEntries(session)) {
-    if (drinkKey && entry.key !== drinkKey) {
+    if (entry.poured_by || (drinkKey && entry.key !== drinkKey)) {
       continue;
     }
     if (!latest || isLaterEntry(entry, latest)) {

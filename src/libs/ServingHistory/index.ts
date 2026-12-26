@@ -22,14 +22,15 @@ type ServingHistory = Partial<Record<DrinkKey, SessionEntryWithId[]>>;
 type LatestServings = Partial<Record<DrinkKey, DrinkServing>>;
 
 /**
- * Whether a drink is the user's own, which is what counts toward their units.
- * A legacy drink names nobody: its session had one person in it.
+ * Whether a drink is the user's own and of their choosing. A legacy drink names
+ * nobody: its session had one person in it. One from somebody else's round
+ * counts toward the user's units, but its serving was picked for them.
  */
 function isOwnDrink(
   entry: SessionEntryWithId,
   userID: UserID | undefined,
 ): boolean {
-  return !entry.target_uid || entry.target_uid === userID;
+  return !entry.poured_by && (!entry.target_uid || entry.target_uid === userID);
 }
 
 /** The user's own drinks of `sessions`, by type and newest first. */

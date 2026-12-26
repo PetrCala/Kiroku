@@ -59,6 +59,15 @@ export type {default as JoinSharedSessionParams} from './JoinSharedSessionParams
 export type {default as SessionJoinCodeParams} from './SessionJoinCodeParams';
 export type {default as InviteToSharedSessionParams} from './InviteToSharedSessionParams';
 export type {default as RespondSharedSessionInviteParams} from './RespondSharedSessionInviteParams';
+export type {default as JoinedSessionParams} from './JoinedSessionParams';
+export type {default as OwnJoinedSessionParams} from './OwnJoinedSessionParams';
+export type {default as InviteToJoinedSessionParams} from './InviteToJoinedSessionParams';
+export type {default as CancelJoinedInviteParams} from './CancelJoinedInviteParams';
+export type {
+  default as JoinJoinedSessionParams,
+  JoiningSessionParams,
+} from './JoinJoinedSessionParams';
+export type {default as RespondJoinedInviteParams} from './RespondJoinedInviteParams';
 export type {default as GroupIDParams} from './GroupIDParams';
 export type {default as GroupCodeParams} from './GroupCodeParams';
 export type {default as CreateGroupParams} from './CreateGroupParams';
@@ -77,6 +86,7 @@ export type {
   default as SessionOpParams,
   AddEntryOpPayload,
   AddRoundOpPayload,
+  RemoveRoundOpPayload,
   SessionOpPayload,
   SessionOpType,
 } from './SessionOpParams';

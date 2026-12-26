@@ -1,18 +1,21 @@
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
-import formatSessionDuration from '@libs/formatSessionDuration';
+import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {FeedItemDescription} from './describeFeedItem';
 
-type FeedCardLabelParams = FeedItemDescription & {
-  isPrivate: boolean;
-  caption: string | undefined;
-  numbers: SessionNumbers;
-};
+type FeedCardLabelParams = Pick<FeedItemDescription, 'ownerName'> &
+  Partial<Pick<FeedItemDescription, 'sessionName' | 'day'>> & {
+    isPrivate: boolean;
+    caption?: string;
+    numbers: SessionNumbers;
+  };
 
 /**
- * What a screen reader says for a whole card. It's the only place a blackout is
- * put in words, because the scale that shows it is hidden from screen readers.
+ * What a screen reader says for a whole card, or for somebody's row on a joint
+ * one, which has no name, day or caption of its own. It's the only place a
+ * blackout is put in words, because the scale that shows it is hidden from
+ * screen readers.
  */
 function getFeedCardLabel(
   {
@@ -25,15 +28,7 @@ function getFeedCardLabel(
   }: FeedCardLabelParams,
   translate: LocaleContextProps['translate'],
 ): string {
-  const {units, durationMs, isLive, isBlackout, drinkCounts} = numbers;
-
-  let duration: string | undefined;
-  if (durationMs !== undefined) {
-    duration = formatSessionDuration(durationMs);
-    if (isLive) {
-      duration = translate('sessionNumbers.soFar', {duration});
-    }
-  }
+  const {units, isLive, isBlackout, drinkCounts} = numbers;
 
   return [
     ownerName,
@@ -42,7 +37,7 @@ function getFeedCardLabel(
     isLive && translate('homeScreen.feed.live'),
     isPrivate && translate('homeScreen.feed.onlyYou'),
     `${units} ${translate('sessionNumbers.units', {unitCount: units})}`,
-    duration,
+    formatKnownDuration(numbers, translate),
     isBlackout && translate('liveSessionScreen.blackout'),
     ...drinkCounts.map(
       ({key, count}) =>

@@ -5,9 +5,11 @@ import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import type {
   DrinkingSessionId,
+  JoinedInvite,
+  JoinedSessionMember,
   SessionInvite,
   SessionInviteOutcome,
-  SharedSession,
+  SessionMember,
   UserDataList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -26,6 +28,11 @@ type PendingSessionInvite = SessionInvite & {
   /** The session the invite is for: the key it is stored under. */
   sessionId: DrinkingSessionId;
 };
+
+/** What people are invited to: a shared session, or a link of joined ones. */
+type InviteTarget = OnyxEntry<{
+  members?: Record<UserID, SessionMember | JoinedSessionMember>;
+}>;
 
 /** Who sent an invite, as far as the card can show them. */
 type SessionInviter = {
@@ -136,7 +143,7 @@ function getSessionInviter(
  * only, each once.
  */
 function getMissingInviterIDs(
-  invites: PendingSessionInvite[],
+  invites: Array<Pick<SessionInvite, 'invited_by'>>,
   userDataList: OnyxEntry<UserDataList>,
 ): UserID[] {
   const missing = new Set<UserID>();
@@ -181,13 +188,35 @@ function getSessionInviteName(
 }
 
 /**
+ * The same for an invite to join sessions. That one carries when the inviter's
+ * session started, and where, so the default name is the one they see.
+ */
+function getJoinedInviteName(
+  invite: Pick<JoinedInvite, 'name' | 'start_time' | 'timezone'>,
+  locale?: Locale,
+): string {
+  const typed = invite.name?.trim();
+  if (typed) {
+    return typed;
+  }
+  return getDefaultSessionName(
+    {
+      start_time: invite.start_time,
+      timezone: invite.timezone,
+      type: CONST.SESSION.TYPES.LIVE,
+    },
+    locale,
+  );
+}
+
+/**
  * Where `userID` stands in the session, as the picker shows them before
  * anything is sent: in it, invited, or free to pick. Someone who left or was
  * removed is pickable; the server answers them `unable` like any other refusal.
  */
 function getFriendInviteState(
   userID: UserID,
-  shared: OnyxEntry<Pick<SharedSession, 'members'>>,
+  shared: InviteTarget,
 ): FriendInviteState {
   const status = shared?.members?.[userID]?.status;
   if (status === CONST.SESSION.MEMBER_STATUS.ACTIVE) {
@@ -205,9 +234,7 @@ function getFriendInviteState(
  * invite could still be accepted; a session that is still solo has its owner
  * in it. Never more than one call may name.
  */
-function getRemainingInviteSlots(
-  shared: OnyxEntry<Pick<SharedSession, 'members'>>,
-): number {
+function getRemainingInviteSlots(shared: InviteTarget): number {
   const members = shared?.members;
   const reserved = members
     ? Object.values(members).filter(
@@ -261,6 +288,7 @@ const INVITE_ERROR_KEYS: Record<
 > = {
   conflict: 'sharedSessionInvites.picker.error.conflict',
   leave_current_required: 'sharedSessionOps.leaveCurrentRequired',
+  leave_joined_required: 'joinedSession.error.leaveToShare',
   not_found: 'sharedSessionInvites.picker.error.conflict',
   unable: 'sharedSessionInvites.picker.error.unable',
   permission: 'sharedSessionInvites.picker.error.unable',
@@ -321,6 +349,7 @@ export {
   DELETED_ACCOUNT_UID,
   getFriendInviteRowStatus,
   getFriendInviteState,
+  getJoinedInviteName,
   getMissingInviterIDs,
   getPendingSessionInvites,
   getRemainingInviteSlots,

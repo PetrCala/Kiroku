@@ -4,12 +4,14 @@ import {useOnyx} from 'react-native-onyx';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import usePendingJoinedInvites from '@hooks/usePendingJoinedInvites';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useSteadyPress from '@hooks/useSteadyPress';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import {
+  getJoinedInviteName,
   getMissingInviterIDs,
   getPendingSessionInvites,
   getSessionInviteName,
@@ -21,11 +23,14 @@ import type {
 } from '@libs/SessionInviteUtils';
 import variables from '@styles/variables';
 import * as Profile from '@userActions/Profile';
-import declineSessionInvite from '@userActions/SessionInvite';
+import declineSessionInvite, {
+  declineJoinedInvite,
+} from '@userActions/SessionInvite';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {DrinkingSessionId, UserDataList} from '@src/types/onyx';
+import type {Route} from '@src/ROUTES';
+import type {JoinedInvite, UserDataList} from '@src/types/onyx';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import Button from './Button';
 import Icon from './Icon';
@@ -42,12 +47,61 @@ const MAX_STACKED_AVATARS = 3;
 /** How far each stacked avatar tucks under the one before it. */
 const STACKED_AVATAR_OVERLAP = 14;
 
+/** An invite to a session: to a shared one, or to join it with the user's. */
+type InviteItem = {
+  /** The session it's for, or the link */
+  id: string;
+
+  /** What the row's test IDs begin with */
+  testIDPrefix: 'session-invite' | 'joined-invite';
+
+  invited_by: string;
+
+  /** Unknown for a few old invites to shared sessions */
+  invitedAt: number | undefined;
+
+  sessionName: string;
+
+  /** Where it's answered */
+  route: Route;
+
+  /** Takes the invite away at once. Rejects when it's back. */
+  decline: () => Promise<void>;
+};
+
+function getSharedItem(
+  invite: PendingSessionInvite,
+  timezone: SelectedTimezone | undefined,
+): InviteItem {
+  const {sessionId, invited_by: invitedBy, invited_at: invitedAt} = invite;
+  return {
+    id: sessionId,
+    testIDPrefix: 'session-invite',
+    invited_by: invitedBy,
+    invitedAt,
+    sessionName: getSessionInviteName(invite, timezone),
+    route: ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
+    decline: () => declineSessionInvite(invite),
+  };
+}
+
+function getJoinedItem(invite: JoinedInvite): InviteItem {
+  return {
+    id: invite.joined_id,
+    testIDPrefix: 'joined-invite',
+    invited_by: invite.invited_by,
+    invitedAt: invite.invited_at,
+    sessionName: getJoinedInviteName(invite),
+    route: ROUTES.JOINED_SESSION_INVITE_ACCEPT.getRoute(invite.joined_id),
+    decline: () => declineJoinedInvite(invite),
+  };
+}
+
 type InviteRowProps = {
-  invite: PendingSessionInvite;
+  invite: InviteItem;
   userDataList: UserDataList | undefined;
-  timezone: SelectedTimezone | undefined;
   isOffline: boolean;
-  onDecline: (invite: PendingSessionInvite) => void;
+  onDecline: (invite: InviteItem) => void;
 
   /** Gives the answer, unless the rows have only just moved */
   onAnswer: (giveAnswer: () => void) => void;
@@ -62,7 +116,6 @@ type InviteRowProps = {
 function InviteRow({
   invite,
   userDataList,
-  timezone,
   isOffline,
   onDecline,
   onAnswer,
@@ -71,15 +124,14 @@ function InviteRow({
   const theme = useTheme();
   const {translate} = useLocalize();
   const inviter = getSessionInviter(invite, userDataList);
-  const sessionName = getSessionInviteName(invite, timezone);
   const inviterName =
     inviter.displayName ?? translate('sharedSessionInvites.homeCard.someone');
-  const {sessionId} = invite;
+  const {id, testIDPrefix, sessionName} = invite;
 
   return (
     <View
       style={[styles.p3, styles.flexRow, styles.alignItemsCenter]}
-      testID={`session-invite-${sessionId}`}>
+      testID={`${testIDPrefix}-${id}`}>
       <ProfileImage photoUrl={inviter.photoUrl} style={styles.avatarNormal} />
       <View
         accessible
@@ -97,7 +149,7 @@ function InviteRow({
               })
             : translate('sharedSessionInvites.homeCard.someoneInvitedYou')}
         </Text>
-        <Text numberOfLines={1} testID={`session-invite-name-${sessionId}`}>
+        <Text numberOfLines={1} testID={`${testIDPrefix}-name-${id}`}>
           {sessionName}
         </Text>
       </View>
@@ -112,7 +164,7 @@ function InviteRow({
         onPress={() => onAnswer(() => onDecline(invite))}
         // The round button is smaller than a finger; pad its touch area to 44.
         shouldUseAutoHitSlop
-        testID={`session-invite-decline-${sessionId}`}
+        testID={`${testIDPrefix}-decline-${id}`}
         style={[
           styles.roundDeclineButton,
           styles.alignItemsCenter,
@@ -134,15 +186,9 @@ function InviteRow({
           'sharedSessionInvites.homeCard.joinA11y',
           {sessionName},
         )}
-        onPress={() =>
-          onAnswer(() =>
-            Navigation.navigate(
-              ROUTES.SHARED_SESSION_INVITE_ACCEPT.getRoute(sessionId),
-            ),
-          )
-        }
+        onPress={() => onAnswer(() => Navigation.navigate(invite.route))}
         style={styles.ml2}
-        testID={`session-invite-accept-${sessionId}`}
+        testID={`${testIDPrefix}-accept-${id}`}
       />
     </View>
   );
@@ -175,6 +221,9 @@ function getStackedInviters(inviters: SessionInviter[]): SessionInviter[] {
  * Declining takes the invite off at once and brings it back, with a line
  * saying so, if the server refuses. Renders nothing while shared sessions are
  * off or nothing is pending.
+ *
+ * Invites to join sessions (docs/joined-sessions.md, 4.4) are rows here too,
+ * among the others by when they came, while joined sessions are on.
  */
 function SessionInvitesCard() {
   const styles = useThemeStyles();
@@ -185,16 +234,20 @@ function SessionInvitesCard() {
   const [userDataList] = useOnyx(ONYXKEYS.USER_DATA_LIST);
   const {isOffline} = useNetwork();
   const [isExpanded, setIsExpanded] = useState(false);
-  const [failedDeclineID, setFailedDeclineID] =
-    useState<DrinkingSessionId | null>(null);
+  const [failedDeclineID, setFailedDeclineID] = useState<string | null>(null);
 
-  const invites = isSharedSessionsEnabled
+  const joinedInvites = usePendingJoinedInvites();
+  const sharedInvites = isSharedSessionsEnabled
     ? getPendingSessionInvites(userData?.session_invites)
     : [];
-  const timezone = userData?.timezone?.selected;
-  const answerIfSteady = useSteadyPress(
-    invites.map(invite => invite.sessionId).join(),
-  );
+  // Each kind comes newest first; the ones without a time stay last.
+  const invites = [
+    ...sharedInvites.map(invite =>
+      getSharedItem(invite, userData?.timezone?.selected),
+    ),
+    ...joinedInvites.map(getJoinedItem),
+  ].sort((a, b) => (b.invitedAt ?? 0) - (a.invitedAt ?? 0));
+  const answerIfSteady = useSteadyPress(invites.map(({id}) => id).join());
 
   // Inviters are friends, so their profiles are usually here already. Ask for
   // the ones that aren't, once each; until they land the row is generic.
@@ -220,19 +273,18 @@ function SessionInvitesCard() {
     return null;
   }
 
-  const onDecline = (invite: PendingSessionInvite) => {
+  const onDecline = (invite: InviteItem) => {
     setFailedDeclineID(null);
-    declineSessionInvite(invite).catch(() => {
-      setFailedDeclineID(invite.sessionId);
+    invite.decline().catch(() => {
+      setFailedDeclineID(invite.id);
     });
   };
 
-  const renderRow = (invite: PendingSessionInvite) => (
+  const renderRow = (invite: InviteItem) => (
     <InviteRow
-      key={invite.sessionId}
+      key={invite.id}
       invite={invite}
       userDataList={userDataList}
-      timezone={timezone}
       isOffline={isOffline}
       onDecline={onDecline}
       onAnswer={answerIfSteady}
@@ -295,7 +347,7 @@ function SessionInvitesCard() {
         </PressableWithFeedback>
         {isExpanded
           ? invites.map(invite => (
-              <React.Fragment key={invite.sessionId}>
+              <React.Fragment key={invite.id}>
                 <View style={[styles.mh3, styles.borderTop]} />
                 {renderRow(invite)}
               </React.Fragment>
@@ -306,8 +358,7 @@ function SessionInvitesCard() {
   };
 
   const hasFailedDecline =
-    !!failedDeclineID &&
-    invites.some(invite => invite.sessionId === failedDeclineID);
+    !!failedDeclineID && invites.some(invite => invite.id === failedDeclineID);
 
   return (
     <View

@@ -8,6 +8,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import type {RoundProfiles} from '@hooks/useRoundProfiles';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -32,9 +33,11 @@ import {
   canEditSharedEntry,
 } from '@libs/SharedSessionRights';
 import {getTimeLabel, placeDrinkTime} from '@libs/TimeOfDayUtils';
+import {isOwnPouredRound} from '@libs/JoinedSessionUtils';
 import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
+import type {TranslationPaths} from '@src/languages/types';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryTarget} from '@src/types/onyx/SessionEntries';
@@ -44,6 +47,7 @@ import DrinkServingEditor, {
 import DrinkServingRow from './DrinkServingRow';
 import DrinkSheetBody from './DrinkSheetBody';
 import GiveToTableButton from './GiveToTableButton';
+import JoinedRoundSection from './JoinedRoundSection';
 import RoundSection, {LoggedByLine} from './RoundSection';
 import useServingDraft from './useServingDraft';
 
@@ -97,6 +101,13 @@ type DrinkSheetProps = {
 
   /** Take a drink nobody has claimed yet. The caller closes the sheet. */
   onClaim?: (entry: SessionEntryWithId) => void;
+
+  /** The people behind the rounds of a joined session */
+  roundProfiles?: RoundProfiles;
+
+  /** Take the round the drink is of back from everybody it reached, in a
+   *  joined session. The caller closes the sheet and offers the undo. */
+  onRemoveJoinedRound?: (entry: SessionEntryWithId) => void;
 };
 
 /**
@@ -129,6 +140,10 @@ type DrinkSheetProps = {
  * user's, as far as they have a say (RFC §5.2): one they logged for someone else
  * they can change and remove, the host can remove any, and one nobody has
  * claimed anyone can take. In a round, tapping a person picks theirs.
+ *
+ * In a joined session every drink is the user's own. One of a round says so
+ * (`JoinedRoundSection`), and one from somebody else is "Not mine" here too,
+ * where that takes it out of the session.
  */
 function DrinkSheet({
   isVisible,
@@ -142,6 +157,8 @@ function DrinkSheet({
   onRemoveRound,
   onHandOn,
   onClaim,
+  roundProfiles,
+  onRemoveJoinedRound,
 }: DrinkSheetProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -229,6 +246,10 @@ function DrinkSheet({
   const titleDrink = entry ?? round?.drink;
   const isDeclinable =
     isLive && !!entry && isLoggedByOther(entry, sharedSession, userID);
+
+  // In the user's own session, joined with others'.
+  const isPoured = !!roundProfiles && !!entry?.poured_by;
+  const isOwnRound = !!roundProfiles && isOwnPouredRound(entry);
 
   const renderTitle = (drink: SessionEntryWithId) => {
     const icon = DrinkData.find(item => item.key === drink.key)?.icon;
@@ -462,6 +483,15 @@ function DrinkSheet({
     );
   };
 
+  const getRemoveLabel = (): TranslationPaths => {
+    if (isPoured) {
+      return 'sharedSessionTable.notMine';
+    }
+    return isOwnRound || (round && isOwn && !hasSeveral)
+      ? 'sharedSessionTable.removeMyDrink'
+      : 'liveSessionScreen.removeDrink';
+  };
+
   const renderActions = () => {
     if (!entry || !canRemove) {
       return (
@@ -492,12 +522,8 @@ function DrinkSheet({
           <Button
             large
             style={styles.flex1}
-            text={translate(
-              round && isOwn && !hasSeveral
-                ? 'sharedSessionTable.removeMyDrink'
-                : 'liveSessionScreen.removeDrink',
-            )}
-            textStyles={styles.textDanger}
+            text={translate(getRemoveLabel())}
+            textStyles={isPoured ? undefined : styles.textDanger}
             onPress={() => {
               setTypedTime(null);
               onRemove(entry);
@@ -577,6 +603,14 @@ function DrinkSheet({
               entry={entry}
               sharedSession={sharedSession}
               userID={userID}
+            />
+          )}
+          {!!entry && !!roundProfiles && (
+            <JoinedRoundSection
+              entry={entry}
+              profiles={roundProfiles}
+              userID={userID}
+              onRemoveForAll={onRemoveJoinedRound}
             />
           )}
           {!!hasSeveral && renderDrinkPicker()}

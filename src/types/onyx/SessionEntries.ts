@@ -57,6 +57,20 @@ type SessionEntry = {
   /** Entries created by one "add to all" round share this id */
   round_id?: string;
 
+  /**
+   * Who poured a drink that came in someone else's round of a joined session.
+   * The drink is the user's own in every other way: `author_uid` and
+   * `target_uid` are both theirs. Only the server writes it.
+   */
+  poured_by?: UserID;
+
+  /**
+   * Whom the user's own round in a joined session reached: each other person's
+   * drink, by the id it has in their session. Only on the drink of whoever
+   * poured it.
+   */
+  round_targets?: Record<SessionEntryId, UserID>;
+
   /** Server time the entry was created (ms) */
   created_at: Timestamp;
 

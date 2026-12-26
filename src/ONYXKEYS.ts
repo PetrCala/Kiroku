@@ -368,6 +368,15 @@ const ONYXKEYS = {
      */
     SHARED_SESSION: 'sharedSessions_',
     /**
+     * Who is in a joined session, keyed by the id of the link between their
+     * sessions. Nobody's drinks are in it: each person's are in their own
+     * session. The two prefixes are the ones kiroku-api writes, so its updates
+     * land here untouched. Ignored by the UI unless `JOINED_SESSIONS` is on.
+     */
+    JOINED_SESSION: 'joinedSessions_',
+    /** The sessions behind a link the user may see, as `SESSION_FEED` */
+    JOINED_ENTRIES: 'joinedEntries_',
+    /**
      * One group with its people, keyed by group id. The three group prefixes
      * are the ones kiroku-api writes, so its updates land here untouched. All
      * three are removed once `GROUP_LIST` no longer has the group.
@@ -446,6 +455,8 @@ type OnyxCollectionValuesMapping = {
   [ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID]: number;
   [ONYXKEYS.COLLECTION.SESSION_LOCATIONS]: OnyxTypes.SessionLocations;
   [ONYXKEYS.COLLECTION.SHARED_SESSION]: OnyxTypes.SharedSession;
+  [ONYXKEYS.COLLECTION.JOINED_SESSION]: OnyxTypes.JoinedSession;
+  [ONYXKEYS.COLLECTION.JOINED_ENTRIES]: OnyxTypes.JoinedEntries;
   [ONYXKEYS.COLLECTION.GROUP]: OnyxTypes.Group;
   [ONYXKEYS.COLLECTION.GROUP_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.COLLECTION.GROUP_MONTHS]: OnyxTypes.GroupMonths;

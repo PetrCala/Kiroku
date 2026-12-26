@@ -63,6 +63,7 @@ const ERRORS = {
     CHANGE_FAILED: 'session/change-failed',
     DELETE_FAILED: 'session/delete-failed',
     DISCARD_FAILED: 'session/discard-failed',
+    LEAVE_JOINED_FAILED: 'session/leave-joined-failed',
     LOAD_FAILED: 'session/load-failed',
     NOT_SAVED_YET: 'session/not-saved-yet',
     PHOTO_REMOVAL_FAILED: 'session/photo-removal-failed',

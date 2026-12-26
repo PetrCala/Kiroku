@@ -31,16 +31,21 @@ import type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -98,6 +103,23 @@ const GROUP_NOUN = {
  */
 function takesVowelBefore(count: number): boolean {
   return count >= 30 || [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
+}
+
+/** "Kuba", "Kuba a Jana", "Kuba a 2 další", "3 lidé". */
+function listPeople({names, otherCount}: GroupPeopleParams): string {
+  if (names.length === 0) {
+    return `${otherCount} ${pluralizeCzech('člověk', 'lidé', 'lidí', otherCount)}`;
+  }
+  const parts =
+    otherCount > 0
+      ? [
+          ...names,
+          `${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}`,
+        ]
+      : names;
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} a ${parts.at(-1)}`
+    : parts.join('');
 }
 
 export default {
@@ -1532,6 +1554,122 @@ export default {
     dayWithYearFormat: 'd. MMMM yyyy',
     deleted: ({sessionName}: SessionNameParams) => `Smazáno: ${sessionName}`,
   },
+  joinedSessionPage: {
+    title: 'Propojené relace',
+    alsoThere: ({people}: PeopleParams) => `Také u toho: ${people}`,
+    alone: 'S vaší relací teď není propojená žádná jiná.',
+    gone: 'Tyto relace už se neukazují společně.',
+    offline: 'Jste offline. Relace se tu ukážou, až budete zase online.',
+    couldNotLoad: 'Relace se nepodařilo načíst.',
+    tryAgain: 'Zkusit znovu',
+    leave: 'Odpojit se',
+    leaveDescription: 'Vaše relace zůstane, jen samostatně',
+    leaveTitle: 'Odpojit se od ostatních?',
+    leavePrompt:
+      'Vaše relace zůstane, jak je, i se všemi drinky. Jen už se nebude ukazovat společně s ostatními.',
+    stay: 'Zůstat',
+  },
+  joinedSession: {
+    rounds: {
+      // The names stand after a colon, where they need no declension.
+      roundFor: (people: GroupPeopleParams) =>
+        `Runda pro: ${listPeople(people)}`,
+      from: ({displayName}: InviteDisplayNameParams) =>
+        `Zaznamenal/a ${displayName}`,
+      fromSomeone: 'Zaznamenal někdo jiný',
+      removeForAll: 'Odebrat všem',
+      removedForAll: 'Runda odebrána všem',
+      someone: 'Někdo',
+      loggedDrink: ({displayName, drink}: PouredDrinkParams) =>
+        `${displayName} vám zaznamenal/a: ${drink}`,
+      loggedDrinks: ({displayName, count}: PouredDrinkCountParams) =>
+        `${displayName} vám zaznamenal/a ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+      othersLoggedDrinks: ({count}: EntryCountParams) =>
+        `Ostatní vám zaznamenali ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+      show: 'Zobrazit',
+    },
+    kind: {
+      title: 'Přidat lidi',
+      joined: 'Propojit relace',
+      joinedDescription:
+        'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
+      shared: 'Sdílet tuto relaci',
+      sharedDescription:
+        'Všichni zaznamenávají do této jedné relace a hostinský jste vy.',
+    },
+    invite: {
+      explain: 'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
+      qrCodeLabel: 'QR kód s odkazem pro propojení s vaší relací',
+      shareMessage: ({link}: InviteLinkParams) =>
+        `Připoj se ke mně v Kiroku: ${link}`,
+      resetPrompt:
+        'Současný kód, odkaz a QR kód přestanou fungovat. Kdo už je připojený, zůstane.',
+      ended:
+        'Vaše relace skončila, takže už nemá kód. Přátele ale pozvat můžete.',
+      afterwardsTitle: 'S kým jste byli?',
+      afterwardsExplain:
+        'Přidají svou relaci z toho večera a přátelé vás uvidí společně.',
+      withYou: 'S vámi',
+      roomLeft: ({count}: EntryCountParams) =>
+        `Místo je ještě pro ${count} ${pluralizeCzech('osobu', 'osoby', 'osob', count)}.`,
+    },
+    join: {
+      // The name stands as a subject, where it needs no declension.
+      keepsYours: ({displayName}: SeenTogetherParams) =>
+        `Vaše relace zůstane vaše. Přátelé ji uvidí společně ${displayName ? `s tou, kterou má ${displayName}` : 's relacemi ostatních'}.`,
+      startsYours: 'Žádná relace vám teď neběží, připojením ji zahájíte.',
+      leaveCurrent: (people: GroupPeopleParams) =>
+        `Od ostatních se odpojíte (${listPeople(people)}). Vaše drinky vám zůstanou.`,
+      leaveCurrentUnknown:
+        'Od lidí, se kterými teď jste, se odpojíte. Vaše drinky vám zůstanou.',
+      leaveAndJoin: 'Odpojit se a připojit sem',
+      which: 'Která to byla?',
+      running: 'Právě běží',
+      addEvening: 'Přidat tento večer',
+      addEveningDescription:
+        'Nová relace se stejnými časy. Drinky do ní doplníte.',
+      noSession:
+        'Z té doby nemáte žádnou relaci. Přidejte ji se stejnými časy a doplňte do ní své drinky.',
+      inviteGone: 'Možná vypršela, nebo jste na ni už odpověděli.',
+    },
+    people: {
+      invite: 'Pozvat lidi',
+      count: ({count}: EntryCountParams) =>
+        `Lidé v propojených relacích: ${count}`,
+      joined: ({count}: EntryCountParams) => `Připojení (${count})`,
+      stillOut: 'Relace ještě běží',
+      // A colon, since "v" turns into "ve" before some hours.
+      endedAt: ({time}: SessionStartedAtParams) => `Konec: ${time}`,
+      showEverybody: 'Zobrazit drinky všech',
+      takeBack: 'Zrušit',
+      takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
+        `Zrušit pozvánku: ${displayName}`,
+      takeBackFailed: 'Pozvánku se nepodařilo zrušit. Zkuste to znovu.',
+      add: 'Přidat lidi, se kterými jste byli',
+      with: (people: GroupPeopleParams) => `S vámi: ${listPeople(people)}`,
+    },
+    error: {
+      leaveToShare:
+        'Tato relace je propojená s relacemi ostatních. Nejdřív se odpojte, pak ji můžete sdílet.',
+      leaveJoined:
+        'Vaše relace je propojená s jinými. Nejdřív se odpojte a pak to zkuste znovu.',
+      leaveShared:
+        'Jste ve sdílené relaci. Nejdřív ji opusťte a pak to zkuste znovu.',
+      tooFarApart:
+        'Mezi těmito relacemi je víc než den, takže je propojit nejde.',
+      sessionEnded: 'Vaše relace mezitím skončila. Zkuste to znovu.',
+      stillLive:
+        'Někomu relace ještě běží, takže večer zatím přidat nejde. Připojte se rovnou teď.',
+      full: 'Pro dalšího člověka už není místo.',
+      gone: 'Tohle už není k dispozici.',
+      unable: 'Připojit se nemůžete.',
+      unableToInvite: 'Teď nikoho pozvat nemůžete.',
+      stillSaving: 'Vaše drinky se ještě ukládají. Zkuste to za chvíli znovu.',
+      rateLimited: 'Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.',
+      offline: 'Jste offline. Připojte se a zkuste to znovu.',
+      generic: 'Něco se pokazilo. Zkuste to znovu.',
+    },
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     picker: {
@@ -2019,6 +2157,16 @@ export default {
           `Otevřít profil (${displayName})`,
         report: 'Nahlásit tuto relaci',
       },
+      joined: {
+        people: ({names}: PeopleNamesParams) =>
+          names.length > 1
+            ? `${names.slice(0, -1).join(', ')} a ${names.at(-1)}`
+            : names.join(''),
+        others: ({count}: EntryCountParams) =>
+          `a ${count} ${pluralizeCzech('další', 'další', 'dalších', count)}`,
+        more: ({count}: EntryCountParams) =>
+          `${count} ${pluralizeCzech('další', 'další', 'dalších', count)}`,
+      },
     },
     banners: {
       lastSession: {
@@ -2074,6 +2222,8 @@ export default {
       title: 'Příliš mnoho jednotek',
       message: ({maxUnits}: MaxUnitsParams) =>
         `Relace může mít nejvýše ${maxUnits} jednotek. Aby šla uložit, odeberte nebo upravte některý drink.`,
+      messageWithPoured: ({maxUnits}: MaxUnitsParams) =>
+        `Relace může mít nejvýše ${maxUnits} jednotek a počítají se i drinky, které vám zaznamenali ostatní. Aby šla uložit, odeberte nebo upravte některý drink.`,
     },
     sessionDetails: 'Podrobnosti o relaci',
     discardSession: ({discardWord}: DiscardSessionParams) =>
@@ -2792,6 +2942,11 @@ export default {
       discardFailed: {
         title: 'Chyba při zahazování relace',
         message: 'Nepodařilo se zahodit relaci. Zkuste to prosím znovu.',
+      },
+      leaveJoinedFailed: {
+        title: 'Odpojení se nezdařilo',
+        message:
+          'Vaše relace je pořád propojená s ostatními. Zkontrolujte připojení a zkuste to znovu.',
       },
       loadFailed: {
         title: 'Chyba při načítání relace',

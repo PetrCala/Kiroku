@@ -26,7 +26,7 @@ type RoundPeopleProps = {
   unclaimedCount: number;
 
   /** The shared session, for the people's names and faces */
-  sharedSession: SharedSession | undefined;
+  sharedSession: Pick<SharedSession, 'member_profiles'> | undefined;
 
   /** The signed-in user */
   userID: UserID | undefined;

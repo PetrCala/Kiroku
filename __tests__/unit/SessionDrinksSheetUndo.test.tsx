@@ -105,7 +105,11 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+jest.mock('@hooks/useOpenJoinedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@components/DrinkingSessionWindow/LivePeopleButton', () => ({
   __esModule: true,
   default: () => null,
 }));

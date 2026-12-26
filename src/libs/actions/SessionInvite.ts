@@ -3,15 +3,20 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {DrinkingSessionId, SessionInvite} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  JoinedInvite,
+  SessionInvite,
+} from '@src/types/onyx';
+import {declineJoinedInvite as sendJoinedDecline} from './JoinedSession';
 import {
   getSharedSessionErrorKind,
   respondToSessionInvite,
 } from './SharedSession';
 
 /**
- * Answering a friend's invite to a shared session from the Home card (Sessions
- * v2 W6a, RFC §7.2). Accepting opens the accept screen, which holds the
+ * Answering a friend's invite to a session from the Home card (Sessions v2 W6a,
+ * RFC §7.2). Accepting opens the accept screen, which holds the
  * friendship confirmation and the move-or-keep choice; declining happens on the
  * card itself, here.
  */
@@ -56,4 +61,34 @@ async function declineSessionInvite(
   }
 }
 
+/** `merge userDataList { [uid]: { joined_invites: { [joinedID]: value } } }` */
+function joinedInviteUpdate(
+  uid: string,
+  joinedID: string,
+  value: JoinedInvite | null,
+): OnyxUpdate {
+  return {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.USER_DATA_LIST,
+    value: {[uid]: {joined_invites: {[joinedID]: value}}},
+  };
+}
+
+/** The same for an invite to join sessions (docs/joined-sessions.md, 4.4). */
+async function declineJoinedInvite(invite: JoinedInvite): Promise<void> {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  if (!uid) {
+    return;
+  }
+  const joinedID = invite.joined_id;
+  Onyx.update([joinedInviteUpdate(uid, joinedID, null)]);
+  const {kind} = await sendJoinedDecline(joinedID);
+  if (kind === 'ok' || kind === 'not_found') {
+    return;
+  }
+  Onyx.update([joinedInviteUpdate(uid, joinedID, invite)]);
+  throw new Error(`Declining the invite failed: ${kind}`);
+}
+
 export default declineSessionInvite;
+export {declineJoinedInvite};

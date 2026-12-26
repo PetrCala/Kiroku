@@ -33,6 +33,17 @@ type DrinkWithCountParams = {
   count: number;
 };
 
+/** Drinks somebody else logged for the user: one, by its name, or several. */
+type PouredDrinkParams = {
+  displayName: string;
+  drink: string;
+};
+
+type PouredDrinkCountParams = {
+  displayName: string;
+  count: number;
+};
+
 /** The serving the add button logs, already localized. */
 type ServingDetailsParams = {
   serving: string;
@@ -104,6 +115,11 @@ type InviteDisplayNameParams = {
 
 type InviteLinkParams = {
   link: string;
+};
+
+type SeenTogetherParams = {
+  /** The one other person, when there's just one and their name is known */
+  displayName: string | undefined;
 };
 
 type SessionInviteFromParams = {
@@ -249,6 +265,16 @@ type UnitCountParams = {
 };
 
 /** How long a session has run, already formatted ("1h 10m"). */
+type PeopleNamesParams = {
+  /** Their names in order, "You" included */
+  names: string[];
+};
+
+type PeopleParams = {
+  /** Several names, put together already */
+  people: string;
+};
+
 type SessionDurationParams = {
   duration: string;
 };
@@ -348,16 +374,21 @@ export type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,

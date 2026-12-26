@@ -11,7 +11,7 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useLocalize from '@hooks/useLocalize';
 import usePushPermissionStatus from '@hooks/usePushPermissionStatus';
-import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import * as PushNotificationActions from '@userActions/PushNotification';
@@ -92,9 +92,9 @@ function NotificationsScreen() {
   const isSessionInvitesOn =
     preferences?.push_session_invites_enabled !== false;
   const isGroupInvitesOn = preferences?.push_group_invites_enabled !== false;
-  // Invites to shared sessions exist only while shared sessions are on, and
+  // Invites to sessions exist only while shared or joined sessions are on, and
   // invites to groups while groups are.
-  const isSharedSessionsEnabled = useSharedSessionsEnabled();
+  const areSessionInvitesEnabled = useSessionCodesEnabled();
   const isGroupsEnabled = useGroupsEnabled();
   const isOffInSystem =
     permissionStatus === 'blocked' || permissionStatus === 'undetermined';
@@ -147,7 +147,7 @@ function NotificationsScreen() {
               }
               disabled={!isPushOn}
             />
-            {isSharedSessionsEnabled ? (
+            {areSessionInvitesEnabled ? (
               <ToggleRow
                 label="notificationsScreen.sessionInvites.label"
                 description="notificationsScreen.sessionInvites.description"

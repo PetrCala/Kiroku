@@ -25,10 +25,18 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getParkedSessionWrites from '@libs/getParkedSessionWrites';
 import getPlatform from '@libs/getPlatform';
+import {
+  getArrivedEntries,
+  getArrivedEntriesPatch,
+  takesDrinksFromOthers,
+  withArrivedEntries,
+} from '@libs/JoinedSessionDrinks';
+import {isJoinedSessionsEnabled} from '@libs/JoinedSessionUtils';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
 import omitHeldSession from '@libs/omitHeldSession';
 import * as LoggingFlow from '@libs/ProductEvents/LoggingFlow';
 import {isSchemaV2Session, sumEntryUnits} from '@libs/SessionEntries';
+import {getEntryPatch, isOlderVersion} from '@libs/SessionEntryVersions';
 import {
   adaptOpsForSharedSession,
   buildEntryPatchOps,
@@ -470,33 +478,6 @@ function clearLiveBufferOfClosedSharedSession(): void {
   closeLiveSharedSession(live.id);
 }
 
-/** When a drink was last changed, or logged when it never was. */
-function getEntryStamp(entry: SessionEntry): number {
-  return entry.edited_at ?? entry.created_at ?? 0;
-}
-
-/**
- * Whether `theirs`, the shared session's version of one of the user's drinks,
- * is behind `mine`, the live buffer's. The user's own change to a drink goes to
- * the buffer first, and to the shared session only with the server's answer. A
- * read sent before the change can put the older version back even after that.
- *
- * A deletion is final (RFC §6), so the version without it is the older one.
- * Otherwise the stamps tell, both on the server's clock
- * (`DateUtils.getServerTime`). Two versions that say the same are never apart,
- * so the buffer takes over the server's own stamp as soon as it has it.
- */
-function isOlderVersion(theirs: SessionEntry, mine: SessionEntry): boolean {
-  if (!!theirs.deleted !== !!mine.deleted) {
-    return !!mine.deleted;
-  }
-  const unstamped = {created_at: 0, edited_at: 0};
-  return (
-    !isEqual({...theirs, ...unstamped}, {...mine, ...unstamped}) &&
-    getEntryStamp(theirs) < getEntryStamp(mine)
-  );
-}
-
 /**
  * The name and the times of the shared session, where the live buffer has
  * others: the host changed them, or the user did on another device.
@@ -557,12 +538,7 @@ function matchLiveBufferToSharedSession(): void {
     if (isEqual(mine, entry)) {
       return;
     }
-    // A merge keeps the fields the new value leaves out, so those go by name.
-    const dropped = Object.keys(mine ?? {}).filter(field => !(field in entry));
-    patch[entryId] = {
-      ...entry,
-      ...Object.fromEntries(dropped.map(field => [field, null])),
-    };
+    patch[entryId] = getEntryPatch(entry, mine);
   });
   const change = getNewSharedMeta(shared, live);
   if (Object.keys(patch).length > 0) {
@@ -575,13 +551,107 @@ function matchLiveBufferToSharedSession(): void {
   }
 }
 
+/** The signed-in user's stored copy of one of their sessions, as it is now. */
+function getStoredSession(
+  sessionId: DrinkingSessionId,
+): DrinkingSession | undefined {
+  const uid = getFirebaseAuth().currentUser?.uid;
+  return uid ? cachedSessions?.[uid]?.[sessionId] : undefined;
+}
+
+/**
+ * Bring what others did to the user's own live session into the live buffer: a
+ * drink from their round, a round they took back, and the link itself, which
+ * the server puts on the session. All of it lands in the stored copy alone.
+ *
+ * Unlike a shared session, this one has no document of its own: the stored copy
+ * is all there is to match, and it may be behind the buffer. So a drink is only
+ * added, or replaced by a newer version of itself, and one the stored copy
+ * lacks stays (`getArrivedEntries`).
+ *
+ * Not while a write to the session is on its way, for the reason given at
+ * `getSettledLiveSession`. It runs again when the last one settles.
+ */
+function matchLiveBufferToStoredSession(): void {
+  const live = ongoingSessionData;
+  if (
+    !live?.id ||
+    !live.ongoing ||
+    !cachedSessionsLoaded ||
+    !sessionWriteAcksLoaded ||
+    !isJoinedSessionsEnabled() ||
+    isSharedSessionId(live.id)
+  ) {
+    return;
+  }
+  const stored = getStoredSession(live.id);
+  if (
+    // A piece of a session says nothing about the rest of it.
+    !stored?.start_time ||
+    (!takesDrinksFromOthers(stored) && !takesDrinksFromOthers(live)) ||
+    hasUnacknowledgedLocalEdits(live)
+  ) {
+    return;
+  }
+  const change: SessionPatch = {};
+  const arrived = getArrivedEntries(stored, live);
+  if (Object.keys(arrived).length > 0) {
+    change.entries = getArrivedEntriesPatch(arrived, live);
+  }
+  if (stored.joined_id !== live.joined_id) {
+    change.joined_id = stored.joined_id ?? null;
+  }
+  if (Object.keys(change).length === 0) {
+    return;
+  }
+  // The next tap counts the units on the cache.
+  LiveSessionCache.patch(live.id, change);
+  Onyx.update([liveBufferApplier()(change)]);
+}
+
+/** The session the edit screen was last opened with, as it was then. */
+let editStartedFrom:
+  {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
+
+/**
+ * `session` with the drinks others have put into it that its buffer hasn't
+ * taken in yet: a write of the user's own was on its way, or the drink got here
+ * a moment ago. For whatever ends, saves or counts the session as a whole.
+ *
+ * @param isEdit Whether it comes from the edit screen, whose changes nobody has
+ *   been told of yet
+ */
+function withDrinksFromOthers(
+  session: DrinkingSession,
+  sessionId: DrinkingSessionId | undefined = session.id,
+  isEdit = false,
+): DrinkingSession {
+  if (
+    !sessionId ||
+    !isJoinedSessionsEnabled() ||
+    isSharedSessionId(sessionId)
+  ) {
+    return session;
+  }
+  const stored = getStoredSession(sessionId);
+  if (!isEdit) {
+    return withArrivedEntries(session, stored);
+  }
+  // Not known after a restart. What the user has open is all there is to go by
+  // then.
+  const startedFrom =
+    editStartedFrom?.sessionId === sessionId ? editStartedFrom.session : stored;
+  return withArrivedEntries(session, stored, startedFrom);
+}
+
 let isMatchScheduled = false;
 
 /**
- * Bring the live buffer in line with its shared session, or close it, once
- * everything that is changing now has changed. Asked for whenever one of the
- * things that go into it does: the buffer, the shared session, the cached list,
- * and the writes still on their way.
+ * Bring the live buffer in line with its shared session, or close it, or take
+ * in what others did to a joined one, once everything that is changing now has
+ * changed. Asked for whenever one of the things that go into it does: the
+ * buffer, the shared session, the cached list, and the writes still on their
+ * way.
  *
  * One answer, or one rollback, changes several of them, and each callback here
  * hears of its own in turn. In between, the buffer and the shared session are
@@ -598,6 +668,7 @@ function scheduleMatchToSharedSession(): void {
     isMatchScheduled = false;
     clearLiveBufferOfClosedSharedSession();
     matchLiveBufferToSharedSession();
+    matchLiveBufferToStoredSession();
   }, 0);
 }
 
@@ -1261,7 +1332,11 @@ function hasRoomForDrink(
     !!drinksToUnits &&
     !!units &&
     amount > 0 &&
-    amount * units <= DSUtils.calculateAvailableUnits(session, drinksToUnits)
+    amount * units <=
+      DSUtils.calculateAvailableUnits(
+        session && withDrinksFromOthers(session),
+        drinksToUnits,
+      )
   );
 }
 
@@ -1997,7 +2072,17 @@ function saveSessionThroughOps(
   const saved: DrinkingSession = isSharedSession(stored)
     ? {...newSessionData, shared: true}
     : newSessionData;
-  Onyx.update(sessionFinalizeOptimisticData(userID, sessionKey, saved));
+  // One more drink from someone's round can land between reading the stored copy
+  // and this write. Merged into what is there, the saved session keeps it, and
+  // nothing removed lingers: these sessions only take out drinks by a tombstone.
+  const isOpenToOthers =
+    isJoinedSessionsEnabled() &&
+    (takesDrinksFromOthers(stored) || takesDrinksFromOthers(saved));
+  Onyx.update(
+    isOpenToOthers
+      ? sessionUpsertOptimisticData(userID, sessionKey, saved)
+      : sessionFinalizeOptimisticData(userID, sessionKey, saved),
+  );
 }
 
 async function saveDrinkingSessionData(
@@ -2023,7 +2108,11 @@ async function saveDrinkingSessionData(
   // The session comes from an editing buffer, which never holds the photos
   // added or removed while it was open. Both paths below put this copy in the
   // cached snapshot, and the snapshot path also sends it as the whole session.
-  const sessionData = withCachedPhotos(userID, sessionKey, newSessionData);
+  const sessionData = withCachedPhotos(
+    userID,
+    sessionKey,
+    withDrinksFromOthers(newSessionData, sessionKey, !sessionIsLive),
+  );
 
   if (shouldUseSessionOps(sessionData)) {
     saveSessionThroughOps(userID, sessionData, sessionKey, !!sessionIsLive);
@@ -2195,7 +2284,11 @@ async function sendSessionDelete(
     ? DSUtils.getDrinkingSessionData(sessionKey)
     : undefined;
   const deleted = live
-    ? withCachedPhotos(userID, sessionKey, live)
+    ? withCachedPhotos(
+        userID,
+        sessionKey,
+        withDrinksFromOthers(live, sessionKey),
+      )
     : cachedSessions?.[userID]?.[sessionKey];
   const isBuffered = detachLiveBuffer(sessionKey, sessionIsLive);
   const optimisticData: OnyxUpdate[] = [
@@ -2379,7 +2472,11 @@ function updateEntries(
     return undefined;
   }
   const {patch, addedTs} = DSUtils.modifySessionEntries(
-    session,
+    // An add has to fit in with what others poured. A removal is of a drink the
+    // user can see.
+    action === CONST.DRINKS.ACTIONS.ADD
+      ? withDrinksFromOthers(session)
+      : session,
     drinkKey,
     amount,
     action,
@@ -2489,7 +2586,7 @@ function addSessionEntry(
   }
   const {ts: overrideTs, volume_ml: volumeMl, abv} = options;
   const {patch, addedTs} = DSUtils.modifySessionEntries(
-    target.session,
+    withDrinksFromOthers(target.session),
     options.drinkKey,
     options.amount ?? 1,
     CONST.DRINKS.ACTIONS.ADD,
@@ -3103,6 +3200,9 @@ async function navigateToEditSessionScreen(
     throw new Error(Localize.translateLocal('drinkingSession.error.missingId'));
   }
 
+  if (session) {
+    editStartedFrom = {sessionId, session};
+  }
   await updateLocalSessionDataAndNavigate(
     sessionId,
     session,
@@ -3244,6 +3344,7 @@ export {
   generateDrinkingSessionId,
   getEntrySource,
   getSharedSessionCopies,
+  getStoredSession,
   hasRoomForDrink,
   hasRoomForEntries,
   isSessionStored,
@@ -3251,6 +3352,7 @@ export {
   liveBufferApplier,
   removeSessionEntry,
   sendSessionDelete,
+  sendSessionOps,
   sessionWriteAckData,
   setSessionTimes,
   sharedSessionApplier,

@@ -201,6 +201,8 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
       // Collection prefixes — Onyx.clear wipes their member keys too.
       ONYXKEYS.COLLECTION.DRINKING_SESSION,
       ONYXKEYS.COLLECTION.SESSION_LOCATIONS,
+      ONYXKEYS.COLLECTION.JOINED_SESSION,
+      ONYXKEYS.COLLECTION.JOINED_ENTRIES,
     ];
 
     mustBeCleared.forEach(key => {

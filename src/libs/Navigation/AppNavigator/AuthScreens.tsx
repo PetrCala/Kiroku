@@ -66,6 +66,10 @@ const acceptSessionInviteScreen = () =>
   require<ReactComponentModule>('@screens/SharedSession/AcceptSessionInviteScreen')
     .default;
 
+const acceptJoinedInviteScreen = () =>
+  require<ReactComponentModule>('@screens/JoinedSession/AcceptJoinedInviteScreen')
+    .default;
+
 const joinGroupScreen = () =>
   require<ReactComponentModule>('@screens/Groups/JoinGroupScreen').default;
 
@@ -244,6 +248,11 @@ function AuthScreensContent() {
           name={SCREENS.SHARED_SESSION_INVITE_ACCEPT}
           options={screenOptions.fullScreen}
           getComponent={acceptSessionInviteScreen}
+        />
+        <RootStack.Screen
+          name={SCREENS.JOINED_SESSION_INVITE_ACCEPT}
+          options={screenOptions.fullScreen}
+          getComponent={acceptJoinedInviteScreen}
         />
         {/* Groups (GROUPS): the same screen for a group's link, which also
             resolves in the public stack, and for an invite to it. */}

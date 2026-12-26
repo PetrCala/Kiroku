@@ -6,14 +6,18 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
+import {useFirebase} from '@context/global/FirebaseContext';
 import useAddDrinks from '@hooks/useAddDrinks';
+import useAddJoinedRound from '@hooks/useAddJoinedRound';
 import useAddRound from '@hooks/useAddRound';
+import useJoinedSession from '@hooks/useJoinedSession';
 import useLocalize from '@hooks/useLocalize';
 import useRankedDrinkKeys from '@hooks/useRankedDrinkKeys';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
+import {getJoinedRoundTargets} from '@libs/JoinedSessionUtils';
 import {
   getServingLabelParams,
   getServingOverrides,
@@ -60,12 +64,14 @@ type AddDrinkPanelProps = {
    */
   sharedSession?: SharedSession;
 
-  /** Called with the round a tap just logged, and how many drinks it was */
+  /** Called with the round a tap just logged, and how many drinks it was. Of a
+   *  joined session's (`isJoined`) only the user's own drink is here. */
   onRoundAdded?: (added: {
     id: string;
     entryIds: SessionEntryId[];
     drinkKey: DrinkKey;
     count: number;
+    isJoined?: boolean;
   }) => void;
 
   /** Called when a round would go over the user's own limit, so none was
@@ -91,8 +97,9 @@ type AddDrinkPanelProps = {
  * - The button always logs one drink, now. A drink from earlier is moved to
  *   its time from its own sheet, after the tap, never before it.
  * - In a live shared session with someone else in it, a round logs the same
- *   drink for everyone. Alone, or in a solo session, the panel has none of
- *   that and looks as it always has.
+ *   drink for everyone. So it does in a session joined with others', for those
+ *   who are still out. Alone, or in a solo session, the panel has none of that
+ *   and looks as it always has.
  */
 function AddDrinkPanel({
   session,
@@ -108,6 +115,9 @@ function AddDrinkPanel({
   const {windowWidth} = useWindowDimensions();
   const addDrinks = useAddDrinks(session);
   const addRound = useAddRound(session);
+  const addJoinedRound = useAddJoinedRound(session);
+  const joinedSession = useJoinedSession(session.joined_id);
+  const {auth} = useFirebase();
   const drinkKeys = useRankedDrinkKeys(session);
   // The drink the user turned the wheel to. Until they do, the wheel follows
   // the session's latest drink, which a watch or the lock screen can add.
@@ -122,7 +132,12 @@ function AddDrinkPanel({
   // tab is. The number pad needs that to stay inside.
   const [tabHeight, setTabHeight] = useState<number>();
 
-  const targetIDs = session.ongoing ? getRoundTargets(sharedSession) : [];
+  const isJoined = !sharedSession && !!joinedSession;
+  const getTargets = () =>
+    isJoined
+      ? getJoinedRoundTargets(joinedSession, auth.currentUser?.uid ?? '')
+      : getRoundTargets(sharedSession);
+  const targetIDs = session.ongoing ? getTargets() : [];
   const canLogRounds = targetIDs.length >= MIN_ROUND_PEOPLE;
 
   const wheelKey = pickedKey ?? getStartingDrinkKey(session, drinkKeys);
@@ -182,21 +197,51 @@ function AddDrinkPanel({
     }
   };
 
-  const addRoundOfDrinks = () => {
+  const addRoundOfJoined = () => {
+    const added = addJoinedRound(
+      selectedKey,
+      getServingOverrides(selectedKey, serving),
+    );
+    if (!added) {
+      return false;
+    }
+    if (added.targetIDs.length === 0) {
+      // The others have ended theirs since the button was drawn.
+      onDrinkAdded?.({entryId: added.entryId, drinkKey: selectedKey});
+      return true;
+    }
+    onRoundAdded?.({
+      id: added.entryId,
+      entryIds: [added.entryId],
+      drinkKey: selectedKey,
+      count: added.targetIDs.length + 1,
+      isJoined: true,
+    });
+    return true;
+  };
+
+  const addRoundOfShared = () => {
     const added = addRound(
       selectedKey,
       getServingOverrides(selectedKey, serving),
     );
+    if (!added) {
+      return false;
+    }
+    onRoundAdded?.({
+      id: added.roundId,
+      entryIds: added.entryIds,
+      drinkKey: selectedKey,
+      count: targetIDs.length,
+    });
+    return true;
+  };
+
+  const addRoundOfDrinks = () => {
+    const wasAdded = isJoined ? addRoundOfJoined() : addRoundOfShared();
     setPickedKey(selectedKey);
     servingInput?.closePad();
-    if (added) {
-      onRoundAdded?.({
-        id: added.roundId,
-        entryIds: added.entryIds,
-        drinkKey: selectedKey,
-        count: targetIDs.length,
-      });
-    } else if (!hasRoomForDrink(session, selectedKey, 1)) {
+    if (!wasAdded && !hasRoomForDrink(session, selectedKey, 1)) {
       onRoundRefused?.();
     }
   };

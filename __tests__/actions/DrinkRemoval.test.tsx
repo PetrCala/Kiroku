@@ -10,13 +10,14 @@ import {act, render, renderHook} from '@testing-library/react-native';
 import React from 'react';
 import {AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
-import Onyx from 'react-native-onyx';
+import Onyx, {useOnyx} from 'react-native-onyx';
 import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import useWithoutHeldDrinks from '@hooks/useWithoutHeldDrinks';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import getPlatform from '@libs/getPlatform';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import {removeOwnRoundDrink, removeRound} from '@userActions/JoinedRounds';
 import {removeSharedEntries} from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -33,6 +34,17 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 }));
 jest.mock('@userActions/SharedSessionOps', () => ({
   removeSharedEntries: jest.fn(),
+}));
+let mockIsDrinkHere: boolean;
+jest.mock('@userActions/JoinedRounds', () => ({
+  hasRoundDrink: () => mockIsDrinkHere,
+  removeRound: jest.fn(),
+  removeOwnRoundDrink: jest.fn(),
+}));
+let mockAreJoinedOn: boolean;
+jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => mockAreJoinedOn,
 }));
 let mockHasSharedSession: boolean;
 jest.mock('@userActions/DrinkingSession', () => ({
@@ -128,6 +140,8 @@ describe('DrinkRemoval', () => {
     mockAuth.currentUser = {uid: ME};
     jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
     mockHasSharedSession = true;
+    mockIsDrinkHere = true;
+    mockAreJoinedOn = true;
     jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation(
@@ -233,6 +247,77 @@ describe('DrinkRemoval', () => {
       'mine',
       'janas',
     ]);
+  });
+
+  describe('in a joined session', () => {
+    it('hides the drink at once, and takes back what was asked for', async () => {
+      const shown = shownDrinks();
+      await settle();
+
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'own');
+      await settle();
+      expect(shown().own).toEqual(['alone']);
+      DrinkRemoval.undoDrinkRemoval('mine');
+      await settle();
+      expect(shown().own).toEqual(['alone', 'mine']);
+      expect(removeOwnRoundDrink).not.toHaveBeenCalled();
+
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'own');
+      DrinkRemoval.sendHeldDrinkRemoval('mine');
+      expect(removeOwnRoundDrink).toHaveBeenCalledTimes(1);
+      expect(removeOwnRoundDrink).toHaveBeenCalledWith(SESSION, 'mine');
+      expect(removeRound).not.toHaveBeenCalled();
+
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'round');
+      DrinkRemoval.sendHeldDrinkRemoval('mine');
+      expect(removeRound).toHaveBeenCalledTimes(1);
+      expect(removeRound).toHaveBeenCalledWith(SESSION, 'mine');
+      expect(removeSharedEntries).not.toHaveBeenCalled();
+    });
+
+    it("keeps the record while the drink isn't here", async () => {
+      const {result} = renderHook(() => useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL));
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'round');
+      mockIsDrinkHere = false;
+      DrinkRemoval.sendHeldDrinkRemoval('mine');
+      await settle();
+      expect(removeRound).not.toHaveBeenCalled();
+      expect(result.current[0]).toMatchObject({
+        id: 'mine',
+        joinedRemoval: 'round',
+      });
+    });
+
+    it('shows the drink again when joined sessions are switched off', async () => {
+      const shown = shownDrinks();
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'round');
+      await settle();
+      expect(shown().own).toEqual(['alone']);
+
+      // Nothing can send the removal now, and the drink still counts.
+      mockAreJoinedOn = false;
+      const shownWithoutThem = shownDrinks();
+      await settle();
+      expect(shownWithoutThem().own).toEqual(['alone', 'mine']);
+    });
+
+    it('still hides the drinks of a shared session with joined ones off', async () => {
+      mockAreJoinedOn = false;
+      const shown = shownDrinks();
+      DrinkRemoval.holdDrinkRemoval(SESSION, ROUND, ['mine', 'janas']);
+      await settle();
+      expect(shown()).toEqual({own: ['alone'], everyones: []});
+    });
+
+    it("doesn't make the next shared one a joined one", async () => {
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'own');
+      DrinkRemoval.holdDrinkRemoval(SESSION, ROUND, ['mine', 'janas']);
+      await settle();
+      const {result} = renderHook(() => useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL));
+      await settle();
+      expect(result.current[0]).toMatchObject({id: ROUND});
+      expect(result.current[0]?.joinedRemoval).toBeUndefined();
+    });
   });
 
   describe('putting back a drink removed from a past session being edited', () => {

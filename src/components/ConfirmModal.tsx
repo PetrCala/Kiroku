@@ -39,6 +39,9 @@ type ConfirmModalProps = {
   /** Whether we should disable the confirm button when offline */
   shouldDisableConfirmButtonWhenOffline?: boolean;
 
+  /** Whether it's being done: the confirm button spins, the other one waits */
+  isConfirmLoading?: boolean;
+
   /** Whether we should show the cancel button */
   shouldShowCancelButton?: boolean;
 
@@ -99,6 +102,7 @@ function ConfirmModal({
   danger = false,
   onCancel = () => {},
   shouldDisableConfirmButtonWhenOffline = false,
+  isConfirmLoading = false,
   shouldShowCancelButton = true,
   shouldSetModalVisibility = true,
   title = '',
@@ -150,6 +154,7 @@ function ConfirmModal({
         shouldDisableConfirmButtonWhenOffline={
           shouldDisableConfirmButtonWhenOffline
         }
+        isConfirmLoading={isConfirmLoading}
         shouldShowCancelButton={shouldShowCancelButton}
         shouldCenterContent={shouldCenterContent}
         iconSource={iconSource}

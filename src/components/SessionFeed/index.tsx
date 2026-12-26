@@ -22,12 +22,16 @@ import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
 import useSessionFeed from '@hooks/useSessionFeed';
 import useThemeStyles from '@hooks/useThemeStyles';
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import {getFeedEntryKey, isJoinedFeedItem} from '@libs/SessionFeed';
+import type {FeedEntry, SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {getFeedCardType, getFeedItemKey} from './feedList';
+import {getFeedEntryType} from './feedList';
+import getFeedPerson from './getFeedPerson';
+import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
+import openJoinedPage from './openJoinedPage';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
@@ -101,10 +105,10 @@ function SessionFeed({
   const isFocused = useIsFocused();
   const userDataList = useUserData();
   const ownPreferences = useCurrentUserPreferences();
-  const listRef = useRef<FlashListRef<SessionFeedItem>>(null);
+  const listRef = useRef<FlashListRef<FeedEntry>>(null);
 
   const {
-    items,
+    entries,
     friendItems,
     friendIDs,
     hasLoadedFriends,
@@ -188,7 +192,7 @@ function SessionFeed({
   const [gap, setGap] = useState<LayoutRectangle>();
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
-  const hasCards = isReady && items.length > 0;
+  const hasCards = isReady && entries.length > 0;
   // How far that top row is below the screen before any scrolling. Zero or less
   // when it fits.
   const distanceToFeed =
@@ -214,32 +218,58 @@ function SessionFeed({
     }
   };
 
-  const [menuItem, setMenuItem] = useState<SessionFeedItem>();
+  // The session the menu is about, and whether it's from a joint card.
+  const [menu, setMenu] = useState<{
+    item: SessionFeedItem;
+    isOnJoinedCard: boolean;
+  }>();
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const openMenu = useCallback((item: SessionFeedItem) => {
-    setMenuItem(item);
+    setMenu({item, isOnJoinedCard: false});
+    setIsMenuVisible(true);
+  }, []);
+  const openJoinedMenu = useCallback((item: SessionFeedItem) => {
+    setMenu({item, isOnJoinedCard: true});
     setIsMenuVisible(true);
   }, []);
 
   const renderItem = useCallback(
-    ({item}: ListRenderItemInfo<SessionFeedItem>) => {
-      const owner = userDataList?.[item.ownerID];
+    ({item: entry}: ListRenderItemInfo<FeedEntry>) => {
+      if (isJoinedFeedItem(entry)) {
+        return (
+          <JoinedFeedCard
+            joinedID={entry.joinedID}
+            people={entry.parts.map(part =>
+              getFeedPerson(part, userDataList, ownPreferences),
+            )}
+            now={now}
+            onOpen={openFeedSession}
+            onOpenJoined={openJoinedPage}
+            onOpenMenu={openJoinedMenu}
+          />
+        );
+      }
+      const {item, profile, preferences} = getFeedPerson(
+        entry,
+        userDataList,
+        ownPreferences,
+      );
       return (
         <SessionFeedCard
           item={item}
-          profile={owner?.profile}
-          preferences={item.isOwn ? ownPreferences : owner?.preferences}
+          profile={profile}
+          preferences={preferences}
           now={now}
           onOpen={openFeedSession}
           onOpenMenu={openMenu}
         />
       );
     },
-    [userDataList, ownPreferences, now, openMenu],
+    [userDataList, ownPreferences, now, openMenu, openJoinedMenu],
   );
 
   const onViewableItemsChanged = useCallback(
-    ({viewableItems}: {viewableItems: Array<ViewToken<SessionFeedItem>>}) =>
+    ({viewableItems}: {viewableItems: Array<ViewToken<FeedEntry>>}) =>
       markSeen(viewableItems.map(({item}) => item)),
     [markSeen],
   );
@@ -248,10 +278,10 @@ function SessionFeed({
     <>
       <FlashList
         ref={listRef}
-        data={isReady ? items : undefined}
+        data={isReady ? entries : undefined}
         renderItem={renderItem}
-        keyExtractor={getFeedItemKey}
-        getItemType={getFeedCardType}
+        keyExtractor={getFeedEntryKey}
+        getItemType={getFeedEntryType}
         ListHeaderComponent={
           <View>
             {header}
@@ -304,11 +334,12 @@ function SessionFeed({
           }
         />
       )}
-      {!!menuItem && (
+      {!!menu && (
         <SessionFeedMenu
-          item={menuItem}
-          profile={userDataList?.[menuItem.ownerID]?.profile}
+          item={menu.item}
+          profile={userDataList?.[menu.item.ownerID]?.profile}
           isVisible={isMenuVisible}
+          isOnJoinedCard={menu.isOnJoinedCard}
           onClose={() => setIsMenuVisible(false)}
         />
       )}

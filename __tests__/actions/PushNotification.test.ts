@@ -312,6 +312,13 @@ describe('opening a notification', () => {
     expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.HOME);
   });
 
+  it('opens the invite itself for a push about joining sessions', async () => {
+    const path = ROUTES.JOINED_SESSION_INVITE_ACCEPT.getRoute('-Nlink1');
+    PushNotificationActions.openNotification({path, type: 'joined_invite'});
+    await flushPromises();
+    expect(mockedNavigate).toHaveBeenCalledWith('joined-invite/-Nlink1');
+  });
+
   it('navigates to any other deep link as-is', async () => {
     PushNotificationActions.openNotification({path: 'profile/user-2'});
     await flushPromises();

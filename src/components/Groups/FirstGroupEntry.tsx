@@ -5,7 +5,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useGroupList from '@hooks/useGroupList';
 import useLocalize from '@hooks/useLocalize';
-import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
@@ -24,7 +24,7 @@ function FirstGroupEntry() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
   const theme = useTheme();
-  const isCodeLineShown = useSharedSessionsEnabled();
+  const isCodeLineShown = useSessionCodesEnabled();
   const {groups, isLoaded} = useGroupList();
   if (!isLoaded || groups.length > 0) {
     return null;

@@ -13,7 +13,11 @@ import type CONST from '@src/CONST';
 import type NAVIGATORS from '@src/NAVIGATORS';
 import type SCREENS from '@src/SCREENS';
 import type {Route as Routes} from '@src/ROUTES';
-import type {DrinkingSessionId, GroupID} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  GroupID,
+  JoinedSessionId,
+} from '@src/types/onyx';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 
 type NavigationRef = NavigationContainerRefWithCurrent<RootStackParamList>;
@@ -95,6 +99,21 @@ type DrinkingSessionNavigatorParamList = {
 
     /** A friend's id opens their session read-only. Absent: the user's own. */
     ownerID?: UserID;
+  };
+  // The sessions people had together (JOINED_SESSIONS).
+  [SCREENS.DRINKING_SESSION.JOINED]: {
+    joinedId: JoinedSessionId;
+  };
+  // The user's own session, joined with other people's: the code to join with,
+  // the friend picker, and who is there.
+  [SCREENS.DRINKING_SESSION.JOINED_INVITE]: {
+    sessionId: DrinkingSessionId;
+  };
+  [SCREENS.DRINKING_SESSION.JOINED_INVITE_FRIENDS]: {
+    sessionId: DrinkingSessionId;
+  };
+  [SCREENS.DRINKING_SESSION.JOINED_PEOPLE]: {
+    sessionId: DrinkingSessionId;
   };
   // Shared sessions (SHARED_SESSIONS): the invite sheet with the QR code and
   // the code, the friend picker, the member list, and the drinks nobody has
@@ -291,6 +310,10 @@ type AuthScreensParamList = SharedScreensParamList & {
   [SCREENS.SHARED_SESSION_JOIN_CODE]: undefined;
   [SCREENS.SHARED_SESSION_INVITE_ACCEPT]: {
     sessionId: DrinkingSessionId;
+  };
+  // An invite to join sessions, live or over.
+  [SCREENS.JOINED_SESSION_INVITE_ACCEPT]: {
+    joinedId: JoinedSessionId;
   };
   // An invite to a group, waiting for an answer.
   [SCREENS.GROUP_INVITED]: {

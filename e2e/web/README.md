@@ -56,6 +56,12 @@ flows the web surface can exercise:
   it, accepting a request there, the way back from a session it opened, and both
   on a server without the routes. Each case sets the `NOTIFICATION_BELL` flag and
   makes up its data in the browser.
+- **Joined sessions** (`joined-sessions.spec.ts`): two people in a browser each,
+  from a code to a round, "Not mine", the undo and one entry for both on Home;
+  leaving, a private part, an invite after the evening, and no request about any
+  of it with the `JOINED_SESSIONS` flag off. Both browsers sign in with the one
+  account, and a server played in the test (`fixtures/joinedWorld.ts`) takes
+  them for two people, so nothing reaches the backend.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A

@@ -74,6 +74,8 @@ const solo = {
   entries: {},
 } as unknown as DrinkingSession;
 const shared: DrinkingSession = {...solo, shared: true};
+// Joined with other people's: still all the user's own.
+const joined: DrinkingSession = {...solo, joined_id: 'link'};
 
 const onBeforeDelete = jest.fn();
 
@@ -105,6 +107,14 @@ describe('deleting from the session menu', () => {
     act(() => deleteItem()?.onSelected());
     expect(onBeforeDelete).toHaveBeenCalledTimes(1);
     expect(SessionDelete.holdSessionDelete).toHaveBeenCalledWith('s1', solo);
+  });
+
+  it('takes one that is joined with others’ at once, like any other', () => {
+    mockAreSharedSessionsOn = false;
+    renderMenu(joined);
+    act(() => deleteItem()?.onSelected());
+    expect(mockConfirm?.isVisible ?? false).toBe(false);
+    expect(SessionDelete.holdSessionDelete).toHaveBeenCalledWith('s1', joined);
   });
 
   it('asks about a shared one first, and does nothing on a no', () => {

@@ -30,16 +30,21 @@ import type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
+  PeopleNamesParams,
+  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -79,6 +84,17 @@ const GROUP_NOUN = {
   One: 'Crew',
   Many: 'Crews',
 };
+
+/** "Kuba", "Kuba and Jana", "Kuba and 2 more", "3 people". */
+function listPeople({names, otherCount}: GroupPeopleParams): string {
+  if (names.length === 0) {
+    return `${otherCount} ${Str.pluralize('person', 'people', otherCount)}`;
+  }
+  const parts = otherCount > 0 ? [...names, `${otherCount} more`] : names;
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+    : parts.join('');
+}
 
 export default {
   common: {
@@ -1484,6 +1500,133 @@ export default {
     // Stands beside "Undo" for a few seconds.
     deleted: ({sessionName}: SessionNameParams) => `${sessionName} deleted`,
   },
+  // Sessions people had together, each with their own (docs/joined-sessions.md).
+  joinedSessionPage: {
+    title: 'Joined sessions',
+    // The people who were there and whose session isn't shown.
+    alsoThere: ({people}: PeopleParams) => `Also there: ${people}`,
+    alone: "Nobody else's session is joined with yours.",
+    gone: "These sessions aren't shown together any more.",
+    offline: "You're offline. The sessions show up here once you're back.",
+    couldNotLoad: "Couldn't load the sessions.",
+    tryAgain: 'Try again',
+    leave: 'Leave',
+    leaveDescription: 'Your session stays, just on its own',
+    leaveTitle: 'Leave the others?',
+    leavePrompt:
+      "Your session stays as it is, with every drink in it. It just won't show up together with theirs any more.",
+    stay: 'Stay',
+  },
+  // Joined sessions: everybody keeps their own, and friends see them together
+  // (docs/joined-sessions.md).
+  joinedSession: {
+    rounds: {
+      // On the user's own drink of a round: who else got one.
+      roundFor: (people: GroupPeopleParams) =>
+        `Round for ${listPeople(people)}`,
+      // On a drink somebody else logged for the user.
+      from: ({displayName}: InviteDisplayNameParams) => `from ${displayName}`,
+      fromSomeone: 'from someone',
+      removeForAll: 'Take it back for everybody',
+      // Said for a few seconds, next to "Undo".
+      removedForAll: 'Round taken back for everybody',
+      // Said as drinks from others arrive. "drink" is lowercase.
+      someone: 'Someone',
+      loggedDrink: ({displayName, drink}: PouredDrinkParams) =>
+        `${displayName} logged a ${drink} for you`,
+      loggedDrinks: ({displayName, count}: PouredDrinkCountParams) =>
+        `${displayName} logged ${count === 1 ? 'a drink' : `${count} drinks`} for you`,
+      othersLoggedDrinks: ({count}: EntryCountParams) =>
+        `Others logged ${count} drinks for you`,
+      show: 'Show',
+    },
+    // The question on the live screen while there are two kinds to pick from.
+    kind: {
+      title: 'Add people',
+      joined: 'Join sessions',
+      joinedDescription:
+        'Everyone keeps their own session. Friends see them together.',
+      shared: 'Share this session',
+      sharedDescription:
+        "Everyone logs into this one session, and you're the host.",
+    },
+    // The code, the link and the friends to invite.
+    invite: {
+      explain: 'Everyone keeps their own session. Friends see them together.',
+      qrCodeLabel: 'QR code with the link to join you',
+      shareMessage: ({link}: InviteLinkParams) => `Join me on Kiroku: ${link}`,
+      resetPrompt:
+        'The current code, link and QR code stop working. Everyone who has joined already stays.',
+      ended:
+        "Your session has ended, so there's no code any more. You can still invite friends.",
+      // Picking friends, during the evening or after it.
+      afterwardsTitle: 'Who were you with?',
+      afterwardsExplain:
+        'They add their own session from that evening, and friends see you together.',
+      withYou: 'With you',
+      roomLeft: ({count}: EntryCountParams) =>
+        `There's room for ${count} more.`,
+    },
+    // Joining by a code, a link or an invite.
+    join: {
+      keepsYours: ({displayName}: SeenTogetherParams) =>
+        `You keep your own session. Friends see yours and ${displayName ? `${displayName}'s` : 'theirs'} together.`,
+      startsYours: "You don't have a session running, so joining starts one.",
+      leaveCurrent: (people: GroupPeopleParams) =>
+        `You'll leave ${listPeople(people)}. Your session keeps every drink in it.`,
+      leaveCurrentUnknown:
+        "You'll leave the people you're with now. Your session keeps every drink in it.",
+      leaveAndJoin: 'Leave and join',
+      // An invite to an evening that is over.
+      which: 'Which of these was it?',
+      running: 'Running now',
+      addEvening: 'Add this evening',
+      addEveningDescription:
+        'A new session with the same times. You add the drinks.',
+      noSession:
+        "You don't have a session from around then. Add one with the same times and put your drinks in it.",
+      inviteGone: 'It may have run out, or you already answered it.',
+    },
+    // Who is there.
+    people: {
+      invite: 'Invite people',
+      count: ({count}: EntryCountParams) =>
+        `People with joined sessions: ${count}`,
+      joined: ({count}: EntryCountParams) => `Joined (${count})`,
+      stillOut: 'Still out',
+      endedAt: ({time}: SessionStartedAtParams) => `Ended at ${time}`,
+      showEverybody: "See everybody's entries",
+      takeBack: 'Take back',
+      takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
+        `Take back the invite to ${displayName}`,
+      takeBackFailed: "Couldn't take back the invite. Try again.",
+      // On the user's own session, once the evening is over.
+      add: 'Add people you were with',
+      with: (people: GroupPeopleParams) => `With ${listPeople(people)}`,
+    },
+    // Why something didn't work, one line per reason.
+    error: {
+      leaveToShare:
+        "This session is joined with other people's. Leave them first, then share it.",
+      leaveJoined:
+        'Your session is joined with others. Leave them first, then try again.',
+      leaveShared:
+        "You're in a shared session. Leave it first, then try again.",
+      tooFarApart:
+        "These sessions are more than a day apart, so they can't be joined.",
+      sessionEnded: 'Your session ended in the meantime. Try again.',
+      stillLive:
+        "Someone is still out, so the evening can't be added yet. Join them now instead.",
+      full: "There's no room for one more.",
+      gone: "That isn't available any more.",
+      unable: "You can't join them.",
+      unableToInvite: "You can't invite people right now.",
+      stillSaving: 'Your drinks are still saving. Try again in a moment.',
+      rateLimited: 'Too many tries. Wait a minute and try again.',
+      offline: "You're offline. Connect and try again.",
+      generic: 'Something went wrong. Try again.',
+    },
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     // Picking friends to invite into the session you're in.
@@ -1999,6 +2142,18 @@ export default {
           `Open ${displayName}'s profile`,
         report: 'Report this session',
       },
+      // Sessions had together, on one card.
+      joined: {
+        people: ({names}: PeopleNamesParams) =>
+          names.length > 1
+            ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+            : names.join(''),
+        // Closes a list of names that would be too long: "You, Kuba" "and 3 others".
+        others: ({count}: EntryCountParams) =>
+          `and ${count} ${Str.pluralize('other', 'others', count)}`,
+        // The people a card has no row for.
+        more: ({count}: EntryCountParams) => `${count} more`,
+      },
     },
     banners: {
       lastSession: {
@@ -2062,6 +2217,9 @@ export default {
       title: 'Too Many Units',
       message: ({maxUnits}: MaxUnitsParams) =>
         `A session can hold up to ${maxUnits} units. Remove or change a drink to save it.`,
+      // With drinks in it that other people logged for the user.
+      messageWithPoured: ({maxUnits}: MaxUnitsParams) =>
+        `A session can hold up to ${maxUnits} units, and drinks others logged for you count too. Remove or change a drink to save it.`,
     },
     sessionDetails: 'Session details',
     discardSession: ({discardWord}: DiscardSessionParams) =>
@@ -2840,6 +2998,11 @@ export default {
       discardFailed: {
         title: 'Session Discard Error',
         message: 'Failed to discard the session. Please try again.',
+      },
+      leaveJoinedFailed: {
+        title: "You're Still In",
+        message:
+          "Your session couldn't be taken out. Check your connection and try again.",
       },
       loadFailed: {
         title: 'Session Load Error',

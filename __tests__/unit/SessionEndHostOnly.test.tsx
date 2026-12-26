@@ -116,6 +116,10 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock('@hooks/useOpenJoinedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
 
 jest.mock('@components/SessionDetailsWindow', () => ({
   __esModule: true,
@@ -180,7 +184,7 @@ jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithFeedback: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+jest.mock('@components/DrinkingSessionWindow/LivePeopleButton', () => ({
   __esModule: true,
   default: () => null,
 }));
@@ -537,7 +541,7 @@ describe('ending a session right after removing a round from it', () => {
 });
 
 describe('a session over the most units one can hold', () => {
-  const withTooMany = (session: DrinkingSession) =>
+  const withTooMany = (session: DrinkingSession, pouredBy?: string) =>
     ({
       ...session,
       shared: undefined,
@@ -547,6 +551,7 @@ describe('a session over the most units one can hold', () => {
           key: 'beer',
           count: CONST.MAX_ALLOWED_UNITS + 1,
           source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+          ...(pouredBy && {poured_by: pouredBy}),
         },
       },
     }) as unknown as DrinkingSession;
@@ -561,11 +566,11 @@ describe('a session over the most units one can hold', () => {
     });
   });
 
-  const expectToldWhy = () => {
+  const expectToldWhy = (message = 'message') => {
     expect(showAlert).toHaveBeenCalledTimes(1);
     expect(showAlert).toHaveBeenCalledWith(
       'liveSessionScreen.tooManyUnits.title',
-      `liveSessionScreen.tooManyUnits.message:{"maxUnits":${CONST.MAX_ALLOWED_UNITS}}`,
+      `liveSessionScreen.tooManyUnits.${message}:{"maxUnits":${CONST.MAX_ALLOWED_UNITS}}`,
     );
     expect(DS.saveDrinkingSessionData).not.toHaveBeenCalled();
   };
@@ -578,6 +583,16 @@ describe('a session over the most units one can hold', () => {
       await Promise.resolve();
     });
     expectToldWhy();
+  });
+
+  it('says that drinks from others count when some of it came from them', async () => {
+    renderWindow(withTooMany(live, 'sam'));
+    act(() => mockHeaderProps?.onFinishPress?.());
+    await act(async () => {
+      mockConfirm?.onConfirm();
+      await Promise.resolve();
+    });
+    expectToldWhy('messageWithPoured');
   });
 
   it('says why its changes can’t be saved', async () => {

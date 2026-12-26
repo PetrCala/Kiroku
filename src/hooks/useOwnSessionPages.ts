@@ -5,6 +5,7 @@ import type {OwnSource} from '@libs/SessionFeed';
 import {fetchSessionsPage} from '@userActions/SessionFeed';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
 
 type OwnSessionPages = OwnSource & {
   /** True while a page is being fetched */
@@ -50,9 +51,10 @@ function useOwnSessionPages(userID: UserID): OwnSessionPages {
   // Paging goes by every session that's loaded. One that was just deleted is
   // only left out of the list: without it the cursor would move to a newer
   // session, and the next page would ask for the deleted one again.
+  const areJoinedShown = useJoinedSessionsEnabled();
   const loadedItems = useMemo(
-    () => getOwnFeedItems(sessions, userID),
-    [sessions, userID],
+    () => getOwnFeedItems(sessions, userID, areJoinedShown),
+    [sessions, userID, areJoinedShown],
   );
   const oldestLoaded = loadedItems.at(-1)?.session.start_time;
   const items = useMemo(
