@@ -43,7 +43,8 @@ const CARDS_PER_ARROW = 2;
 
 const SCROLL_EVENT_THROTTLE = 16;
 
-const ICON_SIZE = 20;
+/** As on the cards of the feed. */
+const MENU_ICON_SIZE = 16;
 
 type FriendSuggestionsRowProps = Omit<FriendSuggestionsState, 'people'> & {
   /** At least one */
@@ -183,8 +184,8 @@ function FriendSuggestionsRow({
           testID="friend-suggestions-menu">
           <Icon
             src={KirokuIcons.ThreeDots}
-            width={ICON_SIZE}
-            height={ICON_SIZE}
+            width={MENU_ICON_SIZE}
+            height={MENU_ICON_SIZE}
             fill={theme.icon}
           />
         </PressableWithoutFeedback>
