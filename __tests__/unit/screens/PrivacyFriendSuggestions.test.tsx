@@ -9,6 +9,7 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
+import OnyxCache from 'react-native-onyx/dist/OnyxCache';
 import {READ_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
@@ -278,6 +279,15 @@ describe('opening the screen', () => {
 
   it('asks nothing while the device holds an answer and it says on', async () => {
     await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {fetched_at: 1000});
+    await renderScreen();
+    expect(countReads()).toBe(0);
+  });
+
+  // Like at launch: it's stored, and has yet to be read into memory.
+  it('waits for what the device holds before it asks', async () => {
+    await Onyx.set(ONYXKEYS.FRIEND_SUGGESTIONS, {fetched_at: 1000});
+    OnyxCache.drop(ONYXKEYS.FRIEND_SUGGESTIONS);
+    OnyxCache.addKey(ONYXKEYS.FRIEND_SUGGESTIONS);
     await renderScreen();
     expect(countReads()).toBe(0);
   });

@@ -325,17 +325,24 @@ async function open(
       [ANN]: {profile: {display_name: 'Ann', photo_url: ''}, ...ann},
     },
   });
-  const props = {
-    route: {params: {userID: ANN}},
-  } as unknown as React.ComponentProps<typeof ProfileScreen>;
-  // eslint-disable-next-line react/jsx-props-no-spreading
-  const profile = () => <ProfileScreen {...props} />;
+  const profile = (userID = ANN) => {
+    const props = {
+      route: {params: {userID}},
+    } as unknown as React.ComponentProps<typeof ProfileScreen>;
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    return <ProfileScreen {...props} />;
+  };
   const view = render(profile());
   await settle();
   return {
     unmount: view.unmount,
     rerender: async () => {
       view.rerender(profile());
+      await settle();
+    },
+    /** The same screen, with somebody else on it. */
+    show: async (userID: string) => {
+      view.rerender(profile(userID));
       await settle();
     },
   };
@@ -885,6 +892,21 @@ describe('"Add friend" on a stranger’s profile', () => {
     unmount();
     await open({});
     expect(isOffered()).toBe(true);
+  });
+
+  it('stays away for the one who asked, and for nobody else', async () => {
+    const {show} = await open({friend_requests: {[ANN]: 'received'}});
+    await act(() =>
+      mergeUsers({bob: {profile: {display_name: 'Bob', photo_url: ''}}}),
+    );
+    press(DECLINE);
+    await settle();
+    await answerWrite('successData');
+
+    await show('bob');
+    expect(screen.queryByLabelText('Add friend, Bob')).toBeTruthy();
+    await show(ANN);
+    expect(isOffered()).toBe(false);
   });
 
   it('isn’t there with the feature off', async () => {
