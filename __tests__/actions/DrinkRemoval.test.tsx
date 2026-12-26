@@ -41,9 +41,10 @@ jest.mock('@userActions/JoinedRounds', () => ({
   removeRound: jest.fn(),
   removeOwnRoundDrink: jest.fn(),
 }));
+let mockAreJoinedOn: boolean;
 jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
   __esModule: true,
-  default: () => true,
+  default: () => mockAreJoinedOn,
 }));
 let mockHasSharedSession: boolean;
 jest.mock('@userActions/DrinkingSession', () => ({
@@ -140,6 +141,7 @@ describe('DrinkRemoval', () => {
     jest.mocked(getPlatform).mockReturnValue(CONST.PLATFORM.IOS);
     mockHasSharedSession = true;
     mockIsDrinkHere = true;
+    mockAreJoinedOn = true;
     jest
       .spyOn(AppState, 'addEventListener')
       .mockImplementation(
@@ -284,6 +286,27 @@ describe('DrinkRemoval', () => {
         id: 'mine',
         joinedRemoval: 'round',
       });
+    });
+
+    it('shows the drink again when joined sessions are switched off', async () => {
+      const shown = shownDrinks();
+      DrinkRemoval.holdJoinedDrinkRemoval(SESSION, 'mine', 'round');
+      await settle();
+      expect(shown().own).toEqual(['alone']);
+
+      // Nothing can send the removal now, and the drink still counts.
+      mockAreJoinedOn = false;
+      const shownWithoutThem = shownDrinks();
+      await settle();
+      expect(shownWithoutThem().own).toEqual(['alone', 'mine']);
+    });
+
+    it('still hides the drinks of a shared session with joined ones off', async () => {
+      mockAreJoinedOn = false;
+      const shown = shownDrinks();
+      DrinkRemoval.holdDrinkRemoval(SESSION, ROUND, ['mine', 'janas']);
+      await settle();
+      expect(shown()).toEqual({own: ['alone'], everyones: []});
     });
 
     it("doesn't make the next shared one a joined one", async () => {
