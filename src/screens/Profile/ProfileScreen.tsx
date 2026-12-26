@@ -42,6 +42,7 @@ import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Button from '@components/Button';
 import ManageFriendPopover from '@components/ManageFriendPopover';
+import AddFriendButton from '@components/Social/AddFriendButton';
 import FriendRequestAnswer from '@components/Social/FriendRequestAnswer';
 import FriendPrivacyStatus from '@components/Social/FriendPrivacyStatus';
 import ScrollView from '@components/ScrollView';
@@ -422,6 +423,9 @@ function ProfileScreen({route}: ProfileScreenProps) {
           {/* What moves up under the finger once it's answered is the private
               notice, and that can't be pressed. */}
           {!isSelf && <FriendRequestAnswer userID={userID} />}
+          {!isSelf && !!profileData && (
+            <AddFriendButton userID={userID} name={profileData.display_name} />
+          )}
           {!!(isReadingPreferences || isReadingSessions) && (
             <>
               <MonthlyOverviewCardSkeleton />

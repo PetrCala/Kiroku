@@ -116,6 +116,16 @@ jest.mock('@hooks/useLocalize', () => ({
     },
   }),
 }));
+let mockAreSuggestionsOn = false;
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: (flag: string) =>
+    flag === 'FRIEND_SUGGESTIONS' && mockAreSuggestionsOn,
+}));
+jest.mock('@libs/Notification/PushNotification', () => ({
+  __esModule: true,
+  default: {requestPromptIfNeeded: jest.fn()},
+}));
 jest.mock('@hooks/useReadyAfterScreenTransition', () => ({
   __esModule: true,
   default: () => ({isReady: true, onEntryTransitionEnd: () => {}}),
@@ -377,6 +387,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  mockAreSuggestionsOn = false;
   mockIsOffline = false;
   mockTranslated.length = 0;
   areFriends = false;
@@ -800,5 +811,69 @@ describe('what the profile offers', () => {
       ([command]) => command === READ_COMMANDS.OPEN_FRIEND_PREFERENCES,
     );
     expect(reads).toHaveLength(1);
+  });
+});
+
+// A card of friend suggestions leads here (docs/friend-suggestions.md, 5).
+describe('"Add friend" on a stranger’s profile', () => {
+  const ADD = 'Add friend, Ann';
+  const SENT = 'Request sent';
+  const isOffered = () => !!screen.queryByLabelText(ADD);
+
+  beforeEach(() => {
+    mockAreSuggestionsOn = true;
+  });
+
+  it('sends the request and says so', async () => {
+    await open({});
+    press(ADD);
+    await settle();
+    expect(written()).toEqual([
+      [WRITE_COMMANDS.SEND_FRIEND_REQUEST, {toUserId: ANN}],
+    ]);
+    expect(isOffered()).toBe(false);
+    expect(screen.getByText(SENT)).toBeTruthy();
+
+    await answerWrite('successData');
+    expect(screen.getByText(SENT)).toBeTruthy();
+  });
+
+  it('is there again, with the reason, after a refusal', async () => {
+    await open({});
+    press(ADD);
+    await settle();
+    await answerWrite('failureData');
+    expect(screen.getByTestId('error')).toBeTruthy();
+    expect(screen.queryByText(SENT)).toBeNull();
+
+    press(ADD);
+    await settle();
+    expect(written()).toHaveLength(2);
+    expect(screen.queryByTestId('error')).toBeNull();
+    expect(screen.getByText(SENT)).toBeTruthy();
+  });
+
+  it('says that a request is on its way already', async () => {
+    await open({friend_requests: {[ANN]: 'sent'}});
+    expect(isOffered()).toBe(false);
+    expect(screen.getByText(SENT)).toBeTruthy();
+  });
+
+  it.each([
+    ['a friend', {friends: {[ANN]: true}}],
+    ['somebody blocked', {blocked: {[ANN]: true}}],
+    ['somebody who asked first', {friend_requests: {[ANN]: 'received'}}],
+  ])('isn’t for %s', async (_who, me) => {
+    areFriends = 'friends' in me;
+    await open(me);
+    expect(isOffered()).toBe(false);
+    expect(screen.queryByText(SENT)).toBeNull();
+  });
+
+  it('isn’t there with the feature off', async () => {
+    mockAreSuggestionsOn = false;
+    await open({friend_requests: {[ANN]: 'sent'}});
+    expect(isOffered()).toBe(false);
+    expect(screen.queryByText(SENT)).toBeNull();
   });
 });
