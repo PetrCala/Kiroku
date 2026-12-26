@@ -26,6 +26,10 @@ import {isJoinedSessionsEnabled} from './JoinedSessionUtils';
  * - When it is, its start and whether it's running are what the server knew a
  *   moment ago. The user may have ended it since, or moved its start, with that
  *   still on its way. So those two are left out, and the change goes in.
+ *
+ * Neither goes for a session the same updates have just cleared away: what they
+ * say of it then is all there will be, and a session without its start crashes
+ * whatever shows it.
  */
 
 /** What a merge into `CACHED_DRINKING_SESSIONS` says of one session. */
@@ -53,9 +57,18 @@ function getSessionsPatch(update: OnyxUpdate): SessionsPatch | undefined {
     : undefined;
 }
 
-/** Whether this is all of the session. Every one the server sends has both. */
+/** All that a change from others ever says (kiroku-api, `sessionEcho`). */
+const CHANGE_FIELDS = ['start_time', 'ongoing', 'entries', 'joined_id'];
+
+/**
+ * Whether this is all of the session. It has its start then, and something no
+ * change from others brings: nearly always its end, but old ones can lack that.
+ */
 function isWhole(change: SessionChange | undefined): boolean {
-  return change?.start_time !== undefined && change.end_time !== undefined;
+  return (
+    change?.start_time !== undefined &&
+    Object.keys(change).some(field => !CHANGE_FIELDS.includes(field))
+  );
 }
 
 /** Whether any of `updates` brings the session itself, not a change to it. */
@@ -71,17 +84,51 @@ function bringsSession(
 
 /** The change without the start and the state that came along to name it. */
 function withoutSessionState(change: SessionChange): SessionChange {
-  if (
-    change?.start_time === undefined ||
-    change.ongoing === undefined ||
-    isWhole(change)
-  ) {
+  if (change?.start_time === undefined || change.ongoing === undefined) {
     return change;
   }
   const rest = {...change};
   delete rest.start_time;
   delete rest.ongoing;
   return rest;
+}
+
+/** Which sessions updates have cleared away, for what follows to replace. */
+type ClearedSessions = {
+  /** Take note of what one more of them clears */
+  note: (update: OnyxUpdate) => void;
+
+  /** Whether the session is one of them */
+  has: (userID: UserID, sessionId: DrinkingSessionId) => boolean;
+};
+
+function trackClearedSessions(): ClearedSessions {
+  let areAllCleared = false;
+  const users = new Set<UserID>();
+  const sessions = new Set<string>();
+  return {
+    note: update => {
+      if (update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS) {
+        return;
+      }
+      const patch = getSessionsPatch(update);
+      // Set as a whole, or merged with nothing.
+      areAllCleared = areAllCleared || !patch;
+      Object.entries(patch ?? {}).forEach(([userID, changes]) => {
+        if (!changes) {
+          users.add(userID);
+          return;
+        }
+        Object.entries(changes)
+          .filter(([, change]) => !change)
+          .forEach(([sessionId]) => sessions.add(`${userID}/${sessionId}`));
+      });
+    },
+    has: (userID, sessionId) =>
+      areAllCleared ||
+      users.has(userID) ||
+      sessions.has(`${userID}/${sessionId}`),
+  };
 }
 
 /**
@@ -100,7 +147,35 @@ function withoutSessionPieces(
   if (!isJoinedSessionsEnabled()) {
     return updates;
   }
+  const cleared = trackClearedSessions();
+  const replaced = new Set<string>();
+
+  /** What is applied of one change. Nothing when that's `undefined`. */
+  const getApplied = (
+    userID: UserID,
+    sessionId: DrinkingSessionId,
+    change: SessionChange,
+  ): SessionChange | undefined => {
+    if (!change || isWhole(change)) {
+      return change;
+    }
+    const isCleared = cleared.has(userID, sessionId);
+    if (isCleared && change.start_time !== undefined) {
+      replaced.add(`${userID}/${sessionId}`);
+      return change;
+    }
+    if (!isCleared && sessionsByUser[userID]?.[sessionId]) {
+      return withoutSessionState(change);
+    }
+    return replaced.has(`${userID}/${sessionId}`) ||
+      bringsSession(updates, userID, sessionId) ||
+      isOnItsWay(userID, sessionId)
+      ? change
+      : undefined;
+  };
+
   return updates.flatMap(update => {
+    cleared.note(update);
     const patch = getSessionsPatch(update);
     if (!patch) {
       return [update];
@@ -112,23 +187,11 @@ function withoutSessionPieces(
       }
       const kept: Record<DrinkingSessionId, SessionChange> = {};
       Object.entries(sessions).forEach(([sessionId, change]) => {
-        if (!change || isWhole(change)) {
-          kept[sessionId] = change;
-          return;
+        const appliedChange = getApplied(userID, sessionId, change);
+        isChanged = isChanged || appliedChange !== change;
+        if (appliedChange !== undefined) {
+          kept[sessionId] = appliedChange;
         }
-        if (sessionsByUser[userID]?.[sessionId]) {
-          kept[sessionId] = withoutSessionState(change);
-          isChanged = isChanged || kept[sessionId] !== change;
-          return;
-        }
-        if (
-          bringsSession(updates, userID, sessionId) ||
-          isOnItsWay(userID, sessionId)
-        ) {
-          kept[sessionId] = change;
-          return;
-        }
-        isChanged = true;
       });
       return kept;
     });
