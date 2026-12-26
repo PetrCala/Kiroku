@@ -337,6 +337,25 @@ describe('holding a delete', () => {
     screen.unmount();
   });
 
+  it('undo leaves a session joined with the ones it was joined with', async () => {
+    const joined = finished(FRIDAY, {name: 'Friday', joined_id: 'link'});
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [ME]: {[FRIDAY]: joined},
+    });
+    await settle();
+
+    SessionDelete.holdSessionDelete(FRIDAY, joined);
+    await settle();
+    SessionDelete.undoSessionDelete();
+    await settle();
+
+    const cached = await readOnce<UserDrinkingSessionsList>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    expect(cached?.[ME]?.[FRIDAY]?.joined_id).toBe('link');
+    expect(mockXhr).not.toHaveBeenCalled();
+  });
+
   it('undo after the time is up does nothing', async () => {
     setUndoWindow(BRIEF);
     SessionDelete.holdSessionDelete(FRIDAY, friday);
