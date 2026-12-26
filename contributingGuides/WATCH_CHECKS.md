@@ -10,17 +10,18 @@
 
 ## What it runs
 
-| Job | Does |
-| --- | --- |
-| KirokuWatchCore tests | `swift test` in `ios/KirokuWatchCore` |
-| Watch app unit tests | `Kiroku Watch AppTests` on a simulator |
-| Watch app UI tests and screenshots | `Kiroku Watch AppUITests` on a 46 mm and a 40 mm simulator |
+| Job                                                     | Does                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------- |
+| KirokuWatchCore tests                                   | `swift test` in `ios/KirokuWatchCore`                 |
+| Watch app unit tests                                    | `Kiroku Watch AppTests` on a simulator                |
+| Watch app UI tests and screenshots (46 mm), and (40 mm) | `Kiroku Watch AppUITests`, a job for each screen size |
+| Watch screenshots in one artifact                       | Puts the screenshots of both sizes together           |
 
 Nothing here compiles `ios/kiroku/WatchBridge.*`, the phone's side of the connection, although a change to it starts the run. Put the `Ready To Build - iOS` label on the pull request for that.
 
-A run takes about 10 minutes, most of it the first boot of each simulator. A run in which no test ran fails.
+The jobs run side by side, so a run takes as long as the slower UI job: the first boot of its simulator and then the tests, which is about 15 minutes with 39 of them. A job in which no test ran fails.
 
-The last two build the shared `Kiroku Watch App` scheme from `kiroku.xcodeproj`. The watch targets have no pods, so there's no `npm install` or `pod install`, and nothing is cached. Signing is "to run locally", so no certificate or secret is involved.
+The watch app jobs build the shared `Kiroku Watch App` scheme from `kiroku.xcodeproj`. The watch targets have no pods, so there's no `npm install` or `pod install`, and nothing is cached. Signing is "to run locally", so no certificate or secret is involved.
 
 ## Screenshots
 
@@ -54,6 +55,6 @@ A test that taps through a flow needs its own stubbed state.
 
 ## When it fails
 
-Compile errors show as annotations on the run. The `watch-results-unit` or `watch-results-ui` artifact holds the full logs and the `.xcresult` bundles, which Xcode opens.
+Compile errors show as annotations on the run. The `watch-results-unit`, `watch-results-ui-46mm` or `watch-results-ui-40mm` artifact holds the full logs and the `.xcresult` bundles, which Xcode opens.
 
 A new Swift file must be listed in `project.pbxproj`: the watch targets name their sources one by one, so an unlisted file is silently left out of the build.
