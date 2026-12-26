@@ -13,7 +13,11 @@ import type CONST from '@src/CONST';
 import type NAVIGATORS from '@src/NAVIGATORS';
 import type SCREENS from '@src/SCREENS';
 import type {Route as Routes} from '@src/ROUTES';
-import type {DrinkingSessionId, GroupID} from '@src/types/onyx';
+import type {
+  DrinkingSessionId,
+  GroupID,
+  JoinedSessionId,
+} from '@src/types/onyx';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 
 type NavigationRef = NavigationContainerRefWithCurrent<RootStackParamList>;
@@ -95,6 +99,10 @@ type DrinkingSessionNavigatorParamList = {
 
     /** A friend's id opens their session read-only. Absent: the user's own. */
     ownerID?: UserID;
+  };
+  // The sessions people had together (JOINED_SESSIONS).
+  [SCREENS.DRINKING_SESSION.JOINED]: {
+    joinedId: JoinedSessionId;
   };
   // Shared sessions (SHARED_SESSIONS): the invite sheet with the QR code and
   // the code, the friend picker, the member list, and the drinks nobody has
