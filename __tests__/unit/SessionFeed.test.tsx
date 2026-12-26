@@ -2,9 +2,10 @@
 
 /**
  * Home around the feed (docs/session-feed.md, 8.2): the button that counts the
- * new ones on a short screen, when friends are read again, that an empty feed
- * shows nothing, and what the list says at its end. The cards are in
- * `SessionFeedCard.test`.
+ * new ones on a short screen, the one back to the top, when friends are read
+ * again, that an empty feed shows nothing, and what the list says at its end.
+ * The cards are in `SessionFeedCard.test`, and exactly when the button back to
+ * the top shows is in `SessionFeedBackToTop.test`.
  */
 import React from 'react';
 import {StyleSheet, View as HomeHeader} from 'react-native';
@@ -28,6 +29,11 @@ import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
 
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -76,6 +82,22 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 
+// The tab's side of it is in `useScrollToTopOnTabPress.test`.
+let mockTapHomeTab: () => void;
+jest.mock('@hooks/useScrollToTopOnTabPress', () => ({
+  __esModule: true,
+  default: (
+    listRef: {current: {scrollToOffset: (params: unknown) => void} | null},
+    onStart: () => void,
+  ) => {
+    mockTapHomeTab = () => {
+      onStart();
+      listRef.current?.scrollToOffset({offset: 0, animated: true});
+    };
+    return mockTapHomeTab;
+  },
+}));
+
 const mockScrollToOffset = jest.fn();
 // The list's contract without its windowing: header, rows, footer.
 jest.mock('@shopify/flash-list', () => {
@@ -96,6 +118,10 @@ jest.mock('@shopify/flash-list', () => {
       ListFooterComponent,
       onLayout,
       onScroll,
+      onScrollBeginDrag,
+      onScrollEndDrag,
+      onMomentumScrollBegin,
+      onMomentumScrollEnd,
       onRefresh,
       onViewableItemsChanged,
       maintainVisibleContentPosition,
@@ -108,6 +134,10 @@ jest.mock('@shopify/flash-list', () => {
       ListFooterComponent: React.ReactNode;
       onLayout: unknown;
       onScroll: unknown;
+      onScrollBeginDrag: unknown;
+      onScrollEndDrag: unknown;
+      onMomentumScrollBegin: unknown;
+      onMomentumScrollEnd: unknown;
       onRefresh: unknown;
       onViewableItemsChanged: unknown;
       maintainVisibleContentPosition: unknown;
@@ -120,6 +150,10 @@ jest.mock('@shopify/flash-list', () => {
           testID="list"
           onLayout={onLayout}
           onScroll={onScroll}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onScrollEndDrag={onScrollEndDrag}
+          onMomentumScrollBegin={onMomentumScrollBegin}
+          onMomentumScrollEnd={onMomentumScrollEnd}
           onRefresh={onRefresh}
           onViewableItemsChanged={onViewableItemsChanged}
           maintainVisibleContentPosition={maintainVisibleContentPosition}>
@@ -158,6 +192,11 @@ jest.mock('@components/FriendSuggestions/FriendSuggestionsRow', () => {
   }>('react-native');
   return {__esModule: true, default: () => <View testID="card-suggestions" />};
 });
+jest.mock('@components/Icon', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/Icon/KirokuIcons', () => ({ArrowUp: null}));
 jest.mock('@components/SessionFeed/SessionFeedMenu', () => ({
   __esModule: true,
   default: () => null,
@@ -248,7 +287,7 @@ const feed = (isReady = true, areSuggestionsAllowed = true) => (
     isReady={isReady}
     areSuggestionsAllowed={areSuggestionsAllowed}
     contentContainerStyle={undefined}
-    newButtonBottom={20}
+    floatingButtonBottom={20}
   />
 );
 
@@ -262,9 +301,16 @@ function layOut(height: number, y: number) {
   });
 }
 
-const scrollTo = (y: number) =>
+const SCREEN_HEIGHT = 600;
+
+/** Ten screens of feed, unless it's told otherwise. */
+const scrollTo = (y: number, contentHeight = 10 * SCREEN_HEIGHT) =>
   fireEvent(screen.getByTestId('list'), 'scroll', {
-    nativeEvent: {contentOffset: {y}},
+    nativeEvent: {
+      contentOffset: {y},
+      contentSize: {height: contentHeight},
+      layoutMeasurement: {height: SCREEN_HEIGHT},
+    },
   });
 
 /** What `useNetwork` or `useAppFocusEvent` was last given to call. */
@@ -659,6 +705,126 @@ describe('the floating "new" button', () => {
     rerender(feed());
     layOut(550, 520);
     expect(screen.queryByTestId('new-button')).toBeNull();
+  });
+});
+
+describe('the button back to the top', () => {
+  const HIDDEN = {includeHiddenElements: true};
+  const getButton = () =>
+    screen.getByTestId('session-feed-back-to-top', HIDDEN);
+  /** Whether a screen reader finds it, which goes with whether it shows. */
+  const isShown = () =>
+    screen.queryByRole('button', {name: 'homeScreen.feed.backToTop'}) !== null;
+  /** Down to five screens and back up by a finger's width. */
+  const turnBackDeepInFeed = () => {
+    scrollTo(5 * SCREEN_HEIGHT);
+    scrollTo(5 * SCREEN_HEIGHT - 100);
+  };
+  // The end of the list has a button of the same name.
+  beforeEach(() => setFeed({hasMore: true}));
+
+  it('shows once the user turns back up, and goes as they read on', () => {
+    render(feed());
+    scrollTo(5 * SCREEN_HEIGHT);
+    expect(isShown()).toBe(false);
+    scrollTo(5 * SCREEN_HEIGHT - 100);
+    expect(isShown()).toBe(true);
+    expect(getButton().props.tabIndex).toBe(0);
+    scrollTo(5 * SCREEN_HEIGHT);
+    expect(isShown()).toBe(false);
+    expect(getButton().props.tabIndex).toBe(-1);
+  });
+
+  it('goes to the top, and is gone before the list is there', () => {
+    render(feed());
+    turnBackDeepInFeed();
+    fireEvent.press(getButton());
+    expect(mockScrollToOffset).toHaveBeenCalledWith({
+      offset: 0,
+      animated: true,
+    });
+    expect(isShown()).toBe(false);
+    [2000, 1000, 0].forEach(y => {
+      scrollTo(y);
+      expect(isShown()).toBe(false);
+    });
+  });
+
+  it('doesn’t come up on the way that the Home tab takes to the top', () => {
+    render(feed());
+    scrollTo(5 * SCREEN_HEIGHT);
+    act(() => mockTapHomeTab());
+    [2800, 2000, 1000, 0].forEach(y => {
+      scrollTo(y);
+      expect(isShown()).toBe(false);
+    });
+    // The next visit to the depths starts over.
+    turnBackDeepInFeed();
+    expect(isShown()).toBe(true);
+  });
+
+  it('doesn’t come up on a tap on the status bar of an iPhone', () => {
+    const list = () => screen.getByTestId('list');
+    render(feed());
+    fireEvent(list(), 'scrollBeginDrag');
+    scrollTo(2000);
+    fireEvent(list(), 'scrollEndDrag');
+    fireEvent(list(), 'momentumScrollBegin');
+    scrollTo(3000);
+    fireEvent(list(), 'momentumScrollEnd');
+    // iOS moves the list by itself: no drag, no momentum.
+    [2800, 2000, 1000].forEach(y => {
+      scrollTo(y);
+      expect(isShown()).toBe(false);
+    });
+  });
+
+  it('comes up on a flick, after the finger is off', () => {
+    const list = () => screen.getByTestId('list');
+    render(feed());
+    scrollTo(3000);
+    fireEvent(list(), 'scrollBeginDrag');
+    scrollTo(2990);
+    fireEvent(list(), 'scrollEndDrag');
+    fireEvent(list(), 'momentumScrollBegin');
+    scrollTo(2700);
+    expect(isShown()).toBe(true);
+  });
+
+  it('leaves the end of the feed to the button there', () => {
+    setFeed({hasMore: false});
+    render(feed());
+    const end = 9 * SCREEN_HEIGHT;
+    const footer = screen.getByTestId('session-feed-end').parent;
+    if (!footer) {
+      throw new Error('The end of the feed has no parent');
+    }
+    fireEvent(footer, 'layout', {nativeEvent: {layout: {height: 200}}});
+    const countButtons = () =>
+      screen.getAllByRole('button', {name: 'homeScreen.feed.backToTop'}).length;
+    scrollTo(end);
+    scrollTo(end - 199);
+    expect(countButtons()).toBe(1);
+    scrollTo(end - 200);
+    expect(countButtons()).toBe(2);
+  });
+
+  it('never shows on a short Home', () => {
+    render(feed());
+    const contentHeight = 2 * SCREEN_HEIGHT;
+    [0, SCREEN_HEIGHT, SCREEN_HEIGHT / 2, 0].forEach(y => {
+      scrollTo(y, contentHeight);
+      expect(isShown()).toBe(false);
+    });
+  });
+
+  it.each<[string, Partial<SessionFeedState>, boolean]>([
+    ['without a session', {items: [], friendItems: []}, true],
+    ['before Home is ready', {}, false],
+  ])('isn’t there %s', (_name, state, isReady) => {
+    setFeed(state);
+    render(feed(isReady));
+    expect(screen.queryByTestId('session-feed-back-to-top', HIDDEN)).toBeNull();
   });
 });
 

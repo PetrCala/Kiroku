@@ -139,9 +139,10 @@ jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
   default: () => ({isOffline: false}),
 }));
+jest.mock('@hooks/useScrollToTopOnTabPress', () => mockNothing());
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
-  default: () => ({sessionFeedNewButton: {height: 0}}),
+  default: () => ({}),
 }));
 
 type ScreenProps = React.ComponentProps<typeof HomeScreen>;

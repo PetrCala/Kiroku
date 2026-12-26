@@ -1,6 +1,8 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {startOfMonth} from 'date-fns';
 import {View} from 'react-native';
+// eslint-disable-next-line no-restricted-imports -- the type of the ref only
+import type {ScrollView as RNScrollView} from 'react-native';
 import SessionsCalendar from '@components/SessionsCalendar';
 import type {DateData} from 'react-native-calendars';
 import {dateToDateData} from '@libs/DataHandling';
@@ -61,6 +63,7 @@ import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
 import useExperimentExposure from '@hooks/useExperimentExposure';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
+import useScrollToTopOnTabPress from '@hooks/useScrollToTopOnTabPress';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useToday from '@hooks/useToday';
 import HomeHeaderSkeleton from './HomeScreenSkeleton';
@@ -122,6 +125,9 @@ function HomeScreen({route}: HomeScreenProps) {
   );
   const thisMonth = startOfMonth(useToday()).getTime();
   const hasMarkedReadyRef = useRef(false);
+  // The feed is a list of its own and does this for itself.
+  const scrollViewRef = useRef<RNScrollView>(null);
+  useScrollToTopOnTabPress(scrollViewRef);
   // Most recent completed session, for the "last session" banner (null when
   // there's no history — a brand-new user shows no banner).
   const lastSession = useLastSession();
@@ -428,15 +434,15 @@ function HomeScreen({route}: HomeScreenProps) {
             contentContainerStyle={StyleUtils.getPaddingBottom(
               startButtonBottom,
             )}
-            newButtonBottom={
+            floatingButtonBottom={
               startButtonBottom +
-              (variables.floatingActionButtonSize -
-                styles.sessionFeedNewButton.height) /
+              (variables.floatingActionButtonSize - variables.touchTargetSize) /
                 2
             }
           />
         ) : (
           <ScrollView
+            ref={scrollViewRef}
             contentContainerStyle={[
               styles.ph4,
               StyleUtils.getPaddingBottom(startButtonBottom),

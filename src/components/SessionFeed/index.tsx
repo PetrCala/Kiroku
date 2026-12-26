@@ -22,11 +22,13 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFriendSuggestions from '@hooks/useFriendSuggestions';
 import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
+import useScrollToTopOnTabPress from '@hooks/useScrollToTopOnTabPress';
 import useSessionFeed from '@hooks/useSessionFeed';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import BackToTopButton from './BackToTopButton';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
 import SessionFeedCard from './SessionFeedCard';
@@ -42,6 +44,7 @@ import {
   withSuggestionsRow,
 } from './suggestionsRow';
 import type {HomeFeedRow, RowRange} from './suggestionsRow';
+import useBackToTopButton from './useBackToTopButton';
 
 /**
  * Fetch the next page once the user is within this fraction of the visible
@@ -92,8 +95,8 @@ type SessionFeedProps = {
    */
   contentContainerStyle: StyleProp<ViewStyle>;
 
-  /** Where the floating button goes to be level with the start button. */
-  newButtonBottom: number;
+  /** Where the floating buttons go to be level with the start button. */
+  floatingButtonBottom: number;
 };
 
 /**
@@ -113,13 +116,15 @@ function SessionFeed({
   isReady,
   areSuggestionsAllowed,
   contentContainerStyle,
-  newButtonBottom,
+  floatingButtonBottom,
 }: SessionFeedProps) {
   const styles = useThemeStyles();
   const isFocused = useIsFocused();
   const userDataList = useUserData();
   const ownPreferences = useCurrentUserPreferences();
   const listRef = useRef<FlashListRef<HomeFeedRow>>(null);
+  const backToTop = useBackToTopButton();
+  const scrollToTop = useScrollToTopOnTabPress(listRef, backToTop.hide);
 
   const {
     items,
@@ -255,6 +260,7 @@ function SessionFeed({
   const [lastVisitInFeed, setLastVisitInFeed] = useState<number>();
   const isNewButtonVisible = isAtTop && lastVisitInFeed !== visit;
   const onScroll = ({nativeEvent}: NativeSyntheticEvent<NativeScrollEvent>) => {
+    backToTop.onScroll(nativeEvent);
     const {y} = nativeEvent.contentOffset;
     setIsAtTop(y <= NEW_BUTTON_SCROLL_LIMIT);
     if (
@@ -334,13 +340,11 @@ function SessionFeed({
         }
         ListFooterComponent={
           hasCards ? (
-            <View style={styles.ph4}>
+            <View style={styles.ph4} onLayout={backToTop.onEndLayout}>
               <SessionFeedFooter
                 isLoadingMore={isLoadingMore}
                 hasMore={hasMore}
-                onBackToTop={() =>
-                  listRef.current?.scrollToOffset({offset: 0, animated: true})
-                }
+                onBackToTop={scrollToTop}
               />
             </View>
           ) : null
@@ -352,6 +356,10 @@ function SessionFeed({
         refreshing={isPulling}
         onRefresh={onPull}
         onScroll={onScroll}
+        onScrollBeginDrag={backToTop.onUserScrollBegin}
+        onScrollEndDrag={backToTop.onUserScrollEnd}
+        onMomentumScrollBegin={backToTop.onUserScrollBegin}
+        onMomentumScrollEnd={backToTop.onUserScrollEnd}
         scrollEventThrottle={SCROLL_EVENT_THROTTLE}
         onLayout={({nativeEvent}) =>
           setVisibleHeight(nativeEvent.layout.height)
@@ -365,7 +373,7 @@ function SessionFeed({
         <NewSessionsButton
           newItems={newItems}
           isVisible={isNewButtonVisible}
-          bottom={newButtonBottom}
+          bottom={floatingButtonBottom}
           onPress={() =>
             listRef.current?.scrollToOffset({
               offset: gap?.y ?? 0,
@@ -374,6 +382,13 @@ function SessionFeed({
           }
         />
       )}
+      {hasCards ? (
+        <BackToTopButton
+          isVisible={backToTop.isShown}
+          bottom={floatingButtonBottom}
+          onPress={scrollToTop}
+        />
+      ) : null}
       {!!menuItem && (
         <SessionFeedMenu
           item={menuItem}
