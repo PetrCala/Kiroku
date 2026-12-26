@@ -10,7 +10,10 @@ import type {
   SessionEntry,
   SessionEntryId,
 } from '@src/types/onyx';
-import type {ActiveJoinedMember} from '@src/types/onyx/JoinedSession';
+import type {
+  ActiveJoinedMember,
+  InvitedJoinedMember,
+} from '@src/types/onyx/JoinedSession';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import * as FeatureFlags from './FeatureFlags';
 import {isSchemaV2Session} from './SessionEntries';
@@ -24,6 +27,15 @@ type JoinedPerson = {
 
   /** What the link says about them. */
   member: ActiveJoinedMember;
+};
+
+/** Someone who was asked to join and hasn't answered. */
+type InvitedPerson = {
+  /** Their user ID. */
+  userID: UserID;
+
+  /** Who asked them, and when. */
+  member: InvitedJoinedMember;
 };
 
 /** Someone a round reached. */
@@ -81,6 +93,23 @@ function getJoinedPeople(
     .sort(
       (a, b) =>
         a.member.joined_at - b.member.joined_at ||
+        (a.userID < b.userID ? -1 : 1),
+    );
+}
+
+/** Everybody who was asked to join and hasn't answered, in the order of asking. */
+function getInvitedPeople(
+  joined: Pick<JoinedSession, 'members'> | null | undefined,
+): InvitedPerson[] {
+  return Object.entries(joined?.members ?? {})
+    .flatMap(([userID, member]) =>
+      member?.status === CONST.JOINED_SESSION.MEMBER_STATUS.INVITED
+        ? [{userID, member}]
+        : [],
+    )
+    .sort(
+      (a, b) =>
+        a.member.invited_at - b.member.invited_at ||
         (a.userID < b.userID ? -1 : 1),
     );
 }
@@ -253,16 +282,50 @@ function getPendingJoinedInvites(
     );
 }
 
+/**
+ * Whether an invite is to join people who are out now, and not to add an evening
+ * that is over. Nobody tells it when the evening ends, so after a while it's
+ * taken to have. Either answer can be wrong and still lead to the right place: a
+ * session that's running is offered for a past evening as well, and the server
+ * refuses to add an evening while somebody is out.
+ */
+function isLiveInvite(
+  invite: Pick<JoinedInvite, 'ongoing' | 'invited_at'>,
+  now: number,
+): boolean {
+  return (
+    invite.ongoing === true &&
+    now - invite.invited_at <
+      CONST.JOINED_SESSION.INVITE_LIVE_HOURS * MS_PER_HOUR
+  );
+}
+
+/** Everybody in the link but the user, with their names. */
+function getOtherJoinedPeople(
+  joined: Pick<JoinedSession, 'members' | 'member_profiles'> | null | undefined,
+  userID: UserID | null | undefined,
+): RoundPerson[] {
+  return getJoinedPeople(joined)
+    .filter(person => person.userID !== userID)
+    .map(person => ({
+      userID: person.userID,
+      name: getJoinedMemberName(joined, person.userID),
+    }));
+}
+
 export {
+  getInvitedPeople,
   getJoinedMemberName,
   getJoinedPeople,
   getJoinedRoundTargets,
+  getOtherJoinedPeople,
   getPendingJoinedInvites,
   getRoundReach,
   getSessionsForInvite,
   isInJoinedSession,
   isJoinedSessionsEnabled,
+  isLiveInvite,
   isOwnPouredRound,
   withoutRoundPeople,
 };
-export type {JoinedPerson, RoundPerson, SessionForInvite};
+export type {InvitedPerson, JoinedPerson, RoundPerson, SessionForInvite};
