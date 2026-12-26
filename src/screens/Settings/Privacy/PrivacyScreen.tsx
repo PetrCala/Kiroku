@@ -46,6 +46,8 @@ function PrivacyScreen() {
   const areProductEventsEnabled = useFeatureFlag('PRODUCT_EVENTS');
   // Who sees new sessions comes with the feed (docs/session-feed.md, 4.4).
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
+  const [friendSuggestions] = useOnyx(ONYXKEYS.FRIEND_SUGGESTIONS);
 
   // Absent means friends, as on the server.
   const persistedDefaultVisibility = getDefaultSessionVisibility(preferences);
@@ -92,6 +94,10 @@ function PrivacyScreen() {
 
   const isHiddenFromAll = dataVisibility?.hide_from_all === true;
 
+  // Absent means on for both: suggestions are there unless somebody says no.
+  const areSuggestionsShown = friendSuggestions?.is_off !== true;
+  const isSuggestedToOthers = dataVisibility?.hide_from_suggestions !== true;
+
   const [showPurgeConfirmModal, setShowPurgeConfirmModal] = useState(false);
   const purge = privacyMetadata?.locationPurge;
   let purgeStatus: string | undefined;
@@ -110,6 +116,23 @@ function PrivacyScreen() {
       return;
     }
     Privacy.setHideFromAllFriends(next, privacyMetadata?.hideFromAll);
+  };
+
+  const onToggleSuggestions = (next: boolean) => {
+    if (next === areSuggestionsShown) {
+      return;
+    }
+    Privacy.setFriendSuggestionsEnabled(
+      next,
+      privacyMetadata?.friendSuggestions,
+    );
+  };
+
+  const onToggleSuggestedToOthers = (next: boolean) => {
+    if (next === isSuggestedToOthers) {
+      return;
+    }
+    Privacy.setHideFromSuggestions(!next, privacyMetadata?.hideFromSuggestions);
   };
 
   const onChangeDefaultVisibility = (next: SessionVisibility) => {
@@ -270,6 +293,70 @@ function PrivacyScreen() {
                 />
               </View>
             </OfflineWithFeedback>
+            {areSuggestionsEnabled ? (
+              <>
+                <OfflineWithFeedback
+                  pendingAction={
+                    privacyMetadata?.friendSuggestions?.pendingAction
+                  }
+                  errors={privacyMetadata?.friendSuggestions?.errors}
+                  onClose={Privacy.clearFriendSuggestionsError}
+                  style={styles.mb4}>
+                  <View
+                    style={[
+                      styles.flexRow,
+                      styles.alignItemsCenter,
+                      styles.justifyContentBetween,
+                    ]}>
+                    <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                      <Text style={[styles.textNormal, styles.textStrong]}>
+                        {translate('friendSuggestions.showMe.label')}
+                      </Text>
+                      <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                        {translate('friendSuggestions.showMe.description')}
+                      </Text>
+                    </View>
+                    <Switch
+                      accessibilityLabel={translate(
+                        'friendSuggestions.showMe.label',
+                      )}
+                      isOn={areSuggestionsShown}
+                      onToggle={onToggleSuggestions}
+                    />
+                  </View>
+                </OfflineWithFeedback>
+                <OfflineWithFeedback
+                  pendingAction={
+                    privacyMetadata?.hideFromSuggestions?.pendingAction
+                  }
+                  errors={privacyMetadata?.hideFromSuggestions?.errors}
+                  onClose={Privacy.clearHideFromSuggestionsError}
+                  style={styles.mb4}>
+                  <View
+                    style={[
+                      styles.flexRow,
+                      styles.alignItemsCenter,
+                      styles.justifyContentBetween,
+                    ]}>
+                    <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
+                      <Text style={[styles.textNormal, styles.textStrong]}>
+                        {translate('friendSuggestions.suggestMe.label')}
+                      </Text>
+                      <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                        {translate('friendSuggestions.suggestMe.description')}
+                      </Text>
+                    </View>
+                    <Switch
+                      accessibilityLabel={translate(
+                        'friendSuggestions.suggestMe.label',
+                      )}
+                      isOn={isSuggestedToOthers}
+                      onToggle={onToggleSuggestedToOthers}
+                    />
+                  </View>
+                </OfflineWithFeedback>
+              </>
+            ) : null}
           </View>
         </Section>
         <Section
