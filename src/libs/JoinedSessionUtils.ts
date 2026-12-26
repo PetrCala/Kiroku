@@ -131,13 +131,6 @@ function isOwnPouredRound(
   return !!entry?.round_id && !!entry.round_targets;
 }
 
-/** The entry fields only the server writes, which say where a drink came from. */
-const ROUND_ORIGIN_FIELDS = [
-  'round_id',
-  'poured_by',
-  'round_targets',
-] as const satisfies ReadonlyArray<keyof SessionEntry>;
-
 /**
  * A session's drinks without what says whom they were had with, for whatever
  * shows or sends the drinks alone.
@@ -174,7 +167,6 @@ export {
   isInJoinedSession,
   isJoinedSessionsEnabled,
   isOwnPouredRound,
-  ROUND_ORIGIN_FIELDS,
   withoutRoundPeople,
 };
 export type {JoinedPerson, RoundPerson};
