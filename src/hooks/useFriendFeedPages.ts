@@ -1,12 +1,13 @@
 import {useCallback, useMemo, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
-import {getFriendFeedItems} from '@libs/SessionFeed';
+import {getFriendFeedItems, getFriendsFloor} from '@libs/SessionFeed';
 import type {FriendsSource} from '@libs/SessionFeed';
 import {fetchFeedPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {FeedPage} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
 
 /** Which feed of friends' sessions: where it's stored and how it's read. */
 type FriendFeed = {
@@ -86,10 +87,12 @@ function useFriendFeedPages(
   const queuedRefreshRef = useRef<Promise<void> | null>(null);
   const friendKey = friendIDs.join(',');
 
+  const areJoinedShown = useJoinedSessionsEnabled();
   const items = useMemo(
-    () => getFriendFeedItems(feed, friendIDs),
-    [feed, friendIDs],
+    () => getFriendFeedItems(feed, friendIDs, areJoinedShown),
+    [feed, friendIDs, areJoinedShown],
   );
+  const floor = useMemo(() => getFriendsFloor(items), [items]);
   const hasMore = friendIDs.length > 0 && cursor !== null;
 
   const request = useCallback(
@@ -162,7 +165,7 @@ function useFriendFeedPages(
   return {
     items,
     hasMore,
-    floor: items.at(-1),
+    floor,
     hasLoaded: feed !== undefined,
     isLoading,
     hasFailed,

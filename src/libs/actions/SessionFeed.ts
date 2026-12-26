@@ -6,6 +6,7 @@ import type {
   OpenSessionsPageParams,
 } from '@libs/API/parameters';
 import {READ_COMMANDS} from '@libs/API/types';
+import {isJoinedSessionsEnabled} from '@libs/JoinedSessionUtils';
 import * as SessionHistory from '@libs/SessionHistory';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -66,6 +67,7 @@ async function fetchSessionsPage(
  * One page of friends' sessions (docs/session-feed.md, 4.1). Without `before`
  * it's the newest page, which REPLACES `sessionFeed`: that's what takes a
  * session off this device once its owner makes it private. Later pages merge.
+ * With joined sessions on, those of one evening say so and come together.
  *
  * Read like `fetchSessionsPage`, and `undefined` means the same thing here: the
  * read was discarded offline, and says nothing about where the feed ends.
@@ -74,7 +76,11 @@ async function fetchFeedPage(
   before: string | undefined,
   limit: number = CONST.SESSION_FEED_PAGE_SIZE,
 ): Promise<FeedPage | undefined> {
-  const parameters: OpenSessionFeedParams = {limit, before};
+  const parameters: OpenSessionFeedParams = {
+    limit,
+    before,
+    ...(isJoinedSessionsEnabled() && {joined: true}),
+  };
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const response = await API.makeRequestWithSideEffects(
     READ_COMMANDS.OPEN_SESSION_FEED,

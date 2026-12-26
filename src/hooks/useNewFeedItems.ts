@@ -1,7 +1,11 @@
 import {useCallback, useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
-import {getFeedItemId, getNewFeedItems} from '@libs/SessionFeed';
-import type {NewFeedItems, SessionFeedItem} from '@libs/SessionFeed';
+import {
+  getFeedEntryItems,
+  getFeedItemId,
+  getNewFeedItems,
+} from '@libs/SessionFeed';
+import type {FeedEntry, NewFeedItems, SessionFeedItem} from '@libs/SessionFeed';
 import {markFeedItemsSeen} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -9,8 +13,8 @@ import type {FeedItemId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 type UseNewFeedItems = NewFeedItems & {
-  /** Remember that these cards have been on screen */
-  markSeen: (items: SessionFeedItem[]) => void;
+  /** Remember that these cards have been on screen, with all that's on them */
+  markSeen: (entries: FeedEntry[]) => void;
 
   /** Remember everything that can count as new, on screen or not */
   markAllSeen: () => void;
@@ -59,8 +63,9 @@ function useNewFeedItems(
   }, [needsRecord, userID, friendItems]);
 
   const markSeen = useCallback(
-    (items: SessionFeedItem[]) => {
-      const ids = items
+    (entries: FeedEntry[]) => {
+      const ids = entries
+        .flatMap(getFeedEntryItems)
         .filter(item => !item.isOwn)
         .map(item => getFeedItemId(item.ownerID, item.sessionId));
       if (ids.length === 0) {
