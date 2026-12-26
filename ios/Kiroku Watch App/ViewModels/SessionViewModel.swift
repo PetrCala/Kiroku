@@ -248,6 +248,7 @@ final class SessionViewModel: ObservableObject {
             return
         }
         cancelLivePersist()
+        loadQueueIfUnread()
 
         // A Sessions v2 session ends with one `end` op. The drinks are already
         // queued or delivered as their own ops, so ending is instant and
@@ -286,6 +287,7 @@ final class SessionViewModel: ObservableObject {
             return
         }
         cancelLivePersist()
+        loadQueueIfUnread()
         // Nothing goes out until the server has answered: a `start` that lands
         // after the delete would make the session anew. The session's own ops
         // stay in the queue, in their place, until it's gone. If it can't be

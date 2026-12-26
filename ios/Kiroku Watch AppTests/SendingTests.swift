@@ -291,6 +291,25 @@ final class SendingTests: XCTestCase {
         await eventually("the closed app is gone", isGone)
     }
 
+    /// Launch before the first unlock, with an `end` of `uid`'s on the disk, and
+    /// unlock. By then the Keychain has the credential of "uid-a".
+    private func launchLocked(withQueueOf uid: String) throws -> (run: AppRun, queued: SessionOp) {
+        let queued = SessionOp.end(sessionId: "earlier", endTime: 1)
+        store.save([queued], owner: uid)
+        let locked = try XCTUnwrap(LockableDefaults(suiteName: Self.suite))
+        locked.isLocked = true
+        connectivity = SessionConnectivity(service: APIWatchTransport(), defaults: locked, isConnected: false)
+        store = SessionOpStore(defaults: locked)
+        let run = launch()
+        XCTAssertEqual(run.viewModel.pendingOpCount, 0)
+        locked.isLocked = false
+        let expiresAt = Date().timeIntervalSince1970 * 1000 + 3_600_000
+        CredentialStore.save(
+            StoredCredential(idToken: "token-a", uid: "uid-a", expiresAt: expiresAt, apiEnv: "dev")
+        )
+        return (run, queued)
+    }
+
     private var onDisk: [String] { store.load().map(\.type) }
     private var idsOnDisk: [String] { store.load().map(\.opId) }
 
@@ -559,6 +578,45 @@ final class SendingTests: XCTestCase {
         next.viewModel.resumeOutbox()
         await eventually("delivered") { next.viewModel.pendingOpCount == 0 }
         XCTAssertEqual(wire.acceptedIds, all)
+    }
+
+    func testAQueueThatCouldNotBeReadAtLaunchGoesOutWhenTheAppBecomesActive() async throws {
+        let (run, queued) = try launchLocked(withQueueOf: "uid-a")
+        NotificationCenter.default.post(name: WKApplication.didBecomeActiveNotification, object: nil)
+        await eventually("delivered") { self.wire.acceptedIds == [queued.opId] }
+        await eventually("gone") { self.onDisk.isEmpty }
+        XCTAssertEqual(run.viewModel.pendingOpCount, 0)
+    }
+
+    func testAnUnreadQueueOfAnotherAccountIsNotSent() async throws {
+        let (run, queued) = try launchLocked(withQueueOf: "uid-b")
+        run.viewModel.resumeOutbox()
+        await pause()
+        XCTAssertTrue(wire.sent.isEmpty)
+        XCTAssertEqual(idsOnDisk, [queued.opId], "nothing was logged that could take its place")
+
+        run.viewModel.reflect(DrinkingSession.newLive(id: "s", schemaV2: true))
+        run.viewModel.addUnit()
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(wire.sentNames, ["add_entry"])
+    }
+
+    func testSavingPutsTheEndBehindAnUnreadQueue() async throws {
+        let (run, queued) = try launchLocked(withQueueOf: "uid-a")
+        run.viewModel.reflect(DrinkingSession.newLive(id: "s", schemaV2: true))
+        run.viewModel.saveSession()
+        XCTAssertFalse(run.viewModel.isActive)
+        XCTAssertEqual(store.load().map(\.sessionId), ["earlier", "s"])
+        XCTAssertEqual(idsOnDisk.first, queued.opId)
+    }
+
+    func testDiscardingKeepsAnUnreadQueue() async throws {
+        let (run, queued) = try launchLocked(withQueueOf: "uid-a")
+        run.viewModel.reflect(DrinkingSession.newLive(id: "s", schemaV2: true))
+        run.viewModel.discardSession()
+        await eventually("gone") { !run.viewModel.isActive }
+        await eventually("delivered") { self.wire.acceptedIds == [queued.opId] }
+        XCTAssertEqual(wire.acceptedNames, ["discard", "end"])
     }
 
     // MARK: - A session the server doesn't have
