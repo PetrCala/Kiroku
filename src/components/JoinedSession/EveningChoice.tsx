@@ -6,6 +6,7 @@ import useLocalize from '@hooks/useLocalize';
 import useSessionDescription from '@hooks/useSessionDescription';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionForInvite} from '@libs/JoinedSessionUtils';
+import {isSessionPrivate} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 
@@ -69,11 +70,18 @@ type SessionOptionProps = Pick<
 function SessionOption({sessionId, session, ...rest}: SessionOptionProps) {
   const {translate} = useLocalize();
   const {name, day, units} = useSessionDescription(session);
-  const when = session.ongoing ? translate('joinedSession.join.running') : day;
+  const details = [
+    session.ongoing ? translate('joinedSession.join.running') : day,
+    units,
+  ];
+  // Joined, it still shows them together with nobody.
+  if (isSessionPrivate(session)) {
+    details.push(translate('homeScreen.feed.onlyYou'));
+  }
   return (
     <Option
       title={name}
-      description={`${when} · ${units}`}
+      description={details.join(' · ')}
       testID={`joined-evening-${sessionId}`}
       // eslint-disable-next-line react/jsx-props-no-spreading
       {...rest}
