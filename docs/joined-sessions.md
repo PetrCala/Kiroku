@@ -135,7 +135,7 @@ The person invited picks which of their own sessions it was. Sessions within 24 
 
 An invite waits 7 days. Whoever sent it can take it back, and leaving takes back the ones you sent.
 
-An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. If somebody is still out by then, "Add this evening" says so and offers to join them.
+An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. Either guess can be wrong, and both lead on: if somebody is still out, "Add this evening" says so and offers to join them, and if everybody has ended, "Join" starts nothing and asks which of your sessions it was.
 
 ### 4.5 End, delete, private
 
@@ -164,7 +164,7 @@ There are limits, because anybody with the code can get in and nobody can throw 
 
 ### 5.2 On the other side
 
-The drink shows up in your live session, with "from Kuba" on it, and a note at the bottom of the screen says so and offers "Not mine". That removes it from your session. Nobody else is told.
+The drink shows up in your live session, with "from Kuba" on it, and a note over the totals says so and offers "Not mine". That removes it from your session. Nobody else is told.
 
 Whoever logged the round can take it back for everybody from its row, or right away with Undo. A drink that its owner has edited stays.
 
@@ -223,9 +223,9 @@ A is the default because it's what was asked for, "a joint list", and the only o
 
 `cardBG`, radius 12, everything clipped to it. From the top:
 
-1. **Who and when**, 44 high, with 10 above and 12 to the left, like every card. Instead of one avatar up to three, 32 across, each over the one before by 10, inside a 2 pt `cardBG` ring. After 12 the names on one line, "You, Kuba and Jana"; from the fourth person on "You, Kuba and 3 others", counting only people you can see. Below them the session name and day of the first row. "..." is there when you're one of them: your own session's menu, plus "Leave".
-2. **Photos**, everybody's in one row to swipe through, oldest first, sized as on every card. Whose it is stands at the bottom left: face 20, name in white 13/18 bold, on `photoScrim` at 72%, 24 high, radius 12, 12 from both edges. The count and dots stay as they are.
-3. **A row per person**, inset 12, 48 high, with 10 above:
+1. **Who and when**, 44 high, with 10 above and 12 to the left, like every card. Instead of one avatar up to three, 32 across, each over the one before by 10, inside a 2 pt `cardBG` ring. After 12 the names on one line, "You, Kuba and Jana"; from the fourth person on "You, Kuba and 3 others", counting only people you can see. When they don't fit, fewer are named and the rest counted; a screen reader still gets all of them. Below them the session name and day of the first row. "..." is there when you're one of them: your own session's menu, plus "Leave".
+2. **Photos**, everybody's in one row to swipe through, oldest first, sized as on every card. Whose it is stands at the bottom left: face 20, name in white 13/18 bold, on `photoScrim` at 72%, 24 high, radius 12, 12 from both edges. The count stays as it is, and the dots get a dark ground like it, because this card has no shade over the photo. A tap on a photo opens the viewer with that person's photos.
+3. **A row per person**, inset 12, at least 48 high (many kinds of drink wrap), with 10 above:
    - avatar 32, then 12
    - the name (15/20 bold, "You" for you) with "Live" or "Only you" beside it, and under it the duration (13/18, `textSupporting`)
    - on the right the units (24/28 bold, figures of equal width) with "units" beside them, and under them the drinks by type, as on every card
@@ -241,7 +241,7 @@ Captions aren't on the card: with several people it isn't clear whose words they
 
 The standard header with the back button, titled with the day. Under it everybody's ordinary feed card, 12 apart, yours first: photos, caption, number and "..." included. A card opens that person's session page.
 
-After the cards, if you were in it: "Also there: Petra", for people whose entry you can't see, and "Leave" as a plain button. Leaving asks once.
+After the cards, if you were in it: "Also there: Petra", for people whose entry you can't see, and, while somebody else is in it, "Leave" as a plain button. Leaving asks once.
 
 ### 8.3 During a session
 
