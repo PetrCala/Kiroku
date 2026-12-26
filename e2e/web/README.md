@@ -81,6 +81,12 @@ flows the web surface can exercise:
   `FRIEND_SUGGESTIONS` flag, makes up its people and sessions in the browser and
   answers every write there. A write it has no answer for is stopped and fails
   the case.
+- **Joined sessions** (`joined-sessions.spec.ts`): two people in a browser each,
+  from a code to a round, "Not mine", the undo and one entry for both on Home;
+  leaving, a private part, an invite after the evening, and no request about any
+  of it with the `JOINED_SESSIONS` flag off. Both browsers sign in with the one
+  account, and a server played in the test (`fixtures/joinedWorld.ts`) takes
+  them for two people, so nothing reaches the backend.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A
