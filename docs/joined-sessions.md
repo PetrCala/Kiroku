@@ -115,7 +115,7 @@ By code, link, QR code or invite. The screen names whoever shared the code or se
 - **With a session running**, that session is linked, as it is. There's no "move your drinks or keep them separate", because nothing moves.
 - **Without one**, joining starts yours.
 - **In another link already**, the app says you'll leave it and asks. If you're the only one in it, it doesn't ask.
-- **In a shared session**, you have to leave that first, and the screen says so.
+- **In a shared session**, you have to leave that first, and the screen says so. The other way round is the same: moving a session into a shared one takes it out of its link, so you leave the others first.
 
 The code works while at least one person's session is running.
 
@@ -135,7 +135,7 @@ The person invited picks which of their own sessions it was. Sessions within 24 
 
 An invite waits 7 days. Whoever sent it can take it back, and leaving takes back the ones you sent.
 
-An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. Either guess can be wrong, and both lead on: if somebody is still out, "Add this evening" says so and offers to join them, and if everybody has ended, "Join" starts nothing and asks which of your sessions it was.
+An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. Either guess can be wrong, and both lead on: if somebody is still out, "Add this evening" says so and offers to join them, and if everybody has ended, "Join" starts nothing and asks which of your sessions it was. If one of yours is running at that point, "Join" links that one.
 
 ### 4.5 End, delete, private
 

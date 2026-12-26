@@ -268,7 +268,7 @@ const mockOpenOwn = jest.mocked(openJoinedSession);
 const PREVIEW: JoinedSessionPreview = {
   start_time: NOW - 80 * 60 * 1000,
   member_count: 3,
-  person: {userID: KUBA, profile: {display_name: 'Kuba', photo_url: ''}},
+  person: {profile: {display_name: 'Kuba', photo_url: ''}},
 };
 
 function session(

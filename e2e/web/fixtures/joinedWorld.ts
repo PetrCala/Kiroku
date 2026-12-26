@@ -1581,7 +1581,7 @@ export class JoinedWorld {
         joinedPreview: {
           start_time: link.created_at,
           member_count: people.length,
-          person: {userID: person, profile: this.profile(person)},
+          person: {profile: this.profile(person)},
         },
       },
     };

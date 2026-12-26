@@ -803,7 +803,7 @@ describe('who is out behind a code', () => {
   const joinedPreview = {
     start_time: START,
     member_count: 2,
-    person: {userID: SAM, profile: {display_name: 'Sam', photo_url: ''}},
+    person: {profile: {display_name: 'Sam', photo_url: ''}},
   };
   const sessionPreview = {start_time: START, member_count: 3};
 
