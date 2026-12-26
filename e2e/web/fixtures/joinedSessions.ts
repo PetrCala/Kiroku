@@ -94,6 +94,9 @@ class JoinedPerson {
   /** The account's real id, once a request has shown it */
   private realID?: string;
 
+  /** The newest update they've been given, by a push or an answer */
+  private heardUpTo = 0;
+
   /** Open Pusher connections, with the user channel each is subscribed to */
   private readonly sockets = new Map<WebSocketRoute, string | undefined>();
 
@@ -149,6 +152,8 @@ class JoinedPerson {
     if (answer.hang) {
       return;
     }
+    const {lastUpdateID} = answer.body as {lastUpdateID?: number};
+    this.heardUpTo = Math.max(this.heardUpTo, lastUpdateID ?? 0);
     await route.fulfill({
       status: answer.status,
       headers,
@@ -210,19 +215,33 @@ class JoinedPerson {
       .toBeGreaterThanOrEqual(updateID);
   }
 
-  /** See `JoinedStage.deliver`. */
-  async deliver(): Promise<void> {
+  private async pushOnceSubscribed(update: LoggedUpdate): Promise<void> {
     await expect
       .poll(() => [...this.sockets.values()].some(channel => !!channel), {
         message: `${this.id} should be subscribed to their updates`,
         timeout: DELIVERY_TIMEOUT,
       })
       .toBe(true);
+    this.push(update);
+    this.heardUpTo = Math.max(this.heardUpTo, update.lastUpdateID);
+    await this.waitUntilApplied(update.lastUpdateID);
+  }
+
+  /** See `JoinedStage.deliver`. */
+  async deliver(): Promise<void> {
     const latest = this.world.latestUpdate(this.id);
     if (latest) {
-      this.push(latest);
-      await this.waitUntilApplied(latest.lastUpdateID);
+      await this.pushOnceSubscribed(latest);
     }
+  }
+
+  /** See `JoinedStage.deliverNext`. */
+  async deliverNext(): Promise<void> {
+    const next = this.world.updateAfter(this.id, this.heardUpTo);
+    if (!next) {
+      throw new Error(`${this.id} has heard of everything`);
+    }
+    await this.pushOnceSubscribed(next);
   }
 
   /** See `JoinedStage.reconnect`. */
@@ -304,6 +323,14 @@ class JoinedStage {
    */
   async deliver(person: string): Promise<void> {
     await this.browserOf(person).deliver();
+  }
+
+  /**
+   * Only the next thing they haven't heard of, for a spec to look at what is
+   * there and then gone, however late it looks. Fails when there's nothing.
+   */
+  async deliverNext(person: string): Promise<void> {
+    await this.browserOf(person).deliverNext();
   }
 
   /**

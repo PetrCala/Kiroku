@@ -416,6 +416,11 @@ export class JoinedWorld {
     return this.logs[person].at(-1);
   }
 
+  /** The first update in somebody's log after `updateID` */
+  updateAfter(person: string, updateID: number): LoggedUpdate | undefined {
+    return this.logs[person].find(({lastUpdateID: id}) => id > updateID);
+  }
+
   lastUpdateID(person: string): number {
     return this.latestUpdate(person)?.lastUpdateID ?? FIRST_UPDATE_ID;
   }
