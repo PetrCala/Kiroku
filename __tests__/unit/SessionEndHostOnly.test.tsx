@@ -184,7 +184,7 @@ jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithFeedback: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/SessionPeopleButton', () => ({
+jest.mock('@components/DrinkingSessionWindow/LivePeopleButton', () => ({
   __esModule: true,
   default: () => null,
 }));
