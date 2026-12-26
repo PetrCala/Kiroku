@@ -23,6 +23,7 @@ import type {
   DrinkingSession,
   DrinkingSessionList,
   DrinkKey,
+  JoinedSession,
   SharedSession,
 } from '@src/types/onyx';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
@@ -40,6 +41,19 @@ const mockAddRound = jest.fn();
 jest.mock('@hooks/useAddRound', () => ({
   __esModule: true,
   default: () => mockAddRound,
+}));
+
+// The same in a session joined with others', whose link says who is still out.
+const mockAddJoinedRound = jest.fn();
+jest.mock('@hooks/useAddJoinedRound', () => ({
+  __esModule: true,
+  default: () => mockAddJoinedRound,
+}));
+let mockJoinedSession: JoinedSession | undefined;
+jest.mock('@hooks/useJoinedSession', () => ({
+  __esModule: true,
+  default: (joinedID: string | undefined) =>
+    joinedID ? mockJoinedSession : undefined,
 }));
 
 const mockHasRoom = jest.fn(() => true);
@@ -281,6 +295,13 @@ beforeEach(async () => {
     roundId: 'new-round',
     entryIds: ['round-entry'],
     ts: START,
+  });
+  mockJoinedSession = undefined;
+  mockAddJoinedRound.mockReturnValue({
+    entryId: 'own-entry',
+    roundId: 'new-round',
+    ts: START,
+    targetIDs: ['uid-jana', 'uid-tom'],
   });
 });
 
@@ -896,6 +917,95 @@ describe('AddDrinkPanel', () => {
       expect(
         screen.getByLabelText(/roundButtonLabel:.*"count":2/),
       ).toBeTruthy();
+    });
+
+    describe('in a joined session', () => {
+      const joined = (others: Record<string, number | undefined>) => ({
+        id: 'link',
+        members: Object.fromEntries(
+          Object.entries({[UID]: undefined, ...others}).map(
+            ([userID, endedAt], index) => [
+              userID,
+              {
+                status: CONST.JOINED_SESSION.MEMBER_STATUS.ACTIVE,
+                session_id: `session-of-${userID}`,
+                joined_at: START + index,
+                ...(endedAt !== undefined && {ended_at: endedAt}),
+              },
+            ],
+          ),
+        ),
+      });
+      const onDrinkAdded = jest.fn();
+      const joinedPanel = (live = true) => (
+        <AddDrinkPanel
+          session={{...session(), ongoing: live, joined_id: 'link'}}
+          onDrinkAdded={onDrinkAdded}
+          onRoundAdded={onRoundAdded}
+          onRoundRefused={onRoundRefused}
+        />
+      );
+
+      it('has no Round while nobody else is out', () => {
+        const {rerender} = render(joinedPanel());
+        expect(screen.queryByTestId('session-add-round')).toBeNull();
+        mockJoinedSession = joined({[JANA]: START + 1});
+        rerender(joinedPanel());
+        expect(screen.queryByTestId('session-add-round')).toBeNull();
+        mockJoinedSession = joined({[JANA]: undefined});
+        rerender(joinedPanel(false));
+        expect(screen.queryByTestId('session-add-round')).toBeNull();
+      });
+
+      it('logs one for everybody still out, and hands over the own drink to undo it by', () => {
+        mockJoinedSession = joined({
+          [JANA]: undefined,
+          [TOM]: undefined,
+          'uid-gone': START + 1,
+        });
+        render(joinedPanel());
+        expect(screen.getByTestId('session-round-count').props.children).toBe(
+          3,
+        );
+        press('session-add-round');
+
+        expect(mockAddRound).not.toHaveBeenCalled();
+        expect(mockAddJoinedRound).toHaveBeenCalledTimes(1);
+        expect(mockAddJoinedRound).toHaveBeenCalledWith('wine', {});
+        expect(onRoundAdded).toHaveBeenCalledWith({
+          id: 'own-entry',
+          entryIds: ['own-entry'],
+          drinkKey: 'wine',
+          count: 3,
+          isJoined: true,
+        });
+      });
+
+      it('is an ordinary drink when the others ended theirs a moment ago', () => {
+        mockJoinedSession = joined({[JANA]: undefined});
+        mockAddJoinedRound.mockReturnValueOnce({
+          entryId: 'own-entry',
+          ts: START,
+          targetIDs: [],
+        });
+        render(joinedPanel());
+        press('session-add-round');
+        expect(onRoundAdded).not.toHaveBeenCalled();
+        expect(onDrinkAdded).toHaveBeenCalledWith({
+          entryId: 'own-entry',
+          drinkKey: 'wine',
+        });
+      });
+
+      it('says when it goes over the user’s own limit', () => {
+        mockJoinedSession = joined({[JANA]: undefined});
+        mockAddJoinedRound.mockReturnValueOnce(undefined);
+        mockHasRoom.mockReturnValueOnce(false);
+        render(joinedPanel());
+        press('session-add-round');
+        expect(onRoundAdded).not.toHaveBeenCalled();
+        expect(onRoundRefused).toHaveBeenCalledTimes(1);
+      });
     });
   });
 });

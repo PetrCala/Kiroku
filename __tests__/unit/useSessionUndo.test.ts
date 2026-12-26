@@ -12,6 +12,7 @@ import {getSessionListItems} from '@libs/SessionRounds';
 import type {SessionRound} from '@libs/SessionRounds';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
+import * as JoinedRounds from '@userActions/JoinedRounds';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
 import CONST from '@src/CONST';
 
@@ -27,6 +28,9 @@ jest.mock('@userActions/DrinkingSession', () => ({
 jest.mock('@userActions/SharedSessionOps', () => ({
   claimEntries: jest.fn(),
   removeSharedEntries: jest.fn(),
+}));
+jest.mock('@userActions/JoinedRounds', () => ({
+  removeRound: jest.fn(),
 }));
 jest.mock('@userActions/DrinkRemoval', () => ({
   restoreEditedDrink: jest.fn(() => false),
@@ -117,6 +121,41 @@ describe('useSessionUndo', () => {
       ['mine', 'janas', 'nobodys'],
     );
     expect(result.current.offer).toBeNull();
+  });
+
+  it('takes a round in a joined session back by the user’s own drink', () => {
+    const {result, offer, undo} = setUp();
+    const added: UndoOffer = {
+      kind: 'roundAdded',
+      id: 'mine',
+      entryIds: ['mine'],
+      drinkKey: 'beer',
+      count: 3,
+      isJoined: true,
+    };
+    offer(added);
+    undo(added);
+
+    expect(JoinedRounds.removeRound).toHaveBeenCalledTimes(1);
+    expect(JoinedRounds.removeRound).toHaveBeenCalledWith(SESSION_ID, 'mine');
+    expect(SharedSessionOps.removeSharedEntries).not.toHaveBeenCalled();
+    expect(result.current.offer).toBeNull();
+  });
+
+  it('leaves a round taken back in a joined session where it was, on undo', () => {
+    const {result, onRestored, offer, undo} = setUp();
+    mockHeld = {id: 'mine'};
+    const removed: UndoOffer = {
+      kind: 'joinedRoundRemoved',
+      id: 'mine',
+      entry: drink('mine', {round_id: 'round-1', round_targets: {a: JANA}}),
+    };
+    offer(removed);
+    expect(result.current.offer?.id).toBe('mine');
+    undo(removed);
+    expect(DrinkRemoval.undoDrinkRemoval).toHaveBeenCalledWith('mine');
+    expect(DS.addSessionEntry).not.toHaveBeenCalled();
+    expect(onRestored).toHaveBeenCalledWith('mine');
   });
 
   describe('a removal that waits for its offer to go', () => {

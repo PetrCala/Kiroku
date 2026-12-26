@@ -37,6 +37,8 @@ import type {
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
@@ -100,6 +102,23 @@ const GROUP_NOUN = {
  */
 function takesVowelBefore(count: number): boolean {
   return count >= 30 || [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count);
+}
+
+/** "Kuba", "Kuba a Jana", "Kuba a 2 další", "3 lidé". */
+function listPeople({names, otherCount}: GroupPeopleParams): string {
+  if (names.length === 0) {
+    return `${otherCount} ${pluralizeCzech('člověk', 'lidé', 'lidí', otherCount)}`;
+  }
+  const parts =
+    otherCount > 0
+      ? [
+          ...names,
+          `${otherCount} ${pluralizeCzech('další', 'další', 'dalších', otherCount)}`,
+        ]
+      : names;
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} a ${parts.at(-1)}`
+    : parts.join('');
 }
 
 export default {
@@ -1549,6 +1568,30 @@ export default {
       'Vaše relace zůstane, jak je, i se všemi drinky. Jen už se nebude ukazovat společně s ostatními.',
     stay: 'Zůstat',
   },
+  joinedSession: {
+    rounds: {
+      // The names stand after a colon, where they need no declension.
+      roundFor: (people: GroupPeopleParams) =>
+        `Runda pro: ${listPeople(people)}`,
+      from: ({displayName}: InviteDisplayNameParams) =>
+        `Zaznamenal/a ${displayName}`,
+      fromSomeone: 'Zaznamenal někdo jiný',
+      removeForAll: 'Odebrat všem',
+      removedForAll: 'Runda odebrána všem',
+      someone: 'Někdo',
+      loggedDrink: ({displayName, drink}: PouredDrinkParams) =>
+        `${displayName} vám zaznamenal/a: ${drink}`,
+      loggedDrinks: ({displayName, count}: PouredDrinkCountParams) =>
+        `${displayName} vám zaznamenal/a ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+      othersLoggedDrinks: ({count}: EntryCountParams) =>
+        `Ostatní vám zaznamenali ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
+      show: 'Zobrazit',
+    },
+    error: {
+      leaveToShare:
+        'Tato relace je propojená s relacemi ostatních. Nejdřív se odpojte, pak ji můžete sdílet.',
+    },
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     picker: {
@@ -2101,6 +2144,8 @@ export default {
       title: 'Příliš mnoho jednotek',
       message: ({maxUnits}: MaxUnitsParams) =>
         `Relace může mít nejvýše ${maxUnits} jednotek. Aby šla uložit, odeberte nebo upravte některý drink.`,
+      messageWithPoured: ({maxUnits}: MaxUnitsParams) =>
+        `Relace může mít nejvýše ${maxUnits} jednotek a počítají se i drinky, které vám zaznamenali ostatní. Aby šla uložit, odeberte nebo upravte některý drink.`,
     },
     sessionDetails: 'Podrobnosti o relaci',
     discardSession: ({discardWord}: DiscardSessionParams) =>

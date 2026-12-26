@@ -36,6 +36,8 @@ import type {
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
@@ -81,6 +83,17 @@ const GROUP_NOUN = {
   One: 'Crew',
   Many: 'Crews',
 };
+
+/** "Kuba", "Kuba and Jana", "Kuba and 2 more", "3 people". */
+function listPeople({names, otherCount}: GroupPeopleParams): string {
+  if (names.length === 0) {
+    return `${otherCount} ${Str.pluralize('person', 'people', otherCount)}`;
+  }
+  const parts = otherCount > 0 ? [...names, `${otherCount} more`] : names;
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+    : parts.join('');
+}
 
 export default {
   common: {
@@ -1503,6 +1516,35 @@ export default {
       "Your session stays as it is, with every drink in it. It just won't show up together with theirs any more.",
     stay: 'Stay',
   },
+  // Joined sessions: everybody keeps their own, and friends see them together
+  // (docs/joined-sessions.md).
+  joinedSession: {
+    rounds: {
+      // On the user's own drink of a round: who else got one.
+      roundFor: (people: GroupPeopleParams) =>
+        `Round for ${listPeople(people)}`,
+      // On a drink somebody else logged for the user.
+      from: ({displayName}: InviteDisplayNameParams) => `from ${displayName}`,
+      fromSomeone: 'from someone',
+      removeForAll: 'Take it back for everybody',
+      // Said for a few seconds, next to "Undo".
+      removedForAll: 'Round taken back for everybody',
+      // Said as drinks from others arrive. "drink" is lowercase.
+      someone: 'Someone',
+      loggedDrink: ({displayName, drink}: PouredDrinkParams) =>
+        `${displayName} logged a ${drink} for you`,
+      loggedDrinks: ({displayName, count}: PouredDrinkCountParams) =>
+        `${displayName} logged ${count === 1 ? 'a drink' : `${count} drinks`} for you`,
+      othersLoggedDrinks: ({count}: EntryCountParams) =>
+        `Others logged ${count} drinks for you`,
+      show: 'Show',
+    },
+    // Why something didn't work, one line per reason.
+    error: {
+      leaveToShare:
+        "This session is joined with other people's. Leave them first, then share it.",
+    },
+  },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {
     // Picking friends to invite into the session you're in.
@@ -2093,6 +2135,9 @@ export default {
       title: 'Too Many Units',
       message: ({maxUnits}: MaxUnitsParams) =>
         `A session can hold up to ${maxUnits} units. Remove or change a drink to save it.`,
+      // With drinks in it that other people logged for the user.
+      messageWithPoured: ({maxUnits}: MaxUnitsParams) =>
+        `A session can hold up to ${maxUnits} units, and drinks others logged for you count too. Remove or change a drink to save it.`,
     },
     sessionDetails: 'Session details',
     discardSession: ({discardWord}: DiscardSessionParams) =>

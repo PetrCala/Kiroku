@@ -33,6 +33,17 @@ type DrinkWithCountParams = {
   count: number;
 };
 
+/** Drinks somebody else logged for the user: one, by its name, or several. */
+type PouredDrinkParams = {
+  displayName: string;
+  drink: string;
+};
+
+type PouredDrinkCountParams = {
+  displayName: string;
+  count: number;
+};
+
 /** The serving the add button logs, already localized. */
 type ServingDetailsParams = {
   serving: string;
@@ -364,6 +375,8 @@ export type {
   LastSessionSummaryParams,
   MaxUnitsParams,
   OnboardingStepCounterParams,
+  PouredDrinkCountParams,
+  PouredDrinkParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
