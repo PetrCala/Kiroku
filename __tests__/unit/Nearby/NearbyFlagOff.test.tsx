@@ -90,6 +90,9 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 }));
 jest.mock('@userActions/Block', () => ({}));
 jest.mock('@userActions/Friends', () => ({}));
+jest.mock('@userActions/FriendSuggestions', () => ({
+  readFriendSuggestions: jest.fn(),
+}));
 jest.mock('@userActions/Nearby', () => ({turnOffNearbyFriend: jest.fn()}));
 jest.mock('@userActions/Preferences', () => ({}));
 jest.mock('@userActions/Privacy', () => ({}));
