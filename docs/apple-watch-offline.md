@@ -76,7 +76,8 @@ Every drink has its own id, so two devices logging at once can't overwrite each 
 | --- | --- |
 | The phone logged a drink | It shows up in the count |
 | The phone ended the session | The watch leaves it. Drinks still waiting are sent |
-| The phone discarded a session the server had | The watch leaves it. Drinks still waiting are refused |
+| The phone discarded a session, and the watch knew that the server had it | The watch leaves it. Drinks still waiting are refused |
+| The same, but the watch didn't know that | The watch leaves it. Drinks still waiting are kept: the session is stored as a finished one with them in it |
 | The phone removed one of the watch's drinks | It's gone on the watch too |
 | Both started a session while apart | The watch's drinks move into the session that's live on the phone |
 | The watch started and ended a session offline, and the phone has one going | The watch's session is stored as a finished one, and the phone's keeps going |
