@@ -66,6 +66,7 @@ export type Entry = {
   count: number;
   source?: string;
   volume_ml?: number;
+  /** A fraction, as the app stores it: 0.05 for 5 % */
   abv?: number;
   author_uid: string;
   target_uid: string;

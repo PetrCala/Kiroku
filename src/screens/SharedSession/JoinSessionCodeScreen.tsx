@@ -7,7 +7,7 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useLocalize from '@hooks/useLocalize';
-import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
+import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import {normalizeJoinCode} from '@libs/SharedSessionUtils';
@@ -26,12 +26,13 @@ const MAX_TYPED_LENGTH = CONST.SHARED_SESSION.JOIN_CODE_LENGTH + 4;
  * code or opening the link isn't possible, such as after installing the app.
  * Lowercase, spaces and dashes are fine. A code of the right shape opens the
  * Join screen, which looks it up; one that can't be a code says so here.
- * Reached from the Friends tab, behind `SHARED_SESSIONS`.
+ * Reached from the Friends tab, behind `SHARED_SESSIONS`, and with
+ * `JOINED_SESSIONS` for the codes those have.
  */
 function JoinSessionCodeScreen() {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const isEnabled = useSharedSessionsEnabled();
+  const isEnabled = useSessionCodesEnabled();
   const [typed, setTyped] = useState('');
   const [isInvalid, setIsInvalid] = useState(false);
 
