@@ -1784,6 +1784,9 @@ export class JoinedWorld {
     if (start?.type === 'edit' && (via !== 'invite' || this.isLive(link))) {
       throw new Refusal(422, 'Others are still out');
     }
+    if (start?.type !== 'edit' && via === 'invite' && !this.isLive(link)) {
+      throw new Refusal(409, 'Nobody is out any more', {code: 'session_ended'});
+    }
     if (this.liveSession(me)?.shared) {
       throw new Refusal(409, 'This session is shared', {
         code: 'own_session_shared',
