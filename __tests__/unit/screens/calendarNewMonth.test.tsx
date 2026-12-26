@@ -218,6 +218,10 @@ jest.mock('@hooks/useReadyAfterScreenTransition', () =>
 jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/ScrollView', () => mockPassThrough());
 jest.mock('@components/Button', () => mockNothing());
+jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
+  mockNothing(),
+);
+jest.mock('@components/Social/AddFriendButton', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
 jest.mock('@components/FlexibleLoadingIndicator', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());

@@ -138,6 +138,11 @@ jest.mock('@components/Social/FriendRequestAnswer', () => ({
   __esModule: true,
   default: () => null,
 }));
+const mockAddFriend = jest.fn<null, [string]>(() => null);
+jest.mock('@components/Social/AddFriendButton', () => ({
+  __esModule: true,
+  default: ({userID}: {userID: string}) => mockAddFriend(userID),
+}));
 jest.mock('@components/FlexibleLoadingIndicator', () => ({
   __esModule: true,
   default: () => null,
@@ -226,6 +231,15 @@ describe('ProfileScreen friends row', () => {
     render(profile(ME));
 
     expectRow('Friends:', 0, 'See all friends');
+  });
+
+  // Whom else it leaves out is in `ProfileScreenFriendRequest.test`.
+  it('has "Add friend" for others, never for you', () => {
+    setUsers({[ME]: {}, [THEM]: {}});
+    render(profile(ME));
+    expect(mockAddFriend).not.toHaveBeenCalled();
+    render(profile(THEM));
+    expect(mockAddFriend).toHaveBeenCalledWith(THEM);
   });
 
   it('counts the common friends on the profile of a friend', () => {
