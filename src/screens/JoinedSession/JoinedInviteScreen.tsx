@@ -349,6 +349,7 @@ function JoinedInviteScreen({route}: JoinedInviteScreenProps) {
           <Button
             large
             success
+            innerStyles={styles.ph2}
             text={translate(
               isLinkCopied
                 ? 'sharedSessionLive.inviteScreen.linkCopied'
@@ -362,6 +363,7 @@ function JoinedInviteScreen({route}: JoinedInviteScreenProps) {
         <View style={styles.flex1}>
           <Button
             large
+            innerStyles={styles.ph2}
             text={translate('sharedSessionLive.inviteScreen.inviteFriends')}
             onPress={() =>
               Navigation.navigate(
