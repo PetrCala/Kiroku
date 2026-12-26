@@ -7,7 +7,8 @@
  * `SessionFeedCard.test`.
  */
 import React from 'react';
-import {View as HomeHeader} from 'react-native';
+import {StyleSheet, View as HomeHeader} from 'react-native';
+import type {StyleProp, ViewStyle} from 'react-native';
 import {
   act,
   fireEvent,
@@ -292,6 +293,31 @@ describe('SessionFeed', () => {
     expect(screen.getByTestId('card-s1')).toBeTruthy();
   });
 
+  // The list has no padding of its own, for the suggestions' sake. Whoever takes
+  // it from the rest moves Home to the edges of the screen, flag or no flag.
+  it('keeps everything but the suggestions off the edges', () => {
+    setSuggestions(3);
+    render(feed());
+    const getSidePadding = (testID: string) => {
+      let padding = 0;
+      let element = screen.getByTestId(testID).parent;
+      while (element && element.props.testID !== 'list') {
+        if (typeof element.type === 'string') {
+          const style = StyleSheet.flatten(
+            element.props.style as StyleProp<ViewStyle>,
+          );
+          padding += Number(style?.paddingHorizontal ?? 0);
+        }
+        element = element.parent;
+      }
+      return padding;
+    };
+    expect(getSidePadding('calendar')).toBe(16);
+    expect(getSidePadding('card-s1')).toBe(16);
+    expect(getSidePadding('session-feed-end')).toBe(16);
+    expect(getSidePadding('card-suggestions')).toBe(0);
+  });
+
   it('keeps to the header until its data is in', () => {
     render(feed(false));
     expect(screen.getByTestId('calendar')).toBeTruthy();
@@ -343,6 +369,16 @@ describe('the row of friend suggestions', () => {
     Array.from({length: count}, (_, index) => makeItem(`s${index + 1}`));
   const getOrder = () =>
     screen.getAllByTestId(/^card-/).map(({props}) => String(props.testID));
+  /** What the hook was last told: that the row is in view, or not. */
+  const isOnScreen = () =>
+    (
+      mockOf('@hooks/useFriendSuggestions').mock.lastCall as
+        unknown[] | undefined
+    )?.at(2);
+  const comeIntoView = (first: number, items: unknown[]) =>
+    fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
+      viewableItems: items.map((item, index) => ({item, index: first + index})),
+    });
 
   it.each([
     [0, ['card-suggestions']],
@@ -409,22 +445,35 @@ describe('the row of friend suggestions', () => {
     setFeed({items: sessions(2)});
     setSuggestions(3);
     render(feed());
-    const isOnScreen = () =>
-      (
-        mockOf('@hooks/useFriendSuggestions').mock.lastCall as
-          unknown[] | undefined
-      )?.at(2);
-    const comeIntoView = (items: unknown[]) =>
-      fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
-        viewableItems: items.map(item => ({item})),
-      });
     expect(isOnScreen()).toBe(false);
 
-    comeIntoView([makeItem('s2'), SUGGESTIONS_ROW]);
+    comeIntoView(1, [makeItem('s2'), SUGGESTIONS_ROW]);
     expect(markSeen).toHaveBeenLastCalledWith([makeItem('s2')]);
     expect(isOnScreen()).toBe(true);
 
-    comeIntoView([makeItem('s1')]);
+    comeIntoView(0, [makeItem('s1')]);
+    expect(isOnScreen()).toBe(false);
+    comeIntoView(0, []);
+    expect(isOnScreen()).toBe(false);
+  });
+
+  // The list says which rows are in view when their places change. It says
+  // nothing when a row takes the place of another.
+  it('is in view as soon as it’s put where one was', () => {
+    setSuggestions(3);
+    setFeed({items: sessions(1), hasMore: true});
+    const view = render(feed());
+    comeIntoView(0, [makeItem('s1')]);
+    expect(isOnScreen()).toBe(false);
+
+    setFeed({items: sessions(5)});
+    view.rerender(feed());
+    comeIntoView(1, [makeItem('s2'), makeItem('s3')]);
+    expect(isOnScreen()).toBe(true);
+
+    // It moves up as sessions go, and out of the same view.
+    setFeed({items: []});
+    view.rerender(feed());
     expect(isOnScreen()).toBe(false);
   });
 

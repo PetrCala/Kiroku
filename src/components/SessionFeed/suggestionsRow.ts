@@ -16,7 +16,12 @@ function isSessionRow(row: HomeFeedRow): row is SessionFeedItem {
   return !('isSuggestionsRow' in row);
 }
 
-/** Home's rows: the sessions, with the suggestions after the first few. */
+/** Where the suggestions go among so many sessions: after the first few. */
+function getSuggestionsIndex(sessionCount: number): number {
+  return Math.min(sessionCount, CONST.FRIEND_SUGGESTIONS.AFTER_SESSION);
+}
+
+/** Home's rows: the sessions, with the suggestions in their place. */
 function withSuggestionsRow(
   items: SessionFeedItem[],
   isShown: boolean,
@@ -24,12 +29,8 @@ function withSuggestionsRow(
   if (!isShown) {
     return items;
   }
-  const {AFTER_SESSION} = CONST.FRIEND_SUGGESTIONS;
-  return [
-    ...items.slice(0, AFTER_SESSION),
-    SUGGESTIONS_ROW,
-    ...items.slice(AFTER_SESSION),
-  ];
+  const index = getSuggestionsIndex(items.length);
+  return [...items.slice(0, index), SUGGESTIONS_ROW, ...items.slice(index)];
 }
 
 function getHomeRowKey(row: HomeFeedRow): string {
@@ -43,6 +44,7 @@ function getHomeRowType(row: HomeFeedRow): string {
 export {
   getHomeRowKey,
   getHomeRowType,
+  getSuggestionsIndex,
   isSessionRow,
   SUGGESTIONS_ROW,
   withSuggestionsRow,
