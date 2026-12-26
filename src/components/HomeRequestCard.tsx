@@ -23,6 +23,9 @@ type HomeRequest = {
   /** Tells the rows apart, and ends their test ids */
   id: string;
 
+  /** In place of the card's `rowTestID`, where it has more than one kind */
+  rowTestID?: string;
+
   /** Who it's from, so that somebody with two of them is one avatar */
   userID?: string;
 
@@ -203,7 +206,7 @@ function HomeRequestCard({
       key={request.id}
       request={request}
       isOffline={isOffline}
-      rowTestID={rowTestID}
+      rowTestID={request.rowTestID ?? rowTestID}
       onAnswer={answerIfSteady}
     />
   );

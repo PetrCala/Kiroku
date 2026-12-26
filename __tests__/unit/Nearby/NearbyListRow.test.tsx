@@ -47,6 +47,10 @@ jest.mock('@hooks/useMissingProfiles', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
+jest.mock('@hooks/usePendingJoinedInvites', () => ({
+  __esModule: true,
+  default: () => [],
+}));
 jest.mock('@hooks/usePendingSessionInvites', () => ({
   __esModule: true,
   default: () => [],
