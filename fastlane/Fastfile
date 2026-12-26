@@ -28,35 +28,36 @@
 # been. ASC caps the field at 4000 characters.
 KIROKU_REVIEW_NOTES = <<~NOTES.freeze
   2. PURPOSE AND AUDIENCE
-  Kiroku is a personal alcohol-consumption diary for adults (18+). Users log their drinks and see them back as totals, units, and alcohol-free days, in a calendar and in statistics. Most people underestimate how much they drink; seeing your own pattern makes it easier to set a daily limit, notice trends, and cut back. The app is built around harm reduction. It doesn't encourage, reward, or gamify drinking, and gives no medical advice; the store description points concerned users to a healthcare professional.
+  Kiroku is a personal alcohol-consumption diary for adults (18+). Users log their drinks and see them back as totals, units, and alcohol-free days, in a calendar and in statistics. Seeing your own pattern makes it easier to set a limit and cut back. The app is built around harm reduction. It doesn't encourage, reward, or gamify drinking, and gives no medical advice; the store description points concerned users to a healthcare professional.
 
-  Kiroku does NOT estimate, calculate, or display blood alcohol content, and makes no claim about a user's level of impairment. It never asks for body weight, sex, height, or time since the last drink, and shows no intoxication readout or time-to-sober countdown. "Units" are a set value per drink type (1 for a beer by default) that the user can adjust, not a physiological estimate. The colour of a calendar day reflects the user's own self-set daily limit.
+  Kiroku does NOT estimate or show blood alcohol content or impairment, never asks for body weight, sex, or height, and has no time-to-sober countdown. "Units" are a set value per drink type that the user can adjust. The colour of a calendar day reflects the user's own daily limit.
 
   3. HOW TO REVIEW
-  Sign in with the demo account from the Sign-In Information fields, using the email/password form on the first screen. Sign in with Apple and Google are also offered, and a new account can be created with any email. The demo account has several months of logged sessions and a few friends, so every screen has content.
+  Sign in with the demo account from the Sign-In Information fields, using the email/password form on the first screen. Sign in with Apple and Google are also offered, and a new account can be created with any email. The demo account has months of logged sessions and a few friends.
   - Home tab: the calendar of past days and, below it, sessions from the user and their friends. Tap + and choose Live to start a session, add drinks, then finish it.
+  - Shared sessions (new): in a live session, tap Invite for a QR code, link, and 6-character code, or to invite friends. People join on their own phones; only your own drinks count in your totals. "Round" logs one drink for each person there, and anyone can hand theirs back with "Not mine". To try joining, use a second account: Friends tab > Join with a code. A switch on our server controls this feature: it's on for this review, and we'll turn it on for users after the release.
   - Statistics tab: totals, units over time, and alcohol-free days.
   - Friends tab: friend list, search, and requests. Open a friend's profile and tap Manage to Report or Block them.
   - Account deletion: Settings > Privacy > Manage account > Delete account. It permanently deletes the account and its data.
-  - Tip jar: Settings > Support Kiroku (see 7).
 
-  User-generated content: friends see each other's names, profile photos, and sessions with their photos, names, and captions. Users choose whether friends see new sessions (asked once, then in Settings > Privacy) and can make any session private. Notes are never shared. There is no public feed and no comments, chat, or messaging. Uploaded photos are screened automatically for explicit content. Users can report a session, a photo, or a friend, and block a friend from their profile; reports go to our moderation team, and blocked users are listed under Settings > Privacy > Blocked users.
+  User-generated content: friends see each other's names, profile photos, and sessions with their photos, names, and captions. Users choose whether friends see new sessions (in Settings > Privacy) and can make any session private. Notes are never shared. People in a shared session see each other's names and the drinks logged in it; the host can remove people and reset the code. There is no public feed and no comments, chat, or messaging. Uploaded photos are screened automatically for explicit content. Users can report a session, a photo, or a friend, and block a friend from their profile; reports go to our moderation team.
 
   4. EXTERNAL SERVICES
-  - Firebase (Google): Authentication (email/password, Sign in with Apple, Google Sign-In), Realtime Database and Cloud Storage for user data and photos, Cloud Functions for our backend API, Cloud Messaging for push notifications, and Crashlytics and Performance Monitoring for crash and performance reports (users can turn these off in Settings > Privacy).
+  - Firebase (Google): sign-in (email, Apple, Google), user data and photos, our backend API, push notifications, and crash and performance reports (users can turn these off in Settings > Privacy).
+  - Pusher: live updates between devices.
   - Google Cloud Vision SafeSearch: screens uploaded photos for explicit content. There are no generative AI features.
   - RevenueCat, on top of Apple In-App Purchase, for the tip jar.
-  - Apple Core Location, to tag drinks with where they were logged, only if the user allows it. The first live session shows a one-time explanation whose single Continue button opens the iOS permission dialog.
+  - Apple Core Location: tags drinks with where they were logged, if the user allows it. The first live session explains this once, and Continue opens the iOS permission dialog.
   No advertising or analytics SDKs.
 
   5. REGIONS
   The app works the same in every region. Tip prices are shown in each storefront's local currency.
 
   6. REGULATED INDUSTRY AND THIRD-PARTY MATERIAL
-  Not applicable. Kiroku doesn't sell, deliver, or advertise alcohol, isn't a medical device, gives no medical advice, and contains no licensed third-party material.
+  Not applicable. Kiroku doesn't sell, deliver, or advertise alcohol, isn't a medical device, and contains no licensed third-party material.
 
   7. IN-APP PURCHASES
-  Three optional consumable tips: "A small beer", "A beer", and "A round" (kiroku.tipjar.small_beer, kiroku.tipjar.pint, kiroku.tipjar.round). To buy one: Settings tab > Support Kiroku > pick a tier > tap the buy button. A tip unlocks nothing, and every feature stays free. This version has no subscriptions.
+  Three optional consumable tips: "A small beer", "A beer", and "A round" (kiroku.tipjar.small_beer, kiroku.tipjar.pint, kiroku.tipjar.round). Buy one in Settings > Support Kiroku. A tip unlocks nothing, and every feature stays free. This version has no subscriptions.
 NOTES
 
 def kiroku_review_notes
