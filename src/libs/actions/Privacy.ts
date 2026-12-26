@@ -6,6 +6,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {PrivacyActionState} from '@src/types/onyx';
+import type {Errors} from '@src/types/onyx/OnyxCommon';
 import * as FriendSuggestions from './FriendSuggestions';
 
 /**
@@ -42,7 +43,17 @@ type PrivacyFlag = {
 /** What the caller knows about the setting's earlier writes. */
 type WriteState = PrivacyActionState | null | undefined;
 
-function getFlagOnyxData(flag: PrivacyFlag, next: boolean, state: WriteState) {
+const getSaveError = () =>
+  ErrorUtils.getMicroSecondOnyxErrorWithTranslationKey(
+    'privacyScreen.error.save',
+  );
+
+function getFlagOnyxData(
+  flag: PrivacyFlag,
+  next: boolean,
+  state: WriteState,
+  errors: Errors = getSaveError(),
+) {
   // A write still pending may yet be refused, so a rollback goes back to the
   // value from before the first of them, not to the one on screen. With none
   // pending, that is the opposite of the value asked for.
@@ -69,15 +80,7 @@ function getFlagOnyxData(flag: PrivacyFlag, next: boolean, state: WriteState) {
     ],
     rebaseData: [setValue(next)],
     successData: [setState(settled)],
-    failureData: [
-      setValue(valueBeforePending),
-      setState({
-        ...settled,
-        errors: ErrorUtils.getMicroSecondOnyxErrorWithTranslationKey(
-          'privacyScreen.error.save',
-        ),
-      }),
-    ],
+    failureData: [setValue(valueBeforePending), setState({...settled, errors})],
   };
 }
 
@@ -132,6 +135,7 @@ function setFriendDataHidden(
  * setting's `PRIVACY_METADATA` state.
  */
 function setFriendSuggestionsEnabled(isEnabled: boolean, state: WriteState) {
+  const errors = getSaveError();
   const onyxData = getFlagOnyxData(
     {
       key: ONYXKEYS.FRIEND_SUGGESTIONS,
@@ -143,8 +147,11 @@ function setFriendSuggestionsEnabled(isEnabled: boolean, state: WriteState) {
     },
     isEnabled,
     state,
+    errors,
   );
-  FriendSuggestions.keepOverAnswer(...onyxData.rebaseData);
+  onyxData.rebaseData.forEach(change =>
+    FriendSuggestions.keepOverAnswer(change, errors),
+  );
   API.write(
     WRITE_COMMANDS.SET_FRIEND_SUGGESTIONS_ENABLED,
     {enabled: isEnabled},

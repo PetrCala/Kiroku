@@ -59,6 +59,15 @@ function isStillSuggested(
 }
 
 /**
+ * The server's order. Somebody asked while an answer was on its way still has
+ * the rank from the one before, and stays ahead of whoever has it now: their
+ * card isn't to move.
+ */
+function compareSuggestions(a: FriendSuggestion, b: FriendSuggestion): number {
+  return a.rank - b.rank || Number(!!b.is_asked) - Number(!!a.is_asked);
+}
+
+/**
  * The people in the row, best guess first (docs/friend-suggestions.md, 7).
  * Nobody while the row is hidden or switched off, and nobody without a name: a
  * card has to say who it is.
@@ -80,7 +89,7 @@ function getSuggestedPeople(
         isStillSuggested(userID, suggestion, user) &&
         getDisplayName(userID, userDataList) !== '',
     )
-    .sort(([, a], [, b]) => a.rank - b.rank)
+    .sort(([, a], [, b]) => compareSuggestions(a, b))
     .map(([userID, suggestion]) => {
       // Not somebody who has stopped being a friend since.
       const friendIDs = (suggestion.mutual_friend_ids ?? []).filter(

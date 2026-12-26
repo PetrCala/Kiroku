@@ -137,6 +137,20 @@ describe('getSuggestedPeople', () => {
     ]);
   });
 
+  // The answer that was on its way has somebody else with their rank.
+  it('keeps their place when the day’s answer gives it to another', () => {
+    const asked = item(1, {is_asked: true});
+    const me = makeUsers({
+      friend_requests: {eve: CONST.FRIEND_REQUEST_STATUS.SENT},
+    });
+    expect(
+      idsOf(suggestions({cat: item(0), dan: item(1), eve: asked}), me),
+    ).toEqual(['cat', 'eve', 'dan']);
+    expect(
+      idsOf(suggestions({eve: asked, dan: item(1), cat: item(0)}), me),
+    ).toEqual(['cat', 'eve', 'dan']);
+  });
+
   it('drops them once they accept, or ask themselves', () => {
     const stored = suggestions({cat: item(0, {is_asked: true})});
     expect(idsOf(stored, makeUsers({friends: {cat: true}}))).toEqual([]);
