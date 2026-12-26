@@ -12,7 +12,10 @@ import * as CloseAccount from '@userActions/CloseAccount';
 const mockSteps: string[] = [];
 let mockServerError: Error | undefined;
 let mockDeleteError: Error | undefined;
-const auth: {currentUser: {uid: string} | null} = {currentUser: null};
+const mockGetIdToken = jest.fn(() => Promise.reject(new Error('offline')));
+const auth: {
+  currentUser: {uid: string; getIdToken: typeof mockGetIdToken} | null;
+} = {currentUser: null};
 
 function mockStep(name: string, error?: Error): Promise<void> {
   mockSteps.push(name);
@@ -55,7 +58,8 @@ const closeAccount = () =>
 
 beforeEach(() => {
   mockSteps.length = 0;
-  auth.currentUser = {uid: 'uid-42'};
+  mockGetIdToken.mockClear();
+  auth.currentUser = {uid: 'uid-42', getIdToken: mockGetIdToken};
   mockServerError = undefined;
   mockDeleteError = undefined;
 });
@@ -75,6 +79,8 @@ it('keeps it and goes on with the login when the user may be gone', async () => 
   mockDeleteError = firebaseError('auth/network-request-failed');
   await expect(closeAccount()).rejects.toThrow('network-request-failed');
   expect(mockSteps).toEqual(['server', 'mark', 'delete', 'resume']);
+  // A new token, not the one at hand: that tells whether the user is gone.
+  expect(mockGetIdToken).toHaveBeenCalledWith(true);
 });
 
 it('keeps it when Firebase has ended the login', async () => {

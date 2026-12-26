@@ -82,8 +82,10 @@ async function closeAccount(
       WatchBridge.cancelSignOut();
     } else if (auth.currentUser) {
       // It may be gone all the same, for instance when only the answer got
-      // lost. Firebase finds that out with the next token.
+      // lost. Firebase finds that out when it's asked for a new token, and then
+      // ends the login.
       WatchBridge.resumeLogin();
+      auth.currentUser.getIdToken(true).catch(() => {});
     }
     throw error;
   }
