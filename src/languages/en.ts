@@ -30,6 +30,7 @@ import type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
@@ -1539,10 +1540,91 @@ export default {
         `Others logged ${count} drinks for you`,
       show: 'Show',
     },
+    // The question on the live screen while there are two kinds to pick from.
+    kind: {
+      title: 'Add people',
+      joined: 'Join sessions',
+      joinedDescription:
+        'Everyone keeps their own session. Friends see them together.',
+      shared: 'Share this session',
+      sharedDescription:
+        "Everyone logs into this one session, and you're the host.",
+    },
+    // The code, the link and the friends to invite.
+    invite: {
+      explain: 'Everyone keeps their own session. Friends see them together.',
+      qrCodeLabel: 'QR code with the link to join you',
+      shareMessage: ({link}: InviteLinkParams) => `Join me on Kiroku: ${link}`,
+      resetPrompt:
+        'The current code, link and QR code stop working. Everyone who has joined already stays.',
+      ended:
+        "Your session has ended, so there's no code any more. You can still invite friends.",
+      // Picking friends, during the evening or after it.
+      afterwardsTitle: 'Who were you with?',
+      afterwardsExplain:
+        'They add their own session from that evening, and friends see you together.',
+      withYou: 'With you',
+      roomLeft: ({count}: EntryCountParams) =>
+        `There's room for ${count} more.`,
+    },
+    // Joining by a code, a link or an invite.
+    join: {
+      keepsYours: ({displayName}: SeenTogetherParams) =>
+        `You keep your own session. Friends see yours and ${displayName ? `${displayName}'s` : 'theirs'} together.`,
+      startsYours: "You don't have a session running, so joining starts one.",
+      leaveCurrent: (people: GroupPeopleParams) =>
+        `You'll leave ${listPeople(people)}. Your session keeps every drink in it.`,
+      leaveCurrentUnknown:
+        "You'll leave the people you're with now. Your session keeps every drink in it.",
+      leaveAndJoin: 'Leave and join',
+      // An invite to an evening that is over.
+      which: 'Which of these was it?',
+      running: 'Running now',
+      addEvening: 'Add this evening',
+      addEveningDescription:
+        'A new session with the same times. You add the drinks.',
+      noSession:
+        "You don't have a session from around then. Add one with the same times and put your drinks in it.",
+      inviteGone: 'It may have run out, or you already answered it.',
+    },
+    // Who is there.
+    people: {
+      invite: 'Invite people',
+      count: ({count}: EntryCountParams) =>
+        `People with joined sessions: ${count}`,
+      joined: ({count}: EntryCountParams) => `Joined (${count})`,
+      stillOut: 'Still out',
+      endedAt: ({time}: SessionStartedAtParams) => `Ended at ${time}`,
+      showEverybody: "See everybody's entries",
+      takeBack: 'Take back',
+      takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
+        `Take back the invite to ${displayName}`,
+      takeBackFailed: "Couldn't take back the invite. Try again.",
+      // On the user's own session, once the evening is over.
+      add: 'Add people you were with',
+      with: (people: GroupPeopleParams) => `With ${listPeople(people)}`,
+    },
     // Why something didn't work, one line per reason.
     error: {
       leaveToShare:
         "This session is joined with other people's. Leave them first, then share it.",
+      leaveJoined:
+        'Your session is joined with others. Leave them first, then try again.',
+      leaveShared:
+        "You're in a shared session. Leave it first, then try again.",
+      tooFarApart:
+        "These sessions are more than a day apart, so they can't be joined.",
+      sessionEnded: 'Your session ended in the meantime. Try again.',
+      stillLive:
+        "Someone is still out, so the evening can't be added yet. Join them now instead.",
+      full: "There's no room for one more.",
+      gone: "That isn't available any more.",
+      unable: "You can't join them.",
+      unableToInvite: "You can't invite people right now.",
+      stillSaving: 'Your drinks are still saving. Try again in a moment.',
+      rateLimited: 'Too many tries. Wait a minute and try again.',
+      offline: "You're offline. Connect and try again.",
+      generic: 'Something went wrong. Try again.',
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).

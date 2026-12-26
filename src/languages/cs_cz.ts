@@ -31,6 +31,7 @@ import type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
@@ -1587,9 +1588,85 @@ export default {
         `Ostatní vám zaznamenali ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
       show: 'Zobrazit',
     },
+    kind: {
+      title: 'Přidat lidi',
+      joined: 'Propojit relace',
+      joinedDescription:
+        'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
+      shared: 'Sdílet tuto relaci',
+      sharedDescription:
+        'Všichni zaznamenávají do této jedné relace a hostinský jste vy.',
+    },
+    invite: {
+      explain: 'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
+      qrCodeLabel: 'QR kód s odkazem pro propojení s vaší relací',
+      shareMessage: ({link}: InviteLinkParams) =>
+        `Připoj se ke mně v Kiroku: ${link}`,
+      resetPrompt:
+        'Současný kód, odkaz a QR kód přestanou fungovat. Kdo už je připojený, zůstane.',
+      ended:
+        'Vaše relace skončila, takže už nemá kód. Přátele ale pozvat můžete.',
+      afterwardsTitle: 'S kým jste byli?',
+      afterwardsExplain:
+        'Přidají svou relaci z toho večera a přátelé vás uvidí společně.',
+      withYou: 'S vámi',
+      roomLeft: ({count}: EntryCountParams) =>
+        `Místo je ještě pro ${count} ${pluralizeCzech('osobu', 'osoby', 'osob', count)}.`,
+    },
+    join: {
+      // The name stands as a subject, where it needs no declension.
+      keepsYours: ({displayName}: SeenTogetherParams) =>
+        `Vaše relace zůstane vaše. Přátelé ji uvidí společně ${displayName ? `s tou, kterou má ${displayName}` : 's relacemi ostatních'}.`,
+      startsYours: 'Žádná relace vám teď neběží, připojením ji zahájíte.',
+      leaveCurrent: (people: GroupPeopleParams) =>
+        `Od ostatních se odpojíte (${listPeople(people)}). Vaše drinky vám zůstanou.`,
+      leaveCurrentUnknown:
+        'Od lidí, se kterými teď jste, se odpojíte. Vaše drinky vám zůstanou.',
+      leaveAndJoin: 'Odpojit se a připojit sem',
+      which: 'Která to byla?',
+      running: 'Právě běží',
+      addEvening: 'Přidat tento večer',
+      addEveningDescription:
+        'Nová relace se stejnými časy. Drinky do ní doplníte.',
+      noSession:
+        'Z té doby nemáte žádnou relaci. Přidejte ji se stejnými časy a doplňte do ní své drinky.',
+      inviteGone: 'Možná vypršela, nebo jste na ni už odpověděli.',
+    },
+    people: {
+      invite: 'Pozvat lidi',
+      count: ({count}: EntryCountParams) =>
+        `Lidé v propojených relacích: ${count}`,
+      joined: ({count}: EntryCountParams) => `Připojení (${count})`,
+      stillOut: 'Relace ještě běží',
+      endedAt: ({time}: SessionStartedAtParams) => `Konec v ${time}`,
+      showEverybody: 'Zobrazit drinky všech',
+      takeBack: 'Zrušit',
+      takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
+        `Zrušit pozvánku: ${displayName}`,
+      takeBackFailed: 'Pozvánku se nepodařilo zrušit. Zkuste to znovu.',
+      add: 'Přidat lidi, se kterými jste byli',
+      with: (people: GroupPeopleParams) => `S vámi: ${listPeople(people)}`,
+    },
     error: {
       leaveToShare:
         'Tato relace je propojená s relacemi ostatních. Nejdřív se odpojte, pak ji můžete sdílet.',
+      leaveJoined:
+        'Vaše relace je propojená s jinými. Nejdřív se odpojte a pak to zkuste znovu.',
+      leaveShared:
+        'Jste ve sdílené relaci. Nejdřív ji opusťte a pak to zkuste znovu.',
+      tooFarApart:
+        'Mezi těmito relacemi je víc než den, takže je propojit nejde.',
+      sessionEnded: 'Vaše relace mezitím skončila. Zkuste to znovu.',
+      stillLive:
+        'Někomu relace ještě běží, takže večer zatím přidat nejde. Připojte se rovnou teď.',
+      full: 'Pro dalšího člověka už není místo.',
+      gone: 'Tohle už není k dispozici.',
+      unable: 'Připojit se nemůžete.',
+      unableToInvite: 'Teď nikoho pozvat nemůžete.',
+      stillSaving: 'Vaše drinky se ještě ukládají. Zkuste to za chvíli znovu.',
+      rateLimited: 'Příliš mnoho pokusů. Počkejte chvíli a zkuste to znovu.',
+      offline: 'Jste offline. Připojte se a zkuste to znovu.',
+      generic: 'Něco se pokazilo. Zkuste to znovu.',
     },
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).

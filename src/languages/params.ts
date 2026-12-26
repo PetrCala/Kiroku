@@ -117,6 +117,11 @@ type InviteLinkParams = {
   link: string;
 };
 
+type SeenTogetherParams = {
+  /** The one other person, when there's just one and their name is known */
+  displayName: string | undefined;
+};
+
 type SessionInviteFromParams = {
   displayName: string;
   sessionName: string;
@@ -369,6 +374,7 @@ export type {
   GroupPeopleParams,
   InviteDisplayNameParams,
   InviteLinkParams,
+  SeenTogetherParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,
   FriendCountParams,
