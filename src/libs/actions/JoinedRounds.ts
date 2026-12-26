@@ -41,7 +41,8 @@ import {buildEntry} from './SharedSessionOps';
  * This device only ever holds the user's own drink. It stands for the round:
  * `round_targets` on it says whom else it was logged for. The server puts the
  * drinks into the other sessions and answers with those that got there, so a
- * round needs no connection to be logged.
+ * round needs no connection to be logged. The user's own drink stays whatever
+ * became of the link by the time the round goes out.
  */
 
 /** What a round is of: the drink, and how many of it each person had. */
@@ -152,6 +153,7 @@ function addRound(
   };
   const {ts, key, count, source, volume_ml: volumeMl, abv} = drink;
   const payload: AddRoundOpPayload = {
+    joined_id: session.joinedID,
     round_id: roundId,
     ts,
     key,

@@ -340,9 +340,10 @@ function withReplacedUserStatuses(onyxData: OnyxUpdate[]): OnyxUpdate[] {
 }
 
 /**
- * `updates` without what they change in sessions this device doesn't hold
- * (`SessionPieces`). An answer that brings the session can still be waiting for
- * the request queue to drain, and what changes in it meanwhile stays.
+ * `updates` without what others' changes to the user's sessions would leave
+ * behind on this device (`SessionPieces`). An answer that brings a session can
+ * still be waiting for the request queue to drain, and what changes in it
+ * meanwhile stays.
  */
 function withoutUnheldSessionPieces(updates: OnyxUpdate[]): OnyxUpdate[] {
   return withoutSessionPieces(updates, (userID, sessionId) =>
