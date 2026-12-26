@@ -114,7 +114,7 @@ function handleRevokedToken() {
   Log.warn(
     '[HttpUtils] kiroku-api returned 401 (revoked/invalid token); signing out',
   );
-  Session.signOut(getFirebaseAuth()).finally(() => {
+  Session.signOut(getFirebaseAuth(), {isByPerson: false}).finally(() => {
     isHandlingRevokedToken = false;
   });
 }

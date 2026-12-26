@@ -18,7 +18,7 @@ function AppleAuthWrapper() {
     }
 
     const removeListener = appleAuth.onCredentialRevoked(async () => {
-      await Session.signOut(auth);
+      await Session.signOut(auth, {isByPerson: false});
     });
 
     return () => {

@@ -13,14 +13,14 @@ it to kiroku-api with a `Bearer` token — then delete it.
 
 | File                                            | Mirrors                                                                                             | Purpose                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Sources/KirokuWatchCore/DrinkingSession.swift` | `src/types/onyx/DrinkingSession.ts`, `src/types/onyx/Drinks.ts`, `src/types/onyx/SessionEntries.ts` | Codable session + `DrinkKey`/`SessionType`; `start_time`/`end_time` map to snake_case on the wire. Decodes both shapes: legacy `drinks` = `[Timestamp: [DrinkKey: Int]]`, and Sessions v2 (`schema_version: 2`) `entries` = `[EntryId: SessionEntry]`. `liveEntries()` is the read adapter (the same rule as the phone's `getSessionEntries`) and `totalUnits` counts through it. |
+| `Sources/KirokuWatchCore/DrinkingSession.swift` | `src/types/onyx/DrinkingSession.ts`, `src/types/onyx/Drinks.ts`, `src/types/onyx/SessionEntries.ts` | Codable session + `DrinkKey`/`SessionType`; `start_time`/`end_time` map to snake_case on the wire. Decodes both shapes: legacy `drinks` = `[Timestamp: DrinkBucket]`, counts that keep a drink's own size and strength when written back, and Sessions v2 (`schema_version: 2`) `entries` = `[EntryId: SessionEntry]`. `liveEntries()` is the read adapter (the same rule as the phone's `getSessionEntries`) and `totalUnits` counts through it. |
 | `Sources/KirokuWatchCore/PushID.swift`          | `src/libs/generatePushID.ts`                                                                        | 20-char, time-sortable Firebase push-id generator (8 timestamp chars + 72 random bits, same-ms carry).                                                                                                                                                                                                                                                                            |
 | `Sources/KirokuWatchCore/KirokuAPI.swift`       | `src/libs/HttpUtils.ts`, `src/libs/API/kirokuRoutes.ts`, `src/CONFIG.ts`                            | `URLSession` JSON client: `Bearer` auth, dev/prod base URL, `start`/`update`/`save`/`discard`, typed 407/401/network/server errors.                                                                                                                                                                                                                                               |
 
 No Firebase SDK, no `WCSession` — the auth token is injected by a caller-provided
 closure so the Phase 3 credential bridge plugs in without this layer knowing
-anything about WatchConnectivity. The only frameworks used are Foundation and
-Security, so the same sources compile on watchOS, iOS, and the macOS test host.
+anything about WatchConnectivity. The only frameworks used are Foundation,
+Security and CryptoKit, so the same sources compile on watchOS, iOS, and the macOS test host.
 
 ## Why a standalone SwiftPM package
 
@@ -44,6 +44,29 @@ these files are packaged as a library that:
 Auth mapping (from `HttpUtils.ts`): `407 → .tokenExpired` (refresh), `401 →
 .tokenRevoked` (re-auth); transport failures → `.network`; other non-2xx →
 `.server`.
+
+## Logging without the phone
+
+What the user logs on the watch is saved first and sent when it can be. The
+design is in [`docs/apple-watch-offline.md`](../../docs/apple-watch-offline.md).
+
+- `SessionSyncEngine.swift`: the queue and the watch's picture of the live
+  session. One worker sends the oldest write, waits for the answer, then sends
+  the next. The clock, the network, the credential and the disk are passed in.
+- `QueuedWrite.swift`: one write and the `Idempotency-Key` it keeps for good, so
+  the server applies it once however often it arrives.
+- `SessionReplica.swift`: how two devices' copies of a session are combined. A
+  drink is removed by a deletion or by the server's answer, never because a copy
+  lacks it.
+- `SyncState.swift`: the stored state and the file it's in. A file that can't be
+  read is set aside, not overwritten.
+- `WatchTransport.swift`: what each answer means for a write. Only the server's
+  own JSON counts as an answer; a Wi-Fi sign-in page means "try later".
+- `WatchLinker.swift`: swaps the phone's link code for the watch's own
+  credential, and gives it up again.
+
+The app's side (Keychain, WatchConnectivity, background time) is in
+`ios/Kiroku Watch App/Connectivity/`.
 
 ## Tests
 

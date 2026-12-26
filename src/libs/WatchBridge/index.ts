@@ -5,4 +5,17 @@
  */
 function init(): void {}
 
-export default {init};
+/** What a person's sign-out does for the watch. No watch, nothing to do. */
+function markSignOut(): Promise<void> {
+  return Promise.resolve();
+}
+
+function cancelSignOut(): void {}
+
+function resumeLogin(): void {}
+
+function unlink(): Promise<void> {
+  return Promise.resolve();
+}
+
+export default {init, markSignOut, cancelSignOut, resumeLogin, unlink};

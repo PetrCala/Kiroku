@@ -623,7 +623,7 @@ async function rollBackNewUser(
     Log.alert('[signUp] failed to roll back Firebase Auth user', {
       error: deleteError,
     });
-    await Session.signOut(auth);
+    await Session.signOut(auth, {isByPerson: false});
   });
   ErrorUtils.raiseAppError(ERRORS.DATABASE.USER_CREATION_FAILED, cause);
 }

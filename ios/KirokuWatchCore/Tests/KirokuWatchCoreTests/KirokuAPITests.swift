@@ -355,6 +355,57 @@ final class KirokuAPIOpsTests: XCTestCase {
         }
     }
 
+    func testAnAnswerThatIsNotTheAPIsNeitherDeliversNorRefuses() async {
+        for status in [200, 302, 403, 404, 422] {
+            MockURLProtocol.handler = { request in
+                // swiftlint:disable:next force_unwrapping
+                (HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!,
+                 Data("<html>Sign in to the Wi-Fi</html>".utf8))
+            }
+            do {
+                try await makeAPI().apply(SessionOp.end(sessionId: "s", endTime: 1))
+                XCTFail("\(status) counted as delivered")
+            } catch let error as KirokuAPIError {
+                XCTAssertFalse(error.isDeterministicRefusal, "\(status)")
+                XCTAssertFalse(error.isMissingSession, "\(status)")
+            } catch {
+                XCTFail("unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testAMissingSessionIsToldByItsCodeOrItsMessage() async {
+        let bodies = [
+            #"{"jsonCode":422,"message":"No such session"}"#: true,
+            #"{"jsonCode":422,"message":"Anything","code":"no_session"}"#: true,
+            #"{"jsonCode":422,"message":"Entry was deleted","code":"entry_deleted"}"#: false,
+        ]
+        for (body, isMissing) in bodies {
+            MockURLProtocol.handler = { request in
+                // swiftlint:disable:next force_unwrapping
+                (HTTPURLResponse(url: request.url!, statusCode: 422, httpVersion: nil, headerFields: nil)!,
+                 Data(body.utf8))
+            }
+            do {
+                try await makeAPI().apply(SessionOp.end(sessionId: "s", endTime: 1))
+                XCTFail("delivered")
+            } catch let error as KirokuAPIError {
+                XCTAssertEqual(error.isMissingSession, isMissing, body)
+                XCTAssertTrue(error.isDeterministicRefusal, body)
+            } catch {
+                XCTFail("unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testOnlyTheAPICanSayThatASessionIsMissing() {
+        func answer(jsonCode: Int?) -> KirokuAPIError {
+            .server(statusCode: 422, jsonCode: jsonCode, message: KirokuAPIError.missingSessionMessage)
+        }
+        XCTAssertTrue(answer(jsonCode: 422).isMissingSession)
+        XCTAssertFalse(answer(jsonCode: nil).isMissingSession)
+    }
+
     func testTransientFailuresAreNotRefusals() {
         // "Later", not "wrong": these keep the op queued.
         for status in [408, 425, 429, 500, 502, 504] {

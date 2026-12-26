@@ -2,10 +2,12 @@ import Onyx from 'react-native-onyx';
 import type {Auth} from 'firebase/auth';
 import {deleteUser, signOut} from 'firebase/auth';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import * as Localize from '@libs/Localize';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
+import WatchBridge from '@libs/WatchBridge';
 import {reauthentificateUser, reauthenticateWithOAuth} from './User';
 
 /**
@@ -69,7 +71,24 @@ async function closeAccount(
     reasonForLeaving ? {reasonForLeaving} : {},
   );
 
-  await deleteUser(user);
+  // Deleting the user signs out, so the Apple Watch has to be told why first.
+  await WatchBridge.markSignOut();
+  try {
+    await deleteUser(user);
+  } catch (error) {
+    const code = (error as {code?: string} | undefined)?.code;
+    if (code === ERRORS.AUTH.REQUIRES_RECENT_LOGIN) {
+      // Refused, so the account is still there.
+      WatchBridge.cancelSignOut();
+    } else if (auth.currentUser) {
+      // It may be gone all the same, for instance when only the answer got
+      // lost. Firebase finds that out when it's asked for a new token, and then
+      // ends the login.
+      WatchBridge.resumeLogin();
+      auth.currentUser.getIdToken(true).catch(() => {});
+    }
+    throw error;
+  }
 
   // Updating the loading state here might cause some issues
   await signOut(auth);

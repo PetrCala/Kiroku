@@ -297,7 +297,7 @@ final class SessionViewModelTests: XCTestCase {
     override func setUp() async throws {
         CredentialStore.clear()
         // Reset the shared connectivity to signed-out, no ongoing session.
-        SessionConnectivity.shared.apply(["v": 1, "signedIn": false])
+        SessionConnectivity.shared.apply(["v": 1, "signedIn": false, "signedOut": true])
         await drainMain()
     }
 
@@ -696,7 +696,7 @@ final class SessionViewModelTests: XCTestCase {
 
         offline.errorToThrow = nil
         viewModel.discardSession()
-        await waitUntil { !offline.discarded.isEmpty }
+        await waitUntil { !viewModel.isActive }
 
         // The session is gone, so its queued drinks have nowhere to land;
         // sending them would only pile up refusals against a deleted id.

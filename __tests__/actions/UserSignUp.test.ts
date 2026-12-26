@@ -264,7 +264,9 @@ describe('signUp when provisioning fails', () => {
       UserActions.signUp(fakeAuth, 'jane@example.com', 'hunter22'),
     ).rejects.toThrow(ERRORS.DATABASE.USER_CREATION_FAILED);
 
-    expect(jest.mocked(Session.signOut)).toHaveBeenCalledWith(fakeAuth);
+    expect(jest.mocked(Session.signOut)).toHaveBeenCalledWith(fakeAuth, {
+      isByPerson: false,
+    });
     expect(jest.mocked(showAlert)).toHaveBeenCalledTimes(1);
   });
 });
