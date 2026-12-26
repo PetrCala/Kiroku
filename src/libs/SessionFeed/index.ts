@@ -5,6 +5,7 @@ import type {
   DrinkingSessionList,
   FeedItemId,
   FeedSession,
+  JoinedSessionId,
   SessionFeedData,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -19,7 +20,29 @@ type SessionFeedItem = {
 
   /** Whether it's the signed-in user's own */
   isOwn: boolean;
+
+  /**
+   * The link between it and the sessions of the people they were out with.
+   * Only in a feed that shows those together, and there may be nobody else's
+   * to see.
+   */
+  joinedID?: JoinedSessionId;
 };
+
+/** Sessions had together, which the feed shows as one entry. */
+type JoinedFeedItem = {
+  /** The link between them */
+  joinedID: JoinedSessionId;
+
+  /**
+   * At least two of them: the user's own first, then in the order they
+   * started. Never by units.
+   */
+  parts: SessionFeedItem[];
+};
+
+/** What the feed shows as one: a session, or several had together. */
+type FeedEntry = SessionFeedItem | JoinedFeedItem;
 
 /** One of the feed's two sources, as far as it has been loaded. */
 type FeedSource<TFloor> = {
@@ -39,7 +62,7 @@ type FeedSource<TFloor> = {
 /** The user's own sessions, complete from now down to a `start_time`. */
 type OwnSource = FeedSource<number>;
 
-/** Friends' sessions, complete from now down to the oldest loaded one. */
+/** Friends' sessions, complete from now down to `getFriendsFloor`. */
 type FriendsSource = FeedSource<SessionFeedItem>;
 
 /** What the floating "new" button says. */
@@ -84,10 +107,15 @@ function compareDescending(a: string, b: string): number {
   return a < b ? 1 : -1;
 }
 
-/** A user's own session map as feed items, newest first. */
+/**
+ * A user's own session map as feed items, newest first.
+ *
+ * @param areJoinedShown - whether the items say which sessions were had together
+ */
 function getOwnFeedItems(
   sessions: DrinkingSessionList | null | undefined,
   userID: UserID,
+  areJoinedShown = false,
 ): SessionFeedItem[] {
   return Object.entries(sessions ?? {})
     .filter(([, session]) => Number.isFinite(session?.start_time))
@@ -96,6 +124,7 @@ function getOwnFeedItems(
       sessionId,
       session,
       isOwn: true,
+      ...(areJoinedShown && session.joined_id && {joinedID: session.joined_id}),
     }))
     .sort(compareFeedItems);
 }
@@ -149,10 +178,13 @@ function toDrinkingSession(
  * Friends' sessions as feed items, newest first. The server already decided who
  * the user may see; `friendIDs` only takes out somebody unfriended or blocked
  * since the last read, without waiting for the next one.
+ *
+ * @param areJoinedShown - whether the items say which sessions were had together
  */
 function getFriendFeedItems(
   feed: SessionFeedData | null | undefined,
   friendIDs: UserID[],
+  areJoinedShown = false,
 ): SessionFeedItem[] {
   const friends = new Set(friendIDs);
   return Object.values(feed?.items ?? {})
@@ -166,8 +198,59 @@ function getFriendFeedItems(
       sessionId: item.session_id,
       session: toDrinkingSession(item.session, item.owner_uid),
       isOwn: false,
+      ...(areJoinedShown && item.joined_id && {joinedID: item.joined_id}),
     }))
     .sort(compareFeedItems);
+}
+
+/** Items by what the feed shows as one, each group in the order given. */
+function groupByEntry(items: SessionFeedItem[]): SessionFeedItem[][] {
+  const groups: SessionFeedItem[][] = [];
+  const joined = new Map<JoinedSessionId, SessionFeedItem[]>();
+  items.forEach(item => {
+    const group = item.joinedID ? joined.get(item.joinedID) : undefined;
+    if (group) {
+      group.push(item);
+      return;
+    }
+    const newGroup = [item];
+    groups.push(newGroup);
+    if (item.joinedID) {
+      joined.set(item.joinedID, newGroup);
+    }
+  });
+  return groups;
+}
+
+/**
+ * How far down friends' loaded sessions are complete: the oldest entry of
+ * theirs, by its latest started part. A page brings the other parts of an entry
+ * along however old they are, and says nothing about what else is down there
+ * (docs/joined-sessions.md, 6.3).
+ *
+ * @param items - friends' sessions, newest first
+ */
+function getFriendsFloor(
+  items: SessionFeedItem[],
+): SessionFeedItem | undefined {
+  return groupByEntry(items).at(-1)?.at(0);
+}
+
+/** The order inside a joint entry: the user's own first, then by start. */
+function compareParts(a: SessionFeedItem, b: SessionFeedItem): number {
+  return (
+    Number(b.isOwn) - Number(a.isOwn) ||
+    a.session.start_time - b.session.start_time ||
+    -compareDescending(a.ownerID, b.ownerID)
+  );
+}
+
+/** One group of `groupByEntry` as the feed shows it. */
+function toFeedEntry(parts: SessionFeedItem[]): FeedEntry {
+  const [first] = parts;
+  return parts.length > 1 && first.joinedID
+    ? {joinedID: first.joinedID, parts: [...parts].sort(compareParts)}
+    : first;
 }
 
 /**
@@ -181,36 +264,85 @@ function getFriendFeedItems(
  * - One session id is one shared session and gets one card, the user's own if
  *   they were there.
  * - The user's running session waits: the live card above the feed is it.
+ * - Sessions had together are one entry, which stands where the latest started
+ *   of them would. That one alone says whether it can be shown yet: older ones
+ *   that load later join it without moving it. With one of them to see it's
+ *   that person's ordinary card.
  */
-function mergeSessionFeed(
-  own: OwnSource,
-  friends: FriendsSource,
-): SessionFeedItem[] {
+function mergeFeedEntries(own: OwnSource, friends: FriendsSource): FeedEntry[] {
   const {floor: friendsFloor} = friends;
-  const ownItems = own.items.filter(
-    item =>
-      !friends.hasMore ||
-      (friendsFloor !== undefined && compareFeedItems(item, friendsFloor) <= 0),
-  );
   const {floor: ownFloor} = own;
+  const isShown = (item: SessionFeedItem) =>
+    item.isOwn
+      ? !friends.hasMore ||
+        (friendsFloor !== undefined &&
+          compareFeedItems(item, friendsFloor) <= 0)
+      : !own.hasMore ||
+        (ownFloor !== undefined && item.session.start_time >= ownFloor);
+
   const ownIds = new Set(own.items.map(item => item.sessionId));
   const friendIds = new Set<DrinkingSessionId>();
   const friendItems = friends.items.filter(item => {
-    if (
-      ownIds.has(item.sessionId) ||
-      friendIds.has(item.sessionId) ||
-      (own.hasMore &&
-        (ownFloor === undefined || item.session.start_time < ownFloor))
-    ) {
+    if (ownIds.has(item.sessionId) || friendIds.has(item.sessionId)) {
       return false;
     }
     friendIds.add(item.sessionId);
     return true;
   });
+  return groupByEntry(
+    [...own.items.filter(item => !item.session.ongoing), ...friendItems].sort(
+      compareFeedItems,
+    ),
+  )
+    .filter(([latest]) => isShown(latest))
+    .map(toFeedEntry);
+}
+
+/**
+ * The sessions of one link, for the page behind a joint entry, in the order of
+ * the card.
+ *
+ * @param own - the user's own, if it's in there
+ * @param friendItems - friends' sessions, of any link or none
+ */
+function getJoinedParts(
+  joinedID: JoinedSessionId,
+  own: SessionFeedItem | undefined,
+  friendItems: SessionFeedItem[],
+): SessionFeedItem[] {
   return [
-    ...ownItems.filter(item => !item.session.ongoing),
-    ...friendItems,
-  ].sort(compareFeedItems);
+    ...(own ? [{...own, joinedID}] : []),
+    ...friendItems.filter(item => item.joinedID === joinedID),
+  ].sort(compareParts);
+}
+
+/** Whether an entry is several sessions that were had together. */
+function isJoinedFeedItem(entry: FeedEntry): entry is JoinedFeedItem {
+  return 'parts' in entry;
+}
+
+/** The sessions an entry is made of. */
+function getFeedEntryItems(entry: FeedEntry): SessionFeedItem[] {
+  return isJoinedFeedItem(entry) ? entry.parts : [entry];
+}
+
+/**
+ * What an entry is known by in a list. A linked session goes by its link even
+ * while it's the only one of them to see, so its place in the list is the same
+ * one when the others load.
+ */
+function getFeedEntryKey(entry: FeedEntry): string {
+  return isJoinedFeedItem(entry) || entry.joinedID
+    ? `joined_${entry.joinedID}`
+    : getFeedItemId(entry.ownerID, entry.sessionId);
+}
+
+/** The feed as single sessions, for whatever doesn't show any together. */
+function mergeSessionFeed(
+  own: OwnSource,
+  friends: FriendsSource,
+): SessionFeedItem[] {
+  return mergeFeedEntries(own, friends).flatMap(getFeedEntryItems);
 }
 
 /**
@@ -241,6 +373,9 @@ function getNextFeedSource(
  * never been on the user's screen. Not by their start, because a session
  * entered afterwards arrives today with last week's date.
  *
+ * Sessions had together count once, and are new while the latest started of them
+ * is. An older one that comes to them afterwards makes nothing new.
+ *
  * @param friendItems - friends' sessions, newest first
  * @param seen - what had been seen when the user arrived, `undefined` when
  *   nothing was ever recorded. Nothing is new then: after a fresh install all of
@@ -254,22 +389,38 @@ function getNewFeedItems(
     return NO_NEW_ITEMS;
   }
   const firstPage = friendItems.slice(0, CONST.SESSION_FEED_PAGE_SIZE);
-  const newItems = firstPage.filter(
+  const latestItems = groupByEntry(firstPage).map(([latest]) => latest);
+  const newItems = latestItems.filter(
     item => seen[getFeedItemId(item.ownerID, item.sessionId)] === undefined,
   );
   return {
     count: newItems.length,
-    isWholePage: newItems.length === CONST.SESSION_FEED_PAGE_SIZE,
+    isWholePage:
+      firstPage.length === CONST.SESSION_FEED_PAGE_SIZE &&
+      newItems.length === latestItems.length,
     ownerIDs: [...new Set(newItems.map(item => item.ownerID))],
   };
 }
 
 export {
+  getFeedEntryItems,
+  getFeedEntryKey,
   getFeedItemId,
   getFriendFeedItems,
+  getFriendsFloor,
+  getJoinedParts,
   getNewFeedItems,
   getNextFeedSource,
   getOwnFeedItems,
+  isJoinedFeedItem,
+  mergeFeedEntries,
   mergeSessionFeed,
 };
-export type {FriendsSource, NewFeedItems, OwnSource, SessionFeedItem};
+export type {
+  FeedEntry,
+  FriendsSource,
+  JoinedFeedItem,
+  NewFeedItems,
+  OwnSource,
+  SessionFeedItem,
+};

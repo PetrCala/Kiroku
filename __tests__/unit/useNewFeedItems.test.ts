@@ -137,6 +137,25 @@ describe('useNewFeedItems', () => {
     expect(view.result.current.count).toBe(1);
   });
 
+  it('marks every session of a joint entry that was on screen', async () => {
+    const parts = ['s1', 's2'].map(id => ({...friends(id), joinedID: 'link'}));
+    const mine = {...friends('mine', true), joinedID: 'link'};
+    const view = await render({items: [], visit: 1, hasLoaded: true});
+    await view.update({items: parts, visit: 2, hasLoaded: true});
+    expect(view.result.current.count).toBe(1);
+
+    act(() =>
+      view.result.current.markSeen([
+        {joinedID: 'link', parts: [mine, ...parts]},
+      ]),
+    );
+    await act(settle);
+    expect(Object.keys((await readRecord())?.[UID] ?? {}).sort()).toEqual([
+      'ann_s1',
+      'ann_s2',
+    ]);
+  });
+
   it('marks no more than the page that counts', async () => {
     await act(async () => {
       markFeedItemsSeen(UID, []);
