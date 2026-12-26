@@ -135,6 +135,8 @@ The person invited picks which of their own sessions it was. Sessions within 24 
 
 An invite waits 7 days. Whoever sent it can take it back, and leaving takes back the ones you sent.
 
+An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. If somebody is still out by then, "Add this evening" says so and offers to join them.
+
 ### 4.5 End, delete, private
 
 - **You end yours, others go on.** Nothing happens to theirs. They see that you've gone, and rounds skip you.

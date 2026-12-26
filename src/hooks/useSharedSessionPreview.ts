@@ -1,12 +1,20 @@
 import {useEffect, useState} from 'react';
+import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useNetwork from '@hooks/useNetwork';
+import {getJoinCodePreview} from '@userActions/JoinedSession';
 import * as SharedSession from '@userActions/SharedSession';
 import type {SharedSessionErrorKind} from '@userActions/SharedSession';
-import type {SharedSessionPreview} from '@src/types/onyx';
+import type {JoinedSessionPreview, SharedSessionPreview} from '@src/types/onyx';
 
 type UseSharedSessionPreviewResult = {
   /** The session behind the code, once loaded */
   preview: SharedSessionPreview | undefined;
+
+  /**
+   * Who is out behind the code, once loaded, when it's one to join sessions
+   * with (docs/joined-sessions.md). Never with those switched off.
+   */
+  joinedPreview: JoinedSessionPreview | undefined;
 
   /** Why the last load failed, if it did */
   loadError: SharedSessionErrorKind | undefined;
@@ -18,6 +26,38 @@ type UseSharedSessionPreviewResult = {
   retry: () => void;
 };
 
+type LoadedPreview = {
+  shared?: SharedSessionPreview;
+  joined?: JoinedSessionPreview;
+  error?: SharedSessionErrorKind;
+};
+
+/** Load what the code opens, which is of either kind with joined sessions on. */
+async function loadPreview(
+  code: string,
+  areJoinedSessionsOn: boolean,
+): Promise<LoadedPreview> {
+  if (!areJoinedSessionsOn) {
+    try {
+      return {shared: await SharedSession.getSharedSessionPreview(code)};
+    } catch (error) {
+      return {error: SharedSession.getSharedSessionErrorKind(error)};
+    }
+  }
+  const result = await getJoinCodePreview(code);
+  if (result.kind === 'ok') {
+    return result.type === 'joined'
+      ? {joined: result.preview}
+      : {shared: result.preview};
+  }
+  return {
+    error:
+      result.kind === 'not_found' || result.kind === 'rate_limited'
+        ? result.kind
+        : 'unknown',
+  };
+}
+
 /**
  * The public preview of the live session behind a join code (RFC §7.3), for
  * the Join screen signed in and signed out: the server answers it without a
@@ -28,40 +68,43 @@ function useSharedSessionPreview(
   code: string | undefined,
 ): UseSharedSessionPreviewResult {
   const {isOffline} = useNetwork();
+  const areJoinedSessionsOn = useJoinedSessionsEnabled();
   const [preview, setPreview] = useState<SharedSessionPreview>();
+  const [joinedPreview, setJoinedPreview] = useState<JoinedSessionPreview>();
   const [loadError, setLoadError] = useState<SharedSessionErrorKind>();
   const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
-    if (!code || isOffline || preview) {
+    if (!code || isOffline || preview || joinedPreview) {
       return;
     }
     let isCurrent = true;
-    SharedSession.getSharedSessionPreview(code)
-      .then(sessionPreview => {
-        if (!isCurrent) {
-          return;
-        }
-        setLoadError(undefined);
-        setPreview(sessionPreview);
-      })
-      .catch((error: unknown) => {
-        if (!isCurrent) {
-          return;
-        }
-        setLoadError(SharedSession.getSharedSessionErrorKind(error));
-      });
+    loadPreview(code, areJoinedSessionsOn).then(({shared, joined, error}) => {
+      if (!isCurrent) {
+        return;
+      }
+      setLoadError(error);
+      setPreview(shared);
+      setJoinedPreview(joined);
+    });
     return () => {
       isCurrent = false;
     };
-  }, [code, isOffline, preview, loadAttempt]);
+  }, [
+    code,
+    isOffline,
+    preview,
+    joinedPreview,
+    areJoinedSessionsOn,
+    loadAttempt,
+  ]);
 
   const retry = () => {
     setLoadError(undefined);
     setLoadAttempt(attempt => attempt + 1);
   };
 
-  return {preview, loadError, isOffline, retry};
+  return {preview, joinedPreview, loadError, isOffline, retry};
 }
 
 export default useSharedSessionPreview;
