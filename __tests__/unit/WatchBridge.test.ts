@@ -1013,6 +1013,12 @@ describe('WatchBridge', () => {
       mockAuth(makeUser());
     });
 
+    it('names the account, and says no more while the login is there', async () => {
+      await WatchBridge.markSignOut();
+      expect(mockMarkSignOut).toHaveBeenCalledWith('uid-42');
+      expect(mockClearCredential).not.toHaveBeenCalled();
+    });
+
     it('waits until the native module has stored it', async () => {
       const stored = defer<void>();
       mockMarkSignOut.mockReturnValue(stored.promise);

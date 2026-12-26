@@ -32,6 +32,7 @@ Added to the payload in `src/libs/WatchBridge/types.ts`. A missing key means "le
 | Key | Direction | Meaning |
 | --- | --- | --- |
 | `signedOut` | phone to watch | `true` beside `signedIn: false`, and only when a person signed out or closed the account. The watch clears the account, its session, its own credential and what wasn't sent. |
+| `signedOutUid` | phone to watch | Beside `signedIn: false`: the account a person last signed out of, until somebody signs in to it again. For the watch that holds this account it means the same as `signedOut`, for any other it means nothing. It's there for a watch that was away while the phone went through another account's login. |
 | `standalone` | phone to watch | The flag. `false` makes the watch give up its own credential and use the phone's token again. |
 | `linkCode` | phone to watch | A code to swap. Only sent while the watch isn't linked. |
 | `linkedUid` | watch to phone | The account the watch is linked to. Missing when it isn't. |
@@ -39,7 +40,7 @@ Added to the payload in `src/libs/WatchBridge/types.ts`. A missing key means "le
 
 The phone says `signedIn: false` only once Firebase has loaded the stored user and there is none. Before that it says nothing.
 
-`signedIn: false` alone means that the phone has no token to give: its login ended by itself. The watch drops the phone's token and keeps everything else, which is the account, the session on the screen, the queue and its own credential. On the phone's word, only `signedOut` or a sign-in to another account clears those.
+`signedIn: false` alone means that the phone has no token to give: its login ended by itself. The watch drops the phone's token and keeps everything else, which is the account, the session on the screen, the queue and its own credential. On the phone's word, only `signedOut`, the watch's own account in `signedOutUid`, or a sign-in to another account clears those.
 
 ## Logging
 

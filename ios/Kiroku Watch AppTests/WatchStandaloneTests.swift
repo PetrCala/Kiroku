@@ -92,6 +92,11 @@ final class WatchStandaloneTests: XCTestCase {
     /// Not a sign-out: the phone only has no token to give.
     private let noToken: [String: Any] = ["v": 1, "signedIn": false]
 
+    /// The same, after a person had signed out of `uid` earlier.
+    private func noToken(afterSignOutOf uid: String) -> [String: Any] {
+        noToken.merging(["signedOutUid": uid]) { $1 }
+    }
+
     private func context(
         uid: String = "uid-1",
         token: String = "id-token",
@@ -254,6 +259,35 @@ final class WatchStandaloneTests: XCTestCase {
         XCTAssertNotEqual(connectivity.phoneNews, .signedOut)
         XCTAssertTrue(connectivity.sessionsV2Schema)
         XCTAssertTrue(server.unlinked.isEmpty)
+    }
+
+    func testASignOutHeardLateClearsTheAccountItWasFor() async {
+        connectivity.apply(context(["standalone": true, "linkCode": "code-1"]))
+        await settle()
+        let queue = SessionOpStore(defaults: defaults)
+        queue.save([SessionOp.end(sessionId: "s", endTime: 1)])
+
+        // The phone had another account when it was signed out.
+        connectivity.apply(noToken(afterSignOutOf: "uid-2"))
+        await settle()
+        XCTAssertEqual(CredentialStore.loadOwn()?.token, "own-token")
+        XCTAssertNil(CredentialStore.loadPhone())
+        XCTAssertEqual(queue.load().count, 1)
+        XCTAssertEqual(connectivity.accountUid, "uid-1")
+        XCTAssertNotEqual(connectivity.phoneNews, .signedOut)
+
+        connectivity.apply(noToken(afterSignOutOf: "uid-1"))
+        await settle()
+        XCTAssertNil(CredentialStore.load())
+        XCTAssertNil(connectivity.credential)
+        XCTAssertTrue(queue.load().isEmpty)
+        XCTAssertEqual(connectivity.phoneNews, .signedOut)
+        XCTAssertNil(connectivity.accountUid)
+        XCTAssertNil(makeConnectivity().accountUid)
+
+        connectivity.apply(context(token: "id-token-2"))
+        await settle()
+        XCTAssertEqual(connectivity.credential?.idToken, "id-token-2", "and it can sign in again")
     }
 
     func testAContextThatCannotBeReadIsNotTakenForASignOut() async {
@@ -507,6 +541,52 @@ final class WatchStandaloneTests: XCTestCase {
         XCTAssertEqual(sync.link, .signedOut)
         XCTAssertNil(sync.session)
         XCTAssertEqual(SyncFileStorage(directory: folder).read(), .none)
+    }
+
+    func testASignOutHeardLateClearsTheQueueAtTheNextLaunch() async {
+        server.sendResult = .later
+        connectivity.apply(context())
+        await settle()
+        var sync: SessionSync? = makeSync()
+        sync?.start()
+        sync?.sceneChanged(isActive: true)
+        let session = newSession("s")
+        sync?.submit([SessionOp.start(session)], session: session)
+        sync?.sceneChanged(isActive: false)
+        sync = nil
+
+        connectivity = makeConnectivity()
+        let next = makeSync()
+        next.start()
+        next.sceneChanged(isActive: true)
+        XCTAssertEqual(next.link, .waiting(count: 1))
+        connectivity.apply(noToken(afterSignOutOf: "uid-1"))
+        await settle()
+        XCTAssertEqual(next.link, .signedOut)
+        XCTAssertNil(next.session)
+        XCTAssertEqual(SyncFileStorage(directory: folder).read(), .none)
+    }
+
+    func testSigningOutClearsTheQueueWhileTheNewScreensAreOff() async throws {
+        let storage = SyncFileStorage(directory: folder)
+        for signOut in [signOut, noToken(afterSignOutOf: "uid-1")] {
+            // Left there by a launch with the new screens on.
+            var left = SyncState()
+            left.uid = "uid-1"
+            left.writes = [QueuedWrite(op: .end(sessionId: "s", endTime: 1))]
+            try storage.write(JSONEncoder().encode(left))
+            connectivity.apply(context())
+            await settle()
+            let sync = makeSync()
+            connectivity.apply(noToken)
+            await settle()
+            XCTAssertTrue(SessionSyncEngine.hasWaitingWrites(in: storage))
+
+            connectivity.apply(signOut)
+            await settle()
+            XCTAssertEqual(storage.read(), .none)
+            XCTAssertEqual(sync.link, .connecting, "it never started")
+        }
     }
 
     func testAPhoneThatHasNoTokenToGiveCostsTheQueueNothing() async {

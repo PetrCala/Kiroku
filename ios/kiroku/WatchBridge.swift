@@ -16,6 +16,9 @@
 //    signedOut: Bool (only `true`, and only with `signedIn: false`: a person
 //      signed out on the phone or closed the account, so the watch clears its
 //      own sign-in and everything it holds for that account)
+//    signedOutUid: String (only with `signedIn: false`: the account a person last
+//      signed out of, until somebody signs in to it again. For a watch that was
+//      away and still holds that account, it means the same as `signedOut`)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    sessionsV2Schema: Bool (whether a session the watch starts is schema 2)
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
@@ -120,15 +123,30 @@ final class WatchBridge: RCTEventEmitter {
         }
     }
 
-    private static let hasSignedOutKey = "WatchBridge.hasSignedOut"
+    private static let signOutMarkKey = "WatchBridge.signOutMark"
 
     /// Must be used on `queue`. A person signed out, and nobody has signed in
-    /// since. Stored before Firebase forgets the user, so that a launch without
-    /// one can tell this from a login that ended by itself.
-    private var hasSignedOut: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.hasSignedOutKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.hasSignedOutKey) }
+    /// since: the account, empty when it isn't known. Stored before Firebase
+    /// forgets the user, so that a launch without one can tell this from a login
+    /// that ended by itself.
+    private var signOutMark: String? {
+        get { UserDefaults.standard.string(forKey: Self.signOutMarkKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.signOutMarkKey) }
     }
+
+    private static let signedOutUidKey = "WatchBridge.signedOutUid"
+
+    /// Must be used on `queue`. The account a person last signed out of, until
+    /// somebody signs in to it again. It outlives the logins of other accounts:
+    /// a watch that was away the whole time only gets the last context.
+    private var signedOutUid: String? {
+        get { UserDefaults.standard.string(forKey: Self.signedOutUidKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.signedOutUidKey) }
+    }
+
+    /// Must be used on `queue`. The account of the last credential in this
+    /// launch, for a sign-out from a login that has ended already.
+    private var lastUid: String?
 
     override static func requiresMainQueueSetup() -> Bool {
         false
@@ -184,7 +202,11 @@ final class WatchBridge: RCTEventEmitter {
             if let linkCode = credential["linkCode"] as? String, !linkCode.isEmpty {
                 context["linkCode"] = linkCode
             }
-            self.hasSignedOut = false
+            self.lastUid = context["uid"] as? String
+            self.signOutMark = nil
+            if self.signedOutUid == self.lastUid {
+                self.signedOutUid = nil
+            }
             self.latest = context
             self.activateAndPush()
         }
@@ -199,24 +221,30 @@ final class WatchBridge: RCTEventEmitter {
         }
         queue.async {
             var context: [String: Any] = ["v": 1, "signedIn": false]
-            if self.hasSignedOut {
+            if let mark = self.signOutMark {
                 context["signedOut"] = true
                 self.sentCode = nil
+                if !mark.isEmpty {
+                    self.signedOutUid = mark
+                }
             } else {
                 // The watch keeps its own sign-in, and the next person who
                 // signs out has to end that one too.
                 self.sentCode = self.sentCode?.afterLogin
             }
+            context["signedOutUid"] = self.signedOutUid
             self.latest = context
             self.activateAndPush()
         }
     }
 
-    /// A person is about to sign out or to close the account. Resolves once that
-    /// is stored. `clearCredential` tells the watch, when Firebase is done.
-    @objc(markSignOut:rejecter:)
+    /// A person is about to sign out of `uid` or to close that account; nil when
+    /// the login has ended already. Resolves once that is stored.
+    /// `clearCredential` tells the watch, when Firebase is done.
+    @objc(markSignOut:resolver:rejecter:)
     func markSignOut(
-        _ resolve: @escaping RCTPromiseResolveBlock,
+        _ uid: String?,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter _: @escaping RCTPromiseRejectBlock
     ) {
         guard WCSession.isSupported() else {
@@ -224,7 +252,7 @@ final class WatchBridge: RCTEventEmitter {
             return
         }
         queue.async {
-            self.hasSignedOut = true
+            self.signOutMark = uid ?? self.lastUid ?? ""
             resolve(nil)
         }
     }
@@ -234,7 +262,7 @@ final class WatchBridge: RCTEventEmitter {
     @objc
     func cancelSignOut() {
         queue.async {
-            self.hasSignedOut = false
+            self.signOutMark = nil
             self.sentCode = self.sentCode?.afterLogin
         }
     }

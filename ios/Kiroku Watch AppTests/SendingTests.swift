@@ -259,6 +259,11 @@ final class SendingTests: XCTestCase {
     /// Not a sign-out: the phone only has no token to give.
     private let noToken: [String: Any] = ["v": 1, "signedIn": false]
 
+    /// The same, after a person had signed out of `uid` earlier.
+    private func noToken(afterSignOutOf uid: String) -> [String: Any] {
+        noToken.merging(["signedOutUid": uid]) { $1 }
+    }
+
     /// A live schema 2 session as the phone sends it.
     private func session(_ id: String, name: String = "Friday evening") -> String {
         """
@@ -678,6 +683,21 @@ final class SendingTests: XCTestCase {
         let tries = wire.sent.count
         await pause()
         XCTAssertEqual(wire.sent.count, tries)
+        XCTAssertEqual(onDisk, [])
+    }
+
+    func testASignOutHeardLateTakesTheSessionAndTheQueueOfThatAccountOnly() async {
+        await phonePushes(context(session: session("s")))
+        wire.answer = .offline
+        let run = launch()
+        run.viewModel.addUnit()
+        await phonePushes(noToken(afterSignOutOf: "uid-b"))
+        XCTAssertTrue(run.viewModel.isActive)
+        XCTAssertEqual(onDisk, ["add_entry"])
+
+        await phonePushes(noToken(afterSignOutOf: "uid-a"))
+        XCTAssertFalse(run.viewModel.isActive)
+        XCTAssertEqual(run.viewModel.pendingOpCount, 0)
         XCTAssertEqual(onDisk, [])
     }
 

@@ -220,7 +220,10 @@ async function markSignOut(): Promise<void> {
   }
   leavingUser = getFirebaseAuth().currentUser ?? undefined;
   try {
-    await withTimeout(WatchBridge.markSignOut(), SIGN_OUT_TIMEOUT_MS);
+    await withTimeout(
+      WatchBridge.markSignOut(leavingUser?.uid ?? null),
+      SIGN_OUT_TIMEOUT_MS,
+    );
   } catch (error) {
     Log.warn(
       `[WatchBridge] Could not store the sign-out: ${errorMessage(error)}`,

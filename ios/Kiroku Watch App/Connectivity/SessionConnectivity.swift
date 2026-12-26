@@ -15,6 +15,9 @@
 //    signedOut: Bool (true beside signedIn = false: a person signed out or
 //    closed the account, so clear that too, with its session and everything
 //    not sent yet)
+//    signedOutUid: String (beside signedIn = false: the account a person last
+//    signed out of. Means the same as signedOut if it's this watch's account,
+//    and nothing if it isn't)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
 //    sessionsV2Schema: Bool (the phone's SESSIONS_V2_SCHEMA flag; absent = false)
@@ -166,7 +169,9 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
     /// it with hand-built dictionaries (no WCSession involved).
     func apply(_ context: [String: Any]) {
         let signedIn = context["signedIn"] as? Bool
-        let isSignOut = signedIn == false && context["signedOut"] as? Bool == true
+        let lastUid = defaults.string(forKey: Self.accountUidKey)
+        let isOwnSignOut = lastUid != nil && context["signedOutUid"] as? String == lastUid
+        let isSignOut = signedIn == false && (context["signedOut"] as? Bool == true || isOwnSignOut)
         var newCredential: StoredCredential?
         if signedIn == true,
            let idToken = context["idToken"] as? String, !idToken.isEmpty,
@@ -197,7 +202,6 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
         }
         let isSessionReadable = newSession != nil || context["ongoingSession"] == nil
 
-        let lastUid = defaults.string(forKey: Self.accountUidKey)
         let isAnotherAccount = newCredential.map { lastUid != nil && $0.uid != lastUid } ?? false
         if isSignOut || isAnotherAccount {
             // The queue is kept per account.

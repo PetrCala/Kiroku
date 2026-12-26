@@ -71,8 +71,11 @@ type WatchBridgeModule = NativeModule & {
   updateCredential: (payload: WatchCredentialPayload) => void;
   /** Nobody is signed in. The native module knows whether a person signed out. */
   clearCredential: () => void;
-  /** A person is about to sign out. Resolves once that is stored. */
-  markSignOut: () => Promise<void>;
+  /**
+   * A person is about to sign out of this account, or `null` when the login has
+   * ended already. Resolves once that is stored.
+   */
+  markSignOut: (uid: string | null) => Promise<void>;
   /** The sign-out failed after `markSignOut`. */
   cancelSignOut: () => void;
   getWatchState: () => Promise<WatchState>;
