@@ -1150,6 +1150,104 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 8,
     },
 
+    // Home's row of people the user may know (docs/friend-suggestions.md, 5).
+    // It's as wide as the screen and starts at Home's 16.
+    friendSuggestionsSection: {
+      marginTop: 16,
+      marginHorizontal: -16,
+    },
+
+    friendSuggestionsHeading: {
+      minHeight: variables.touchTargetSize,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingLeft: 16,
+      // The dots end where the cards of the feed do.
+      paddingRight: 4,
+    },
+
+    friendSuggestionsTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flex: 1,
+      color: theme.text,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    friendSuggestionsArrow: {
+      width: 32,
+      height: variables.touchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // Stretched, so all the cards are as tall as the tallest.
+    friendSuggestionsCards: {
+      alignItems: 'stretch',
+      gap: variables.friendSuggestionsCardGap,
+      paddingHorizontal: 16,
+      paddingBottom: 12,
+    },
+
+    friendSuggestionsCard: {
+      flexGrow: 1,
+      width: variables.friendSuggestionsCardWidth,
+      borderRadius: 12,
+      backgroundColor: theme.cardBG,
+    },
+
+    friendSuggestionsPerson: {
+      flexGrow: 1,
+      alignItems: 'center',
+      paddingTop: 16,
+      paddingHorizontal: 12,
+    },
+
+    friendSuggestionsPhoto: {
+      width: variables.friendSuggestionsPhotoSize,
+      height: variables.friendSuggestionsPhotoSize,
+      borderRadius: variables.friendSuggestionsPhotoSize / 2,
+      marginBottom: 8,
+    },
+
+    // In the photo's place on the last card.
+    friendSuggestionsSearchIcon: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    // At the bottom of every card, however much text is above it.
+    friendSuggestionsAction: {
+      paddingTop: 12,
+      paddingHorizontal: 12,
+      paddingBottom: 12,
+    },
+
+    // "Request sent", as tall as the button it replaces.
+    friendSuggestionsSent: {
+      minHeight: variables.componentSizeSmall,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    friendSuggestionsDismiss: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    // "Request sent" on a profile, as tall as the button it replaces.
+    addFriendSent: {
+      minHeight: variables.componentSizeNormal,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
     // The two answers to "who sees your new sessions?" (docs/session-feed.md,
     // 8.10): the one-time screen before the feed and Settings > Privacy.
     sessionVisibilityChoice: {

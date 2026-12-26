@@ -111,6 +111,20 @@ type SessionInviteFromParams = {
   sessionName: string;
 };
 
+type FriendsInCommonParams = {
+  count: number;
+};
+
+type SuggestedPersonParams = {
+  displayName: string;
+
+  /** "3 friends in common" */
+  reason: string;
+
+  /** Their names, as many as the card shows. May be empty */
+  friendNames: string;
+};
+
 type FriendCountParams = {
   friendCount: number;
 };
@@ -347,6 +361,8 @@ export type {
   GroupNameParams,
   GroupPeopleParams,
   InviteDisplayNameParams,
+  FriendsInCommonParams,
+  SuggestedPersonParams,
   InviteLinkParams,
   SessionInviteFromParams,
   SessionMembersLabelParams,

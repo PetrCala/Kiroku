@@ -54,6 +54,7 @@ import SessionsCalendarCompactSkeleton from '@components/SessionsCalendar/Sessio
 import NoSessionsInfo from '@components/NoSessionsInfo';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
+import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSuggestionsSection';
 import SessionFeed from '@components/SessionFeed';
 import FeedIntro from '@components/FeedIntro';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
@@ -133,6 +134,7 @@ function HomeScreen({route}: HomeScreenProps) {
   useExperimentExposure('AA_CHECK');
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
+  const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
   const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
@@ -245,6 +247,13 @@ function HomeScreen({route}: HomeScreenProps) {
     isOffline,
     userData?.earliest_session_at !== undefined,
   );
+  // "People you may know" stays out of the way of logging, of the welcome and
+  // of the feed's one-time screen (docs/friend-suggestions.md, 4).
+  const areSuggestionsAllowed =
+    areSuggestionsEnabled &&
+    contentState === 'data' &&
+    !isSessionOngoing &&
+    !isFeedIntroDue;
 
   const renderMainContent = () => {
     if (contentState === 'loading') {
@@ -415,10 +424,10 @@ function HomeScreen({route}: HomeScreenProps) {
               </>
             }
             isReady={contentState === 'data' || contentState === 'empty'}
-            contentContainerStyle={[
-              styles.ph4,
-              StyleUtils.getPaddingBottom(startButtonBottom),
-            ]}
+            areSuggestionsAllowed={areSuggestionsAllowed}
+            contentContainerStyle={StyleUtils.getPaddingBottom(
+              startButtonBottom,
+            )}
             newButtonBottom={
               startButtonBottom +
               (variables.floatingActionButtonSize -
@@ -436,6 +445,10 @@ function HomeScreen({route}: HomeScreenProps) {
             <SessionInvitesCard />
             <LateDrinksCard />
             {renderMainContent()}
+            <FriendSuggestionsSection
+              userID={user.uid}
+              isAllowed={areSuggestionsAllowed}
+            />
           </ScrollView>
         )}
         <OfflineIndicator

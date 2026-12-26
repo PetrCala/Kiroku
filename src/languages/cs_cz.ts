@@ -29,6 +29,8 @@ import type {
   GroupInviteLinkParams,
   GroupNameParams,
   GroupPeopleParams,
+  FriendsInCommonParams,
+  SuggestedPersonParams,
   InviteDisplayNameParams,
   InviteLinkParams,
   SessionInviteFromParams,
@@ -457,6 +459,37 @@ export default {
         'Nepodařilo se zablokovat tohoto uživatele. Zkuste to prosím znovu.',
       couldNotUnblockUser:
         'Nepodařilo se odblokovat tohoto uživatele. Zkuste to prosím znovu.',
+    },
+  },
+  friendSuggestions: {
+    title: 'Koho možná znáte',
+    friendsInCommon: ({count}: FriendsInCommonParams) =>
+      `${count} ${pluralizeCzech('společný přítel', 'společní přátelé', 'společných přátel', count)}`,
+    addFriend: 'Přidat',
+    requestSent: 'Žádost odeslána',
+    requestFailed: 'Žádost se nepodařilo odeslat. Zkuste to znovu.',
+    findFriendsPrompt: 'Hledáte někoho jiného?',
+    findFriends: 'Najít přátele',
+    showPrevious: 'Zobrazit předchozí',
+    showNext: 'Zobrazit další',
+    person: ({displayName, reason, friendNames}: SuggestedPersonParams) =>
+      `${displayName}, ${reason}${friendNames ? `: ${friendNames}` : ''}`,
+    addPerson: ({displayName}: InviteDisplayNameParams) =>
+      `Přidat do přátel: ${displayName}`,
+    dismissPerson: ({displayName}: InviteDisplayNameParams) =>
+      `Nenavrhovat: ${displayName}`,
+    menu: {
+      open: 'Možnosti návrhů',
+      hide: 'Skrýt na 30 dní',
+      settings: 'Nastavení návrhů',
+    },
+    showMe: {
+      label: 'Navrhovat mi přátele',
+      description: 'Na domovské obrazovce, z přátel vašich přátel.',
+    },
+    suggestMe: {
+      label: 'Navrhovat mě přátelům mých přátel',
+      description: 'Uvidí vaše jméno, fotku a společné přátele.',
     },
   },
   addFriendsScreen: {

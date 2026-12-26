@@ -196,6 +196,12 @@ export default {
   qrCodeScreenSizePercentage: 0.7,
   qrCodeMinSizeLargeScreen: 300,
 
+  // The cards in Home's row of friend suggestions. Two and a part of the third
+  // fit any phone, which is what says that there are more.
+  friendSuggestionsCardWidth: 152,
+  friendSuggestionsCardGap: 8,
+  friendSuggestionsPhotoSize: 64,
+
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,
 
