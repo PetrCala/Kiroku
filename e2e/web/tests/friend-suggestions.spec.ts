@@ -2,6 +2,7 @@ import type {Page} from '@playwright/test';
 import {test, expect} from '../fixtures/auth';
 import {trackErrors} from '../fixtures/consoleErrors';
 import {
+  forgetPersistedOnyxValues,
   overrideRemoteFeatureFlags,
   readPersistedOnyxValue,
 } from '../fixtures/featureFlags';
@@ -37,7 +38,6 @@ type Suggestions = {
     string,
     {rank: number; mutual_friend_count: number; mutual_friend_ids: string[]}
   >;
-  fetched_at?: number;
   snoozed_until?: number;
 };
 
@@ -79,7 +79,6 @@ function makeSuggestions(): Suggestions {
         ];
       }),
     ),
-    fetched_at: Date.now(),
   };
 }
 
@@ -91,75 +90,111 @@ const makeProfiles = (names: string[]) =>
     ]),
   );
 
-/** The app-open answer for a user with these sessions and the friends above. */
-function withWorld(updates: OnyxUpdate[], sessionCount: number): OnyxUpdate[] {
-  const seen = {
-    onyxMethod: 'merge',
-    key: 'preferences',
-    value: {feed_intro_seen_at: 1000},
+type UserEntry = Record<string, unknown> | null;
+
+/** An update of something kept by user, with other entries for the users in it. */
+function mapEntries(
+  update: OnyxUpdate,
+  makeEntry: (entry: UserEntry) => UserEntry,
+): OnyxUpdate {
+  const entries = Object.entries(
+    (update.value ?? {}) as Record<string, UserEntry>,
+  );
+  return {
+    ...update,
+    value: Object.fromEntries(
+      entries.map(([uid, entry]) => [uid, makeEntry(entry)]),
+    ),
   };
+}
+
+/**
+ * The app-open answer for a user with these sessions and the friends above. App
+ * open clears the user's sessions and friends before it fills them in, and what
+ * clears them stays as it is. Without it whatever the browser has stored since
+ * the signing in would be there among what's made up.
+ */
+function withWorld(updates: OnyxUpdate[], sessionCount: number): OnyxUpdate[] {
   return [
     ...updates.map(update => {
-      const byUser = (update.value ?? {}) as Record<
-        string,
-        Record<string, unknown>
-      >;
       if (update.key === 'userDataList') {
-        const users = Object.entries(byUser).map(([uid, data]) => [
-          uid,
-          {
-            ...data,
-            friends: Object.fromEntries(
-              FRIENDS.map(name => [id(name), true]),
-            ) as Record<string, boolean>,
-            friend_requests: null,
-            session_invites: null,
-            blocked: null,
-            // Nothing older to read.
-            earliest_session_at: Date.now() - sessionCount * DAY - HOUR,
-          },
-        ]);
-        return {
-          ...update,
-          value: {
-            ...(Object.fromEntries(users) as Record<string, unknown>),
-            ...makeProfiles(FRIENDS),
-          },
-        };
+        return mapEntries(update, entry =>
+          entry?.friends === null
+            ? entry
+            : {
+                ...entry,
+                friends: Object.fromEntries(
+                  FRIENDS.map(name => [id(name), true]),
+                ),
+                friend_requests: {},
+                session_invites: {},
+                blocked: {},
+                // Nothing older to read.
+                earliest_session_at: Date.now() - sessionCount * DAY - HOUR,
+              },
+        );
       }
       if (update.key === 'cachedDrinkingSessions') {
-        const users = Object.keys(byUser).map(uid => [
-          uid,
-          makeSessions(sessionCount),
-        ]);
-        return {
-          ...update,
-          value: Object.fromEntries(users) as Record<string, unknown>,
-        };
+        return mapEntries(update, entry =>
+          entry === null ? null : makeSessions(sessionCount),
+        );
       }
       return update;
     }),
-    seen,
+    {
+      onyxMethod: 'merge',
+      key: 'userDataList',
+      value: makeProfiles(FRIENDS),
+    },
+    {
+      onyxMethod: 'merge',
+      key: 'preferences',
+      value: {feed_intro_seen_at: 1000},
+    },
   ];
 }
+
+/**
+ * What the app may have stored since the signing in and mustn't start from: who
+ * was suggested, how often the row was seen, and the flags of the dev config.
+ */
+const FORGOTTEN_KEYS = [
+  'friendSuggestions',
+  'friendSuggestionsPacing',
+  'config',
+];
+
+/**
+ * Every write the app makes in these cases. The first three it makes by itself:
+ * when the user was last here, their timezone, and joining a Pusher channel.
+ */
+const ANSWERED_WRITES = [
+  '/v1/status/sync',
+  '/v1/preferences',
+  '/v1/pusher/auth',
+  '/v1/friends/request',
+  '/v1/friends/suggestions/dismiss',
+  '/v1/friends/suggestions/snooze',
+];
 
 type Write = {path: string; body: Record<string, unknown>};
 
 type World = {
   /** Everything the app has written, in order. */
   writes: Write[];
-  /** How often the app has asked who to suggest. */
-  reads: () => number;
+  /** The day of each time the app asked who to suggest. */
+  readDays: string[];
 };
 
 /**
- * Answers in the server's place: every write, whatever is asked about the
+ * Answers in the server's place: the writes above, whatever is asked about the
  * user's sessions or the made-up people, and the suggestion routes. Those keep
- * what was dismissed and hidden, or answer 404 when there are none.
+ * what was dismissed and hidden, or answer 404 when there are none. Any other
+ * write is left to `stopRealWrites`.
  */
 async function serveApi(page: Page, suggestions?: Suggestions): Promise<World> {
   const writes: Write[] = [];
-  let reads = 0;
+  const readDays: string[] = [];
   const served = suggestions;
 
   const answerWrite = (path: string, body: Record<string, unknown>) => {
@@ -186,13 +221,17 @@ async function serveApi(page: Page, suggestions?: Suggestions): Promise<World> {
         return;
       }
       if (request.method() !== 'GET') {
+        if (!ANSWERED_WRITES.includes(pathname)) {
+          await route.fallback();
+          return;
+        }
         const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
         writes.push({path: pathname, body});
         await route.fulfill(answerWrite(pathname, body));
         return;
       }
       if (pathname === '/v1/friends/suggestions') {
-        reads += 1;
+        readDays.push(new Date().toDateString());
         await route.fulfill(
           served
             ? {
@@ -202,7 +241,7 @@ async function serveApi(page: Page, suggestions?: Suggestions): Promise<World> {
                     {
                       onyxMethod: 'set',
                       key: 'friendSuggestions',
-                      value: served,
+                      value: {...served, fetched_at: Date.now()},
                     },
                     {
                       onyxMethod: 'merge',
@@ -234,7 +273,16 @@ async function serveApi(page: Page, suggestions?: Suggestions): Promise<World> {
       await route.fallback();
     },
   );
-  return {writes, reads: () => reads};
+  return {writes, readDays};
+}
+
+/**
+ * The app has asked who to suggest, and only once. A case that runs over midnight
+ * is right to ask again, so it's once on each day.
+ */
+function expectOneReadADay(readDays: string[]) {
+  expect(readDays).not.toEqual([]);
+  expect(readDays).toEqual([...new Set(readDays)]);
 }
 
 /**
@@ -243,8 +291,7 @@ async function serveApi(page: Page, suggestions?: Suggestions): Promise<World> {
  */
 async function stopRealWrites(page: Page): Promise<string[]> {
   const stopped: string[] = [];
-  // For the whole context, as a case may open a second page. The routes of a
-  // page come first.
+  // The routes of the page itself come first.
   await page.context().route(
     url => url.hostname.endsWith('kiroku.cz'),
     async route => {
@@ -270,13 +317,14 @@ async function openHome(
   page: Page,
   {sessionCount = 4, suggestions, flags = FLAGS}: OpenOptions,
 ) {
-  await overrideRemoteFeatureFlags(page, flags, {
+  const {set: setFlags} = await overrideRemoteFeatureFlags(page, flags, {
     transformOnyxData: updates => withWorld(updates, sessionCount),
   });
   const world = await serveApi(page, suggestions);
   const homePage = new HomePage(page);
+  await forgetPersistedOnyxValues(page, FORGOTTEN_KEYS);
   await homePage.goto();
-  return {...world, homePage, row: new FriendSuggestionsPage(page)};
+  return {...world, setFlags, homePage, row: new FriendSuggestionsPage(page)};
 }
 
 const topOf = async (locator: ReturnType<HomePage['feedCard']>) =>
@@ -314,7 +362,7 @@ test.describe('friend suggestions', () => {
     authedPage,
   }) => {
     const errors = trackErrors(authedPage);
-    const {homePage, row, reads} = await openHome(authedPage, {
+    const {homePage, row, readDays} = await openHome(authedPage, {
       suggestions: makeSuggestions(),
     });
 
@@ -376,7 +424,7 @@ test.describe('friend suggestions', () => {
     await expect.poll(() => topOf(row.row())).toBeGreaterThan(rowTop + 100);
     expect(await row.offset()).toBe(offset);
 
-    expect(reads()).toBe(1);
+    expectOneReadADay(readDays);
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
     );
@@ -384,7 +432,7 @@ test.describe('friend suggestions', () => {
 
   test('send a request, open a profile and take a no', async ({authedPage}) => {
     const errors = trackErrors(authedPage);
-    const {row, writes, reads, homePage} = await openHome(authedPage, {
+    const {row, writes, readDays, homePage} = await openHome(authedPage, {
       suggestions: makeSuggestions(),
     });
     await row.bringIntoView();
@@ -426,7 +474,7 @@ test.describe('friend suggestions', () => {
     await homePage.waitUntilVisible();
     await expect(row.card(id('Klara'))).toBeAttached();
     await expect(row.card(id('Terka'))).toHaveCount(0);
-    expect(reads()).toBe(1);
+    expectOneReadADay(readDays);
 
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
@@ -434,7 +482,7 @@ test.describe('friend suggestions', () => {
   });
 
   test('can be hidden for 30 days', async ({authedPage}) => {
-    const {row, writes, reads, homePage} = await openHome(authedPage, {
+    const {row, writes, readDays, homePage} = await openHome(authedPage, {
       suggestions: makeSuggestions(),
     });
     await row.bringIntoView();
@@ -455,21 +503,21 @@ test.describe('friend suggestions', () => {
     expect(Number(stored?.snoozed_until)).toBeGreaterThan(
       Date.now() + 29 * DAY,
     );
-    expect(reads()).toBe(1);
+    expectOneReadADay(readDays);
   });
 
   // The app and the API are deployed separately, so a build can meet a server
   // that doesn't have the routes.
   test('leave no trace on a server without them', async ({authedPage}) => {
     const errors = trackErrors(authedPage);
-    const {homePage, row, reads} = await openHome(authedPage, {});
+    const {homePage, row, readDays} = await openHome(authedPage, {});
     const distance = async () =>
       (await topOf(homePage.feedCard(sessionId(3)))) -
       (await topOf(homePage.feedCard(sessionId(2))));
     const height = async () =>
       (await homePage.feedCard(sessionId(2)).boundingBox())?.height ?? NaN;
 
-    await expect.poll(reads).toBe(1);
+    await expect.poll(() => readDays.length).toBe(1);
     await expect(homePage.feedCard(sessionId(3))).toBeAttached();
     await expect(row.row()).toHaveCount(0);
     // The usual 12 between two cards.
@@ -482,25 +530,49 @@ test.describe('friend suggestions', () => {
     );
   });
 
-  test('sit under the calendar without the feed, and nowhere with their own flag off', async ({
-    authedPage,
-  }) => {
-    const {row, homePage, reads} = await openHome(authedPage, {
+  test('sit under the calendar without the feed', async ({authedPage}) => {
+    const {row, homePage, readDays} = await openHome(authedPage, {
       suggestions: makeSuggestions(),
       flags: {SESSION_FEED: false, FRIEND_SUGGESTIONS: true},
     });
     await row.bringIntoView();
     expect(await row.strip().boundingBox()).toMatchObject({x: 0, width: 393});
+    const days = await homePage
+      .calendarDays()
+      .evaluateAll(elements =>
+        elements.map(element => element.getBoundingClientRect().bottom),
+      );
+    expect(days.length).toBeGreaterThanOrEqual(28);
+    expect(await topOf(row.row())).toBeGreaterThanOrEqual(Math.max(...days));
     await expect(homePage.feedCards()).toHaveCount(0);
-    expect(reads()).toBe(1);
+    expectOneReadADay(readDays);
+  });
 
-    const page = await authedPage.context().newPage();
-    const off = await openHome(page, {
-      suggestions: makeSuggestions(),
-      flags: {SESSION_FEED: true, FRIEND_SUGGESTIONS: false},
-    });
-    await expect(off.homePage.feedCard(sessionId(3))).toBeAttached();
-    await expect(off.row.row()).toHaveCount(0);
-    expect(off.reads()).toBe(0);
+  test('are neither there nor asked for with their own flag off', async ({
+    authedPage,
+  }) => {
+    const {row, homePage, writes, readDays, setFlags} = await openHome(
+      authedPage,
+      {
+        suggestions: makeSuggestions(),
+        flags: {SESSION_FEED: true, FRIEND_SUGGESTIONS: false},
+      },
+    );
+    await expect(homePage.feedCard(sessionId(3))).toBeAttached();
+    await expect
+      .poll(() => writes.map(({path}) => path))
+      .toContain('/v1/status/sync');
+    // Long enough for a question that would come with it.
+    await authedPage.waitForTimeout(1000);
+    await expect(row.row()).toHaveCount(0);
+    expect(readDays).toEqual([]);
+
+    // The same browser does ask with the flag on, so it wasn't something it had
+    // stored that kept it from asking.
+    setFlags(FLAGS);
+    await authedPage.reload();
+    await homePage.waitUntilVisible();
+    await expect(row.row()).toBeAttached();
+    expectOneReadADay(readDays);
   });
 });

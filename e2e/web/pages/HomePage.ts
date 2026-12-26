@@ -113,6 +113,11 @@ export class HomePage {
     return this.page.getByRole('button', {name: /^Open your live session/});
   }
 
+  /** The days of the calendar's month. */
+  calendarDays(): Locator {
+    return this.screen().getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/);
+  }
+
   /** Clear any dev gates and wait until the Home screen is mounted. */
   async waitUntilVisible(): Promise<void> {
     await reachAuthenticatedApp(this.page);
