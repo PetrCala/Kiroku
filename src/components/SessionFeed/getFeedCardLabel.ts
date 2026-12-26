@@ -4,15 +4,18 @@ import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {FeedItemDescription} from './describeFeedItem';
 
-type FeedCardLabelParams = FeedItemDescription & {
-  isPrivate: boolean;
-  caption: string | undefined;
-  numbers: SessionNumbers;
-};
+type FeedCardLabelParams = Pick<FeedItemDescription, 'ownerName'> &
+  Partial<Pick<FeedItemDescription, 'sessionName' | 'day'>> & {
+    isPrivate: boolean;
+    caption?: string;
+    numbers: SessionNumbers;
+  };
 
 /**
- * What a screen reader says for a whole card. It's the only place a blackout is
- * put in words, because the scale that shows it is hidden from screen readers.
+ * What a screen reader says for a whole card, or for somebody's row on a joint
+ * one, which has no name, day or caption of its own. It's the only place a
+ * blackout is put in words, because the scale that shows it is hidden from
+ * screen readers.
  */
 function getFeedCardLabel(
   {

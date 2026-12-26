@@ -3,8 +3,8 @@
 /**
  * Home around the feed (docs/session-feed.md, 8.2): the button that counts the
  * new ones on a short screen, when friends are read again, that an empty feed
- * shows nothing, and what the list says at its end. The cards are in
- * `SessionFeedCard.test`.
+ * shows nothing, which card an entry gets, and what the list says at its end.
+ * The cards are in `SessionFeedCard.test` and `JoinedFeedCard.test`.
  */
 import React from 'react';
 import {View as HomeHeader} from 'react-native';
@@ -16,8 +16,16 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
+import {getFeedEntryType} from '@components/SessionFeed/feedList';
+import type {JoinedFeedCardProps} from '@components/SessionFeed/JoinedFeedCard';
 import type {SessionFeedState} from '@hooks/useSessionFeed';
-import type {SessionFeedItem} from '@libs/SessionFeed';
+import {getFeedEntryItems} from '@libs/SessionFeed';
+import type {
+  FeedEntry,
+  JoinedFeedItem,
+  SessionFeedItem,
+} from '@libs/SessionFeed';
+import Navigation from '@libs/Navigation/Navigation';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
@@ -142,9 +150,30 @@ jest.mock('@components/SessionFeed/SessionFeedCard', () => {
     ),
   };
 });
+const mockJoinedCard = jest.fn<void, [JoinedFeedCardProps]>();
+jest.mock('@components/SessionFeed/JoinedFeedCard', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: (props: JoinedFeedCardProps) => {
+      mockJoinedCard(props);
+      return <View testID={`joint-card-${props.joinedID}`} />;
+    },
+  };
+});
+const mockMenu = jest.fn();
 jest.mock('@components/SessionFeed/SessionFeedMenu', () => ({
   __esModule: true,
-  default: () => null,
+  default: (props: unknown) => {
+    mockMenu(props);
+    return null;
+  },
+}));
+jest.mock('@libs/Navigation/Navigation', () => ({
+  __esModule: true,
+  default: {navigate: jest.fn()},
 }));
 jest.mock('@components/SessionFeed/openFeedSession', () => ({
   __esModule: true,
@@ -192,9 +221,20 @@ const makeItem = (sessionId: string): SessionFeedItem => ({
   session: {start_time: 1000},
 });
 
+/** Sessions of these two, had together. The first one is the user's own. */
+const makeJoined = (joinedID: string): JoinedFeedItem => ({
+  joinedID,
+  parts: [
+    {...makeItem(`${joinedID}-own`), ownerID: 'me', isOwn: true, joinedID},
+    {...makeItem(`${joinedID}-ann`), joinedID},
+  ],
+});
+
 function setFeed(feed: Partial<SessionFeedState> = {}, newCount = 0) {
+  const entries: FeedEntry[] = feed.entries ?? [makeItem('s1')];
   mockOf('@hooks/useSessionFeed').mockReturnValue({
-    items: [makeItem('s1')],
+    entries,
+    items: entries.flatMap(getFeedEntryItems),
     friendItems: [makeItem('s1')],
     friendIDs: ['ann'],
     hasLoadedFriends: true,
@@ -285,7 +325,7 @@ describe('SessionFeed', () => {
     ['when nothing could be read', {hasMore: true}],
     ['without friends', {friendIDs: [], hasLoadedFriends: false}],
   ])('adds nothing to Home when it is empty, %s', (_name, state) => {
-    setFeed({items: [], friendItems: [], ...state});
+    setFeed({entries: [], friendItems: [], ...state});
     render(feed());
     expect(screen.getByTestId('calendar')).toBeTruthy();
     expect(screen.queryByTestId('session-feed-gap')).toBeNull();
@@ -297,13 +337,74 @@ describe('SessionFeed', () => {
   });
 
   it('can still be pulled when it is empty', async () => {
-    setFeed({items: [], friendItems: []});
+    setFeed({entries: [], friendItems: []});
     render(feed());
     refresh.mockClear();
     await act(async () => {
       fireEvent(screen.getByTestId('list'), 'refresh');
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('sessions had together', () => {
+  const joined = makeJoined('j1');
+  const showMixed = () => {
+    setFeed({entries: [makeItem('s1'), joined, makeItem('s2')]});
+    render(feed());
+  };
+
+  it('are one card among the ordinary ones', () => {
+    showMixed();
+    expect(
+      screen.getAllByTestId(/card-/).map(({props}) => props.testID),
+    ).toEqual(['card-s1', 'joint-card-j1', 'card-s2']);
+    expect(
+      mockJoinedCard.mock.lastCall?.[0].people.map(({item}) => item),
+    ).toEqual(joined.parts);
+  });
+
+  it('lead to their page', () => {
+    showMixed();
+    mockJoinedCard.mock.lastCall?.[0].onOpenJoined('j1');
+    expect(Navigation.navigate).toHaveBeenCalledWith('joined/j1');
+  });
+
+  it('are remembered as one, once on screen', () => {
+    showMixed();
+    fireEvent(screen.getByTestId('list'), 'viewableItemsChanged', {
+      viewableItems: [{item: joined}],
+    });
+    expect(markSeen).toHaveBeenCalledWith([joined]);
+  });
+
+  it("open the menu of the user's own one, with the way out", () => {
+    showMixed();
+    act(() => mockJoinedCard.mock.lastCall?.[0].onOpenMenu(joined.parts[0]));
+    expect(mockMenu).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        item: joined.parts[0],
+        isOnJoinedCard: true,
+        isVisible: true,
+      }),
+    );
+  });
+
+  it('are never recycled as an ordinary card, nor with a photo as without', () => {
+    const photos = {
+      p1: {path: 'p', w: 1, h: 1, added_at: 1, added_by: 'ann'},
+    };
+    const withPhoto = (item: SessionFeedItem): SessionFeedItem => ({
+      ...item,
+      session: {...item.session, photos},
+    });
+    const types = [
+      makeItem('s1'),
+      withPhoto(makeItem('s2')),
+      joined,
+      {...joined, parts: [joined.parts[0], withPhoto(joined.parts[1])]},
+    ].map(getFeedEntryType);
+    expect(new Set(types).size).toBe(4);
   });
 });
 
