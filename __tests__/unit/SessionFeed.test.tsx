@@ -241,12 +241,12 @@ function setSuggestions(count: number) {
   });
 }
 
-const feed = (isReady = true) => (
+const feed = (isReady = true, areSuggestionsAllowed = true) => (
   <SessionFeed
     userID="me"
     header={<HomeHeader testID="calendar" />}
     isReady={isReady}
-    areSuggestionsAllowed
+    areSuggestionsAllowed={areSuggestionsAllowed}
     contentContainerStyle={undefined}
     newButtonBottom={20}
   />
@@ -482,6 +482,62 @@ describe('the row of friend suggestions', () => {
     const session = makeItem('s1');
     expect(getHomeRowKey(SUGGESTIONS_ROW)).not.toBe(getHomeRowKey(session));
     expect(getHomeRowType(SUGGESTIONS_ROW)).not.toBe(getHomeRowType(session));
+  });
+
+  // With the place unknown there's no row, though its index may be in view.
+  it('isn’t in view while it waits for its place', () => {
+    setSuggestions(3);
+    setFeed({items: sessions(5)});
+    const view = render(feed());
+    comeIntoView(0, [makeItem('s1'), makeItem('s2'), SUGGESTIONS_ROW]);
+    expect(isOnScreen()).toBe(true);
+
+    setFeed({items: sessions(1), hasMore: true});
+    view.rerender(feed());
+    expect(isOnScreen()).toBe(false);
+
+    setFeed({items: sessions(5)});
+    view.rerender(feed(false));
+    expect(isOnScreen()).toBe(false);
+  });
+
+  // The list says nothing new when only this changes.
+  it('is in view as soon as it’s allowed, and never before', () => {
+    setSuggestions(3);
+    setFeed({items: sessions(5)});
+    const view = render(feed(true, false));
+    comeIntoView(0, [makeItem('s1'), makeItem('s2'), makeItem('s3')]);
+    expect(isOnScreen()).toBe(false);
+    view.rerender(feed());
+    expect(isOnScreen()).toBe(true);
+
+    // The user scrolls on while it's away.
+    view.rerender(feed(true, false));
+    expect(isOnScreen()).toBe(false);
+    comeIntoView(3, [makeItem('s4'), makeItem('s5')]);
+    view.rerender(feed());
+    expect(isOnScreen()).toBe(false);
+  });
+
+  it('doesn’t render the feed again for rows that change nothing', () => {
+    // Asked once in each render.
+    const countRenders = () =>
+      mockOf('@hooks/useFriendSuggestions').mock.calls.length;
+    setFeed({items: sessions(5)});
+    const view = render(feed(true, false));
+    const before = countRenders();
+    comeIntoView(0, [makeItem('s1')]);
+    comeIntoView(1, [makeItem('s2'), makeItem('s3')]);
+    expect(countRenders()).toBe(before);
+    expect(markSeen).toHaveBeenCalledTimes(2);
+
+    view.rerender(feed());
+    comeIntoView(1, [makeItem('s2'), makeItem('s3'), makeItem('s4')]);
+    const settled = countRenders();
+    comeIntoView(1, [makeItem('s2'), makeItem('s5'), makeItem('s4')]);
+    comeIntoView(1, [makeItem('s2'), makeItem('s3'), makeItem('s4')]);
+    expect(countRenders()).toBe(settled);
+    expect(markSeen).toHaveBeenCalledTimes(5);
   });
 
   it('is asked about only when Home has a place for it', () => {

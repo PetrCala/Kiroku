@@ -35,11 +35,13 @@ import SessionFeedMenu from './SessionFeedMenu';
 import {
   getHomeRowKey,
   getHomeRowType,
+  getRowRange,
   getSuggestionsIndex,
+  isSameRange,
   isSessionRow,
   withSuggestionsRow,
 } from './suggestionsRow';
-import type {HomeFeedRow} from './suggestionsRow';
+import type {HomeFeedRow, RowRange} from './suggestionsRow';
 
 /**
  * Fetch the next page once the user is within this fraction of the visible
@@ -208,7 +210,17 @@ function SessionFeed({
   // The first and the last row in view. The list only tells when these change,
   // not when another row takes a place among them, so whether the suggestions
   // are in view is worked out from the rows there are now.
-  const [rangeInView, setRangeInView] = useState<[number, number]>();
+  const [rangeInView, setRangeInView] = useState<RowRange>();
+  // Only the suggestions need it, so without them it's kept where it renders
+  // nothing. The list won't tell again just because they are allowed.
+  const lastRangeRef = useRef<RowRange>(undefined);
+  useEffect(() => {
+    if (!areSuggestionsAllowed) {
+      return;
+    }
+    setRangeInView(lastRangeRef.current);
+    return () => setRangeInView(undefined);
+  }, [areSuggestionsAllowed]);
   const suggestionsIndex = getSuggestionsIndex(items.length);
   const suggestions = useFriendSuggestions(
     userID,
@@ -290,14 +302,14 @@ function SessionFeed({
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
       markSeen(viewableItems.map(({item}) => item).filter(isSessionRow));
-      const indices = viewableItems.map(({index}) => index ?? 0);
-      setRangeInView(
-        indices.length > 0
-          ? [Math.min(...indices), Math.max(...indices)]
-          : undefined,
-      );
+      const range = getRowRange(viewableItems.map(({index}) => index ?? 0));
+      const hasMoved = !isSameRange(lastRangeRef.current, range);
+      lastRangeRef.current = range;
+      if (areSuggestionsAllowed && hasMoved) {
+        setRangeInView(range);
+      }
     },
-    [markSeen],
+    [markSeen, areSuggestionsAllowed],
   );
 
   return (
