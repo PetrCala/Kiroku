@@ -1296,6 +1296,63 @@ describe('a drink for a session this device does not hold', () => {
   });
 });
 
+describe('a read of sessions that were stored without an end', () => {
+  // As the server has them: no end was ever written.
+  const endless: Partial<DrinkingSession> = ownSession({id: undefined});
+  delete endless.id;
+  delete endless.end_time;
+  delete endless.joined_id;
+  const bare = {start_time: START, ongoing: false, entries: {mine: drink()}};
+
+  /** The answer to a read, which isn't in the queue of writes. */
+  async function read(...onyxData: OnyxUpdate[]): Promise<void> {
+    await OnyxUpdates.apply({
+      type: CONST.ONYX_UPDATE_TYPES.HTTPS,
+      lastUpdateID: 0,
+      request: {command: 'OpenApp', data: {}},
+      response: {jsonCode: 200, onyxData},
+    } as unknown as Parameters<typeof OnyxUpdates.apply>[0]);
+    await settle();
+  }
+
+  const clear = (value: Record<string, null> | null): OnyxUpdate => ({
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    value: {[ME]: value},
+  });
+
+  it.each([
+    ['all of them', null],
+    ['this one', {[SESSION_ID]: null}],
+  ])('keeps their start when it first clears %s', async (_what, cleared) => {
+    await read(clear(cleared), ownPatch({...endless}));
+    expect(await readStored()).toEqual(endless);
+    await read(clear(cleared), ownPatch(bare));
+    expect(await readStored()).toEqual(bare);
+  });
+
+  it('keeps the ones this device lacked', async () => {
+    await read(clear(null), ownPatch(bare, '-Nold'));
+    expect(await readAllStored()).toEqual({'-Nold': bare});
+    // A page of older ones comes without clearing anything.
+    await read(ownPatch({...endless}, '-Nolder'));
+    expect(await readAllStored()).toEqual({'-Nold': bare, '-Nolder': endless});
+  });
+
+  it('puts a change after it where it belongs, and nowhere else', async () => {
+    await read(
+      clear(null),
+      ownPatch(bare, '-Nold'),
+      ownPatch({entries: {theirs: poured()}}, '-Nold'),
+      // Held until now, and not in the answer.
+      ownPatch({entries: {theirs: poured()}}),
+    );
+    expect(await readAllStored()).toEqual({
+      '-Nold': {...bare, entries: {mine: drink(), theirs: poured()}},
+    });
+  });
+});
+
 describe('with joined sessions switched off', () => {
   beforeEach(() => {
     mockAreJoinedSessionsOn = false;
