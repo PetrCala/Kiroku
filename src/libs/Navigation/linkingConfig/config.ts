@@ -22,6 +22,8 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     [SCREENS.SHARED_SESSION_JOIN_CODE]: ROUTES.SHARED_SESSION_JOIN_CODE,
     [SCREENS.SHARED_SESSION_INVITE_ACCEPT]:
       ROUTES.SHARED_SESSION_INVITE_ACCEPT.route,
+    [SCREENS.JOINED_SESSION_INVITE_ACCEPT]:
+      ROUTES.JOINED_SESSION_INVITE_ACCEPT.route,
     // A group's link (`g/<code>`), in both stacks too, and an invite to it.
     [SCREENS.GROUP_JOIN]: ROUTES.GROUP_JOIN.route,
     [SCREENS.GROUP_INVITED]: ROUTES.GROUP_INVITED.route,
@@ -92,6 +94,15 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             },
             [SCREENS.DRINKING_SESSION.JOINED]: {
               path: ROUTES.JOINED_SESSION.route,
+            },
+            [SCREENS.DRINKING_SESSION.JOINED_INVITE]: {
+              path: ROUTES.DRINKING_SESSION_JOINED_INVITE.route,
+            },
+            [SCREENS.DRINKING_SESSION.JOINED_INVITE_FRIENDS]: {
+              path: ROUTES.DRINKING_SESSION_JOINED_INVITE_FRIENDS.route,
+            },
+            [SCREENS.DRINKING_SESSION.JOINED_PEOPLE]: {
+              path: ROUTES.DRINKING_SESSION_JOINED_PEOPLE.route,
             },
             [SCREENS.DRINKING_SESSION.INVITE]: {
               path: ROUTES.DRINKING_SESSION_INVITE.route,

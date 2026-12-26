@@ -116,6 +116,24 @@ const ROUTES = {
     getRoute: (joinedID: JoinedSessionId) => `joined/${joinedID}` as const,
   },
 
+  // Asking people to join sessions, live or once the evening is over, and who is
+  // there. Of the user's own session, only behind JOINED_SESSIONS.
+  DRINKING_SESSION_JOINED_INVITE: {
+    route: 'drinking-session/:sessionId/joined-invite',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/joined-invite` as const,
+  },
+  DRINKING_SESSION_JOINED_INVITE_FRIENDS: {
+    route: 'drinking-session/:sessionId/joined-invite-friends',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/joined-invite-friends` as const,
+  },
+  DRINKING_SESSION_JOINED_PEOPLE: {
+    route: 'drinking-session/:sessionId/joined-people',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `drinking-session/${sessionId}/joined-people` as const,
+  },
+
   // Shared sessions (Sessions v2 W6a). Opening the invite sheet promotes a solo
   // session to a shared one, so these only exist behind SHARED_SESSIONS.
   DRINKING_SESSION_INVITE: {
@@ -272,6 +290,13 @@ const ROUTES = {
     route: 'session-invite/:sessionId',
     getRoute: (sessionId: DrinkingSessionId) =>
       `session-invite/${sessionId}` as const,
+  },
+  // The same for an invite to join sessions, during the evening or after it. The
+  // path a push about one opens, so kiroku-api names it too.
+  JOINED_SESSION_INVITE_ACCEPT: {
+    route: 'joined-invite/:joinedId',
+    getRoute: (joinedID: JoinedSessionId) =>
+      `joined-invite/${joinedID}` as const,
   },
 
   // Groups, shown to people as "Crews" (docs/groups.md), behind GROUPS. The
