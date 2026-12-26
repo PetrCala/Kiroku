@@ -56,6 +56,9 @@ function mockWatchBridge() {
     cancelSignOut: () => {
       mockSteps.push('cancel');
     },
+    clearCredential: () => {
+      mockSteps.push('clear');
+    },
     updateCredential: () => {},
   };
 }
@@ -206,7 +209,7 @@ it('stores that a person signed out before Firebase forgets the user', async () 
 it('makes no call when the login is gone already', async () => {
   mockAuth.currentUser = null;
   await signOut();
-  expect(mockSteps).toEqual(['push', 'mark', 'firebase']);
+  expect(mockSteps).toEqual(['push', 'mark', 'clear', 'firebase']);
 });
 
 it('leaves the watch alone when the login ended by itself', async () => {

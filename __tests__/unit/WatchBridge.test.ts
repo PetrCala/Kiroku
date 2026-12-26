@@ -1019,6 +1019,24 @@ describe('WatchBridge', () => {
       expect(mockClearCredential).not.toHaveBeenCalled();
     });
 
+    it('tells the watch again when the login had ended before', async () => {
+      const auth = mockAuth(null);
+      WatchBridge.init();
+      trigger(auth.onIdTokenChanged, 0, null);
+      expect(mockClearCredential).toHaveBeenCalledTimes(1);
+
+      const stored = defer<void>();
+      mockMarkSignOut.mockReturnValue(stored.promise);
+      const marked = WatchBridge.markSignOut();
+      await flushPromises();
+      expect(mockMarkSignOut).toHaveBeenCalledWith(null);
+      expect(mockClearCredential).toHaveBeenCalledTimes(1);
+
+      stored.resolve();
+      await marked;
+      expect(mockClearCredential).toHaveBeenCalledTimes(2);
+    });
+
     it('waits until the native module has stored it', async () => {
       const stored = defer<void>();
       mockMarkSignOut.mockReturnValue(stored.promise);

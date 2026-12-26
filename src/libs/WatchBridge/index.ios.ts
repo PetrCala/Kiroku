@@ -182,6 +182,21 @@ async function updateWatchLink(): Promise<void> {
   }
 }
 
+/**
+ * A person is signing out or closing the account. When the login has ended by
+ * then, the watch was told so before this was stored, and is told again.
+ */
+async function markSignOut(): Promise<void> {
+  if (!WatchBridge) {
+    return;
+  }
+  await WatchLink.markSignOut();
+  if (!getFirebaseAuth().currentUser) {
+    lastPayloadKey = undefined;
+    clearCredential();
+  }
+}
+
 /** The sign-out failed. What it held back goes out now. */
 function cancelSignOut(): void {
   if (!WatchBridge) {
@@ -253,7 +268,7 @@ function init(): void {
 
 export default {
   init,
-  markSignOut: WatchLink.markSignOut,
+  markSignOut,
   cancelSignOut,
   unlink: WatchLink.unlink,
 };
