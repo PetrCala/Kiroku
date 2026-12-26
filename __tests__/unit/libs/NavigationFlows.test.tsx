@@ -213,6 +213,7 @@ const STATISTICS = `${TABS}(${SCREENS.STATISTICS.ROOT})`;
 const SETTINGS = `${TABS}(${SCREENS.SETTINGS.ROOT})`;
 const DAY_OVERVIEW = `${NAVIGATORS.DAY_OVERVIEW_NAVIGATOR}[${SCREENS.DAY_OVERVIEW.ROOT}:${FRIEND}:${DAY}]`;
 const JOIN = `${SCREENS.SHARED_SESSION_JOIN}:K7QX2M`;
+const NEARBY = `${SCREENS.NEARBY_MATCH}:${FRIEND}`;
 
 const inSettings = (...screens: string[]) =>
   `${SCREENS.RIGHT_MODAL.SETTINGS}[${screens.join(', ')}]`;
@@ -260,6 +261,11 @@ const LINKS: Array<[path: string, expected: string[]]> = [
     [HOME, modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`))],
   ],
   ['notifications', [HOME, modal(NOTIFICATIONS)]],
+  [
+    'settings/privacy/nearby-friends',
+    [HOME, modal(inSettings(SCREENS.SETTINGS.PRIVACY.NEARBY_FRIENDS))],
+  ],
+  [`nearby/${FRIEND}`, [HOME, NEARBY]],
   [
     `drinking-session/${SESSION}/live`,
     [HOME, modal(inSession(`${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`))],
@@ -667,14 +673,16 @@ describe('goBack', () => {
     expect(shown()).toEqual([HOME, DAY_OVERVIEW]);
   });
 
-  it.each(['s/K7QX2M', 'no/such/page', `session-invite/${SESSION}`])(
-    'returns Home from /%s, which passes Home as the fallback',
-    async path => {
-      await open(path);
-      await go(() => Navigation.goBack(ROUTES.HOME));
-      expect(shown()).toEqual([HOME]);
-    },
-  );
+  it.each([
+    's/K7QX2M',
+    'no/such/page',
+    `session-invite/${SESSION}`,
+    `nearby/${FRIEND}`,
+  ])('returns Home from /%s, which passes Home as the fallback', async path => {
+    await open(path);
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME]);
+  });
 
   it('returns to the tab the root screen was opened from', async () => {
     await open('social');
@@ -682,6 +690,31 @@ describe('goBack', () => {
     await go(() => Navigation.goBack(ROUTES.HOME));
     expect(shown()).toEqual([FRIENDS]);
   });
+
+  // "Not now" and "Done" on the screen of a friend nearby.
+  it.each([
+    ['a tab', 'social', [FRIENDS]],
+    ['the notification list', 'notifications', [HOME, modal(NOTIFICATIONS)]],
+    [
+      'another friend nearby',
+      'nearby/friend-2',
+      [HOME, NEARBY.replace(FRIEND, 'friend-2')],
+    ],
+    [
+      'a session',
+      `drinking-session/${SESSION}/live`,
+      [HOME, modal(inSession(`${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`))],
+    ],
+  ])(
+    'closes only the screen of a friend nearby, over %s',
+    async (_, path, below) => {
+      await open(path);
+      await navigate(ROUTES.NEARBY_MATCH.getRoute(FRIEND));
+      expect(shown()).toEqual([...below, NEARBY]);
+      await go(() => Navigation.goBack(ROUTES.HOME));
+      expect(shown()).toEqual(below);
+    },
+  );
 
   it('goes Home from another tab, and stays there', async () => {
     await open('statistics');

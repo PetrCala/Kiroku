@@ -3,9 +3,15 @@
 import type * as ReactNavigation from '@react-navigation/native';
 import {render} from '@testing-library/react-native';
 import React from 'react';
+import Log from '@libs/Log';
 import NavigationRoot from '@libs/Navigation/NavigationRoot';
+import getLoggablePath from '@libs/Navigation/getLoggablePath';
+import SCREENS from '@src/SCREENS';
 
-const mockContainer = jest.fn<void, [{initialState?: unknown}]>();
+const mockContainer = jest.fn<
+  void,
+  [{initialState?: unknown; onStateChange?: (state: unknown) => void}]
+>();
 
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual<typeof ReactNavigation>('@react-navigation/native'),
@@ -66,5 +72,30 @@ describe('NavigationRoot initial state', () => {
 
     expect(mockContainer).toHaveBeenCalled();
     expect(mockContainer.mock.lastCall?.[0].initialState).toBeUndefined();
+  });
+});
+
+describe('the log of routes', () => {
+  it('does not say which friend is nearby', () => {
+    const info = jest.spyOn(Log, 'info').mockImplementation(() => undefined);
+    render(<NavigationRoot authenticated onReady={jest.fn()} />);
+    mockContainer.mock.lastCall?.[0].onStateChange?.({
+      index: 0,
+      routes: [{name: SCREENS.NEARBY_MATCH, params: {friendID: 'kuba-id'}}],
+    });
+    expect(info).toHaveBeenCalledWith('Navigating to route', false, {
+      path: '/nearby/:friendID',
+    });
+    expect(JSON.stringify(info.mock.calls)).not.toContain('kuba-id');
+    info.mockRestore();
+  });
+
+  test.each([
+    ['nearby/kuba-id?from=home', 'nearby/:friendID?from=home'],
+    ['/settings/privacy/nearby-friends', '/settings/privacy/nearby-friends'],
+    ['/profile/kuba-id', '/profile/kuba-id'],
+    ['/', '/'],
+  ])('writes %s as %s', (path, expected) => {
+    expect(getLoggablePath(path)).toBe(expected);
   });
 });

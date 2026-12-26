@@ -237,6 +237,8 @@ jest.mock('@components/Info/HomeBanner', () => ({
 jest.mock('@components/LateDrinksCard', () => mockNothing());
 jest.mock('@components/LiveSessionCard', () => mockNothing());
 jest.mock('@components/ManageFriendPopover', () => mockNothing());
+jest.mock('@components/Nearby/NearbyCard', () => mockNothing());
+jest.mock('@components/Nearby/NearbyHomeLine', () => mockNothing());
 jest.mock('@components/NoSessionsInfo', () => mockNothing());
 jest.mock('@components/NotificationCenter/NotificationBell', () =>
   mockNothing(),

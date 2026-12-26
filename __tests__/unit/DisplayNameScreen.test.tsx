@@ -47,6 +47,7 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => mockAuth,
 }));
 jest.mock('@libs/OAuthCredential', () => ({getOAuthCredential: jest.fn()}));
+jest.mock('@userActions/Nearby', () => ({readNearbyMatches: jest.fn()}));
 jest.mock('@userActions/Session', () => ({}));
 jest.mock('@userActions/Profile', () => ({fetchUserProfiles: jest.fn()}));
 jest.mock('@userActions/OnyxUpdates', () => ({}));

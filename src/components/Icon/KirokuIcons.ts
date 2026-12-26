@@ -38,6 +38,7 @@ import Idea from '@assets/images/idea.svg';
 import Info from '@assets/images/info.svg';
 import KirokuQrCode from '@assets/images/kiroku-qr-code.png';
 import Link from '@assets/images/link.svg';
+import Location from '@assets/images/location.svg';
 import Lock from '@assets/images/lock.svg';
 import Logo from '@assets/images/app-logo.svg';
 import LogoSilhouette from '@assets/images/app-logo-silhouette.svg';
@@ -118,6 +119,7 @@ export {
   Info,
   KirokuQrCode,
   Link,
+  Location,
   Lock,
   Logo,
   LogoSilhouette,

@@ -13,6 +13,7 @@ import CONST from '@src/CONST';
 import ScreenWrapper from '@components/ScreenWrapper';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import useLocalize from '@hooks/useLocalize';
+import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNetwork from '@hooks/useNetwork';
 import useThemeStyles from '@hooks/useThemeStyles';
 import ScrollView from '@components/ScrollView';
@@ -51,6 +52,11 @@ function PrivacyScreen() {
   const [friendSuggestions, friendSuggestionsMeta] = useOnyx(
     ONYXKEYS.FRIEND_SUGGESTIONS,
   );
+  const {
+    isAvailable: isNearbyFriendsAvailable,
+    isReady: isNearbyFriendsReady,
+    isOn: isNearbyFriendsOn,
+  } = useNearbyFriends();
 
   // Absent means friends, as on the server.
   const persistedDefaultVisibility = getDefaultSessionVisibility(preferences);
@@ -472,6 +478,26 @@ function PrivacyScreen() {
           titleStyles={styles.textStrong}
           isCentralPane
           childrenStyles={styles.pt3}>
+          {isNearbyFriendsAvailable ? (
+            <MenuItem
+              title={translate('nearbyFriends.title')}
+              description={translate('privacyScreen.nearbyFriends.description')}
+              subtitle={
+                isNearbyFriendsReady
+                  ? translate(
+                      isNearbyFriendsOn
+                        ? 'privacyScreen.nearbyFriends.on'
+                        : 'privacyScreen.nearbyFriends.off',
+                    )
+                  : undefined
+              }
+              wrapperStyle={[styles.sectionMenuItemTopDescription, styles.mb4]}
+              shouldShowRightIcon
+              onPress={() =>
+                Navigation.navigate(ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS)
+              }
+            />
+          ) : null}
           <View style={styles.sectionMenuItemTopDescription}>
             <View
               style={[

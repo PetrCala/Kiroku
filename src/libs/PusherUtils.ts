@@ -2,6 +2,7 @@ import type {OnyxUpdate} from 'react-native-onyx';
 import CONST from '@src/CONST';
 import type {OnyxUpdatesFromServer} from '@src/types/onyx';
 import Log from './Log';
+import {isNearbyNudge} from './Nearby/updates';
 import NetworkConnection from './NetworkConnection';
 import * as Pusher from './Pusher/pusher';
 
@@ -38,10 +39,12 @@ function subscribeToPrivateUserChannelEvent(
     `${CONST.PUSHER.PRIVATE_USER_CHANNEL_PREFIX}${userID}` as const;
 
   function logPusherEvent(pushJSON: OnyxUpdatesFromServer) {
+    const {data} = pushJSON as {data?: OnyxUpdate[]};
     Log.info(
       `[Report] Handled ${eventName} event sent by Pusher`,
       false,
-      pushJSON,
+      // That a friend is nearby is not for the log.
+      isNearbyNudge(data) ? undefined : pushJSON,
     );
   }
 

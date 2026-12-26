@@ -5,6 +5,8 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 /* eslint-disable @typescript-eslint/unbound-method -- references to mocked methods are read-only assertions, not actual call sites */
 
+import Onyx from 'react-native-onyx';
+import * as Nearby from '@userActions/Nearby';
 import * as OnyxUpdates from '@userActions/OnyxUpdates';
 import PusherUtils from '@libs/PusherUtils';
 import * as UserActions from '@userActions/User';
@@ -64,6 +66,8 @@ jest.mock('@libs/PusherUtils', () => ({
     subscribeToPrivateUserChannelEvent: jest.fn(),
   },
 }));
+
+jest.mock('@userActions/Nearby', () => ({readNearbyMatches: jest.fn()}));
 
 jest.mock('@userActions/OnyxUpdates', () => ({
   apply: jest.fn(),
@@ -129,5 +133,55 @@ describe('subscribeToUserEvents pushed-update routing', () => {
       updates: [{eventType: 'onyxApiUpdate', data: pushEvent.data}],
     });
     expect(mockedApply).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Onyx writes every key it's given to disk, and an update that has to wait for
+ * missed ones goes there whole. Who is nearby must do neither.
+ */
+describe('a push that says who is nearby changed', () => {
+  const others = pushEvent.data;
+  const nearbyUpdate = {
+    onyxMethod: 'set',
+    key: CONST.NEARBY.MATCHES_KEY,
+    value: {kuba: {at: 1, expires_at: 2, action: 'invite'}},
+  };
+  const nearbyEvent = {...pushEvent, data: [...others, nearbyUpdate]};
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it.each([
+    ['applied', false, mockedApply],
+    ['put on disk to wait for missed ones', true, mockedSave],
+  ])('is read for, and left out of what is %s', (_name, isBehind, take) => {
+    mockedNeedsUpdate.mockReturnValue(isBehind);
+    getPushCallback()(nearbyEvent);
+    expect(Nearby.readNearbyMatches).toHaveBeenCalledTimes(1);
+    expect(take).toHaveBeenCalledTimes(1);
+    // The rest of the push is still there.
+    expect(take).toHaveBeenCalledWith(
+      expect.objectContaining({
+        updates: [{eventType: 'onyxApiUpdate', data: others}],
+      }),
+    );
+    expect(JSON.stringify(take.mock.calls)).not.toContain('kuba');
+  });
+
+  it('never reaches Onyx through the handler that applies pushes', () => {
+    UserActions.subscribeToUserEvents();
+    const apply = jest.mocked(PusherUtils.subscribeToMultiEvent).mock
+      .calls[0][1];
+    apply(nearbyEvent.data as Parameters<typeof apply>[0]);
+    expect(Onyx.update).toHaveBeenCalledTimes(1);
+    expect(Onyx.update).toHaveBeenCalledWith(others);
+  });
+
+  it('has nothing read for any other push', () => {
+    mockedNeedsUpdate.mockReturnValue(false);
+    getPushCallback()(pushEvent);
+    expect(Nearby.readNearbyMatches).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import {noteLocationError, noteLocationRead} from './browserLocationGrant';
 import type {PermissionKey} from './types';
 
 const LOCATION_REQUEST_TIMEOUT_MS = 10000;
@@ -13,8 +14,14 @@ function requestLocationPermission(): Promise<boolean> {
   }
   return new Promise<boolean>(resolve => {
     navigator.geolocation.getCurrentPosition(
-      () => resolve(true),
-      () => resolve(false),
+      () => {
+        noteLocationRead();
+        resolve(true);
+      },
+      error => {
+        noteLocationError(error);
+        resolve(false);
+      },
       {timeout: LOCATION_REQUEST_TIMEOUT_MS, maximumAge: 0},
     );
   });

@@ -7,6 +7,8 @@ import Button from '@components/Button';
 import ConfirmModal from '@components/ConfirmModal';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import MenuItem from '@components/MenuItem';
 import {PressableWithFeedback} from '@components/Pressable';
 import QRCodePanel from '@components/QRCodePanel';
 import ScreenWrapper from '@components/ScreenWrapper';
@@ -15,6 +17,7 @@ import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
+import useNearbyFriendsEnabled from '@hooks/useNearbyFriendsEnabled';
 import useNetwork from '@hooks/useNetwork';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
@@ -104,6 +107,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const {isOffline} = useNetwork();
   const {auth} = useFirebase();
   const isEnabled = useSharedSessionsEnabled();
+  const isNearbyFriendsEnabled = useNearbyFriendsEnabled();
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
   const [sharedSession] = useOnyx(
@@ -449,6 +453,23 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
               testID="session-invite-reset-error">
               {translate('sharedSessionLive.inviteScreen.error.couldNotReset')}
             </Text>
+          ) : null}
+          {isNearbyFriendsEnabled && !hasEnded ? (
+            <View
+              style={[styles.sessionInviteNearbyRow, styles.mt5]}
+              testID="session-invite-nearby">
+              <MenuItem
+                icon={KirokuIcons.Location}
+                title={translate('nearbyFriends.title')}
+                description={translate(
+                  'privacyScreen.nearbyFriends.description',
+                )}
+                shouldShowRightIcon
+                onPress={() =>
+                  Navigation.navigate(ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS)
+                }
+              />
+            </View>
           ) : null}
         </View>
       </ScrollView>

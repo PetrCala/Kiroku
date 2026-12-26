@@ -112,6 +112,23 @@ type Preferences = {
    *  applies while push_notifications_enabled is on. */
   push_group_invites_enabled?: boolean;
 
+  /** Push notifications about a friend who might be nearby. Undefined/true
+   *  means on. Only applies while push_notifications_enabled is on. */
+  push_friend_nearby_enabled?: boolean;
+
+  /** Whether nearby friends is turned on (docs/nearby-join.md). Absent means
+   *  off. It counts only on the device `nearby_device` names. */
+  nearby_enabled?: boolean;
+
+  /** The one device nearby friends is turned on for, as the SHA-256 of its id
+   *  (`src/libs/Nearby/deviceHash`), because every device gets to read this.
+   *  On any other device it reads as off. */
+  nearby_device?: string;
+
+  /** The friends the user picked for nearby friends. Absent means none. A
+   *  match also takes the friend picking them. */
+  nearby_friends?: Record<UserID, true>;
+
   /** After how many hours of inactivity the server's sweep auto-closes this
    *  user's ongoing sessions. `'never'` is an explicit opt-out; undefined
    *  falls back to the global `config.auto_close_default_hours`. Written by

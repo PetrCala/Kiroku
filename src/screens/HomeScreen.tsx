@@ -47,6 +47,8 @@ import type {OnyxEntry} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 import LiveSessionCard from '@components/LiveSessionCard';
+import NearbyCard from '@components/Nearby/NearbyCard';
+import NearbyHomeLine from '@components/Nearby/NearbyHomeLine';
 import NotificationBell from '@components/NotificationCenter/NotificationBell';
 import SessionInvitesCard from '@components/SessionInvitesCard';
 import LateDrinksCard from '@components/LateDrinksCard';
@@ -334,10 +336,16 @@ function HomeScreen({route}: HomeScreenProps) {
   // last-session banner does, unless the feed is on: its newest card says the
   // same. A brand-new user (no completed session and not in one) shows neither.
   // Invites to friends' sessions follow, one compact row, so they never push
-  // adding a drink further down than that (`SessionInvitesCard`).
+  // adding a drink further down than that (`SessionInvitesCard`). Friends who
+  // might be nearby come after them, in the same shape (`NearbyCard`).
   const renderBanner = () => {
     if (isSessionOngoing && !isLeavingLiveSession) {
-      return <LiveSessionCard />;
+      return (
+        <>
+          <LiveSessionCard />
+          <NearbyHomeLine />
+        </>
+      );
     }
     if (lastSession && !isFeedShown) {
       return (
@@ -425,6 +433,7 @@ function HomeScreen({route}: HomeScreenProps) {
               <>
                 {renderBanner()}
                 <SessionInvitesCard />
+                <NearbyCard />
                 <LateDrinksCard />
                 {renderMainContent()}
               </>
@@ -449,6 +458,7 @@ function HomeScreen({route}: HomeScreenProps) {
             ]}>
             {renderBanner()}
             <SessionInvitesCard />
+            <NearbyCard />
             <LateDrinksCard />
             {renderMainContent()}
             <FriendSuggestionsSection

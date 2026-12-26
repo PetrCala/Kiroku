@@ -4,10 +4,12 @@ import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import * as Block from '@userActions/Block';
 import * as Friends from '@userActions/Friends';
+import * as Nearby from '@userActions/Nearby';
 import * as Privacy from '@userActions/Privacy';
 import {useFirebase} from '@src/context/global/FirebaseContext';
 import useCurrentUserDataVisibility from '@hooks/useCurrentUserDataVisibility';
 import useLocalize from '@hooks/useLocalize';
+import useNearbyFriends from '@hooks/useNearbyFriends';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import * as ErrorUtils from '@libs/ErrorUtils';
@@ -20,6 +22,7 @@ import * as KirokuIcons from './Icon/KirokuIcons';
 import type {PopoverMenuItem} from './PopoverMenu';
 import PopoverMenu from './PopoverMenu';
 import ConfirmModal from './ConfirmModal';
+import showAlert from './Alert';
 
 type ManageFriendPopoverProps = {
   /** Whether the modal is visible */
@@ -67,6 +70,30 @@ function ManageFriendPopover({
     Privacy.setFriendDataHidden(friendId, !isHidden, hideState);
   };
 
+  const {
+    isAvailable: isNearbyAvailable,
+    isOn: isNearbyOn,
+    pickedFriendIDs,
+  } = useNearbyFriends();
+  const isPicked = isNearbyOn && pickedFriendIDs.includes(friendId);
+  const handleToggleNearby = () => {
+    if (!isNearbyOn) {
+      // Nobody can be picked before this is on, on this device.
+      Navigation.navigate(ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS);
+      return;
+    }
+    if (isPicked) {
+      Nearby.turnOffNearbyFriend(friendId);
+      return;
+    }
+    Nearby.turnOnNearbyFriends([friendId]).catch(() =>
+      showAlert(
+        translate('nearbyFriends.title'),
+        translate('nearbyFriends.menu.failed'),
+      ),
+    );
+  };
+
   const friendItems: PopoverMenuItem[] = [
     {
       text: isHidden
@@ -75,6 +102,19 @@ function ManageFriendPopover({
       icon: isHidden ? KirokuIcons.Eye : KirokuIcons.EyeDisabled,
       onSelected: handleToggleHidden,
     },
+    ...(isNearbyAvailable
+      ? [
+          {
+            text: translate(
+              isPicked
+                ? 'nearbyFriends.menu.turnOff'
+                : 'nearbyFriends.menu.turnOn',
+            ),
+            icon: KirokuIcons.Location,
+            onSelected: handleToggleNearby,
+          },
+        ]
+      : []),
     {
       text: translate('profileScreen.unfriend'),
       icon: KirokuIcons.RemoveUser,

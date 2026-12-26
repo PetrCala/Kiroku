@@ -52,6 +52,11 @@ flows the web surface can exercise:
   sessions below the calendar, asks the server for a page of older ones
   (`GET /v1/users/:uid/sessions?limit=20`), leads with a freshly started live
   session badged live, and opens it from its card. Absent with the flag off.
+- **Nearby friends** (`nearby-friends.spec.ts`): turning it on in Privacy, the one
+  request that carries a map square and nothing else, a friend turning up in the
+  banner, on Home and on their own screen, inviting them, and turning it off from
+  Home. The browser's position, the running session, the friends and every answer
+  of `/v1/nearby` are made up in the page (`fixtures/nearby.ts`).
 - **Notifications** (`notifications.spec.ts`): the bell's number, the list behind
   it, accepting a request there, the way back from a session it opened, and both
   on a server without the routes. Each case sets the `NOTIFICATION_BELL` flag and

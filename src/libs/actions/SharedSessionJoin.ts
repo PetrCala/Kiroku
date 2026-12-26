@@ -8,6 +8,7 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getClaimableEntries} from '@libs/SharedSessionRights';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
+import * as Nearby from '@userActions/Nearby';
 import {
   fetchSessionJoinCode,
   getSharedSessionErrorKind,
@@ -24,6 +25,7 @@ import type {
   DrinkingSessionId,
   SessionInviteOutcome,
   SharedSession,
+  UserDataList,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
@@ -36,6 +38,14 @@ Onyx.connect({
   waitForCollectionCallback: true,
   callback: value => {
     sharedSessions = value ?? undefined;
+  },
+});
+
+let userDataList: UserDataList | undefined;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.USER_DATA_LIST,
+  callback: value => {
+    userDataList = value ?? undefined;
   },
 });
 
@@ -237,6 +247,33 @@ async function openJoinedSession(
   return true;
 }
 
+/** Send the join. It rejects like the plain calls. */
+async function sendJoin(
+  target: JoinTarget,
+  request: JoinRequest,
+): Promise<DrinkingSessionId> {
+  // Read ahead: the answer takes the invite away.
+  const uid = getFirebaseAuth().currentUser?.uid;
+  const invites = uid ? userDataList?.[uid]?.session_invites : undefined;
+  if ('inviteSessionId' in target) {
+    return Nearby.answerInviteFrom(
+      invites?.[target.inviteSessionId]?.invited_by,
+      () =>
+        respondToSessionInvite(target.inviteSessionId, {
+          ...request,
+          accept: true,
+        }),
+    );
+  }
+  const sessionId = await joinSharedSession(target.code, request);
+  // A code may lead where an invite was waiting, which it answers as well.
+  const inviterID = invites?.[sessionId]?.invited_by;
+  if (inviterID) {
+    Nearby.finishNearbyMatch(inviterID);
+  }
+  return sessionId;
+}
+
 /**
  * Join a shared session, by its code or by accepting an invite to it, and
  * open it in the live buffer. Resolves with the session's id and whether it
@@ -271,13 +308,7 @@ async function joinAndOpenSharedSession(
       throw new OwnSessionStillSavingError();
     }
   }
-  const sessionId =
-    'code' in target
-      ? await joinSharedSession(target.code, request)
-      : await respondToSessionInvite(target.inviteSessionId, {
-          ...request,
-          accept: true,
-        });
+  const sessionId = await sendJoin(target, request);
   const isOpen = await openJoinedSession(sessionId);
   if (
     !isOpen &&
