@@ -21,6 +21,7 @@ import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSugges
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
+import * as Friends from '@userActions/Friends';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -118,6 +119,21 @@ jest.mock('@components/ErrorMessageRow', () => ({
   __esModule: true,
   default: () => null,
 }));
+const mockScrollTo = jest.fn<void, [{x: number; animated: boolean}]>();
+jest.mock('@components/ScrollView', () => {
+  const {useImperativeHandle} = jest.requireActual<{
+    useImperativeHandle: (ref: unknown, create: () => unknown) => void;
+  }>('react');
+  const {ScrollView} = jest.requireActual<{ScrollView: React.ElementType}>(
+    'react-native',
+  );
+  function Strip({ref, ...props}: {ref?: unknown}) {
+    useImperativeHandle(ref, () => ({scrollTo: mockScrollTo}));
+    // eslint-disable-next-line react/jsx-props-no-spreading
+    return <ScrollView {...props} />;
+  }
+  return {__esModule: true, default: Strip};
+});
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
   default: () => null,
@@ -261,9 +277,18 @@ async function open(
       ...suggestions,
     },
   });
-  render(<FriendSuggestionsSection userID={ME} isAllowed={isAllowed} />);
+  const view = render(
+    <FriendSuggestionsSection userID={ME} isAllowed={isAllowed} />,
+  );
   await settle();
   waitForSteadyCards();
+  return {
+    /** Home has a place for the row, or none, from now on. */
+    setIsAllowed: async (next: boolean) => {
+      view.rerender(<FriendSuggestionsSection userID={ME} isAllowed={next} />);
+      await settle();
+    },
+  };
 }
 
 const card = (userID: string) =>
@@ -397,6 +422,36 @@ describe('asking somebody', () => {
   });
 });
 
+// The error of a cancelled request is in the same place. That one was sent.
+describe('a request that couldn’t be cancelled', () => {
+  const refuseToCancel = async () => {
+    await open();
+    await pressLabel('Add friend, Dan');
+    await answerWrite('successData');
+    act(() => Friends.deleteFriendRequest('dan'));
+    await answerWrite('failureData');
+  };
+
+  it('is still a request sent', async () => {
+    await refuseToCancel();
+    expect(await read(ONYXKEYS.FRIENDS_METADATA)).toMatchObject({
+      dan: {pendingAction: 'delete', errors: expect.anything() as unknown},
+    });
+    expect(card('dan').getByText('Request sent')).toBeTruthy();
+    expect(screen.queryByLabelText('Add friend, Dan')).toBeNull();
+  });
+
+  it('isn’t taken back with the card', async () => {
+    await refuseToCancel();
+    waitForSteadyCards();
+    await pressLabel("Don't suggest Dan");
+    expect(getCards()).toEqual(['cat', 'eve']);
+    expect(await read(ONYXKEYS.USER_DATA_LIST)).toMatchObject({
+      [ME]: {friend_requests: {dan: 'sent'}},
+    });
+  });
+});
+
 describe('dismissing somebody', () => {
   it('takes the card away, and the next tap isn’t its neighbour’s', async () => {
     await open();
@@ -465,9 +520,11 @@ describe('the end of the row and its menu', () => {
 describe('a use, which keeps the row from resting', () => {
   const PACING = ONYXKEYS.FRIEND_SUGGESTIONS_PACING;
 
-  it('is none of it to be on screen', async () => {
+  // Here nobody knows what's in view, so no day counts and the row never rests.
+  it('is none of it to be drawn, and that isn’t counted either', async () => {
     await open();
-    expect(await read(PACING)).toMatchObject({untouched_days: 1});
+    expect(getCards()).toHaveLength(3);
+    expect(await read(PACING)).toBeUndefined();
   });
 
   it.each([
@@ -480,6 +537,18 @@ describe('a use, which keeps the row from resting', () => {
     await pressLabel(label);
     expect(await read(PACING)).toMatchObject({untouched_days: 0});
   });
+
+  it.each(['Hide for 30 days', 'Suggestion settings'])(
+    'is "%s" in the menu',
+    async choice => {
+      await open();
+      await pressLabel('Suggestion options');
+      expect(await read(PACING)).toBeUndefined();
+      fireEvent.press(screen.getByText(choice));
+      await settle();
+      expect(await read(PACING)).toMatchObject({untouched_days: 0});
+    },
+  );
 
   it('is a swipe', async () => {
     await open();
@@ -535,6 +604,39 @@ describe('the arrows', () => {
     expect(isDisabled('friend-suggestions-previous')).toBe(false);
     expect(isDisabled('friend-suggestions-next')).toBe(true);
   });
+
+  it('go two cards on, from the nearest edge', async () => {
+    mockHasMouse = true;
+    await open();
+    layOut(393, 1144);
+    scrollTo(130);
+    await pressLabel('Show more people');
+    expect(mockScrollTo).toHaveBeenLastCalledWith({x: 480, animated: false});
+  });
+
+  // An answer with more people doesn't scroll anything.
+  it('know when there’s more than before', async () => {
+    mockHasMouse = true;
+    await open();
+    layOut(393, 672);
+    scrollTo(279);
+    layOut(393, 1144);
+    expect(isDisabled('friend-suggestions-next')).toBe(false);
+  });
+});
+
+// Like in the feed, where the list unmounts what scrolls away.
+it('is where it was scrolled to when it comes back', async () => {
+  const {setIsAllowed} = await open();
+  fireEvent.scroll(screen.getByTestId('friend-suggestions-scroll'), {
+    nativeEvent: {contentOffset: {x: 160, y: 0}},
+  });
+  await settle();
+  expect(mockScrollTo).not.toHaveBeenCalled();
+  await setIsAllowed(false);
+  expect(getCards()).toEqual([]);
+  await setIsAllowed(true);
+  expect(mockScrollTo.mock.calls).toEqual([[{x: 160, animated: false}]]);
 });
 
 it('draws and asks nothing where Home has no place for it', async () => {

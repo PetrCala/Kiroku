@@ -36,7 +36,7 @@ type FriendSuggestionsState = {
  * @param userID - the signed-in user
  * @param isAllowed - whether Home has a place for the row now. Without one
  * nothing is read either
- * @param isOnScreen - whether the row is in view, for whoever scrolls it. A day
+ * @param isOnScreen - whether the row is in view, as far as that's known. A day
  * on which it was counts towards its rest
  */
 function useFriendSuggestions(

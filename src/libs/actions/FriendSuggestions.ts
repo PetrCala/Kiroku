@@ -8,7 +8,7 @@ import {withDayShown, withUse} from '@libs/FriendSuggestionsPacing';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {FriendSuggestionsPacing} from '@src/types/onyx';
+import type {FriendSuggestion, FriendSuggestionsPacing} from '@src/types/onyx';
 import type {DateString, Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import * as Friends from './Friends';
 
@@ -24,9 +24,10 @@ let lastRead:
 // nobody to suggest. Not asked again in this launch.
 let isMissingOnServer = false;
 
-// What the user has changed since the last read went out. A change still in the
+// What the user has changed since the last read began. A change still in the
 // queue is put back on top of the answer by itself (`rebaseData`). One that got
-// to the server before the answer came isn't, and may be missing from it.
+// to the server before the answer came isn't, and may be missing from it. The
+// answer also leaves out whoever was asked meanwhile, and their card is to stay.
 let changesSinceRead: OnyxUpdate[] = [];
 
 function getCurrentUserID(): UserID | undefined {
@@ -80,13 +81,13 @@ async function readFriendSuggestions(hasAnswer: boolean): Promise<void> {
     state: 'out',
   };
   lastRead = read;
+  changesSinceRead = [];
   // Behind the writes, like `API.read`: what they change decides the answer.
   await SequentialQueue.waitForIdle();
   if (getCurrentUserID() !== userID) {
     read.state = 'failed';
     return;
   }
-  changesSinceRead = [];
   try {
     // Not typed as a `READ`: that swallows the refusal, and with it the status.
     // eslint-disable-next-line rulesdir/no-api-side-effects-method
@@ -112,20 +113,36 @@ async function readFriendSuggestions(hasAnswer: boolean): Promise<void> {
   }
 }
 
-/** Ask somebody from the row to be friends. Their card stays and says so. */
-function askSuggestedPerson(userID: UserID) {
+/**
+ * To be called with a change of `friendSuggestions` that an answer on its way
+ * may not know of.
+ */
+function keepOverAnswer(...changes: OnyxUpdate[]) {
+  changesSinceRead.push(...changes);
+}
+
+/**
+ * Ask somebody from the row to be friends. Their card stays and says so.
+ *
+ * @param suggestion - their item, whole: an answer without them takes it away
+ */
+function askSuggestedPerson(userID: UserID, suggestion: FriendSuggestion) {
+  const asked: OnyxUpdate = {
+    onyxMethod: Onyx.METHOD.MERGE,
+    key: ONYXKEYS.FRIEND_SUGGESTIONS,
+    value: {items: {[userID]: {...suggestion, is_asked: true}}},
+  };
+  keepOverAnswer(asked);
   // First, or the card would go for a moment: only somebody asked from the row
   // stays in it with a request on its way.
-  Onyx.merge(ONYXKEYS.FRIEND_SUGGESTIONS, {
-    items: {[userID]: {is_asked: true}},
-  });
+  Onyx.update([asked]);
   Friends.sendFriendRequest(userID);
 }
 
 /**
- * "Don't suggest this person", for good. The card doesn't come back when the
- * server refuses: the user has said what they want, and there's nothing they
- * could do about it.
+ * "Don't suggest this person", for good. When the server refuses, the card still
+ * stays away until the next day's answer: the user has said what they want, and
+ * there's nothing they could do about it.
  */
 function dismissSuggestedPerson(userID: UserID) {
   const removal: OnyxUpdate = {
@@ -133,7 +150,7 @@ function dismissSuggestedPerson(userID: UserID) {
     key: ONYXKEYS.FRIEND_SUGGESTIONS,
     value: {items: {[userID]: null}},
   };
-  changesSinceRead.push(removal);
+  keepOverAnswer(removal);
   API.write(
     WRITE_COMMANDS.DISMISS_FRIEND_SUGGESTION,
     {userId: userID},
@@ -149,7 +166,7 @@ function snoozeFriendSuggestions() {
     // The answer has the end as the server counts it.
     value: {items: null, snoozed_until: Date.now() + SNOOZE_DAYS * DAY},
   };
-  changesSinceRead.push(snooze);
+  keepOverAnswer(snooze);
   API.write(
     WRITE_COMMANDS.SNOOZE_FRIEND_SUGGESTIONS,
     {},
@@ -187,6 +204,7 @@ export {
   askSuggestedPerson,
   countSuggestionsShown,
   dismissSuggestedPerson,
+  keepOverAnswer,
   readFriendSuggestions,
   recordSuggestionsUse,
   snoozeFriendSuggestions,

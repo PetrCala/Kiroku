@@ -15,8 +15,8 @@ type FriendSuggestionsSectionProps = {
 
 /**
  * The row of suggestions under the calendar, for a Home without the feed. In the
- * feed it's a row of the list (`SessionFeed`). Here it counts as seen whenever
- * it's drawn while Home is in front: a plain scroll doesn't tell what's in view.
+ * feed it's a row of the list (`SessionFeed`). Here it never counts as seen, and
+ * so never rests: a plain scroll doesn't tell what's in view.
  */
 function FriendSuggestionsSection({
   userID,
@@ -26,7 +26,7 @@ function FriendSuggestionsSection({
   const {people, getOffset, onScrolled, onUse} = useFriendSuggestions(
     userID,
     isAllowed,
-    true,
+    false,
   );
   if (people.length === 0) {
     return null;

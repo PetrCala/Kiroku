@@ -8,6 +8,8 @@
  */
 import {act, renderHook} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
+import type {OnyxKey} from 'react-native-onyx';
+import OnyxCache from 'react-native-onyx/dist/OnyxCache';
 import useFriendSuggestions from '@hooks/useFriendSuggestions';
 import * as API from '@libs/API';
 import {READ_COMMANDS} from '@libs/API/types';
@@ -100,6 +102,12 @@ const settle = () =>
       });
     }
   });
+
+/** Like at launch: it's stored, and has yet to be read into memory. */
+function forget(key: OnyxKey) {
+  OnyxCache.drop(key);
+  OnyxCache.addKey(key);
+}
 
 type Props = {isAllowed: boolean; isOnScreen: boolean};
 
@@ -243,6 +251,17 @@ describe('asking the server', () => {
     expect(row.getPeople()).toEqual([]);
   });
 
+  it('not before today’s answer is in from the device', async () => {
+    await Onyx.multiSet({
+      [ONYXKEYS.FRIEND_SUGGESTIONS]: {items: PEOPLE, fetched_at: clock},
+      [ONYXKEYS.FRIEND_SUGGESTIONS_PACING]: {untouched_days: 0},
+    });
+    forget(ONYXKEYS.FRIEND_SUGGESTIONS);
+    const row = await renderRow();
+    expect(row.getPeople()).toEqual(['cat']);
+    expect(mockedRequest).not.toHaveBeenCalled();
+  });
+
   it('waits for Home to be in front', async () => {
     mockIsFocused = false;
     const row = await renderRow();
@@ -343,6 +362,19 @@ describe('the rest', () => {
     mockUsers = {};
     await row.rerender();
     expect(await readPacing()).toBeUndefined();
+  });
+
+  it('is known before the row is drawn', async () => {
+    await store({untouched_days: 5, last_day: dayBefore(1)});
+    forget(ONYXKEYS.FRIEND_SUGGESTIONS_PACING);
+    const drawn: number[] = [];
+    renderHook(() => {
+      const {people} = useFriendSuggestions(mockUserID, true, false);
+      drawn.push(people.length);
+    });
+    await settle();
+    expect(drawn.length).toBeGreaterThan(1);
+    expect(Math.max(...drawn)).toBe(0);
   });
 
   it('comes the day after the fifth', async () => {

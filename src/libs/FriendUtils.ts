@@ -1,7 +1,8 @@
 import type {FriendRequestList, FriendRequestStatus} from '@src/types/onyx';
+import type {FriendActionMetadata} from '@src/types/onyx/FriendsMetadata';
 import type {UserArray, UserList} from '@src/types/onyx/OnyxCommon';
 import CONST from '@src/CONST';
-import {isEmptyArray} from '@src/types/utils/EmptyObject';
+import {isEmptyArray, isEmptyObject} from '@src/types/utils/EmptyObject';
 import {filterBlockedUsers} from '@libs/BlockUtils';
 
 /**
@@ -79,10 +80,22 @@ const getSentRequestsCount = (
   return getFriendRequestsCount(friendRequests, status);
 };
 
+/**
+ * Whether a friend request never got there. The error of a cancelled request
+ * that the server refused is kept in the same place, and that one was sent.
+ */
+function hasRequestFailed(metadata: FriendActionMetadata | undefined): boolean {
+  return (
+    metadata?.pendingAction === CONST.RED_BRICK_ROAD_PENDING_ACTION.ADD &&
+    !isEmptyObject(metadata.errors)
+  );
+}
+
 export {
   getCommonFriends,
   getCommonFriendsCount,
   getFriendRequestsCount,
   getReceivedRequestsCount,
   getSentRequestsCount,
+  hasRequestFailed,
 };

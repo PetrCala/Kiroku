@@ -6,6 +6,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {PrivacyActionState} from '@src/types/onyx';
+import * as FriendSuggestions from './FriendSuggestions';
 
 /**
  * Privacy settings, through kiroku-api `API.write` calls (the data-visibility
@@ -131,21 +132,23 @@ function setFriendDataHidden(
  * setting's `PRIVACY_METADATA` state.
  */
 function setFriendSuggestionsEnabled(isEnabled: boolean, state: WriteState) {
+  const onyxData = getFlagOnyxData(
+    {
+      key: ONYXKEYS.FRIEND_SUGGESTIONS,
+      valuePatch: value =>
+        value
+          ? {is_off: null, snoozed_until: null, fetched_at: null}
+          : {is_off: true, items: null},
+      metadataPatch: next => ({friendSuggestions: next}),
+    },
+    isEnabled,
+    state,
+  );
+  FriendSuggestions.keepOverAnswer(...onyxData.rebaseData);
   API.write(
     WRITE_COMMANDS.SET_FRIEND_SUGGESTIONS_ENABLED,
     {enabled: isEnabled},
-    getFlagOnyxData(
-      {
-        key: ONYXKEYS.FRIEND_SUGGESTIONS,
-        valuePatch: value =>
-          value
-            ? {is_off: null, snoozed_until: null, fetched_at: null}
-            : {is_off: true, items: null},
-        metadataPatch: next => ({friendSuggestions: next}),
-      },
-      isEnabled,
-      state,
-    ),
+    onyxData,
   );
 }
 

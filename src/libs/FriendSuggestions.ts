@@ -25,6 +25,9 @@ type SuggestedPerson = {
 
   /** Asked from the row already. The card says so, and stays */
   isAsked: boolean;
+
+  /** What all this comes from, as it's stored */
+  suggestion: FriendSuggestion;
 };
 
 function getDisplayName(
@@ -93,6 +96,7 @@ function getSuggestedPeople(
           .map(friendID => getDisplayName(friendID, userDataList))
           .filter(name => name !== ''),
         isAsked: !!user.friend_requests?.[userID],
+        suggestion,
       };
     });
 }

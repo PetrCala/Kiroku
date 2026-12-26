@@ -10,6 +10,7 @@ import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {isBlocked} from '@libs/BlockUtils';
+import {hasRequestFailed} from '@libs/FriendUtils';
 import * as Friends from '@userActions/Friends';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -53,7 +54,7 @@ function AddFriendButton({userID, name}: AddFriendButtonProps) {
     return null;
   }
   // A refused request is there to be sent again.
-  const isSent = !!request && isEmptyObject(metadata?.errors);
+  const isSent = !!request && !hasRequestFailed(metadata);
 
   return (
     <OfflineWithFeedback
