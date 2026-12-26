@@ -1,6 +1,8 @@
 import {useEffect, useRef} from 'react';
 import {AppState} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
+import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
+import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import getPlatform from '@libs/getPlatform';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
@@ -18,10 +20,14 @@ import type {HeldDrinkRemoval} from '@src/types/onyx';
  */
 function HeldDrinkRemovalSync() {
   const isEnabled = useSharedSessionsEnabled();
+  const isJoinedEnabled = useJoinedSessionsEnabled();
   const [held, heldMeta] = useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL);
   const [sharedSession] = useOnyx(
     `${ONYXKEYS.COLLECTION.SHARED_SESSION}${held?.sessionId}`,
   );
+  const [sessionsByUser] = useCachedDrinkingSessions();
+  const hasOwnSession =
+    !!held?.joinedRemoval && !!sessionsByUser?.[held.userID]?.[held.sessionId];
 
   // Only what was there at launch is left over; `null` once that is settled.
   // On the web, a record that appears later can be another tab's.
@@ -37,7 +43,14 @@ function HeldDrinkRemovalSync() {
     if (leftover && DrinkRemoval.sendLeftoverDrinkRemoval(leftover)) {
       leftoverRef.current = null;
     }
-  }, [held, heldMeta.status, isEnabled, sharedSession]);
+  }, [
+    held,
+    heldMeta.status,
+    isEnabled,
+    isJoinedEnabled,
+    sharedSession,
+    hasOwnSession,
+  ]);
 
   useEffect(() => {
     const isWeb = getPlatform() === CONST.PLATFORM.WEB;

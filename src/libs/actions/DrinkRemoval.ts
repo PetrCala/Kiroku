@@ -2,6 +2,7 @@ import Onyx from 'react-native-onyx';
 import Str from '@libs/common/str';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {isJoinedSessionsEnabled} from '@libs/JoinedSessionUtils';
 import Log from '@libs/Log';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {isSharedSessionsEnabled} from '@libs/SharedSessionUtils';
@@ -9,11 +10,13 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId, HeldDrinkRemoval} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import * as DS from './DrinkingSession';
+import * as JoinedRounds from './JoinedRounds';
 import * as SharedSessionOps from './SharedSessionOps';
 
 /**
  * Removing a round from a live shared session, or the user's own drink in one,
- * with a few seconds to take it back.
+ * with a few seconds to take it back. The same for a round's drink in the user's
+ * own session, when that is joined with others' (`actions/JoinedRounds`).
  *
  * No op brings a removed drink back, and logging a round again would not give
  * back what was there: each person's own count, serving and time, a second
@@ -48,12 +51,46 @@ function release(id?: string): HeldDrinkRemoval | undefined {
 }
 
 /** Put the removal in the request queue. */
-function send({userID, sessionId, entryIds}: HeldDrinkRemoval): void {
+function send({
+  userID,
+  sessionId,
+  entryIds,
+  joinedRemoval,
+}: HeldDrinkRemoval): void {
   if (getFirebaseAuth().currentUser?.uid !== userID) {
     Log.warn('[DrinkRemoval] Dropped a removal held for another account');
     return;
   }
+  if (joinedRemoval) {
+    const remove =
+      joinedRemoval === 'round'
+        ? JoinedRounds.removeRound
+        : JoinedRounds.removeOwnRoundDrink;
+    entryIds.forEach(entryId => remove(sessionId, entryId));
+    return;
+  }
   SharedSessionOps.removeSharedEntries(sessionId, entryIds);
+}
+
+/** Hold a removal until its offer to undo is gone, and send the one before. */
+function hold(removal: Omit<HeldDrinkRemoval, 'userID' | 'runID'>): void {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (!userID) {
+    Log.warn('[DrinkRemoval] No signed-in user to remove drinks for');
+    return;
+  }
+  const previous = release();
+  if (previous) {
+    send(previous);
+  }
+  held = {...removal, userID, runID: RUN_ID};
+  // A merge, because Onyx applies merges in order: this way the previous
+  // drinks are marked removed before this record stops hiding them.
+  Onyx.merge(ONYXKEYS.HELD_DRINK_REMOVAL, {
+    ...held,
+    // The one before may have had it.
+    joinedRemoval: held.joinedRemoval ?? null,
+  });
 }
 
 /**
@@ -67,19 +104,20 @@ function holdDrinkRemoval(
   id: string,
   entryIds: SessionEntryId[],
 ): void {
-  const userID = getFirebaseAuth().currentUser?.uid;
-  if (!userID) {
-    Log.warn('[DrinkRemoval] No signed-in user to remove drinks for');
-    return;
-  }
-  const previous = release();
-  if (previous) {
-    send(previous);
-  }
-  held = {id, userID, sessionId, entryIds, runID: RUN_ID};
-  // A merge, because Onyx applies merges in order: this way the previous
-  // drinks are marked removed before this record stops hiding them.
-  Onyx.merge(ONYXKEYS.HELD_DRINK_REMOVAL, held);
+  hold({id, sessionId, entryIds});
+}
+
+/**
+ * Remove a round's drink from the user's own live session, the same way.
+ *
+ * @param joinedRemoval Whether only this drink goes, or everybody's of the round
+ */
+function holdJoinedDrinkRemoval(
+  sessionId: DrinkingSessionId,
+  entryId: SessionEntryId,
+  joinedRemoval: 'own' | 'round',
+): void {
+  hold({id: entryId, sessionId, entryIds: [entryId], joinedRemoval});
 }
 
 /** Send the removal that's being held, if there is one (and it's `id`). */
@@ -103,7 +141,7 @@ function undoDrinkRemoval(id: string): void {
 
 /**
  * Send a removal that an earlier run of the app was holding when it was closed.
- * It needs the shared session, which may not be read from storage yet.
+ * It needs the session, which may not be read from storage yet.
  *
  * @returns Whether it's dealt with. If not, try again when the session is there.
  */
@@ -111,10 +149,11 @@ function sendLeftoverDrinkRemoval(leftover: HeldDrinkRemoval): boolean {
   if (held || leftover.runID === RUN_ID) {
     return true;
   }
-  if (
-    !isSharedSessionsEnabled() ||
-    !DS.getSharedSessionCopies(leftover.sessionId)?.shared
-  ) {
+  const canSend = leftover.joinedRemoval
+    ? isJoinedSessionsEnabled() && !!DS.getStoredSession(leftover.sessionId)
+    : isSharedSessionsEnabled() &&
+      !!DS.getSharedSessionCopies(leftover.sessionId)?.shared;
+  if (!canSend) {
     return false;
   }
   send(leftover);
@@ -164,6 +203,7 @@ function restoreEditedDrink(
 export {
   forgetHeldDrinkRemoval,
   holdDrinkRemoval,
+  holdJoinedDrinkRemoval,
   restoreEditedDrink,
   sendHeldDrinkRemoval,
   sendLeftoverDrinkRemoval,

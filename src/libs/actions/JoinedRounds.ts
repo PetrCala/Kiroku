@@ -197,38 +197,88 @@ function removeRound(
   sessionId: DrinkingSessionId,
   entryId: SessionEntryId,
 ): boolean {
-  const userID = getFirebaseAuth().currentUser?.uid;
-  if (!userID || !isJoinedSessionsEnabled()) {
-    return false;
-  }
-  const live = LiveSessionCache.get();
-  const isLive = live?.id === sessionId;
-  const session = isLive ? live : DS.getStoredSession(sessionId);
-  const entry = session?.entries?.[entryId];
-  if (!session || !entry || entry.poured_by || !entry.round_id) {
+  const found = findDrink(sessionId, entryId);
+  if (!found || found.entry.poured_by || !found.entry.round_id) {
     Log.info('[JoinedRounds] No round to take back', false, {
       sessionId,
       entryId,
     });
     return false;
   }
+  const removal = getRemovalOp(found.session, entryId);
+  // Nobody else got it: what's left is a drink of the user's own.
+  if (!isOwnPouredRound(found.entry)) {
+    return !!removal && sendRemoval(sessionId, found, removal);
+  }
+  const payload: RemoveRoundOpPayload = {entryId};
+  return sendRemoval(sessionId, found, {
+    type: CONST.SESSION_OP.TYPE.REMOVE_ROUND,
+    payload,
+    patch: removal?.patch ?? {},
+    undo: removal?.undo ?? {},
+  });
+}
+
+/**
+ * Remove one drink of a round from the user's own session and leave everybody
+ * else theirs: "Not mine" on a drink somebody else logged, or the user's own
+ * part of a round of theirs.
+ *
+ * `DrinkingSession.removeSessionEntry` does it for a session that is open. This
+ * one is for a removal that waited for an undo, by when it may have ended.
+ *
+ * @returns Whether there was anything to remove
+ */
+function removeOwnRoundDrink(
+  sessionId: DrinkingSessionId,
+  entryId: SessionEntryId,
+): boolean {
+  const found = findDrink(sessionId, entryId);
+  const removal = found && getRemovalOp(found.session, entryId);
+  return !!removal && sendRemoval(sessionId, found, removal);
+}
+
+/** A drink of the user's own session, and where the session is. */
+type FoundDrink = {
+  userID: UserID;
+  session: DrinkingSession;
+  entry: SessionEntry;
+  isLive: boolean;
+};
+
+function findDrink(
+  sessionId: DrinkingSessionId,
+  entryId: SessionEntryId,
+): FoundDrink | undefined {
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (!userID || !isJoinedSessionsEnabled()) {
+    return undefined;
+  }
+  const live = LiveSessionCache.get();
+  const isLive = live?.id === sessionId;
+  const session = isLive ? live : DS.getStoredSession(sessionId);
+  const entry = session?.entries?.[entryId];
+  return session && entry ? {userID, session, entry, isLive} : undefined;
+}
+
+/** The op that removes one drink, or nothing when it's removed already. */
+function getRemovalOp(
+  session: DrinkingSession,
+  entryId: SessionEntryId,
+): PendingSessionOp | undefined {
   const [removal] = buildEntryPatchOps(
     session.entries,
     DSUtils.removeSessionEntryById(session, entryId, DateUtils.getServerTime()),
   );
-  // Nobody else got it: what's left is a drink of the user's own.
-  if (!isOwnPouredRound(entry) && !removal) {
-    return false;
-  }
-  const payload: RemoveRoundOpPayload = {entryId};
-  const op: PendingSessionOp = isOwnPouredRound(entry)
-    ? {
-        type: CONST.SESSION_OP.TYPE.REMOVE_ROUND,
-        payload,
-        patch: removal?.patch ?? {},
-        undo: removal?.undo ?? {},
-      }
-    : removal;
+  return removal;
+}
+
+/** Send what removes a drink, wherever its session is by now. */
+function sendRemoval(
+  sessionId: DrinkingSessionId,
+  {userID, session, isLive}: FoundDrink,
+  op: PendingSessionOp,
+): boolean {
   if (isLive) {
     sendLiveOp(sessionId, op);
     return true;
@@ -274,5 +324,5 @@ function removeFromEditBuffer(
   Onyx.merge(ONYXKEYS.EDIT_SESSION_DATA, {entries});
 }
 
-export {addRound, removeRound};
+export {addRound, removeOwnRoundDrink, removeRound};
 export type {JoinedRound, LoggedJoinedRound};
