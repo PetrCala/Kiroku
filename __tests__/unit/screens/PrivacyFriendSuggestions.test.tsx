@@ -66,6 +66,10 @@ jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
 }));
+jest.mock('@hooks/useNearbyFriends', () => ({
+  __esModule: true,
+  default: () => ({isAvailable: false, isReady: false, isOn: false}),
+}));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => new Proxy({}, {get: () => ({})}),
