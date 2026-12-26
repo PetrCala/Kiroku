@@ -1,6 +1,6 @@
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
-import formatSessionDuration from '@libs/formatSessionDuration';
+import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {FeedItemDescription} from './describeFeedItem';
 
@@ -25,15 +25,7 @@ function getFeedCardLabel(
   }: FeedCardLabelParams,
   translate: LocaleContextProps['translate'],
 ): string {
-  const {units, durationMs, isLive, isBlackout, drinkCounts} = numbers;
-
-  let duration: string | undefined;
-  if (durationMs !== undefined) {
-    duration = formatSessionDuration(durationMs);
-    if (isLive) {
-      duration = translate('sessionNumbers.soFar', {duration});
-    }
-  }
+  const {units, isLive, isBlackout, drinkCounts} = numbers;
 
   return [
     ownerName,
@@ -42,7 +34,7 @@ function getFeedCardLabel(
     isLive && translate('homeScreen.feed.live'),
     isPrivate && translate('homeScreen.feed.onlyYou'),
     `${units} ${translate('sessionNumbers.units', {unitCount: units})}`,
-    duration,
+    formatKnownDuration(numbers, translate),
     isBlackout && translate('liveSessionScreen.blackout'),
     ...drinkCounts.map(
       ({key, count}) =>
