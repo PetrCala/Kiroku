@@ -107,12 +107,10 @@ jest.mock('@react-navigation/native', () => {
   };
 });
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
-jest.mock('@components/JoinedSession/AddJoinedFriend', () => {
-  const {View} = jest.requireActual<{
-    View: React.ComponentType<Record<string, unknown>>;
-  }>('react-native');
-  return {__esModule: true, default: () => <View testID="add-friend" />};
-});
+jest.mock('@components/JoinedSession/JoinedFriendRow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/ProfileImage', () => ({
   __esModule: true,
   default: () => null,

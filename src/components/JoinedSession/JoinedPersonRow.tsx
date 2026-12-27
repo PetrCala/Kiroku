@@ -9,7 +9,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {getJoinedMemberName} from '@libs/JoinedSessionUtils';
 import type {JoinedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import AddJoinedFriend from './AddJoinedFriend';
+import JoinedFriendRow from './JoinedFriendRow';
 
 type JoinedPersonRowProps = {
   /** The person the row stands for */
@@ -31,8 +31,8 @@ type JoinedPersonRowProps = {
 /**
  * Somebody who was asked to join their session with the user's: their face, their
  * name and where they stand. A shared session's people list has the same rows
- * (`SessionMembersScreen`), with a host in it. Somebody the user isn't friends
- * with has the button the search shows for that.
+ * (`SessionMembersScreen`), with a host in it. Without a button of its own it has
+ * the one to become friends, for somebody who isn't one.
  */
 function JoinedPersonRow({
   userID,
@@ -44,15 +44,14 @@ function JoinedPersonRow({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const photoURL = joined.member_profiles?.[userID]?.photo_url;
-
-  return (
-    <View
-      style={
-        isCompact
-          ? [styles.joinedPageOther, styles.pv1]
-          : [styles.flexRow, styles.alignItemsCenter, styles.pv2, styles.gap3]
-      }
-      testID={`session-member-${userID}`}>
+  const name =
+    getJoinedMemberName(joined, userID) ?? translate('common.unknown');
+  const style = isCompact
+    ? [styles.joinedPageOther, styles.pv1]
+    : [styles.flexRow, styles.alignItemsCenter, styles.pv2, styles.gap3];
+  const testID = `session-member-${userID}`;
+  const person = (
+    <>
       {isCompact ? (
         <ProfileImage photoUrl={photoURL} style={styles.avatarSmallNormal} />
       ) : (
@@ -60,14 +59,29 @@ function JoinedPersonRow({
       )}
       <View style={styles.flex1}>
         <Text style={[styles.textNormal, styles.textStrong]} numberOfLines={2}>
-          {getJoinedMemberName(joined, userID) ?? translate('common.unknown')}
+          {name}
         </Text>
         <Text style={styles.textLabelSupporting} numberOfLines={2}>
           {description}
         </Text>
       </View>
-      {action ?? <AddJoinedFriend userID={userID} />}
+    </>
+  );
+
+  return action ? (
+    <View style={style} testID={testID}>
+      {person}
+      {action}
     </View>
+  ) : (
+    <JoinedFriendRow
+      userID={userID}
+      name={name}
+      style={style}
+      errorRowStyles={isCompact ? [styles.ph3, styles.pb2] : styles.pb2}
+      testID={testID}>
+      {person}
+    </JoinedFriendRow>
   );
 }
 

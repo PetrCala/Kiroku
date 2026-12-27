@@ -296,15 +296,11 @@ jest.mock('@components/Social/NoFriendInfo', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/Search/SendFriendRequestButton', () => {
-  const {View} = jest.requireActual<NativeStandIns>('react-native');
-  return {
-    __esModule: true,
-    default: ({userTo}: {userTo: string}) => (
-      <View testID={`add-friend-${userTo}`} />
-    ),
-  };
-});
+jest.mock('@userActions/Friends', () => ({__esModule: true}));
+jest.mock('@components/OfflineWithFeedback', () => ({
+  __esModule: true,
+  default: ({children}: WithChildren) => children,
+}));
 jest.mock('@components/SharedSession/SessionMemberAvatar', () => ({
   __esModule: true,
   default: () => null,
@@ -628,6 +624,8 @@ describe('inviting by code', () => {
     await open(JoinedInviteScreen);
     expect(screen.getByTestId(`session-member-${JANA}`)).toBeTruthy();
     expect(screen.queryByTestId(`joined-take-back-${JANA}`)).toBeNull();
+    // Somebody else asked Jana, who the user isn't friends with.
+    expect(screen.getByTestId(`joined-friend-add-${JANA}`)).toBeTruthy();
     await press(`joined-take-back-${TERKA}`);
     expect(mockTakeBack).toHaveBeenCalledWith(LINK, TERKA);
     expect(screen.queryByTestId('joined-take-back-error')).toBeNull();
