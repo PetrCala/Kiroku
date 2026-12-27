@@ -1086,3 +1086,84 @@ describe('sessions that go their own way', () => {
     ]);
   });
 });
+
+describe('a joined session ended on another device', () => {
+  /** Somebody in the link logs a round: the drink lands in the user's session. */
+  function pour(sessionId: string, entryId: string) {
+    const drink = {
+      key: 'wine',
+      count: 1,
+      ts: Date.now(),
+      created_at: Date.now(),
+      author_uid: 'user-2',
+      target_uid: UID,
+      poured_by: 'user-2',
+      round_id: '-Nround',
+    } as unknown as SessionEntry;
+    const session = server.sessions[sessionId];
+    server.sessions[sessionId] = {
+      ...session,
+      entries: {...session.entries, [entryId]: drink},
+    };
+    return publish([echo(sessionId, {entries: {[entryId]: drink}})]);
+  }
+
+  async function startJoinedSession(): Promise<string> {
+    const sessionId = await startSession();
+    server.sessions[sessionId] = {
+      ...server.sessions[sessionId],
+      joined_id: '-Njoined',
+    };
+    publish([echo(sessionId, {joined_id: '-Njoined'})]);
+    await push();
+    return sessionId;
+  }
+
+  beforeEach(() => {
+    mockFlags = {...mockFlags, JOINED_SESSIONS: true};
+  });
+
+  it("leaves nothing behind when a friend's round arrives with the end", async () => {
+    const sessionId = await startJoinedSession();
+    const mine = logDrink(sessionId);
+    await settle();
+
+    pour(sessionId, '-Nround1');
+    endOnOtherDevice(sessionId);
+    await comeBack();
+
+    // Not even a piece of it: the round is written into the buffer too.
+    expect(await readOnyx(ONYXKEYS.ONGOING_SESSION_DATA)).toBeFalsy();
+    expect(DSUtils.getDrinkingSessionData(sessionId)).toBeUndefined();
+    const stored = await getStored(sessionId);
+    expect(stored?.ongoing).toBe(false);
+    expect(drinkIds(stored)).toEqual([mine, '-Nround1'].sort());
+  });
+
+  it("takes in a friend's round while it goes on", async () => {
+    const sessionId = await startJoinedSession();
+    const mine = logDrink(sessionId);
+    await settle();
+
+    pour(sessionId, '-Nround1');
+    await push();
+
+    const live = await getLive();
+    expect(live?.id).toBe(sessionId);
+    expect(drinkIds(live)).toEqual([mine, '-Nround1'].sort());
+  });
+
+  it('makes room for the session the other device started, with a round on the way', async () => {
+    const sessionId = await startJoinedSession();
+    logDrink(sessionId);
+    await settle();
+
+    pour(sessionId, '-Nround1');
+    startOnOtherDevice(LATER);
+    await comeBack();
+
+    const live = await getLive();
+    expect(live?.id).toBe(LATER);
+    expect(drinkIds(live)).toEqual([]);
+  });
+});

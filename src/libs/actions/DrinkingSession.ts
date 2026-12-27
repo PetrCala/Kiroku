@@ -705,8 +705,10 @@ function getStoredSession(
  *
  * Not while a write to the session is on its way, for the reason given at
  * `getSettledLiveSession`. It runs again when the last one settles.
+ *
+ * @returns whether the buffer is about to change
  */
-function matchLiveBufferToStoredSession(): void {
+function matchLiveBufferToStoredSession(): boolean {
   const live = ongoingSessionData;
   if (
     !live?.id ||
@@ -716,7 +718,7 @@ function matchLiveBufferToStoredSession(): void {
     !isJoinedSessionsEnabled() ||
     isSharedSessionId(live.id)
   ) {
-    return;
+    return false;
   }
   const stored = getStoredSession(live.id);
   if (
@@ -725,7 +727,7 @@ function matchLiveBufferToStoredSession(): void {
     (!takesDrinksFromOthers(stored) && !takesDrinksFromOthers(live)) ||
     hasUnacknowledgedLocalEdits(live)
   ) {
-    return;
+    return false;
   }
   const change: SessionPatch = {};
   const arrived = getArrivedEntries(stored, live);
@@ -736,11 +738,12 @@ function matchLiveBufferToStoredSession(): void {
     change.joined_id = stored.joined_id ?? null;
   }
   if (Object.keys(change).length === 0) {
-    return;
+    return false;
   }
   // The next tap counts the units on the cache.
   LiveSessionCache.patch(live.id, change);
   Onyx.update([liveBufferApplier()(change)]);
+  return true;
 }
 
 /** The session the edit screen was last opened with, as it was then. */
@@ -803,9 +806,12 @@ function scheduleMatchToSharedSession(): void {
     isMatchScheduled = false;
     clearLiveBufferOfClosedSharedSession();
     matchLiveBufferToSharedSession();
-    matchLiveBufferToStoredSession();
-    // Last, so that nothing is written into the buffer after it was emptied.
-    clearLiveBufferOfEndedSession();
+    // What is written into the buffer gets there a moment later, so a buffer
+    // emptied now would end up with just that in it. It lands first, and the
+    // buffer's own change brings us back here.
+    if (!matchLiveBufferToStoredSession()) {
+      clearLiveBufferOfEndedSession();
+    }
   }, 0);
 }
 
