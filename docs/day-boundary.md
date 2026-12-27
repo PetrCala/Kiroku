@@ -26,11 +26,11 @@ With the flag off, and for somebody on midnight, every day, name and number is w
 
 At the hour on the clock where the session took place, in the session's own timezone. Not a number of hours after midnight: on the two nights a year when the clocks change, 06:00 comes five or seven hours after it.
 
-| Case | What happens |
-| --- | --- |
-| The hour is skipped (day starts at 2, clocks jump from 02:00 to 03:00, or from 01:00 to 03:00) | The day starts when the clocks jump, at 03:00 |
-| The hour comes twice (day starts at 3, clocks go from 03:45 back to 02:45) | The day starts the first time. The repeated minutes stay in the new day |
-| A session in another timezone than the reader's | Read on its own clock, as before |
+| Case                                                                                           | What happens                                                            |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| The hour is skipped (day starts at 2, clocks jump from 02:00 to 03:00, or from 01:00 to 03:00) | The day starts when the clocks jump, at 03:00                           |
+| The hour comes twice (day starts at 3, clocks go from 03:45 back to 02:45)                     | The day starts the first time. The repeated minutes stay in the new day |
+| A session in another timezone than the reader's                                                | Read on its own clock, as before                                        |
 
 `ZonedTime.getDay(ts, timezone, dayStartHour)` and `getStartOfDay(day, timezone, dayStartHour)` are the two sides of this and always agree: every instant is in exactly one day, between its start and the next one's.
 
@@ -54,25 +54,25 @@ It's a preference and not a field next to the timezone, because of who has to re
 
 - **Writing:** `setDayStartHour(hour)` through `POST /v1/preferences`, like any preference: shown at once, kept while offline, taken back with a message if refused. The user's other devices get it live.
 - **Reading:** `useDayStartHour(preferences)` with the owner's preferences, `useOwnDayStartHour()`, or `getOwnDayStartHour()` outside components. They answer midnight while the flag is off, so nothing else needs to look at the flag.
-- **A friend's change** reaches a reader with the next read of their preferences, as a new colour does.
+- **A friend's change** reaches a reader with the next read of their preferences, as a new colour does. In a group's month it can take up to ten minutes to show for the others, because kiroku-api keeps the counted month that long.
 
 ---
 
 ## 5. What follows the hour
 
-| Where | How |
-| --- | --- |
-| Calendar (own, a friend's, full screen), day list, month totals | Grouped by the session's day. It ends at today, or at a later day some session is already on |
-| Date of a new entry, last day a date screen offers | Today by the user's hour. A session's date screen uses the hour in the session's timezone |
-| Moving a session to another date | The picked day is the one it ends up on. A session started at 01:30 and moved to Thursday starts on Friday's date at 01:30 |
-| Changing a session's timezone | The warning that it moves to another day compares days by the hour |
-| Statistics: units, alcohol-free days, streaks, weeks, months, weekdays | By the session's day. A drink's own hour stays the clock's |
-| "Today", "Yesterday", the current week and month | Today by the reader's hour |
-| Feed and profile cards, last session banner | "Yesterday" from the session's day and the reader's today |
-| All sessions: list and search | Newest day first, so an entry isn't left under a session from after midnight that belongs to the day before. Search finds a session by its day |
-| Default names | Section 6 |
-| How far back sessions are loaded | Counted from the month today is in |
-| A group's month (kiroku-api) | Each member's days by their own hour, the reader's "today" by theirs |
+| Where                                                                  | How                                                                                                                                            |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Calendar (own, a friend's, full screen), day list, month totals        | Grouped by the session's day. It ends at today, or at a later day some session is already on                                                   |
+| Date of a new entry, last day a date screen offers                     | Today by the user's hour. A session's date screen uses the hour in the session's timezone                                                      |
+| Moving a session to another date                                       | The picked day is the one it ends up on. A session started at 01:30 and moved to Thursday starts on Friday's date at 01:30                     |
+| Changing a session's timezone                                          | The warning that it moves to another day compares days by the hour                                                                             |
+| Statistics: units, alcohol-free days, streaks, weeks, months, weekdays | By the session's day. A drink's own hour stays the clock's                                                                                     |
+| "Today", "Yesterday", the current week and month                       | Today by the reader's hour                                                                                                                     |
+| Feed and profile cards, last session banner                            | "Yesterday" from the session's day and the reader's today                                                                                      |
+| All sessions: list and search                                          | Newest day first, so an entry isn't left under a session from after midnight that belongs to the day before. Search finds a session by its day |
+| Default names                                                          | Section 6                                                                                                                                      |
+| How far back sessions are loaded                                       | Counted from the month today is in                                                                                                             |
+| A group's month (kiroku-api)                                           | Each member's days by their own hour, the reader's "today" by theirs                                                                           |
 
 **What doesn't follow it, on purpose:** clock times; the times in the notification list, which say when a message came; the Home feed's order, which is by start and shared with the server; the auto-close of a forgotten session, which counts hours; the drinks proposed for a time of day.
 
@@ -99,21 +99,21 @@ Where the owner's hour isn't known (an invitation, a group's running session, so
 
 **Nothing stored has to be rewritten.** What was checked, in the app, kiroku-api and its database paths, `kiroku-web`, `kiroku-admin-web`, `kiroku-cli`, `kiroku-ops` and the watch:
 
-| Stored or computed outside the app | Depends on a session's day? |
-| --- | --- |
-| Sessions (`start_time`, `end_time`, `timezone`, `type`) | No, they're what the day is made from |
-| `earliest_session_at`, `latest_session`, notification records, group and suggestion data | No, instants or copies |
-| `user_unconfirmed_days` | Keyed by day, from an old version. Nothing writes or shows it any more |
-| A group's month in kiroku-api | Yes. Counted when asked for and kept in memory for ten minutes. Moved to the hour in the same change |
-| Pushes and emails | No, none of them words a session's day |
-| The watch, the lock screen, the Android notification | No day and no daily total. Only the default name |
-| `kiroku-web`, `kiroku-admin-web` | No sessions |
-| Operations digest | Counts days of the service in UTC |
-| `kiroku-cli` seed commands (development data) | Yes, by calendar date in the session's timezone. Their sessions start in the evening |
+| Stored or computed outside the app                                                       | Depends on a session's day?                                                                          |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Sessions (`start_time`, `end_time`, `timezone`, `type`)                                  | No, they're what the day is made from                                                                |
+| `earliest_session_at`, `latest_session`, notification records, group and suggestion data | No, instants or copies                                                                               |
+| `user_unconfirmed_days`                                                                  | Keyed by day, from an old version. Nothing writes or shows it any more                               |
+| A group's month in kiroku-api                                                            | Yes. Counted when asked for and kept in memory for ten minutes. Moved to the hour in the same change |
+| Pushes and emails                                                                        | No, none of them words a session's day                                                               |
+| The watch, the lock screen, the Android notification                                     | No day and no daily total. Only the default name                                                     |
+| `kiroku-web`, `kiroku-admin-web`                                                         | No sessions                                                                                          |
+| Operations digest                                                                        | Counts days of the service in UTC                                                                    |
+| `kiroku-cli` seed commands (development data)                                            | Yes, by calendar date in the session's timezone. Their sessions start in the evening                 |
 
 **Older versions of the app** don't know the field. They show midnight days, their owner's and their friends', and they can't lose the value: a preference is written field by field.
 
-**Going back.** Switching the flag off puts everybody on midnight and loses nothing. kiroku-api follows an explicit `false` at `config/feature_flags/DAY_BOUNDARY`, so a group's month goes back too.
+**Going back.** Set `config/feature_flags/DAY_BOUNDARY` to `false`. It puts everybody on midnight and loses nothing, and a group's month goes back too. Removing the key isn't the same once the flag has been on: the app is off without it, but kiroku-api goes back to midnight only on an explicit `false`, so a group's month would keep counting by the stored hours.
 
 ---
 
@@ -138,12 +138,12 @@ The morning recap, a planned feature with a spec of its own, opens in the mornin
 
 ## 10. Decisions
 
-| Decision | Why |
-| --- | --- |
-| Whole hours, 0 to 12 | Later than noon, "which day is Saturday lunch on?" has no good answer. Apps that offer a choice go by whole hours too |
-| 6 is proposed | The quietest hour for logging, from the issue. Two other drink trackers fix it at 6 and at 7 |
-| History moves too | Nothing is lost and it can be taken back. A change from today on would leave a calendar with two meanings and no way to see where one ends |
-| Owner's hour for the day, reader's for today | One session has one day. The reader's calendar has to end where their own day is |
-| A shared session goes by each member's hour | Section 5 |
-| Names follow the day | The name and the calendar must not name two different days |
-| Not stored on the session | A stored day would have to be rewritten with each change of the hour, and by every version of the app that edits a start |
+| Decision                                     | Why                                                                                                                                        |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Whole hours, 0 to 12                         | Later than noon, "which day is Saturday lunch on?" has no good answer. Apps that offer a choice go by whole hours too                      |
+| 6 is proposed                                | The quietest hour for logging, from the issue. Two other drink trackers fix it at 6 and at 7                                               |
+| History moves too                            | Nothing is lost and it can be taken back. A change from today on would leave a calendar with two meanings and no way to see where one ends |
+| Owner's hour for the day, reader's for today | One session has one day. The reader's calendar has to end where their own day is                                                           |
+| A shared session goes by each member's hour  | Section 5                                                                                                                                  |
+| Names follow the day                         | The name and the calendar must not name two different days                                                                                 |
+| Not stored on the session                    | A stored day would have to be rewritten with each change of the hour, and by every version of the app that edits a start                   |
