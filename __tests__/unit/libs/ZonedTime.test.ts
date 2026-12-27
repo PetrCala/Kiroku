@@ -16,6 +16,7 @@ import {
   getUtcOffset,
   setDay,
   setTimeOfDay,
+  shiftDay,
 } from '@libs/ZonedTime';
 import TIMEZONES from '@src/TIMEZONES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
@@ -26,6 +27,8 @@ const SANTIAGO = 'America/Santiago';
 const HAVANA = 'America/Havana';
 const CAIRO = 'Africa/Cairo';
 const LORD_HOWE = 'Australia/Lord_Howe';
+const CHATHAM = 'Pacific/Chatham';
+const TROLL = 'Antarctica/Troll';
 const KATHMANDU = 'Asia/Kathmandu';
 
 const MINUTE = 60_000;
@@ -380,6 +383,76 @@ describe('an engine that writes the hour its own way', () => {
   });
 });
 
+describe('a day that starts at another hour than midnight', () => {
+  it.each([
+    // timezone, instant, day start hour, day, what the clock shows
+    [PRAGUE, '2026-12-26T04:59:59.999Z', 6, '2026-12-25', '05:59'],
+    [PRAGUE, '2026-12-26T05:00:00Z', 6, '2026-12-26', '06:00'],
+    [PRAGUE, '2026-12-26T00:30:00Z', 6, '2026-12-25', '01:30'],
+    [PRAGUE, '2026-12-26T00:30:00Z', 1, '2026-12-26', '01:30'],
+    [PRAGUE, '2026-12-26T10:59:00Z', 12, '2026-12-25', '11:59'],
+    [PRAGUE, '2026-12-26T11:00:00Z', 12, '2026-12-26', '12:00'],
+    // The end of a month and of a year
+    [PRAGUE, '2026-07-31T23:30:00Z', 6, '2026-07-31', '01:30'],
+    [PRAGUE, '2027-01-01T00:30:00Z', 6, '2026-12-31', '01:30'],
+    [KATHMANDU, '2026-12-26T00:14:00Z', 6, '2026-12-25', '05:59'],
+    [KATHMANDU, '2026-12-26T00:15:00Z', 6, '2026-12-26', '06:00'],
+    // Two clock changes: 06:00 comes five and seven hours after midnight
+    [PRAGUE, '2026-03-29T03:59:00Z', 6, '2026-03-28', '05:59'],
+    [PRAGUE, '2026-03-29T04:00:00Z', 6, '2026-03-29', '06:00'],
+    [PRAGUE, '2026-10-25T04:59:00Z', 6, '2026-10-24', '05:59'],
+    [PRAGUE, '2026-10-25T05:00:00Z', 6, '2026-10-25', '06:00'],
+    [NEW_YORK, '2026-03-08T09:59:00Z', 6, '2026-03-07', '05:59'],
+    [NEW_YORK, '2026-03-08T10:00:00Z', 6, '2026-03-08', '06:00'],
+    [NEW_YORK, '2026-11-01T10:59:00Z', 6, '2026-10-31', '05:59'],
+    [NEW_YORK, '2026-11-01T11:00:00Z', 6, '2026-11-01', '06:00'],
+  ])(
+    'in %s at %s with %i is on %s',
+    (timezone, instant, hour, expected, shown) => {
+      const ts = at(instant);
+      expect(formatTime(ts, timezone)).toBe(shown);
+      expect(getDay(ts, timezone, hour)).toBe(expected);
+    },
+  );
+
+  it.each([
+    [PRAGUE, '2026-12-26', 6, '2026-12-26T05:00:00.000Z'],
+    [NEW_YORK, '2026-12-26', 4, '2026-12-26T09:00:00.000Z'],
+    // 02:00 is skipped, so it starts at 03:00.
+    [PRAGUE, '2026-03-29', 2, '2026-03-29T01:00:00.000Z'],
+    // 02:45 to 03:45 is skipped, and 03:00 with it. It starts at 03:45.
+    [CHATHAM, '2026-09-27', 3, '2026-09-26T14:00:00.000Z'],
+    // 01:00 to 03:00 is skipped.
+    [TROLL, '2026-03-29', 2, '2026-03-29T01:00:00.000Z'],
+    // 02:00 comes twice, and the first one starts the day.
+    [PRAGUE, '2026-10-25', 2, '2026-10-25T00:00:00.000Z'],
+  ])('starts in %s on %s with %i at %s', (timezone, date, hour, expected) => {
+    expect(iso(getStartOfDay(day(date), timezone, hour))).toBe(expected);
+  });
+
+  it('stays on the new day while the clock shows the hour a second time', () => {
+    // 03:00 comes in Chatham, 45 minutes later the clock is back at 02:45.
+    const start = getStartOfDay(day('2026-04-05'), CHATHAM, 3);
+    const again = start + 50 * MINUTE;
+    expect(formatTime(again, CHATHAM)).toBe('02:50');
+    expect(getDay(start - 1, CHATHAM, 3)).toBe('2026-04-04');
+    expect(getDay(start, CHATHAM, 3)).toBe('2026-04-05');
+    expect(getDay(again, CHATHAM, 3)).toBe('2026-04-05');
+  });
+
+  it('has no day and no start without an instant and a day', () => {
+    expect(getDay(NaN, PRAGUE, 6)).toBe('');
+    expect(getStartOfDay(day('soon'), PRAGUE, 6)).toBeNaN();
+  });
+
+  it('counts days across a month, a year and a leap day', () => {
+    expect(shiftDay(day('2026-12-31'), 1)).toBe('2027-01-01');
+    expect(shiftDay(day('2026-03-01'), -1)).toBe('2026-02-28');
+    expect(shiftDay(day('2028-02-28'), 2)).toBe('2028-03-01');
+    expect(shiftDay(day('2026-10-25'), 0)).toBe('2026-10-25');
+  });
+});
+
 describe('every timezone in the list, 2020 to 2028', () => {
   const FROM = Date.UTC(2020, 0, 1);
   const TO = Date.UTC(2029, 0, 1);
@@ -486,6 +559,38 @@ describe('every timezone in the list, 2020 to 2028', () => {
         })
         .map(date => `${timezone} ${date}`),
     );
+    expect(wrong).toEqual([]);
+  });
+
+  it('puts every instant between the start of its day and of the next, at any day start hour', () => {
+    const from = Date.UTC(2025, 0, 1);
+    const to = Date.UTC(2027, 0, 1);
+    const wrong: string[] = [];
+    zones.forEach(({timezone, changes}) => {
+      const nearby = changes
+        .filter(change => change >= from && change < to)
+        .flatMap(change =>
+          Array.from({length: 4 * 32 + 1}, (_, quarter) => {
+            const ts = change + (quarter - 4 * 16) * 15 * MINUTE;
+            return [ts - 1, ts];
+          }).flat(),
+        );
+      for (let hour = 0; hour <= 12; hour += 1) {
+        let dayBefore = '';
+        nearby.forEach((ts, index) => {
+          const date = getDay(ts, timezone, hour);
+          const isInside =
+            getStartOfDay(date, timezone, hour) <= ts &&
+            ts < getStartOfDay(shiftDay(date, 1), timezone, hour);
+          // The next change starts over: it's months later, never earlier.
+          const isInOrder = index === 0 || date >= dayBefore;
+          if (!isInside || !isInOrder) {
+            wrong.push(`${timezone} ${iso(ts)} with ${hour}`);
+          }
+          dayBefore = date;
+        });
+      }
+    });
     expect(wrong).toEqual([]);
   });
 });
