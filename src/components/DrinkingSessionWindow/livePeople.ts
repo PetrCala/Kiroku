@@ -15,19 +15,6 @@ type LivePerson = {
   numbers?: SessionNumbers;
 };
 
-/**
- * Everything on the live screen but the wheel and the others' lines: the header,
- * the tabs, the user's own number, the last drink in one row, the bar with the
- * serving, and Add. Has to follow when one of them changes its height.
- */
-const REST_OF_SCREEN = 404;
-
-/** About four rows of the wheel stay in sight, whoever joins. */
-const MIN_WHEEL_ROWS = 3.75;
-
-/** The others never have more lines than this, however high the screen is. */
-const MAX_LINES = 3;
-
 /** What of the screen's width a line can't have: the card's margins and insets. */
 const LINE_INSETS = 48;
 
@@ -43,31 +30,6 @@ const DRINK_GAP = 8;
 /** A drink's icon and the space before its count */
 const DRINK_ICON_WIDTH = 16;
 const MIN_UNITS_WIDTH = 24;
-
-/**
- * How many lines the others get on a screen of this height, without what the
- * system takes of it. One of them is always there.
- */
-function getLiveLineCount(screenHeight: number): number {
-  const room =
-    screenHeight -
-    REST_OF_SCREEN -
-    MIN_WHEEL_ROWS * variables.drinkWheelRowHeight;
-  const lines = Math.floor(room / variables.livePeopleLineHeight);
-  return Math.min(MAX_LINES, Math.max(1, lines));
-}
-
-/** Who gets a line of their own, and who shares the last one. */
-function splitLivePeople(
-  people: LivePerson[],
-  lineCount: number,
-): {rows: LivePerson[]; rest: LivePerson[]} {
-  if (people.length <= lineCount) {
-    return {rows: people, rest: []};
-  }
-  const rowCount = lineCount - 1;
-  return {rows: people.slice(0, rowCount), rest: people.slice(rowCount)};
-}
 
 /**
  * The others with their numbers, by each owner's own factors and colours, as on
@@ -253,13 +215,5 @@ function describeLivePerson(
     .join(', ');
 }
 
-export {
-  describeLivePerson,
-  getDrinkKindCount,
-  getLiveLineCount,
-  getLivePeople,
-  getShortNames,
-  LINE_INSETS,
-  splitLivePeople,
-};
+export {describeLivePerson, getDrinkKindCount, getLivePeople, getShortNames};
 export type {LivePerson};

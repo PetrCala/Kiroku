@@ -109,10 +109,6 @@ jest.mock('@hooks/useOpenJoinedSession', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@hooks/useOpenJoinedEntries', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
 jest.mock('@components/DrinkingSessionWindow/LivePeopleButton', () => ({
   __esModule: true,
   default: () => null,
@@ -167,10 +163,6 @@ jest.mock('@components/DrinkingSessionWindow/SessionDetailsTab', () => ({
   default: () => null,
 }));
 jest.mock('@components/DrinkingSessionWindow/SessionHeader', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-jest.mock('@components/DrinkingSessionWindow/LivePeopleCard', () => ({
   __esModule: true,
   default: () => null,
 }));

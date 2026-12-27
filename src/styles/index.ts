@@ -1248,24 +1248,7 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 12,
     },
 
-    // The live screen's totals with other people in it (docs/joined-sessions.md,
-    // 8.3): the user's own number, and a line for each of the others.
-    livePeopleCard: {
-      marginHorizontal: 12,
-      borderRadius: 12,
-      overflow: 'hidden',
-      backgroundColor: theme.cardBG,
-    },
-
-    livePeopleHead: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingTop: 1,
-      paddingBottom: 3,
-      paddingHorizontal: 12,
-    },
-
+    // Somebody else's running number in one line (`LivePersonRow`).
     livePeopleLine: {
       height: variables.livePeopleLineHeight,
     },
@@ -1292,37 +1275,6 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.livePersonUnitsLineHeight,
       color: theme.text,
       textAlign: 'right',
-      fontVariant: ['tabular-nums'],
-    },
-
-    livePersonFace: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      flexShrink: 1,
-      gap: 6,
-    },
-
-    livePersonFaceEnded: {
-      opacity: 0.5,
-    },
-
-    // The dot of `liveDot` in a ring of the card's colour.
-    livePersonFaceDot: {
-      position: 'absolute',
-      right: -3,
-      bottom: -3,
-      width: 10,
-      height: 10,
-      borderRadius: 5,
-      borderWidth: 2,
-      borderColor: theme.cardBG,
-      backgroundColor: theme.danger,
-    },
-
-    livePersonFaceUnits: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeNormal,
-      color: theme.text,
       fontVariant: ['tabular-nums'],
     },
 
@@ -2442,22 +2394,6 @@ const staticStyles = (theme: ThemeColors) =>
       fontSize: variables.fontSizeLabel,
       color: theme.textSupporting,
       paddingHorizontal: 16,
-    },
-
-    // The strip as one row, with the way into the whole session at its end.
-    sessionDrinkStripOneRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-
-    sessionDrinkStripOneRowDoor: {
-      height: variables.sessionDrinkRowHeight,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 2,
-      paddingHorizontal: 12,
-      borderLeftWidth: 1,
-      borderColor: theme.border,
     },
 
     // The room of one drink, whether there is one yet or not.
