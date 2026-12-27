@@ -127,6 +127,8 @@ A group's running session is named by its host's hour when the host is the user 
 - `SessionDay`: 05:59 and 06:00, across the boundary, an entry at 00:00, a session without a type, both DST days, a timezone other than the device's, each at several hours.
 - **Same as before:** the calendar's months, the statistics, the names, the last session, the list of all own sessions and the starts of moved ones for a made-up history, recorded from the version before this one, compared with the flag off, with nothing chosen and with midnight chosen.
 - Today at the boundary, a change of hour while the app is open, the last day the calendar shows, a friend with another hour than the reader.
+- When the popup comes up and when it doesn't, what each way out of it stores, whose night the picture shows, and what the line under the picker says, in both languages.
+- `e2e/web/tests/day-boundary.spec.ts`: the popup asks once and the calendar follows it, the settings row takes it back, the cross chooses nothing, and the popup waits for a running session.
 
 ---
 
@@ -140,14 +142,57 @@ The morning recap, a planned feature with a spec of its own, opens in the mornin
 
 ---
 
-## 10. Decisions
+## 10. What the person sees
 
-| Decision                                     | Why                                                                                                                                        |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Whole hours, 0 to 12                         | Later than noon, "which day is Saturday lunch on?" has no good answer. Apps that offer a choice go by whole hours too                      |
-| 6 is proposed                                | The quietest hour for logging, from the issue. Two other drink trackers fix it at 6 and at 7                                               |
-| History moves too                            | Nothing is lost and it can be taken back. A change from today on would leave a calendar with two meanings and no way to see where one ends |
-| Owner's hour for the day, reader's for today | One session has one day. The reader's calendar has to end where their own day is                                                           |
-| A shared session goes by each member's hour  | Section 5                                                                                                                                  |
-| Names follow the day                         | The name and the calendar must not name two different days                                                                                 |
-| Not stored on the session                    | A stored day would have to be rewritten with each change of the hour, and by every version of the app that edits a start                   |
+A session counts whole on the day it started, so a night that began at 20:30 and ran to 02:00 was always in one day (section 1). Only a session started between midnight and the chosen hour changes day. Every text and picture here keeps to that: it says "a session you started at 01:30", never "drinks after midnight".
+
+### The popup
+
+`DayBoundaryIntro`, over Home, once per account. It has the picture, one paragraph on what the day used to do and why a later hour helps, the picker with 06:00 proposed, and a line that says what the hour on the picker does to the person's own sessions.
+
+- The button stores the hour on the picker. At 00:00 it reads "Keep midnight" and stores 0, which is a choice too.
+- The cross, Android's back button and Escape close it without a choice. The day stays at midnight and nothing is stored for the account. The device remembers it (`DAY_BOUNDARY_INTRO_CLOSED`), asks again after three days, and three times at most. After that the settings row is what's left.
+
+It comes up when all of this holds (`isDayBoundaryIntroDue`):
+
+1. `DAY_BOUNDARY` is on, app open has answered, and the account has no hour stored.
+2. Home is in front with at least one session on it. A new account meets it only after its first session, when the calendar has something to show.
+3. No session is running and no other popup is up or due. It also keeps a day's distance from the feed's one-time screen.
+4. It wasn't closed on this device in the last three days, nor three times before.
+
+It waits a second on Home first, so it doesn't jump under a finger on its way to the plus button. Once per launch at most: if the server refuses the choice, the alert says so and the popup doesn't open again until the next launch.
+
+### The picture
+
+`DayBoundaryPreview` shows 24 hours from 18:00, so midnight is a quarter in and 06:00 is the middle. Each side of the line carries its day's calendar tile, drawn with the calendar's own styles, colours and totals. The bars are sessions in the colour of the day they count in; a bar the line cuts through keeps one colour.
+
+The night is the person's own: their latest session that moves at the proposed hour. Somebody without one gets a sample with weekday names and no dates. Screen readers skip the picture, because the line under the picker says the same.
+
+### The number
+
+The line under the picker goes over the sessions on the device. It gives a number only once the whole history is there (`SESSIONS_LOADED_FROM` is 0). Until then it says which sessions move, without counting them.
+
+### Settings
+
+Preferences, "Start of the day": the same picture and picker, three short paragraphs on what the hour does, and Save. The line compares with the hour in force, so it also says when sessions go back to the day after.
+
+### Popup and morning recap
+
+The recap opens for a session that's still running, and the popup never does, so the two can't be due at once. They can follow each other: the recap ends the night, Home comes back with its bar, and a second later the popup could cover it. Whichever lands second adds the recap's bar to the popup's "nothing else is up" rule.
+
+---
+
+## 11. Decisions
+
+| Decision                                         | Why                                                                                                                                        |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Whole hours, 0 to 12                             | Later than noon, "which day is Saturday lunch on?" has no good answer. Apps that offer a choice go by whole hours too                      |
+| 6 is proposed                                    | The quietest hour for logging, from the issue. Two other drink trackers fix it at 6 and at 7                                               |
+| History moves too                                | Nothing is lost and it can be taken back. A change from today on would leave a calendar with two meanings and no way to see where one ends |
+| Owner's hour for the day, reader's for today     | One session has one day. The reader's calendar has to end where their own day is                                                           |
+| A shared session goes by each member's hour      | Section 5                                                                                                                                  |
+| Names follow the day                             | The name and the calendar must not name two different days                                                                                 |
+| Not stored on the session                        | A stored day would have to be rewritten with each change of the hour, and by every version of the app that edits a start                   |
+| Asked once, and the cross is a way out           | A popup that opens when somebody came to log must be passable without reading. The day stays at midnight until they say otherwise          |
+| New accounts are asked after their first session | Before that there's no calendar to show the hour on                                                                                        |
+| The popup counts the person's own sessions       | The past re-sorts, so it says by how much before anybody taps                                                                              |

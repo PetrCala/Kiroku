@@ -2466,7 +2466,7 @@ export default {
       title: 'Začátek dne',
       sessions: {
         title: 'Relace',
-        text: 'Relace zahájená před touto hodinou se počítá k předchozímu dni. Když ji přesáhne, zůstane celá ve dni, kdy začala.',
+        text: 'Relace zahájená před touto hodinou se počítá k předchozímu dni, v kalendáři i ve statistikách. Když ji přesáhne, zůstane celá ve dni, kdy začala.',
       },
       today: {
         title: 'Dnešek',

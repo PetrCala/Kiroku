@@ -2501,7 +2501,7 @@ export default {
       title: 'Start of the day',
       sessions: {
         title: 'Sessions',
-        text: 'One you start before this hour counts toward the day before. One that runs past it stays whole on the day it started.',
+        text: 'One you start before this hour counts toward the day before, in the calendar and in your statistics. One that runs past it stays whole on the day it started.',
       },
       today: {
         title: 'Today',

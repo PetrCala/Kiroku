@@ -28,8 +28,8 @@ type QueuedRequestSnapshot = {
 
 /**
  * What the web e2e suite can reach from the page (`window.kirokuE2E`): the
- * entry points to code no UI drives yet (session ops ship switched off, the day
- * start hour has no settings screen),
+ * entry points to code no UI drives yet (session ops ship switched off), a way
+ * to set the day start hour without going through its screen,
  * read access to the state the specs assert on, and a way to delete a
  * session a failed spec left behind.
  */
