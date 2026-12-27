@@ -68,6 +68,13 @@ import type PrivacyMetadata from './PrivacyMetadata';
 import type {PrivacyActionState} from './PrivacyMetadata';
 import type HeldDrinkRemoval from './HeldDrinkRemoval';
 import type HeldSessionDelete from './HeldSessionDelete';
+import type {
+  RecapDoneList,
+  RecapDraft,
+  RecapDrink,
+  RecapEndedNight,
+  RecapQuestion,
+} from './MorningRecap';
 import type SessionOpRejection from './SessionOpRejection';
 import type {SessionOpRejectionList} from './SessionOpRejection';
 import type InvitePreview from './InvitePreview';
@@ -287,6 +294,11 @@ export type {
   SharedSession,
   SharedSessionPreview,
   RangePreset,
+  RecapDoneList,
+  RecapDraft,
+  RecapDrink,
+  RecapEndedNight,
+  RecapQuestion,
   StartSession,
   StatisticsFilters,
   SubmissionContext,

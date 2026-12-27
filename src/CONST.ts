@@ -179,6 +179,12 @@ const CONST = {
     // id); read it through `useJoinedSessionsEnabled` or
     // `isJoinedSessionsEnabled`.
     JOINED_SESSIONS: false,
+    // The morning recap (docs/morning-recap.md): a full screen that opens the
+    // day after a live session was left running, asks what's missing and ends
+    // it. Off in every build, internal ones included, until the recap can open
+    // by itself. Its writes are ops, so read it through
+    // `useMorningRecapEnabled` or `isMorningRecapEnabled`.
+    MORNING_RECAP: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -224,6 +230,45 @@ const CONST = {
     // became of it. An answer is good for the day, so this is for the ones that
     // didn't come, and for a phone whose clock is days off the server's.
     READ_RETRY_INTERVAL: 10 * 60 * 1000,
+  },
+  // The morning recap (docs/morning-recap.md). Times are in ms.
+  MORNING_RECAP: {
+    // A night is over once the device's clock has passed this hour.
+    MORNING_HOUR: 6,
+    // How long ago the last drink was. Under the lower limit the night may
+    // still be going on. Over the upper one it isn't last night any more.
+    MIN_LAST_DRINK_AGE: 4 * 60 * 60 * 1000,
+    MAX_LAST_DRINK_AGE: 30 * 60 * 60 * 1000,
+    // From the first drink to the last. Longer than this, it's as a rule a
+    // forgotten session that was used again the next night.
+    MAX_SPAN: 16 * 60 * 60 * 1000,
+    // One group of drinks logged between these hours was typed in afterwards.
+    TYPED_IN_FROM_HOUR: 6,
+    TYPED_IN_TO_HOUR: 12,
+    // Drinks this close to the first of their group are one group.
+    GROUP_WINDOW: 10 * 60 * 1000,
+    // A stretch without a drink this long is asked about. The longest ones win.
+    MIN_GAP: 90 * 60 * 1000,
+    MAX_GAPS: 2,
+    // One added drink after another. `MIN_MEASURED` and under
+    // `MIN_DRINKS` the night doesn't tell, and `DEFAULT` holds.
+    PACE: {
+      MIN: 20 * 60 * 1000,
+      MAX: 45 * 60 * 1000,
+      DEFAULT: 30 * 60 * 1000,
+      MIN_MEASURED: 10 * 60 * 1000,
+      MIN_DRINKS: 3,
+    },
+    // How far past the last logged drink an added one may land.
+    MAX_AFTER_LAST_DRINK: 3 * 60 * 60 * 1000,
+    // Rough times are rounded to this.
+    ROUND_TO: 5 * 60 * 1000,
+    // The line of the night: how long it is at least, and past how many hours
+    // only every second one is named.
+    LINE_MIN_HOURS: 4,
+    LINE_MAX_NAMED_HOURS: 8,
+    // How long a session counts as done. Far past `MAX_LAST_DRINK_AGE`.
+    KEEP_DONE: 30 * 24 * 60 * 60 * 1000,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {
