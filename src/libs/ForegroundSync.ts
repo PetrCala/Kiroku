@@ -8,14 +8,15 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * stored on the device can be hours old at that moment, and nothing about the
  * data itself says so.
  *
- * `true` promises one thing: the device has everything the server had at some
- * moment after the app came to the front, and the writes that were waiting to be
- * sent before that went out first.
+ * `true` promises one thing: an answer was applied that has everything the server
+ * had at some moment after the app came to the front.
  *
  * It doesn't promise more:
  *
  * - It says nothing about what happened since. Later changes come as realtime
- *   pushes, which can fail to arrive.
+ *   pushes, which can fail to arrive. And a push that overtakes an answer put
+ *   together before it is undone when that answer is applied.
+ * - It says nothing about what this device still has to send.
  * - It is about the stored data. What the app works out from it can be a moment
  *   behind: the live session goes a tick after the stored copy says it was ended
  *   (`DrinkingSession.clearLiveBufferOfEndedSession`), or stays while it holds

@@ -127,11 +127,32 @@ function publish(data: OnyxUpdate[]) {
   return {lastUpdateID: server.updateID, previousUpdateID: server.updateID - 1};
 }
 
+/** What the server makes of a session it closes by itself. */
+function closeByItself(sessionId: string): Patch {
+  const session = server.sessions[sessionId];
+  const closed = {
+    ongoing: false,
+    end_time: Math.max(
+      session.start_time,
+      ...Object.values(session.entries ?? {}).map(({ts}) => ts),
+    ),
+    auto_closed: true,
+  };
+  server.sessions[sessionId] = {...session, ...closed};
+  return {start_time: session.start_time, ...closed};
+}
+
 /** Apply an op to the server's session, whoever sends it. */
 function applyOp(sessionId: string, type: string, payload: Patch) {
   const session = server.sessions[sessionId];
   let patch: Patch = {};
+  let closedOthers: OnyxUpdate[] = [];
   if (type === CONST.SESSION_OP.TYPE.START) {
+    // A user has one live session: a new one closes the others, whichever of
+    // them started first.
+    closedOthers = Object.keys(server.sessions)
+      .filter(id => id !== sessionId && server.sessions[id].ongoing)
+      .map(id => echo(id, closeByItself(id)));
     patch = {
       ...payload,
       id: sessionId,
@@ -153,6 +174,8 @@ function applyOp(sessionId: string, type: string, payload: Patch) {
     };
   } else if (type === CONST.SESSION_OP.TYPE.END) {
     patch = {ongoing: false, end_time: payload.end_time};
+  } else {
+    patch = payload;
   }
   server.sessions[sessionId] = {
     ...session,
@@ -162,7 +185,7 @@ function applyOp(sessionId: string, type: string, payload: Patch) {
       ...(patch.entries as DrinkingSession['entries']),
     },
   };
-  const data = [echo(sessionId, patch)];
+  const data = [...closedOthers, echo(sessionId, patch)];
   return {onyxData: data, ...publish(data)};
 }
 
@@ -328,6 +351,19 @@ function endOnOtherDevice(sessionId: string) {
   return applyOp(sessionId, CONST.SESSION_OP.TYPE.END, {end_time: Date.now()});
 }
 
+/** Another device starts a session. */
+function startOnOtherDevice(sessionId: string, startTime = Date.now()) {
+  return applyOp(sessionId, CONST.SESSION_OP.TYPE.START, {
+    start_time: startTime,
+    type: CONST.SESSION.TYPES.LIVE,
+  });
+}
+
+/** The server closes a session nothing was logged in for long. */
+function sweep(sessionId: string) {
+  return publish([echo(sessionId, closeByItself(sessionId))]);
+}
+
 /** The realtime push of the server's newest update. */
 async function push(): Promise<void> {
   const update = server.log.at(-1);
@@ -360,7 +396,6 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
-  mockPushIdCounter = 0;
   server.updateID = 10;
   server.log = [];
   server.sessions = {};
@@ -456,13 +491,10 @@ describe('a session ended on another device', () => {
     logDrink(sessionId);
     await settle();
 
-    endOnOtherDevice(sessionId);
-    applyOp('-Nother', CONST.SESSION_OP.TYPE.START, {
-      start_time: Date.now(),
-      type: CONST.SESSION.TYPES.LIVE,
-    });
+    startOnOtherDevice('-Nother');
     await comeBack();
 
+    expect((await getStored(sessionId))?.ongoing).toBe(false);
     expect((await getLive())?.id).toBe('-Nother');
   });
 
@@ -486,6 +518,157 @@ describe('a session ended on another device', () => {
     expect(drinkIds(await getStored(sessionId))).toEqual(
       [mine, '-Ntheirs'].sort(),
     );
+  });
+});
+
+describe('a session the server closed by itself', () => {
+  it('stops being live here when nothing was logged in it since', async () => {
+    const sessionId = await startSession();
+    logDrink(sessionId);
+    await settle();
+
+    sweep(sessionId);
+    await comeBack();
+
+    expect((await getStored(sessionId))?.auto_closed).toBe(true);
+    expect(await getLive()).toBeUndefined();
+  });
+
+  it('stays live when this phone was offline and has drinks from after the close', async () => {
+    const sessionId = await startSession();
+    const early = logDrink(sessionId);
+    await settle();
+    await setOffline(true);
+    const late = logDrink(sessionId);
+
+    sweep(sessionId);
+    await setOffline(false);
+    await comeBack();
+
+    expect((await getStored(sessionId))?.ongoing).toBe(false);
+    expect(drinkIds(await getLive())).toEqual([early, late].sort());
+    expect(drinkIds(server.sessions[sessionId])).toEqual([early, late].sort());
+  });
+
+  it('gives way to the session the user moved on to all the same', async () => {
+    const sessionId = await startSession();
+    const early = logDrink(sessionId);
+    await settle();
+    await setOffline(true);
+    const late = logDrink(sessionId);
+
+    startOnOtherDevice('-Nother', Date.now() + 1000);
+    await setOffline(false);
+    await comeBack();
+
+    expect((await getLive())?.id).toBe('-Nother');
+    expect(drinkIds(await getStored(sessionId))).toEqual([early, late].sort());
+  });
+
+  it('stays live when what closed it is an older session, sent late from a device that was offline', async () => {
+    const sessionId = await startSession();
+    const drink = logDrink(sessionId);
+    await settle();
+
+    startOnOtherDevice('-Nyesterday', Date.now() - 24 * 60 * 60 * 1000);
+    await push();
+    expect((await getStored(sessionId))?.ongoing).toBe(false);
+    expect((await getLive())?.id).toBe(sessionId);
+
+    // The next drink is still tonight's.
+    const next = logDrink(sessionId);
+    await settle();
+    expect(drinkIds(server.sessions[sessionId])).toEqual([drink, next].sort());
+  });
+});
+
+describe('what the user still does to it as it goes', () => {
+  /** A live session this phone logged a drink in, just ended elsewhere. */
+  async function haveSessionEnded() {
+    const sessionId = await startSession();
+    const drink = logDrink(sessionId) ?? '';
+    await settle();
+    const seen = await getLive();
+    endOnOtherDevice(sessionId);
+    await push();
+    expect(await getLive()).toBeUndefined();
+    return {sessionId, drink, seen};
+  }
+
+  it('logs the drink that was tapped while the screen was closing', async () => {
+    const {sessionId, drink} = await haveSessionEnded();
+
+    const late = logDrink(sessionId);
+    const later = logDrink(sessionId);
+    await settle();
+
+    const all = [drink, late, later].sort();
+    expect(late).toBeDefined();
+    expect(drinkIds(server.sessions[sessionId])).toEqual(all);
+    expect(drinkIds(await getStored(sessionId))).toEqual(all);
+    expect((await getStored(sessionId))?.ongoing).toBe(false);
+    expect(await getLive()).toBeUndefined();
+  });
+
+  it('takes the drink back out when the server refuses it', async () => {
+    const {sessionId, drink} = await haveSessionEnded();
+
+    refuseNext(WRITE_COMMANDS.SESSION_OP);
+    logDrink(sessionId);
+    await settle();
+
+    expect(drinkIds(await getStored(sessionId))).toEqual([drink]);
+  });
+
+  it('leaves no session without a start when it was deleted before the refusal', async () => {
+    const {sessionId} = await haveSessionEnded();
+    await setOffline(true);
+    logDrink(sessionId);
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: null},
+    });
+
+    refuseNext(WRITE_COMMANDS.SESSION_OP);
+    await setOffline(false);
+
+    // The calendar throws on one.
+    const stored = await getStored(sessionId);
+    expect(stored?.start_time ?? null).toEqual(expect.any(Number));
+  });
+
+  it('saves the note and the caption that were open on top of it', async () => {
+    const {sessionId, seen} = await haveSessionEnded();
+
+    DS.updateNote(seen, 'Home by two');
+    DS.updateCaption(seen, 'What a night');
+    await settle();
+
+    const expected = {note: 'Home by two', caption: 'What a night'};
+    expect(server.sessions[sessionId]).toMatchObject(expected);
+    expect(await getStored(sessionId)).toMatchObject({
+      ...expected,
+      ongoing: false,
+    });
+    expect(await getLive()).toBeUndefined();
+  });
+
+  it('does not log a stray tap after the user ended the session here', async () => {
+    const sessionId = await startSession();
+    const drink = logDrink(sessionId);
+    await settle();
+    const live = await getLive();
+
+    await DS.saveDrinkingSessionData(
+      UID,
+      {...live, ongoing: false, end_time: Date.now()} as DrinkingSession,
+      sessionId,
+      ONYXKEYS.ONGOING_SESSION_DATA,
+      true,
+    );
+    expect(logDrink(sessionId)).toBeUndefined();
+    await settle();
+
+    expect(drinkIds(server.sessions[sessionId])).toEqual([drink]);
   });
 });
 
@@ -646,6 +829,50 @@ describe('an ended copy that is behind on a drink', () => {
     await push();
 
     expect((await getLive())?.entries?.[drink]?.count).toBe(3);
+  });
+
+  it('does not take it away while a tap has not reached the stored live session', async () => {
+    const sessionId = await startSession();
+    logDrink(sessionId);
+    await settle();
+    const live = await getLive();
+    const [entry] = Object.values(live?.entries ?? {});
+    DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, {
+      ...live,
+      entries: {...live?.entries, '-Ntapped': entry},
+    } as DrinkingSession);
+
+    endOnOtherDevice(sessionId);
+    await push();
+
+    expect((await getLive())?.id).toBe(sessionId);
+  });
+
+  it('does not take it away while another browser tab has put a drink in it', async () => {
+    const sessionId = await startSession();
+    logDrink(sessionId);
+    await settle();
+    // The other tab's taps arrive in the stored live session only: the copy
+    // taps are read from follows this tab's own.
+    await Onyx.merge(ONYXKEYS.ONGOING_SESSION_DATA, {
+      entries: {
+        '-NotherTab': {
+          ts: Date.now(),
+          key: 'wine',
+          count: 1,
+          source: 'web',
+          author_uid: UID,
+          target_uid: UID,
+          created_at: Date.now(),
+        },
+      },
+    });
+    await settle();
+
+    endOnOtherDevice(sessionId);
+    await push();
+
+    expect(drinkIds(await getLive())).toContain('-NotherTab');
   });
 
   it('does not wait for a drink that was removed here before the server ever had it', async () => {
