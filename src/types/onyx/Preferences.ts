@@ -1,3 +1,4 @@
+import type {TupleToUnion} from 'type-fest';
 import type CONST from '@src/CONST';
 import type DeepValueOf from '@src/types/utils/DeepValueOf';
 import type Locale from './Locale';
@@ -36,6 +37,9 @@ type SessionColorPalette = {
   /** Hex color for blackout sessions */
   black: string;
 };
+
+/** The hour a day starts at, 0 (midnight) to 12 */
+type DayStartHour = TupleToUnion<typeof CONST.DAY_BOUNDARY.HOURS>;
 
 /** User's preferences */
 type Preferences = {
@@ -128,6 +132,12 @@ type Preferences = {
    *  feed (ms since the epoch). Stored per account, so the screen shows once
    *  per person and not once per device. Absent means not seen yet. */
   feed_intro_seen_at?: number;
+
+  /** The hour this person's day starts at (docs/day-boundary.md). Absent means
+   *  they haven't chosen yet, which counts as midnight. Somebody who chose
+   *  midnight has a 0. Friends receive it with the drawing preferences, because
+   *  it decides which day a session of theirs is on. */
+  day_start_hour?: DayStartHour;
 };
 
 /** A collection of preferences of multiple users */
@@ -135,6 +145,7 @@ type PreferencesList = Record<UserID, Preferences>;
 
 export default Preferences;
 export type {
+  DayStartHour,
   UnitsToColors,
   DrinksToUnits,
   PreferencesList,

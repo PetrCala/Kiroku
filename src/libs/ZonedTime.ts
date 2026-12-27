@@ -32,6 +32,9 @@ const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
+/** The furthest a timezone in use sets its clocks back at once. */
+const MAX_CLOCK_CHANGE_MS = 3 * HOUR_MS;
+
 /** A little short of what a `Date` can hold, so a month or a day either way still fits. */
 const MAX_INSTANT_MS = 8.6e15;
 
@@ -153,6 +156,11 @@ function getWallClock(ts: number, timezone: string): number {
   return ts + getUtcOffset(ts, timezone);
 }
 
+/** The date a wall clock shows. */
+function toDateString(wallClock: number): DateString {
+  return new Date(wallClock).toISOString().slice(0, 10) as DateString;
+}
+
 /** Midnight of the wall clock's day, as a wall clock. */
 function getWallMidnight(wallClock: number): number {
   return Math.floor(wallClock / DAY_MS) * DAY_MS;
@@ -173,14 +181,28 @@ function getInstant(wallClock: number, timezone: string): number {
   return isOnlyAfterChange ? after : before;
 }
 
-/** The day it is in `timezone` at `ts`, `yyyy-MM-dd`. */
-function getDay(ts: number, timezone: string): DateString {
-  const wallClock = getWallClock(ts, timezone);
-  return (
-    Number.isNaN(wallClock)
-      ? ''
-      : new Date(wallClock).toISOString().slice(0, 10)
-  ) as DateString;
+/**
+ * The day it is in `timezone` at `ts`, `yyyy-MM-dd`. A day that starts at
+ * another hour than midnight takes in the hours before it on the next date: at
+ * 01:30 on the 26th it's still the 25th for somebody whose day starts at 6.
+ *
+ * It goes by what the clock shows and never by hours passed since midnight,
+ * which are one more or one fewer when the clocks change at night.
+ */
+function getDay(ts: number, timezone: string, dayStartHour = 0): DateString {
+  const sinceDayStart = getWallClock(ts, timezone) - dayStartHour * HOUR_MS;
+  if (Number.isNaN(sinceDayStart)) {
+    return '' as DateString;
+  }
+  const day = getWallMidnight(sinceDayStart);
+  // Where the clocks go back over that hour they show it twice, and the day
+  // starts at the first one (`getStartOfDay`).
+  const nextDay = day + DAY_MS;
+  const hasNextDayBegun =
+    dayStartHour > 0 &&
+    nextDay - sinceDayStart <= MAX_CLOCK_CHANGE_MS &&
+    ts >= getInstant(nextDay + dayStartHour * HOUR_MS, timezone);
+  return toDateString(hasNextDayBegun ? nextDay : day);
 }
 
 function getTimeOfDay(ts: number, timezone: string): TimeOfDay {
@@ -190,10 +212,20 @@ function getTimeOfDay(ts: number, timezone: string): TimeOfDay {
 
 /**
  * The first instant of `day` in `timezone`. That's 01:00 where the clocks go
- * forward at midnight.
+ * forward at midnight. A day that starts at another hour starts when the clock
+ * first shows it, or at the first instant after it when it's skipped.
  */
-function getStartOfDay(day: DateString, timezone: string): number {
-  return getInstant(Date.parse(day), timezone);
+function getStartOfDay(
+  day: DateString,
+  timezone: string,
+  dayStartHour = 0,
+): number {
+  return getInstant(Date.parse(day) + dayStartHour * HOUR_MS, timezone);
+}
+
+/** The day `count` days after `day`, or before it. */
+function shiftDay(day: DateString, count: number): DateString {
+  return toDateString(Date.parse(day) + count * DAY_MS);
 }
 
 /** The same day in `timezone` at another clock time, with the seconds cleared. */
@@ -247,5 +279,6 @@ export {
   getUtcOffset,
   setDay,
   setTimeOfDay,
+  shiftDay,
 };
 export type {TimeOfDay};
