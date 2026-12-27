@@ -1,30 +1,15 @@
 import type {User} from 'firebase/auth';
 import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
 import * as ApiUtils from '@libs/ApiUtils';
+import {getClientFacts, getClientHeader} from '@libs/ClientFacts';
 import {getEnvironment} from '@libs/Environment/Environment';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
-import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {WaitingProductEvent} from '@src/types/onyx/WaitingProductEvents';
-import pkg from '../../../package.json';
 
 /** The longest a batch may take, the token included. */
 const SEND_TIMEOUT_MS = 15 * 1000;
-
-const DEVICE_PLATFORMS = {
-  [CONST.PLATFORM.IOS]: 'ios',
-  [CONST.PLATFORM.ANDROID]: 'android',
-  [CONST.PLATFORM.WEB]: 'web',
-} as const;
-
-const INSTALLS = {
-  [CONST.ENVIRONMENT.PROD]: 'store',
-  [CONST.ENVIRONMENT.STAGING]: 'internal',
-  [CONST.ENVIRONMENT.ADHOC]: 'adhoc',
-  [CONST.ENVIRONMENT.DEV]: 'dev',
-  [CONST.ENVIRONMENT.TEST]: 'dev',
-} as const;
 
 /** The last token the server called expired. */
 let expiredToken: string | undefined;
@@ -90,11 +75,10 @@ async function postEvents(
         Authorization: `Bearer ${token}`,
         // eslint-disable-next-line @typescript-eslint/naming-convention -- HTTP header name
         'Content-Type': 'application/json',
+        ...getClientHeader(environment),
       },
       body: JSON.stringify({
-        app_version: pkg.version,
-        device_platform: DEVICE_PLATFORMS[getPlatform()],
-        install: INSTALLS[environment],
+        ...getClientFacts(environment),
         events: events.map(({id, name, at, props}) => ({
           id,
           name,
