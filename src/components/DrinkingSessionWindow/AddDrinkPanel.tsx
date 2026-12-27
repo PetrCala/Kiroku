@@ -242,8 +242,15 @@ function AddDrinkPanel({
     const wasAdded = isJoined ? addRoundOfJoined() : addRoundOfShared();
     setPickedKey(selectedKey);
     servingInput?.closePad();
-    if (!wasAdded && !hasRoomForDrink(session, selectedKey, 1)) {
+    if (wasAdded) {
+      return;
+    }
+    if (!hasRoomForDrink(session, selectedKey, 1)) {
       onRoundRefused?.();
+    } else if (isJoined) {
+      // The others were left, or the session was ended on another device, a
+      // moment ago. The user had the drink all the same.
+      addDrink();
     }
   };
 
