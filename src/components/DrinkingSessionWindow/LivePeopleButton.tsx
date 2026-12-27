@@ -20,6 +20,12 @@ type LivePeopleButtonProps = {
 
   /** Whether the user may share the session, or invite people to a shared one */
   canInvite: boolean;
+
+  /** Whether other people's sessions are joined with it, see `useIsTogether` */
+  isTogether: boolean;
+
+  /** Show who they are */
+  onTogetherPress: () => void;
 };
 
 /**
@@ -32,6 +38,8 @@ function LivePeopleButton({
   session,
   sharedSession,
   canInvite,
+  isTogether,
+  onTogetherPress,
 }: LivePeopleButtonProps) {
   const areJoinedSessionsOn = useJoinedSessionsEnabled();
 
@@ -46,6 +54,8 @@ function LivePeopleButton({
         sessionId={sessionId}
         joinedID={session.joined_id}
         canShare={canInvite}
+        isTogether={isTogether}
+        onTogetherPress={onTogetherPress}
       />
     );
   }

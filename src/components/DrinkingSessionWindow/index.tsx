@@ -40,10 +40,13 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useIsTogether from '@hooks/useIsTogether';
+import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useRoundProfiles from '@hooks/useRoundProfiles';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
+import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessionModal';
 import LeaveSessionModal from '@components/SharedSession/LeaveSessionModal';
 import getFormerMemberNotice from '@libs/getFormerMemberNotice';
 import {getSessionDisplayName} from '@libs/SessionName';
@@ -62,6 +65,7 @@ import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabPager from './SessionTabPager';
+import TogetherTab from './TogetherTab';
 import {getTabPosition} from './sessionTabPosition';
 import LivePeopleButton from './LivePeopleButton';
 import PouredDrinkNote from './PouredDrinkNote';
@@ -133,6 +137,7 @@ function DrinkingSessionWindow({
   );
   const [isEndConfirmVisible, setIsEndConfirmVisible] = useState(false);
   const [isLeaveConfirmVisible, setIsLeaveConfirmVisible] = useState(false);
+  const [isLeaveJoinedVisible, setIsLeaveJoinedVisible] = useState(false);
   // The capture screen is built on entry ids (a drink is edited, timed and
   // removed by its id), so it shows wherever the capture UI does. Any other
   // session keeps the screen it has always had, further down.
@@ -141,17 +146,28 @@ function DrinkingSessionWindow({
   // Rounds go to the people this device knows are out, so it asks who that is.
   useOpenJoinedSession(session.joined_id);
   const roundProfiles = useRoundProfiles(session);
+  // While somebody is out with them, there's a tab for that.
+  const areJoinedSessionsOn = useJoinedSessionsEnabled();
+  const isLiveScreen = type === CONST.SESSION.TYPES.LIVE;
+  const isTogether = useIsTogether(isLiveScreen ? session : undefined);
+  // It can go at any moment, and somebody who comes later doesn't bring the user
+  // back to it.
+  if (!isTogether && activeTab === CONST.SESSION.SCREEN_TABS.TOGETHER) {
+    setActiveTab(CONST.SESSION.SCREEN_TABS.ADD);
+  }
+  if (!isTogether && isLeaveJoinedVisible) {
+    setIsLeaveJoinedVisible(false);
+  }
   const onLeavePress =
     canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
   // Someone who left may still change what is theirs alone, which is all on the
   // second tab. The drinks are the session's, and the server takes no more
   // changes to them from outside it. The live screen is on its way out by then,
   // and stays as it is until it's gone.
-  const formerStatus =
-    type === CONST.SESSION.TYPES.LIVE ? undefined : membershipEnd;
+  const formerStatus = isLiveScreen ? undefined : membershipEnd;
   const shownTab = formerStatus ? CONST.SESSION.SCREEN_TABS.DETAILS : activeTab;
-  // Where the two tabs are on their way from one to the other: under a finger,
-  // or sliding over after a press.
+  // Where the tabs are on their way from one to another: under a finger, or
+  // sliding over after a press.
   const tabPosition = useSharedValue(getTabPosition(shownTab));
   // Everyone's drinks and the members show once this device holds the whole
   // shared session; until then the screen is the user's own slice.
@@ -174,8 +190,7 @@ function DrinkingSessionWindow({
     !isAllDrinksVisible &&
     !isDrinkSheetVisible;
   // The note about a drink from somebody else has the place of the offer to undo.
-  const canShowPouredNote =
-    type === CONST.SESSION.TYPES.LIVE && isAddTabInUse && !undoOffer;
+  const canShowPouredNote = isLiveScreen && isAddTabInUse && !undoOffer;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -445,12 +460,16 @@ function DrinkingSessionWindow({
           shouldShowFinish={shouldShowFinish}
           onLeavePress={onLeavePress}
           accessory={
-            type === CONST.SESSION.TYPES.LIVE && !isHeldCopy ? (
+            isLiveScreen && !isHeldCopy ? (
               <LivePeopleButton
                 sessionId={sessionId}
                 session={session}
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
                 canInvite={canInvite}
+                isTogether={isTogether}
+                onTogetherPress={() =>
+                  setActiveTab(CONST.SESSION.SCREEN_TABS.TOGETHER)
+                }
               />
             ) : null
           }
@@ -460,6 +479,7 @@ function DrinkingSessionWindow({
             activeTab={activeTab}
             onTabPress={setActiveTab}
             position={tabPosition}
+            isTogether={isTogether}
           />
         )}
         {!!sharedSession && (
@@ -469,10 +489,10 @@ function DrinkingSessionWindow({
             isVisible={canShowRejection}
           />
         )}
-        {/* A swipe left goes from Add to Details and a swipe right comes
-            back, both under the finger. A left swipe on a drink row is the
-            row's: it removes the drink. A right swipe on Add is the card's,
-            and goes back home. */}
+        {/* A swipe left goes on to the next tab and a swipe right comes back,
+            both under the finger. A left swipe on a drink row is the row's: it
+            removes the drink. A right swipe on Add is the card's, and goes back
+            home. */}
         <SessionTabPager
           activeTab={shownTab}
           onTabChange={setActiveTab}
@@ -568,10 +588,29 @@ function DrinkingSessionWindow({
               onDiscardPress={handleDiscardSession}
             />
           }
+          togetherPanel={
+            isTogether && session.joined_id ? (
+              <TogetherTab
+                sessionId={sessionId}
+                session={session}
+                joinedID={session.joined_id}
+                isInFront={shownTab === CONST.SESSION.SCREEN_TABS.TOGETHER}
+                onLeavePress={() => setIsLeaveJoinedVisible(true)}
+              />
+            ) : undefined
+          }
         />
         {/* The screen opts out of the wrapper's own offline notice. This one
-            is at the bottom of the screen, in the same place for both tabs. */}
+            is at the bottom of the screen, in the same place for every tab. */}
         <OfflineIndicator />
+        {/* Not on the tab it's asked from, which goes with the answer. */}
+        {areJoinedSessionsOn && isLiveScreen && !isShared ? (
+          <LeaveJoinedSessionModal
+            sessionId={sessionId}
+            isVisible={isLeaveJoinedVisible}
+            onClose={() => setIsLeaveJoinedVisible(false)}
+          />
+        ) : null}
         <ConfirmModal
           title={translate('liveSessionScreen.endSessionPrompt')}
           prompt={translate('liveSessionScreen.endSessionNote')}

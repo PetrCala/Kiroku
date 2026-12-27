@@ -128,11 +128,6 @@ const ROUTES = {
     getRoute: (sessionId: DrinkingSessionId) =>
       `drinking-session/${sessionId}/joined-invite-friends` as const,
   },
-  DRINKING_SESSION_JOINED_PEOPLE: {
-    route: 'drinking-session/:sessionId/joined-people',
-    getRoute: (sessionId: DrinkingSessionId) =>
-      `drinking-session/${sessionId}/joined-people` as const,
-  },
 
   // Shared sessions (Sessions v2 W6a). Opening the invite sheet promotes a solo
   // session to a shared one, so these only exist behind SHARED_SESSIONS.

@@ -38,13 +38,15 @@ type JoinedEntriesAge = {
  * @param joinedID - `undefined` for no link, which has nothing to be old
  * @param hasLoaded - Whether they come from a read of the link. What the feed has
  *   of them is never current here, and doesn't say from when it is.
+ * @param isInSight - Whether the part of the screen they're on shows
  */
 function useJoinedEntriesAge(
   joinedID: JoinedSessionId | undefined,
   hasLoaded = true,
+  isInSight = true,
 ): JoinedEntriesAge {
   const {isOffline} = useNetwork();
-  const isOnScreen = useIsOnScreen();
+  const isLookedAt = useIsOnScreen() && isInSight;
   const [readAt] = useOnyx(
     `${ONYXKEYS.COLLECTION.JOINED_ENTRIES}${joinedID ?? 'none'}`,
     {selector: selectReadAt},
@@ -71,12 +73,12 @@ function useJoinedEntriesAge(
     setIsStated(false);
   }
   useEffect(() => {
-    if (!isOld || isStated || !isOnScreen) {
+    if (!isOld || isStated || !isLookedAt) {
       return;
     }
     const timer = setTimeout(() => setIsStated(true), PATIENCE_MS);
     return () => clearTimeout(timer);
-  }, [isOld, isStated, isOnScreen]);
+  }, [isOld, isStated, isLookedAt]);
 
   return {isCurrent, asOf, statedAsOf: isStated || isDue ? asOf : undefined};
 }

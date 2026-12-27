@@ -3,7 +3,7 @@ import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import {filterBlockedUsers} from '@libs/BlockUtils';
 import {getJoinedMemberName, getJoinedPeople} from '@libs/JoinedSessionUtils';
-import {getFriendFeedItems, getJoinedParts} from '@libs/SessionFeed';
+import {getFriendFeedItems} from '@libs/SessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {JoinedSessionId} from '@src/types/onyx';
@@ -25,15 +25,21 @@ type JoinedRow = {
   /** When they ended theirs, if they have */
   endedAt?: Timestamp;
 
-  /** Their session, only when the user may see it */
+  /** Their session, only when the user may see it and it's here */
   item?: SessionFeedItem;
+
+  /**
+   * Whether the user can't see their session. Without one of either it isn't
+   * known yet, as before the first read.
+   */
+  isHidden: boolean;
 };
 
 type JoinedRows = {
   /**
    * Everybody else in the link. Who is still out first, then who has ended;
-   * within each in the feed's order, people without a number last. Never by
-   * units.
+   * within each who joined first, so that nobody changes places when their
+   * numbers get here. Never by units.
    */
   rows: JoinedRow[];
 
@@ -59,8 +65,14 @@ const NOBODY: JoinedRows = {rows: []};
  * Offline or after the app was in the background, and until the first read after
  * that, the numbers are the last known ones and `asOf` says how old they are.
  * Those that don't say are left out.
+ *
+ * @param joinedID - `undefined` for a session that isn't in any
+ * @param isInSight - Whether the rows show, or lie on another tab
  */
-function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
+function useJoinedRows(
+  joinedID: JoinedSessionId | undefined,
+  isInSight = true,
+): JoinedRows {
   const {translate} = useLocalize();
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
@@ -70,19 +82,16 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
   const [read] = useOnyx(
     `${ONYXKEYS.COLLECTION.JOINED_ENTRIES}${joinedID ?? 'none'}`,
   );
-  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
+  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID, true, isInSight);
 
   return useMemo(() => {
     if (!joinedID || !joined) {
       return NOBODY;
     }
     const friendIDs = filterBlockedUsers(Object.keys(friends ?? {}), blocked);
-    const items = getJoinedParts(
-      joinedID,
-      undefined,
-      getFriendFeedItems(asOf === null ? undefined : read, friendIDs).map(
-        item => ({...item, joinedID}),
-      ),
+    const items = getFriendFeedItems(
+      asOf === null ? undefined : read,
+      friendIDs,
     );
 
     const rows = getJoinedPeople(joined)
@@ -102,14 +111,14 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
           ...(photoURL && {photoURL}),
           ...(member.ended_at && {endedAt: member.ended_at}),
           ...(item && {item}),
+          // Only a friend's can be seen, and the server says whose of those
+          // can't.
+          isHidden:
+            !item &&
+            (!friendIDs.includes(personID) || !!read?.others?.[personID]),
         };
       });
-    const getPlace = ({item}: JoinedRow) =>
-      item ? items.indexOf(item) : items.length;
-    rows.sort(
-      (a, b) =>
-        Number(b.isLive) - Number(a.isLive) || getPlace(a) - getPlace(b),
-    );
+    rows.sort((a, b) => Number(b.isLive) - Number(a.isLive));
     return {
       rows,
       ...(asOf !== undefined && {asOf}),

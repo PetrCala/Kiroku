@@ -12,7 +12,7 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import {getJoinedPeople} from '@libs/JoinedSessionUtils';
+import {getInvitedPeople, getJoinedPeople} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
@@ -42,19 +42,27 @@ type JoinedPeopleButtonProps = {
 
   /** Whether the session can be made a shared one instead */
   canShare: boolean;
+
+  /** Whether anybody else is in the link, see `useIsTogether` */
+  isTogether: boolean;
+
+  /** Show who they are */
+  onTogetherPress: () => void;
 };
 
 /**
  * The live screen's control for the people the user is out with, when everybody
- * has a session of their own. It looks and works like a shared session's
+ * has a session of their own. It looks like a shared session's
  * (`SessionPeopleButton`), without a host: with nobody there it invites, and
- * then it shows the first few faces and how many people there are, and opens
- * the list of them.
+ * then it shows the first few faces and how many people there are, and goes to
+ * the "Together" tab.
  */
 function JoinedPeopleButton({
   sessionId,
   joinedID,
   canShare,
+  isTogether,
+  onTogetherPress,
 }: JoinedPeopleButtonProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -64,10 +72,11 @@ function JoinedPeopleButton({
   const {windowWidth} = useWindowDimensions();
   const [isKindSheetVisible, setIsKindSheetVisible] = useState(false);
   const people = getJoinedPeople(joined);
-  const hasAnybodyElse = Object.keys(joined?.members ?? {}).length > 1;
+  // Once somebody has been asked to join, that's the kind it is.
+  const canPickKind = canShare && getInvitedPeople(joined).length === 0;
 
   const invite = () => {
-    if (canShare) {
+    if (canPickKind) {
       setIsKindSheetVisible(true);
       return;
     }
@@ -76,7 +85,7 @@ function JoinedPeopleButton({
     );
   };
 
-  if (!hasAnybodyElse) {
+  if (!isTogether) {
     return (
       <>
         <Tooltip text={translate('joinedSession.people.invite')}>
@@ -108,17 +117,13 @@ function JoinedPeopleButton({
   const maxFaces = getMaxFaces(windowWidth);
   const faces = people.slice(0, maxFaces);
   return (
-    <Tooltip text={translate('sharedSessionLive.membersScreen.title')}>
+    <Tooltip text={translate('liveSessionScreen.tabTogether')}>
       <PressableWithFeedback
         accessibilityLabel={translate('joinedSession.people.count', {
           count: people.length,
         })}
         accessibilityRole={CONST.ROLE.BUTTON}
-        onPress={() =>
-          Navigation.navigate(
-            ROUTES.DRINKING_SESSION_JOINED_PEOPLE.getRoute(sessionId),
-          )
-        }
+        onPress={onTogetherPress}
         style={[styles.sessionPeopleButton, styles.sessionPeopleButtonShared]}
         testID="session-members-button">
         <View style={[styles.flexRow, styles.alignItemsCenter]}>
