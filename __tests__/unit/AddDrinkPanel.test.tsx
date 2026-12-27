@@ -1079,6 +1079,18 @@ describe('AddDrinkPanel', () => {
         press('session-add-round');
         expect(onRoundAdded).not.toHaveBeenCalled();
         expect(onRoundRefused).toHaveBeenCalledTimes(1);
+        expect(mockAddDrinks).not.toHaveBeenCalled();
+      });
+
+      it('logs the own drink when the session was left or ended elsewhere a moment ago', () => {
+        mockJoinedSession = joined({[JANA]: undefined});
+        mockAddJoinedRound.mockReturnValueOnce(undefined);
+        render(joinedPanel());
+        press('session-add-round');
+        expect(mockAddDrinks).toHaveBeenCalledTimes(1);
+        expect(mockAddDrinks).toHaveBeenCalledWith('wine', 1, {});
+        expect(onRoundAdded).not.toHaveBeenCalled();
+        expect(onRoundRefused).not.toHaveBeenCalled();
       });
     });
   });
