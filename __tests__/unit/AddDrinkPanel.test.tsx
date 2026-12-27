@@ -892,6 +892,11 @@ describe('AddDrinkPanel', () => {
 
     const onRoundAdded = jest.fn();
     const onRoundRefused = jest.fn();
+    /** The two buttons as they're read out and drawn, from the left. */
+    const getButtonOrder = () =>
+      screen
+        .getAllByTestId(/^session-add-(drink|round)$/)
+        .map(({props}) => (props as {testID: string}).testID);
     const panel = (memberIDs: string[], live = true) => (
       <AddDrinkPanel
         session={{...session(), ongoing: live}}
@@ -905,6 +910,14 @@ describe('AddDrinkPanel', () => {
       expect(screen.queryByTestId('session-add-round')).toBeNull();
       rerender(panel([UID, JANA], false));
       expect(screen.queryByTestId('session-add-round')).toBeNull();
+    });
+
+    it('has Round to the left of Add', () => {
+      render(panel([UID, JANA]));
+      expect(getButtonOrder()).toEqual([
+        'session-add-round',
+        'session-add-drink',
+      ]);
     });
 
     it('still logs one drink for the user with one tap on Add', () => {
@@ -1024,6 +1037,10 @@ describe('AddDrinkPanel', () => {
         expect(screen.getByTestId('session-round-count').props.children).toBe(
           3,
         );
+        expect(getButtonOrder()).toEqual([
+          'session-add-round',
+          'session-add-drink',
+        ]);
         press('session-add-round');
 
         expect(mockAddRound).not.toHaveBeenCalled();

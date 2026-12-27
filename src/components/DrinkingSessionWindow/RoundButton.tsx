@@ -26,9 +26,10 @@ type RoundButtonProps = {
 };
 
 /**
- * Logs a round (contract 2.6): beside the add button, one tap logs the wheel's drink for everyone in the session. It is quieter and
- * narrower than Add, so a drink for the user alone stays what the panel is
- * about, and it says how many people it is for before it is tapped.
+ * Logs a round (contract 2.6): to the left of the add button, one tap logs the
+ * wheel's drink for everyone in the session. It is quieter and narrower than
+ * Add, so a drink for the user alone stays what the panel is about, and it says
+ * how many people it is for before it is tapped.
  */
 function RoundButton({
   count,
