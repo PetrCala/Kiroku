@@ -338,6 +338,11 @@ describe('Writes answered before the app is closed', () => {
             key: app.ONYXKEYS.USER_DATA_HYDRATED,
             value: true,
           },
+          {
+            onyxMethod: 'merge',
+            key: app.ONYXKEYS.SYNCED_AS_OF,
+            value: 1000,
+          },
           theme('dark'),
         ],
         finallyData: [
@@ -361,6 +366,7 @@ describe('Writes answered before the app is closed', () => {
     // The rest of its success data is applied.
     expect(await read(app.ONYXKEYS.PREFERRED_THEME)).toBe('dark');
     expect(await read(app.ONYXKEYS.USER_DATA_HYDRATED)).toBeFalsy();
+    expect(await read(app.ONYXKEYS.SYNCED_AS_OF)).toBeUndefined();
     expect(await read(app.ONYXKEYS.IS_LOADING_APP)).toBeFalsy();
   });
 

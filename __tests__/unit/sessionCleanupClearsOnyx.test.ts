@@ -195,6 +195,7 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
       // app/open's "user record delivered" proof (#1435): must not survive a
       // sign-out, or a returning user could be dropped into onboarding.
       ONYXKEYS.USER_DATA_HYDRATED,
+      ONYXKEYS.SYNCED_AS_OF,
       ONYXKEYS.NVP_ONBOARDING,
       ONYXKEYS.NVP_TERMS_ACCEPTED_VERSION,
       ONYXKEYS.ONYX_UPDATES_LAST_UPDATE_ID_APPLIED_TO_CLIENT,

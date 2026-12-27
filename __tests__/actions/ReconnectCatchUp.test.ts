@@ -288,6 +288,8 @@ describe('Reconnect catch-up (real write pipeline)', () => {
 
     expect(mockXhr.mock.calls.map(([command]: [string]) => command)).toEqual([
       WRITE_COMMANDS.OPEN_APP,
+      // It was asked for before the return, so the return's own comes after it.
+      WRITE_COMMANDS.RECONNECT_APP,
     ]);
     expect(PersistedRequests.getAll()).toHaveLength(0);
   });

@@ -135,11 +135,28 @@ function setLocaleAndNavigate(locale: Locale) {
 
 /**
  * Returns the Onyx data that is used for both the OpenApp and ReconnectApp API commands.
+ *
+ * @param [isFullSync] whether the answer brings everything the server has by
+ * now, not just a range of updates (`getMissingOnyxUpdates`)
  */
-function getOnyxDataForOpenOrReconnect(isOpenApp = false): OnyxData {
+function getOnyxDataForOpenOrReconnect(
+  isOpenApp = false,
+  isFullSync = true,
+): OnyxData {
   const defaultData = {
     optimisticData: [],
     finallyData: [],
+    // The time of asking, not of the answer: the server may have put the answer
+    // together any time in between (`ForegroundSync`).
+    successData: isFullSync
+      ? [
+          {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: ONYXKEYS.SYNCED_AS_OF,
+            value: Date.now(),
+          },
+        ]
+      : [],
     // Possibly add data for sessions
   };
   if (!isOpenApp) {
@@ -162,6 +179,7 @@ function getOnyxDataForOpenOrReconnect(isOpenApp = false): OnyxData {
     // — the flag would flip true with no record in hand, and the onboarding
     // gate would then read a stale/persisted `USER_DATA_LIST` skeleton.
     successData: [
+      ...defaultData.successData,
       {
         onyxMethod: Onyx.METHOD.MERGE,
         key: ONYXKEYS.USER_DATA_HYDRATED,
@@ -266,12 +284,16 @@ function forgetUnconfirmedSessionFloors(): void {
  * And the API's "update required" answer: nothing else clears it for someone
  * who stays signed in, so stored it would hold back the updated app for good.
  * A build that is still too old gets the same answer again.
+ *
+ * And the time of the last sync (`SYNCED_AS_OF`), which says nothing about this
+ * launch, and could seem to if the clock was set back since.
  */
 function resetBootstrapStateForColdLaunch(): void {
   Onyx.merge(ONYXKEYS.IS_LOADING_APP, null);
   Onyx.set(ONYXKEYS.USER_DATA_HYDRATED, false);
   Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, null);
   Onyx.merge(ONYXKEYS.UPDATE_REQUIRED, null);
+  Onyx.merge(ONYXKEYS.SYNCED_AS_OF, null);
   forgetUnconfirmedSessionFloors();
 }
 
@@ -390,7 +412,7 @@ function getMissingOnyxUpdates(
   return API.makeRequestWithSideEffects(
     SIDE_EFFECT_REQUEST_COMMANDS.GET_MISSING_ONYX_MESSAGES,
     parameters,
-    getOnyxDataForOpenOrReconnect(),
+    getOnyxDataForOpenOrReconnect(false, false),
   );
 }
 

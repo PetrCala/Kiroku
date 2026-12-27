@@ -498,6 +498,69 @@ function isOlderVersion(theirs: SessionEntry, mine: SessionEntry): boolean {
 }
 
 /**
+ * Whether the server's copy of a session has every drink the live buffer has,
+ * and none in an older version.
+ */
+function hasDrinksOf(stored: DrinkingSession, live: DrinkingSession): boolean {
+  return Object.entries(live.entries ?? {}).every(([entryId, mine]) => {
+    const theirs = stored.entries?.[entryId];
+    return theirs ? !isOlderVersion(theirs, mine) : !!mine.deleted;
+  });
+}
+
+/**
+ * Take the user's own session out of the live buffer once it was ended
+ * somewhere else: on another device, in another tab, by the stale-session
+ * sweep.
+ *
+ * `syncLocalLiveSessionData` leaves it in when this device has written to the
+ * session since the last full snapshot: for all it knows, a copy that says
+ * "ended" is older than the write. But a session that was ended is never opened
+ * again, so the server's `ongoing: false` holds however old the copy is. What
+ * the copy may still lack is a drink, so the buffer stays for now
+ *
+ * - while a write to the session is on its way, or the queue an earlier run
+ *   left behind isn't read yet;
+ * - while the copy is behind on a drink. The write can be answered already with
+ *   its data still to come, held back by a gap in the updates;
+ * - when the copy doesn't say, or there is none: an older snapshot doesn't know
+ *   a new session;
+ * - for a legacy session, whose drinks have no ids to compare, and for a shared
+ *   one, which has its own way out (`clearLiveBufferOfClosedSharedSession`).
+ *
+ * The next full snapshot settles what stays in longer than that.
+ */
+function clearLiveBufferOfEndedSession(): void {
+  const live = LiveSessionCache.get();
+  if (
+    !live?.id ||
+    !live.ongoing ||
+    live.id !== ongoingSessionData?.id ||
+    !ongoingSessionSyncLoaded ||
+    !PersistedRequests.hasLoaded() ||
+    !isSchemaV2Session(live) ||
+    isSharedSessionId(live.id) ||
+    hasUnacknowledgedLocalEdits(live)
+  ) {
+    return;
+  }
+  const stored = getOwnCachedSessions()?.[live.id];
+  if (stored?.ongoing !== false || !hasDrinksOf(stored, live)) {
+    return;
+  }
+  Log.info('[DrinkingSession] The live session was ended elsewhere', false, {
+    sessionId: live.id,
+  });
+  clearLiveBufferOf(live.id).then(() => {
+    // Starting another session ends this one, so there may be one to show
+    // instead. Unless the user has started one here meanwhile.
+    if (!LiveSessionCache.get()?.ongoing) {
+      syncLocalLiveSessionData(getOwnCachedSessions());
+    }
+  });
+}
+
+/**
  * The name and the times of the shared session, where the live buffer has
  * others: the host changed them, or the user did on another device.
  */
@@ -578,10 +641,11 @@ function matchLiveBufferToSharedSession(): void {
 let isMatchScheduled = false;
 
 /**
- * Bring the live buffer in line with its shared session, or close it, once
- * everything that is changing now has changed. Asked for whenever one of the
- * things that go into it does: the buffer, the shared session, the cached list,
- * and the writes still on their way.
+ * Bring the live buffer in line with its shared session, or empty it when its
+ * session (shared or not) is over, once everything that is changing now has
+ * changed. Asked for whenever one of the things that go into it does: the
+ * buffer, the shared session, the cached list, and the writes still on their
+ * way.
  *
  * One answer, or one rollback, changes several of them, and each callback here
  * hears of its own in turn. In between, the buffer and the shared session are
@@ -598,6 +662,7 @@ function scheduleMatchToSharedSession(): void {
     isMatchScheduled = false;
     clearLiveBufferOfClosedSharedSession();
     matchLiveBufferToSharedSession();
+    clearLiveBufferOfEndedSession();
   }, 0);
 }
 
@@ -1126,6 +1191,9 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
  * - there is no buffered session: resume the newest ongoing session the
  *   server lists, unless the snapshot predates this device's own finalize or
  *   discard of it, or that write has not been acknowledged yet.
+ *
+ * One thing is taken from an older snapshot as well: that the buffered session
+ * was ended (`clearLiveBufferOfEndedSession`).
  *
  * The buffer never switches to a different session while it holds one. A
  * second session the server still flags ongoing stays in the snapshot for the
