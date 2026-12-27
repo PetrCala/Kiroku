@@ -533,7 +533,8 @@ function isStillInUse(
       .map(entry => entry.ts),
   );
   // The server closes a session at its last drink. A later end is the user's.
-  if (!stored.auto_closed || stored.end_time > lastActivity) {
+  const closedAt = stored.end_time;
+  if (!stored.auto_closed || !closedAt || closedAt > lastActivity) {
     return false;
   }
   const others = Object.entries(sessions ?? {}).filter(
@@ -545,8 +546,7 @@ function isStillInUse(
     return false;
   }
   return (
-    others.some(([, session]) => session.ongoing) ||
-    stored.end_time < lastActivity
+    others.some(([, session]) => session.ongoing) || closedAt < lastActivity
   );
 }
 
