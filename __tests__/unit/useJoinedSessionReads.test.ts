@@ -238,6 +238,43 @@ describe('useJoinedEntries', () => {
     });
   });
 
+  it('takes one pushed session for that, and not for all there are', async () => {
+    await seedOwn({mine: linked(START)});
+    await Onyx.set(ONYXKEYS.SESSION_FEED, {
+      items: {
+        ...wire(ANN, 'anns', START + HOUR, LINK),
+        ...wire(BOB, 'bobs', START + 2 * HOUR, LINK),
+      },
+    });
+    const view = await render();
+    await Onyx.merge(ENTRIES_KEY, {
+      as_of: START,
+      items: wire(ANN, 'anns', START - HOUR, LINK),
+    });
+    await settle();
+    expect(parts(view)).toEqual(['mine', 'anns', 'bobs']);
+    expect(view.result.current.parts[1].session.start_time).toBe(START - HOUR);
+    expect(view.result.current.hasLoaded).toBe(false);
+
+    // Bob's isn't to be seen any more, which the feed doesn't know yet.
+    await Onyx.merge(ENTRIES_KEY, {
+      as_of: START,
+      others: {[BOB]: {display_name: 'Bob', photo_url: ''}},
+    });
+    await settle();
+    expect(parts(view)).toEqual(['mine', 'anns']);
+
+    await Onyx.set(ENTRIES_KEY, {
+      as_of: START,
+      items: {
+        ...wire(ME, 'mine', START, LINK),
+        ...wire(ANN, 'anns', START - HOUR, LINK),
+      },
+    });
+    await settle();
+    expect(view.result.current.hasLoaded).toBe(true);
+  });
+
   it("shows the user's own as it is here, not as it was read", async () => {
     await seedOwn({mine: linked(START, {name: 'New name', ongoing: true})});
     await Onyx.set(ENTRIES_KEY, {items: wire(ME, 'mine', START)});
