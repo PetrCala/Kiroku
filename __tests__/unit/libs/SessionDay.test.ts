@@ -1,5 +1,9 @@
 /** Which day a session is on, and where it starts when it's moved to another (docs/day-boundary.md). */
-import {getDayOfSession, getStartOnDay} from '@libs/SessionDay';
+import {
+  getDayOfSession,
+  getLastDayToMoveTo,
+  getStartOnDay,
+} from '@libs/SessionDay';
 import type {DatedSession} from '@libs/SessionDay';
 import {formatTime, getDay} from '@libs/ZonedTime';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
@@ -9,6 +13,7 @@ const PRAGUE = 'Europe/Prague';
 const NEW_YORK = 'America/New_York';
 const KATHMANDU = 'Asia/Kathmandu';
 const CHATHAM = 'Pacific/Chatham';
+const NUUK = 'America/Nuuk';
 
 const MINUTE = 60_000;
 
@@ -150,6 +155,20 @@ describe('getStartOnDay', () => {
     expect(move(late, '2026-03-28', 6)).toBe('2026-03-29T01:30:00.000Z');
   });
 
+  it('gives way to a skipped time on midnight, as it always did', () => {
+    // Nuuk's clocks jump over the last hour of Saturday 28 March, so 23:30
+    // becomes 00:30 on Sunday.
+    const late = live('2026-06-11T00:30:00Z');
+    const lateEntry = entry('2026-06-11T00:30:00Z');
+    const sunday = '2026-03-29T01:30:00.000Z';
+    expect(move(late, '2026-03-28', 0, NUUK)).toBe(sunday);
+    expect(move(lateEntry, '2026-03-28', 0, NUUK)).toBe(sunday);
+    // An entry goes by midnight for everybody.
+    expect(move(lateEntry, '2026-03-28', 6, NUUK)).toBe(sunday);
+    // And 00:30 is still Saturday when the day starts at 6.
+    expect(move(late, '2026-03-28', 6, NUUK)).toBe(sunday);
+  });
+
   it.each([PRAGUE, NEW_YORK, CHATHAM])(
     'lands on the picked day in %s, at any time and hour, all year',
     timezone => {
@@ -197,5 +216,48 @@ describe('getStartOnDay', () => {
         start => `${getDay(start, NEW_YORK)} ${formatTime(start, NEW_YORK)}`,
       );
     expect(skipped).toEqual(['2026-03-08 03:30']);
+  });
+});
+
+describe('getLastDayToMoveTo', () => {
+  const lastDay = (session: DatedSession, now: string, hour: DayStartHour) =>
+    getLastDayToMoveTo(session, PRAGUE, Date.parse(now), hour);
+
+  // 01:30, 03:00 and 23:00 in earlier nights
+  const early = live('2026-12-19T00:30:00Z');
+  const later = live('2026-12-19T02:00:00Z');
+  const evening = live('2026-12-18T22:00:00Z');
+
+  it.each<[string, DatedSession, string, string]>([
+    // Saturday 26 December, 10:00: 01:30 on Saturday's day is on Sunday's date
+    ['01:30 at 10:00', early, '2026-12-26T09:00:00Z', '2026-12-25'],
+    // 02:00 that night, which is Friday, when 01:30 has passed and 03:00 hasn't
+    ['01:30 at 02:00', early, '2026-12-26T01:00:00Z', '2026-12-25'],
+    ['01:30 at 01:30', early, '2026-12-26T00:30:00Z', '2026-12-25'],
+    ['01:30 at 01:29', early, '2026-12-26T00:29:00Z', '2026-12-24'],
+    ['03:00 at 02:00', later, '2026-12-26T01:00:00Z', '2026-12-24'],
+    // One that starts after the hour can go to today before its time has come.
+    ['23:00 at 10:00', evening, '2026-12-26T09:00:00Z', '2026-12-26'],
+    ['23:00 at 02:00', evening, '2026-12-26T01:00:00Z', '2026-12-25'],
+  ])('with 6, for one from %s', (_, session, now, expected) => {
+    expect(lastDay(session, now, 6)).toBe(expected);
+  });
+
+  it('is today on midnight, whatever the time', () => {
+    [early, later, evening].forEach(session => {
+      expect(lastDay(session, '2026-12-26T09:00:00Z', 0)).toBe('2026-12-26');
+      expect(lastDay(session, '2026-12-25T23:01:00Z', 0)).toBe('2026-12-26');
+    });
+  });
+
+  it('is today for one entered afterwards', () => {
+    const timed = entry('2026-12-19T00:30:00Z');
+    expect(lastDay(timed, '2026-12-26T09:00:00Z', 6)).toBe('2026-12-26');
+  });
+
+  it("is today for one that's on today", () => {
+    // Started at 01:30 this night, and it's 02:00
+    const tonight = live('2026-12-26T00:30:00Z');
+    expect(lastDay(tonight, '2026-12-26T01:00:00Z', 6)).toBe('2026-12-25');
   });
 });

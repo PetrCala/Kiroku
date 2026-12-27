@@ -6,7 +6,13 @@
  * `TimeOfDayUtils.test`.
  */
 import React from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import showAlert from '@components/Alert';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type * as DSUtilsModule from '@libs/DrinkingSessionUtils';
@@ -43,6 +49,11 @@ jest.mock('@hooks/useLocalize', () => ({
       key === 'sessionTimesScreen.dayFormat' ? 'EEE, MMM d' : key,
     preferredLocale: 'en',
   }),
+}));
+let mockDayStartHour = 0;
+jest.mock('@hooks/useOwnDayStartHour', () => ({
+  __esModule: true,
+  default: () => mockDayStartHour,
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -140,6 +151,7 @@ const save = async () => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockDayStartHour = 0;
   jest.useFakeTimers({now: at('2026-12-15 12:00')});
 });
 
@@ -374,6 +386,49 @@ describe('SessionDateScreen', () => {
     await save();
     expect(DS.updateSessionDate).not.toHaveBeenCalled();
     expect(showAlert).toHaveBeenCalledWith('sessionDateScreen.error.load');
+  });
+
+  describe('for a session from 01:30, with a day that starts at 6', () => {
+    const openAt = (now: string, hour: number, start = '2026-12-12 01:30') => {
+      jest.setSystemTime(at(now));
+      mockDayStartHour = hour;
+      show(SessionDateScreen, {start_time: at(start)});
+      return localDay(calendar().maxDate);
+    };
+
+    it("doesn't offer today, where it would start tomorrow", () => {
+      expect(openAt('2026-12-19 10:00', 6)).toEqual([12, 18]);
+      expect(localDay(calendar().initialDate)).toEqual([12, 11]);
+    });
+
+    it('offers a today that began yesterday, once 01:30 has passed', () => {
+      // At 02:00 on Saturday it's still Friday.
+      expect(openAt('2026-12-19 02:00', 6)).toEqual([12, 18]);
+      cleanup();
+      expect(openAt('2026-12-19 01:00', 6)).toEqual([12, 17]);
+    });
+
+    it('keeps its own day, today included', () => {
+      // Both from the night it is, Friday's
+      expect(openAt('2026-12-19 02:00', 6, '2026-12-19 01:30')).toEqual([
+        12, 18,
+      ]);
+      cleanup();
+      // Its clock can be ahead of the phone's.
+      expect(openAt('2026-12-19 01:00', 6, '2026-12-19 01:30')).toEqual([
+        12, 18,
+      ]);
+    });
+
+    it('offers today for one from the evening, and to everybody on midnight', () => {
+      expect(openAt('2026-12-19 10:00', 6, '2026-12-11 23:00')).toEqual([
+        12, 19,
+      ]);
+      cleanup();
+      expect(openAt('2026-12-19 10:00', 0)).toEqual([12, 19]);
+      cleanup();
+      expect(openAt('2026-12-19 01:00', 0)).toEqual([12, 19]);
+    });
   });
 
   it("reaches to the session's own day when that's later", () => {

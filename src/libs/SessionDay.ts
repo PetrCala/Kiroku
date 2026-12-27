@@ -1,6 +1,6 @@
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
-import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {DayStartHour} from '@src/types/onyx/Preferences';
 import {
   getDay,
@@ -75,6 +75,9 @@ function getStartOnDay(
   const hour = isStartClockTime(session)
     ? dayStartHour
     : CONST.DAY_BOUNDARY.MIDNIGHT;
+  if (hour === CONST.DAY_BOUNDARY.MIDNIGHT) {
+    return setDay(start, timezone, day);
+  }
   const nextDay = shiftDay(day, 1);
   const isBeforeDayStart = getTimeOfDay(start, timezone).hours < hour;
   const moved = setDay(start, timezone, isBeforeDayStart ? nextDay : day);
@@ -85,5 +88,32 @@ function getStartOnDay(
   return moved >= nextDayStart ? nextDayStart - MINUTE_MS : moved;
 }
 
-export {getDayOfSession, getStartOnDay, isStartClockTime};
+/**
+ * The last day a session can be moved to: today, or the day before when today
+ * would put its start in the future. With a day that starts at 6, a session from
+ * 01:30 that's moved to today starts at 01:30 on tomorrow's date.
+ *
+ * Only a start before `dayStartHour` can be kept from today. Any other one can be
+ * moved there before its clock time has come, as it always could.
+ *
+ * @param timezone The session's own, or its owner's for one without.
+ * @param dayStartHour The session's owner's.
+ */
+function getLastDayToMoveTo(
+  session: DatedSession,
+  timezone: string,
+  now: Timestamp,
+  dayStartHour: DayStartHour,
+): DateString {
+  const today = getDay(now, timezone, dayStartHour);
+  const isBeforeDayStart =
+    isStartClockTime(session) &&
+    getTimeOfDay(session.start_time, timezone).hours < dayStartHour;
+  return isBeforeDayStart &&
+    getStartOnDay(session, timezone, today, dayStartHour) > now
+    ? shiftDay(today, -1)
+    : today;
+}
+
+export {getDayOfSession, getLastDayToMoveTo, getStartOnDay, isStartClockTime};
 export type {DatedSession};
