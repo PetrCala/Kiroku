@@ -90,7 +90,7 @@ Friends don't receive `joined_id`, `poured_by` or `round_targets` on a session t
 
 - `joinedSessions_<joinedId>`: the link as its members get it, with `member_profiles` (name and photo), `ended_at` on a member who has ended their session, and `join_code` while somebody is still out.
 - `userDataList[uid].joined_invites`: invites waiting for an answer.
-- `joinedEntries_<joinedId>`: the parts of a joint entry the page last loaded (§7).
+- `joinedEntries_<joinedId>`: the parts of the link the user can see, the names of the people whose part they can't, and `as_of`, the time of all that. The page and the live screen read it, and pushes keep it current for the people in the link (§7.1).
 
 ### 3.4 What's shared with shared sessions
 
@@ -208,6 +208,15 @@ Route `joined/:joinedId`. It opens from the joint entry, from "With Kuba and Jan
 It lists everybody's entry in the order of the card: who, the name of their session, when, the number and strip, the caption, their photos. Tapping one opens that session's own page, where everything works as it does today. If you were in it, a line under the list names the people whose entry you can't see, and there's "Leave".
 
 `GET /v1/joined-sessions/:joinedId/entries` returns the parts you can see, by the same rules as the feed. With fewer than two, and if you weren't in it, it answers 404.
+
+### 7.1 Keeping it current
+
+The live screen has the others' numbers from the same place. It reads them when it comes into view, when the device is back online, and when somebody joins. In between nothing is asked for: whenever a part changes in a way others can see, everybody else in the link is sent a push.
+
+- A push carries the whole session as its receiver may see it, without the photos, and `null` for what isn't there any more. So a device that missed something never holds half a session.
+- For a session its receiver can't see any more, the owner's name comes in its place. What's logged in it after that is told to nobody else.
+- Offline, and until the first read after that, the numbers on the live screen are the last known ones, and say from when they are (`as_of`). They never look current.
+- A push that comes before the first read brings one person's part alone. The page then still takes the rest from the feed.
 
 ## 8. Look
 
