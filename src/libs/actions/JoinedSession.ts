@@ -678,7 +678,7 @@ function openJoinedSession(
 /**
  * Read the sessions in the link the user may see into
  * `joinedEntries_<joinedID>`, for the page behind a joint entry and for the
- * others' numbers on the live screen. For somebody who is in it, the update
+ * others' running numbers (`useOpenJoinedEntries`). For somebody who is in it, the update
  * stream keeps them current from then on. For somebody who isn't, `not_found`
  * with fewer than two to see.
  */

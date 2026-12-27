@@ -1,16 +1,13 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * How the others are laid out on the live screen (docs/joined-sessions.md, 8.3):
- * how many lines they get on which screen, who has one of their own, and by what
- * name.
+ * What a row with somebody else's running number says: by what name they go, how
+ * many kinds of their drinks leave room for it, and what their number is.
  */
 import {
   getDrinkKindCount,
-  getLiveLineCount,
   getLivePeople,
   getShortNames,
-  splitLivePeople,
 } from '@components/DrinkingSessionWindow/livePeople';
 import type {LivePerson} from '@components/DrinkingSessionWindow/livePeople';
 import type {JoinedRow} from '@hooks/useJoinedRows';
@@ -54,44 +51,6 @@ const row = (userID: string, beers?: number): JoinedRow => ({
       },
     },
   }),
-});
-
-describe('how many lines the others get', () => {
-  it.each([
-    ['a small phone', 568, 1],
-    ['a phone 667 high', 667, 1],
-    ['the same under its status bar', 647, 1],
-    ['the first height with room for two', 710, 2],
-    ['a phone 812 high in a browser', 812, 3],
-    ['the same with its system bars', 734, 2],
-    ['a tall phone with its system bars', 763, 3],
-    ['a tablet', 1366, 3],
-  ])('%s', (_name, height, count) => {
-    expect(getLiveLineCount(height)).toBe(count);
-  });
-
-  it.each([
-    // On a short screen one other person keeps their row, and more of them share
-    // the line of faces.
-    [1, 1, 1, 0],
-    [1, 2, 0, 2],
-    [1, 8, 0, 8],
-    [2, 2, 2, 0],
-    [2, 3, 1, 2],
-    [3, 3, 3, 0],
-    [3, 4, 2, 2],
-    [3, 8, 2, 6],
-  ])(
-    'with %i lines, %i people make %i rows and %i faces',
-    (lines, count, rowCount, faceCount) => {
-      const people = Array.from({length: count}, (_, index) => ({
-        row: row(`u${index}`),
-      }));
-      const {rows, rest} = splitLivePeople(people, lines);
-      expect([rows.length, rest.length]).toEqual([rowCount, faceCount]);
-      expect([...rows, ...rest]).toEqual(people);
-    },
-  );
 });
 
 it('goes by first names, with an initial where two people share one', () => {

@@ -129,7 +129,7 @@ export default {
   sessionSummaryUnitsLineHeight: 48,
   joinedFeedUnitsFontSize: 24,
   joinedFeedUnitsLineHeight: 28,
-  // One of the others on the live screen: their line, and their number in it.
+  // Somebody else's running number: their line, and the number in it.
   livePeopleLineHeight: 44,
   livePersonUnitsFontSize: 20,
   livePersonUnitsLineHeight: 24,

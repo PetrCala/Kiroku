@@ -220,10 +220,6 @@ jest.mock('@components/DrinkingSessionWindow/SessionHeader', () => ({
     return null;
   },
 }));
-jest.mock('@components/DrinkingSessionWindow/LivePeopleCard', () => ({
-  __esModule: true,
-  default: () => null,
-}));
 jest.mock('@components/DrinkingSessionWindow/SessionSummaryRow', () => ({
   __esModule: true,
   default: () => null,
@@ -614,14 +610,8 @@ describe('a session over the most units one can hold', () => {
   });
 });
 
-describe('a session joined with others', () => {
-  it("asks for the others' sessions while it runs, and never afterwards", () => {
-    mockAccess = access({isShared: false, sharedSession: undefined});
-    const joined = {shared: undefined, joined_id: '-Link'};
-    const {unmount} = renderWindow({...live, ...joined});
-    expect(useOpenJoinedEntries).toHaveBeenLastCalledWith('-Link');
-    unmount();
-    renderWindow({...past, ...joined});
-    expect(useOpenJoinedEntries).toHaveBeenLastCalledWith(undefined);
-  });
+it("doesn't ask for the sessions joined with it, which it shows nothing of", () => {
+  mockAccess = access({isShared: false, sharedSession: undefined});
+  renderWindow({...live, shared: undefined, joined_id: '-Link'});
+  expect(useOpenJoinedEntries).not.toHaveBeenCalled();
 });

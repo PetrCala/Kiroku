@@ -32,20 +32,21 @@ type LivePersonRowProps = {
   /** From when it is, once that has to be said. `null` if nobody knows. */
   statedAsOf: Timestamp | null | undefined;
 
-  /** Whether the strip is the card's bottom edge, and follows its corners */
-  isAtBottom: boolean;
+  /** The corners of the card, when the strip is its bottom edge */
+  cardRadius?: number;
 };
 
 /**
- * One of the others on the live screen: a joint card's row (`JoinedFeedRow`) in
- * one line instead of two.
+ * Somebody else in the link with their running number: a joint card's row
+ * (`JoinedFeedRow`) in one line instead of two. Where these rows go is open
+ * (docs/joined-sessions.md, 8.3).
  */
 function LivePersonRow({
   person: {row, numbers},
   name,
   isOld,
   statedAsOf,
-  isAtBottom,
+  cardRadius,
 }: LivePersonRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -126,9 +127,7 @@ function LivePersonRow({
         <SessionNumberScale
           numbers={numbers}
           style={isOld ? styles.joinedOldScale : undefined}
-          cardRadius={
-            isAtBottom ? styles.livePeopleCard.borderRadius : undefined
-          }
+          cardRadius={cardRadius}
         />
       )}
     </View>
