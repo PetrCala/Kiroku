@@ -13,6 +13,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useAppFocusEvent from './useAppFocusEvent';
 import useNetwork from './useNetwork';
+import useOwnDayStartHour from './useOwnDayStartHour';
 import useToday from './useToday';
 
 type FriendSuggestionsState = {
@@ -48,6 +49,7 @@ function useFriendSuggestions(
   const {isOffline} = useNetwork();
   const userDataList = useUserData();
   const today = formatDate(new Date(useToday()));
+  const dayStartHour = useOwnDayStartHour();
   // Kept here and not in the row, which a list unmounts when it scrolls away.
   const offsetRef = useRef(0);
   const [suggestions, suggestionsMeta] = useOnyx(ONYXKEYS.FRIEND_SUGGESTIONS);
@@ -66,11 +68,14 @@ function useFriendSuggestions(
     if (!canRead || (snoozedUntil && Date.now() < snoozedUntil)) {
       return;
     }
-    if (fetchedAt && getDay(fetchedAt, getDeviceTimezone()) === today) {
+    if (
+      fetchedAt &&
+      getDay(fetchedAt, getDeviceTimezone(), dayStartHour) === today
+    ) {
       return;
     }
     FriendSuggestions.readFriendSuggestions(!!fetchedAt);
-  }, [canRead, fetchedAt, snoozedUntil, today]);
+  }, [canRead, dayStartHour, fetchedAt, snoozedUntil, today]);
   // The callback changes with everything that can make a read due: Home coming
   // into view, the connection, a new day, suggestions switched on again.
   useEffect(() => {

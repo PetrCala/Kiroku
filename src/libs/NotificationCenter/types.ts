@@ -9,6 +9,7 @@ import type {
 } from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {Errors, PendingAction, UserID} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 /** What a row's text may be built from, besides the record itself. */
@@ -17,6 +18,8 @@ type NotificationTextContext = {
   preferredLocale: Locale;
   /** The reader's own */
   timezone: SelectedTimezone | undefined;
+  /** The hour the reader's day starts at (docs/day-boundary.md) */
+  dayStartHour: DayStartHour;
   /**
    * The groups the reader is in (`groupList.groups`). A row about any other
    * group is hidden. Undefined until the list has loaded, and with groups off.

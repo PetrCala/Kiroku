@@ -36,6 +36,7 @@ function read(isOn: boolean) {
         translate: () => 'text',
         preferredLocale: CONST.LOCALES.EN,
         timezone: undefined,
+        dayStartHour: 0,
         groups: undefined,
       },
     },

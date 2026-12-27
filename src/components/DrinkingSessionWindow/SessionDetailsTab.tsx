@@ -8,11 +8,16 @@ import Text from '@components/Text';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
 import DateUtils from '@libs/DateUtils';
-import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
+import {
+  getLocalizedSessionDay,
+  getLocalizedSessionStart,
+  getSessionTimezone,
+} from '@libs/DrinkingSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import {
   isSessionPrivate,
@@ -103,6 +108,7 @@ function SessionDetailsTab({
   const {translate} = useLocalize();
   const {singleExecution} = useSingleExecution();
   const waitForNavigate = useWaitForNavigation();
+  const dayStartHour = useOwnDayStartHour();
   // The photos come from the stored session, never from `session`: that is an
   // editing buffer, and a photo is written to the stored copy alone.
   const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
@@ -132,7 +138,7 @@ function SessionDetailsTab({
   if (shouldAllowDateChange) {
     linkRows.push({
       translationKey: 'common.date',
-      value: DateUtils.getLocalizedDay(session.start_time, session.timezone),
+      value: getLocalizedSessionDay(session, dayStartHour),
       route: ROUTES.DRINKING_SESSION_SESSION_DATE_SCREEN.getRoute(
         sessionId,
         routeBackToThisScreen,
@@ -140,14 +146,12 @@ function SessionDetailsTab({
     });
   }
   if (shouldAllowTimesChange) {
+    const startTime = getLocalizedSessionStart(session, dayStartHour);
     linkRows.push({
       translationKey: 'liveSessionScreen.sessionTimes',
       value: session.ongoing
-        ? DateUtils.getLocalizedTime(session.start_time, session.timezone)
-        : `${DateUtils.getLocalizedTime(
-            session.start_time,
-            session.timezone,
-          )} - ${DateUtils.getLocalizedTime(session.end_time, session.timezone)}`,
+        ? startTime
+        : `${startTime} - ${DateUtils.getLocalizedTime(session.end_time, session.timezone)}`,
       route: ROUTES.DRINKING_SESSION_SESSION_TIMES_SCREEN.getRoute(
         sessionId,
         routeBackToThisScreen,

@@ -8,6 +8,7 @@ import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
@@ -144,6 +145,7 @@ function DrinkSheet({
   onClaim,
 }: DrinkSheetProps) {
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
@@ -372,7 +374,7 @@ function DrinkSheet({
             translate('liveSessionScreen.whenLabel'),
             draftTs ?? drink.ts,
             timezone,
-            getSessionDay(session),
+            getSessionDay(session, dayStartHour),
             {translate, preferredLocale},
           )}
         </Text>

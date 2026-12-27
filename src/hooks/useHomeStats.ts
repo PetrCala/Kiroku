@@ -6,6 +6,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useDrinkEvents from '@hooks/useStatistics/useDrinkEvents';
 import useToday from '@hooks/useToday';
 import {getTrackingStartDay} from '@libs/CalendarBounds';
@@ -52,15 +53,17 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
   // Home stays mounted for days, and a session added since would be later than
   // that time.
   const today = useToday();
+  const dayStartHour = useOwnDayStartHour();
   const lastDay = useLastCalendarDay(
     sessions,
     ongoingSessionData?.ongoing ? ongoingSessionData : undefined,
+    dayStartHour,
   );
 
   const earliestSessionAt = currentUserData?.earliest_session_at;
   const trackingStartDay = useMemo(
-    () => getTrackingStartDay(earliestSessionAt, sessions),
-    [earliestSessionAt, sessions],
+    () => getTrackingStartDay(earliestSessionAt, sessions, dayStartHour),
+    [earliestSessionAt, sessions, dayStartHour],
   );
   const {current, previous, subPeriods, isCurrentMonth, comparisonAvailable} =
     useMemo(
@@ -107,6 +110,7 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
       visibleDate,
       [ongoingSessionData],
       drinksToUnits,
+      dayStartHour,
     );
   }, [
     liveAlreadyInEvents,
@@ -114,6 +118,7 @@ function useHomeStats(visibleDate: DateData): MonthlyStats {
     ongoingSessionData,
     visibleDate,
     drinksToUnits,
+    dayStartHour,
   ]);
 
   return {

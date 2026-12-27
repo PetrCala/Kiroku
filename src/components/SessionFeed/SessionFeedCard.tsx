@@ -7,6 +7,7 @@ import {
   PressableWithoutFeedback,
 } from '@components/Pressable';
 import SessionNumberBlock from '@components/SessionNumberBlock';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
@@ -35,7 +36,7 @@ type SessionFeedCardProps = {
 
   /**
    * The owner's preferences, never the viewer's: the same night has to add up
-   * to the same number here and in the owner's calendar.
+   * to the same number, on the same day, here and in the owner's calendar.
    */
   preferences: Preferences | undefined;
 
@@ -82,6 +83,7 @@ function SessionFeedCard({
   const {translate, preferredLocale} = useLocalize();
   const palette = useResolvedPalette(preferences);
   const today = useToday();
+  const dayStartHour = useDayStartHour(preferences);
 
   const {ownerID, sessionId, session, isOwn} = item;
   const {photos, caption} = session;
@@ -97,9 +99,9 @@ function SessionFeedCard({
     ownerName,
     sessionName,
     day: relativeDay,
-  } = describeFeedItem(item, profile, today, translate);
+  } = describeFeedItem(item, profile, dayStartHour, today, translate);
   const day = isDated
-    ? formatSessionDay(session, today, translate, preferredLocale)
+    ? formatSessionDay(session, dayStartHour, today, translate, preferredLocale)
     : relativeDay;
   const open = () => onOpen(item);
 

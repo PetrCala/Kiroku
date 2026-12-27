@@ -46,6 +46,7 @@ import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
+import type {DateString} from '@src/types/onyx/OnyxCommon';
 import LiveSessionCard from '@components/LiveSessionCard';
 import NotificationBell from '@components/NotificationCenter/NotificationBell';
 import SessionInvitesCard from '@components/SessionInvitesCard';
@@ -120,8 +121,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // (e.g. a friend's profile) or another tab — see the calendar's visibility
   // gate in `renderMainContent`.
   const isFocused = useIsFocused();
-  const [localPosition, setLocalPosition] = useState(() =>
-    getCalendarPosition(new Date()),
+  const [localPosition, setLocalPosition] = useState<DateString | 'current'>(
+    'current',
   );
   const thisMonth = startOfMonth(useToday()).getTime();
   const hasMarkedReadyRef = useRef(false);

@@ -358,6 +358,7 @@ describe('calculateThisMonthUnits', () => {
       month,
       [{drinks: {[DRANK_AT]: {beer: 2}}, ...session} as DrinkingSession],
       {beer: 1} as DrinksToUnits,
+      0,
     );
 
   it("counts a session by its own day, not by the device's", () => {

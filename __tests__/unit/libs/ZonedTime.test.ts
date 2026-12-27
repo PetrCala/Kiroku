@@ -20,6 +20,7 @@ import {
 } from '@libs/ZonedTime';
 import TIMEZONES from '@src/TIMEZONES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import dayCases from '../../fixtures/dayCases.json';
 
 const PRAGUE = 'Europe/Prague';
 const NEW_YORK = 'America/New_York';
@@ -412,6 +413,15 @@ describe('a day that starts at another hour than midnight', () => {
       const ts = at(instant);
       expect(formatTime(ts, timezone)).toBe(shown);
       expect(getDay(ts, timezone, hour)).toBe(expected);
+    },
+  );
+
+  // kiroku-api tests its own day function with the same table, so a rule that
+  // changes on one side only fails on the other. Keep the two files the same.
+  it.each(dayCases)(
+    'agrees with the server: $note, $timezone at $at with $hour',
+    ({at: instant, timezone, hour, day: expected}) => {
+      expect(getDay(at(instant), timezone, hour)).toBe(expected);
     },
   );
 

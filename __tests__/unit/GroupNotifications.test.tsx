@@ -44,7 +44,13 @@ function context(
     [GROUP_ID]: buildGroupListItem({name: 'Today'}),
   },
 ): NotificationTextContext {
-  return {translate, preferredLocale: 'en', timezone: 'Europe/Prague', groups};
+  return {
+    translate,
+    preferredLocale: 'en',
+    timezone: 'Europe/Prague',
+    dayStartHour: 0,
+    groups,
+  };
 }
 
 function record(

@@ -27,6 +27,7 @@ import Icon from '@components/Icon';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {ProfileNavigatorParamList} from '@libs/Navigation/types';
 import type SCREENS from '@src/SCREENS';
+import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
 import useFriendProfile from '@hooks/useFriendProfile';
@@ -105,10 +106,10 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // changes (the reused-instance edge) without an effect — `setState` in an
   // effect trips `react-hooks/set-state-in-effect`, and a render-phase reset
   // would read a ref during render (rejected by the React Compiler).
-  const [localVisible, setLocalVisible] = useState(() => ({
-    userID,
-    position: getCalendarPosition(new Date()),
-  }));
+  const [localVisible, setLocalVisible] = useState<{
+    userID: UserID;
+    position: DateString | 'current';
+  }>({userID, position: 'current'});
   const thisMonth = startOfMonth(useToday()).getTime();
   const [lastViewedByUser] = useOnyx(ONYXKEYS.NVP_LAST_VIEWED_CALENDAR_DATE);
   // This user's OWN last-viewed day (narrow primitive so the memo below only

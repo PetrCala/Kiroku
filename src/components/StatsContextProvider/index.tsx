@@ -19,6 +19,7 @@ import useCurrentUserData from '@hooks/useCurrentUserData';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import {setSessionsCalendarMonthsLoadedForUser} from '@libs/actions/Calendar';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useToday from '@hooks/useToday';
 import Statistics from '@libs/actions/Statistics';
 import {getTrackingStartDay} from '@libs/CalendarBounds';
@@ -222,15 +223,16 @@ function StatsContextProvider({
     () => injectedNow ?? new Date(today),
     [injectedNow, today],
   );
-  const lastDay = useLastCalendarDay(loadedSessions);
+  const dayStartHour = useOwnDayStartHour();
+  const lastDay = useLastCalendarDay(loadedSessions, undefined, dayStartHour);
 
   const earliestTs = currentUserData?.earliest_session_at;
   // Told from the loaded sessions when the server-backfilled
   // `earliest_session_at` isn't available yet (legacy accounts before the
   // one-time backfill) so the period-nav arrows stay alive.
   const trackingStartDay = useMemo(
-    () => getTrackingStartDay(earliestTs, loadedSessions),
-    [earliestTs, loadedSessions],
+    () => getTrackingStartDay(earliestTs, loadedSessions, dayStartHour),
+    [earliestTs, loadedSessions, dayStartHour],
   );
   const earliestSessionAt = useMemo<Date | undefined>(
     () =>

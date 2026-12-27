@@ -2,6 +2,7 @@ import {useMemo} from 'react';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useStatsContext from '@hooks/useStatsContext';
 import {dateStringToDate} from '@libs/DataHandling';
 import {buildOverviewModel, pickGranularity} from '@libs/Statistics/overview';
@@ -57,7 +58,11 @@ function useOverviewTabData(): OverviewTabData {
     [preferences?.units_to_colors],
   );
 
-  const lastDay = useLastCalendarDay(useCurrentUserDrinkingSessions());
+  const lastDay = useLastCalendarDay(
+    useCurrentUserDrinkingSessions(),
+    undefined,
+    useOwnDayStartHour(),
+  );
 
   // One fused pass for the current window (per-day + sub-period sums + session
   // count), plus one more only when a comparison is active.

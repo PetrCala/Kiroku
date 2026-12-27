@@ -72,12 +72,12 @@ describe('getDefaultSessionVisibility', () => {
 });
 
 describe('getFeedIntroSamples', () => {
-  // 15:00 on a Wednesday, local time.
-  const now = new Date(2026, 11, 16, 15, 0).getTime();
+  // A Wednesday, as `useToday` gives it.
+  const today = new Date(2026, 11, 16, 12).getTime();
   const samples = (visibility: SessionVisibility = FRIENDS) =>
     getFeedIntroSamples({
       userID: 'me',
-      now,
+      today,
       caption: 'Catching up after work',
       visibility,
     });
@@ -94,8 +94,8 @@ describe('getFeedIntroSamples', () => {
 
   it('puts them on the two days before today, newest first', () => {
     const [friend, own] = samples();
-    expect(differenceInCalendarDays(now, friend.session.start_time)).toBe(1);
-    expect(differenceInCalendarDays(now, own.session.start_time)).toBe(2);
+    expect(differenceInCalendarDays(today, friend.session.start_time)).toBe(1);
+    expect(differenceInCalendarDays(today, own.session.start_time)).toBe(2);
   });
 
   it('marks the own card private while "Only you" is the answer', () => {
@@ -113,7 +113,7 @@ describe('getFeedIntroSamples', () => {
         preferences,
         palette: undefined,
         ownerID: item.ownerID,
-        now,
+        now: today,
       });
       expect(numbers.units).toBeGreaterThan(0);
       expect(numbers.isLive).toBe(false);

@@ -161,12 +161,16 @@ function getInvitedSessionName(
   if (startTime === undefined) {
     return undefined;
   }
-  return getDefaultSessionName({
-    start_time: startTime,
-    timezone,
-    ongoing: true,
-    type: CONST.SESSION.TYPES.LIVE,
-  });
+  return getDefaultSessionName(
+    {
+      start_time: startTime,
+      timezone,
+      ongoing: true,
+      type: CONST.SESSION.TYPES.LIVE,
+    },
+    // Nor does it say when the host's day starts.
+    CONST.DAY_BOUNDARY.MIDNIGHT,
+  );
 }
 
 /**

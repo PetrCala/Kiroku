@@ -7,7 +7,7 @@ import type {
   SessionEntries,
   SessionVisibility,
 } from '@src/types/onyx';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 
 /** Who the friend's sample card belongs to. Nobody: it's never looked up. */
 const SAMPLE_FRIEND_ID = 'feed-intro-sample-friend';
@@ -73,15 +73,15 @@ function buildSampleSession(
  */
 function getFeedIntroSamples({
   userID,
-  now,
+  today,
   caption,
   visibility,
 }: {
   /** The signed-in user, the owner of the second card */
   userID: UserID;
 
-  /** "Now", so that the days read "Yesterday" and "2 days ago" */
-  now: number;
+  /** The user's today (`useToday`), so the days read "Yesterday" and "2 days ago" */
+  today: Timestamp;
 
   /** The friend's caption, in the user's language */
   caption: string;
@@ -89,7 +89,7 @@ function getFeedIntroSamples({
   /** The answer chosen on the screen */
   visibility: SessionVisibility;
 }): SessionFeedItem[] {
-  const today = startOfDay(now);
+  const midnight = startOfDay(today);
   return [
     {
       ownerID: SAMPLE_FRIEND_ID,
@@ -97,7 +97,7 @@ function getFeedIntroSamples({
       isOwn: false,
       session: buildSampleSession(
         SAMPLE_FRIEND_ID,
-        addMinutes(subDays(today, 1), 19 * 60 + 30),
+        addMinutes(subDays(midnight, 1), 19 * 60 + 30),
         FRIEND_NIGHT_MINUTES,
         FRIEND_NIGHT,
         {caption},
@@ -109,7 +109,7 @@ function getFeedIntroSamples({
       isOwn: true,
       session: buildSampleSession(
         userID,
-        addMinutes(subDays(today, 2), 18 * 60),
+        addMinutes(subDays(midnight, 2), 18 * 60),
         OWN_NIGHT_MINUTES,
         OWN_NIGHT,
         {visibility},

@@ -15,7 +15,7 @@ import {getSessionDisplayName} from '@libs/SessionName';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {Config, DrinkingSession, Preferences} from '@src/types/onyx';
-import type {DrinksToUnits} from '@src/types/onyx/Preferences';
+import type {DayStartHour, DrinksToUnits} from '@src/types/onyx/Preferences';
 import * as Device from './Device';
 
 /**
@@ -55,6 +55,9 @@ type LiveActivityState = {
   /** The user's per-drink unit factors */
   drinksToUnits: DrinksToUnits | undefined;
 
+  /** The hour the user's day starts at, which the session's name goes by */
+  dayStartHour: DayStartHour;
+
   /** The current locale's translate, for the text the native side shows */
   translate: LocaleContextProps['translate'];
 
@@ -80,6 +83,7 @@ function liveSessionDeepLink(sessionId: string): string {
 function buildPayload({
   session,
   drinksToUnits,
+  dayStartHour,
   translate,
   autoClosePreference,
   autoCloseDefaultHours,
@@ -97,7 +101,7 @@ function buildPayload({
     sessionId: session.id,
     startedAt: session.start_time,
     deepLink: liveSessionDeepLink(session.id),
-    name: getSessionDisplayName(session),
+    name: getSessionDisplayName(session, dayStartHour),
     unitsText: translate('homeScreen.liveSessionCard.units', {
       unitCount: units,
     }),

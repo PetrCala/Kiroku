@@ -1,6 +1,7 @@
 import {useMemo} from 'react';
 import type {DateData} from 'react-native-calendars';
 import useAccountTimezone from '@hooks/useAccountTimezone';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import {resolveWeekStart} from '@hooks/useStatistics/useDrinkEvents';
 import useToday from '@hooks/useToday';
@@ -21,7 +22,7 @@ type UseUserMonthlyStatsParams = {
   visibleDate: DateData;
   /** That user's windowed sessions (e.g. from `useDrinkingSessionsFetch`). */
   drinkingSessionData: DrinkingSessionList | undefined;
-  /** That user's preferences (drinks→units, thresholds, week start). */
+  /** That user's preferences (drinks→units, thresholds, week and day start). */
   preferences: Preferences | undefined;
   isLoading: boolean;
 };
@@ -53,7 +54,12 @@ function useUserMonthlyStats({
 
   // Both months are clamped to the calendar's last day (see `useHomeStats`).
   const today = useToday();
-  const lastDay = useLastCalendarDay(drinkingSessionData);
+  const dayStartHour = useDayStartHour(preferences);
+  const lastDay = useLastCalendarDay(
+    drinkingSessionData,
+    undefined,
+    dayStartHour,
+  );
 
   const events = useMemo(() => {
     const userSessions: UserDrinkingSessionsList | undefined =
@@ -64,8 +70,16 @@ function useUserMonthlyStats({
       CONST.DRINK_DEFAULTS,
       accountTimezone,
       weekStart,
+      dayStartHour,
     );
-  }, [drinkingSessionData, userID, drinksToUnits, accountTimezone, weekStart]);
+  }, [
+    drinkingSessionData,
+    userID,
+    drinksToUnits,
+    accountTimezone,
+    weekStart,
+    dayStartHour,
+  ]);
 
   const {year, month} = visibleDate;
   // No persisted floor is threaded for a friend; `buildMonthlyStats` falls back

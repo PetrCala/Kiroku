@@ -261,12 +261,15 @@ describe('getInvitedSessionName', () => {
   });
 
   it('builds the default name from the time in the session id', () => {
-    const expected = getDefaultSessionName({
-      start_time: MINTED_AT,
-      timezone: 'Europe/Prague',
-      ongoing: true,
-      type: CONST.SESSION.TYPES.LIVE,
-    });
+    const expected = getDefaultSessionName(
+      {
+        start_time: MINTED_AT,
+        timezone: 'Europe/Prague',
+        ongoing: true,
+        type: CONST.SESSION.TYPES.LIVE,
+      },
+      0,
+    );
     expect(
       getInvitedSessionName(
         {session_id: pushIdAt(MINTED_AT), name: ' '},

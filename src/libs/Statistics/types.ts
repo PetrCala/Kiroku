@@ -14,26 +14,27 @@ type WeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
  * every chart. All `local*` fields are precomputed in the session's timezone,
  * so downstream code never converts a time.
  *
- * The day, week, month and weekday are those of the session's `start_time`, so a
- * session that crosses midnight counts on the day it started, as in the
- * calendar. `localHour` is the exception: it's the drink's own.
+ * The day, week, month and weekday are those of the session's day
+ * (`getDayOfSession`), so a session that crosses midnight counts on one day, as
+ * in the calendar. `localHour` is the exception: it's the drink's own, on the
+ * clock.
  */
 type DrinkEvent = {
   userId: UserID;
   sessionId: string;
   /** ms, per-drink timestamp (the `DrinksList` key), not the session start. */
   ts: number;
-  /** `yyyy-MM-dd` of the session's `start_time`, in the session's timezone. */
+  /** `yyyy-MM-dd`, the session's day. */
   localDay: string;
-  /** ISO-8601 week label `yyyy-Www` of the session's `start_time`. */
+  /** ISO-8601 week label `yyyy-Www` of the session's day. */
   localIsoWeek: string;
-  /** `yyyy-MM` of the session's `start_time`, in the session's timezone. */
+  /** `yyyy-MM` of the session's day. */
   localMonth: string;
   /** 0..23 of *this drink* (`ts`), in the session's timezone. */
   localHour: number;
-  /** 0..6 of the session's `start_time`, rotated so 0 = the user's `WeekStart`. */
+  /** 0..6 of the session's day, rotated so 0 = the user's `WeekStart`. */
   localDow: number;
-  /** Session `start_time`'s calendar Sat/Sun membership, independent of `WeekStart`. */
+  /** Whether the session's day is a Saturday or Sunday, whatever `WeekStart`. */
   isWeekend: boolean;
   drinkKey: DrinkKey;
   /** Entry count (>=1). */

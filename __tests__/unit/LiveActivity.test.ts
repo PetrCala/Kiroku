@@ -120,6 +120,7 @@ function sync(
     translate,
     autoClosePreference: autoClose?.preference,
     autoCloseDefaultHours: autoClose?.defaultHours,
+    dayStartHour: 0,
   });
 }
 
@@ -239,6 +240,7 @@ describe('LiveActivity sync', () => {
           : translateStub(key, params)) as never,
       autoClosePreference: undefined,
       autoCloseDefaultHours: undefined,
+      dayStartHour: 0,
     });
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -258,6 +260,7 @@ describe('LiveActivity sync', () => {
         translateIn('cs_cz', key as never, ...(params as [never])),
       autoClosePreference: undefined,
       autoCloseDefaultHours: undefined,
+      dayStartHour: 0,
     });
     expect(mockUpdate).toHaveBeenCalledWith(
       expect.objectContaining({drinksText: '5 drinků'}),
@@ -319,6 +322,7 @@ describe('LiveActivity wording', () => {
         translateIn(locale, key as never, ...(params as [never])),
       autoClosePreference: undefined,
       autoCloseDefaultHours: undefined,
+      dayStartHour: 0,
     });
     return {drinks: payload?.drinksText, units: payload?.unitsText};
   };

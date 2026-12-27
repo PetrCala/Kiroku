@@ -2,7 +2,15 @@ import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type {DayStartHour} from '@src/types/onyx/Preferences';
-import {getDay} from './ZonedTime';
+import {
+  getDay,
+  getStartOfDay,
+  getTimeOfDay,
+  setDay,
+  shiftDay,
+} from './ZonedTime';
+
+const MINUTE_MS = 60_000;
 
 /** What a session's day is worked out from. */
 type DatedSession = Pick<DrinkingSession, 'start_time' | 'type' | 'ongoing'>;
@@ -46,5 +54,36 @@ function getDayOfSession(
   );
 }
 
-export {getDayOfSession, isStartClockTime};
+/**
+ * Where a session starts when it's moved to `day`: at the clock time it has, on
+ * the date that puts it on that day. For somebody whose day starts at 6, one
+ * started at 01:30 and moved to Thursday starts on Friday's date.
+ *
+ * @param timezone The session's own, or its owner's for one without.
+ * @param dayStartHour The session's owner's.
+ */
+function getStartOnDay(
+  session: DatedSession,
+  timezone: string,
+  day: DateString,
+  dayStartHour: DayStartHour,
+): number {
+  const start = session.start_time;
+  if (getDayOfSession(session, timezone, dayStartHour) === day) {
+    return start;
+  }
+  const hour = isStartClockTime(session)
+    ? dayStartHour
+    : CONST.DAY_BOUNDARY.MIDNIGHT;
+  const nextDay = shiftDay(day, 1);
+  const isBeforeDayStart = getTimeOfDay(start, timezone).hours < hour;
+  const moved = setDay(start, timezone, isBeforeDayStart ? nextDay : day);
+  // A clock time that's skipped that night moves later, which can be past the
+  // start of the next day. The day was picked and the time wasn't, so the day
+  // holds.
+  const nextDayStart = getStartOfDay(nextDay, timezone, hour);
+  return moved >= nextDayStart ? nextDayStart - MINUTE_MS : moved;
+}
+
+export {getDayOfSession, getStartOnDay, isStartClockTime};
 export type {DatedSession};

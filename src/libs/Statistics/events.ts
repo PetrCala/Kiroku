@@ -1,14 +1,15 @@
 import CONST from '@src/CONST';
 import {entrySdu, entryUnits, getSessionEntries} from '@libs/SessionEntries';
 import type {DrinkDefaults} from '@libs/SessionEntries';
+import {getDayOfSession} from '@libs/SessionDay';
 import type DrinkingSession from '@src/types/onyx/DrinkingSession';
 import type {UserDrinkingSessionsList} from '@src/types/onyx/DrinkingSession';
-import type {DrinksToUnits} from '@src/types/onyx/Preferences';
+import type {DayStartHour, DrinksToUnits} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
-import {resolveLocalParts} from './localParts';
+import {isoWeekLabel, resolveLocalParts} from './localParts';
 import type {DrinkEvent, WeekStart} from './types';
 
-/** Calendar identity shared by every drink in a session (its `start_time`). */
+/** Calendar identity shared by every drink in a session (the session's day). */
 type AnchorParts = {
   localDay: string;
   localMonth: string;
@@ -18,33 +19,36 @@ type AnchorParts = {
 };
 
 /**
- * Derive a session's calendar identity once from its `start_time`. Every drink
- * in the session inherits these day/week/month/dow fields, so a session that
- * crosses midnight (or a month/year boundary) counts on the day it *started* —
- * matching the calendar and the user's "one night out" mental model. The
- * per-drink `localHour` is kept on the real drink time by the caller.
+ * Derive a session's calendar identity once from the day it belongs to
+ * (`getDayOfSession`). Every drink in the session inherits these
+ * day/week/month/dow fields, so a session that crosses midnight (or a month/year
+ * boundary) counts on one day, the calendar's. The per-drink `localHour` is kept
+ * on the real drink time by the caller.
  *
- * Returns `null` only when the timestamp cannot be resolved at all.
+ * Returns `null` only when the session has no day at all.
  *
- * NOTE: this single function is the seam a future "day boundary at 6/7am"
- * rule would replace — shift `startMs` before resolving and nothing else needs
- * to change.
+ * NOTE: the week, the month and the weekday come from the day and never from
+ * `start_time`. A start shifted by the day start hour would be wrong on the
+ * nights the clocks change, and for sessions the hour doesn't count for.
  */
 function anchorPartsForSession(
-  startMs: number,
+  session: DrinkingSession,
   sessionTz: string,
   weekStart: WeekStart,
+  dayStartHour: DayStartHour,
 ): AnchorParts | null {
-  const parts = resolveLocalParts(startMs, sessionTz);
-  if (!parts) {
+  const localDay = getDayOfSession(session, sessionTz, dayStartHour);
+  if (!localDay) {
     return null;
   }
+  const midnightUtc = Date.parse(localDay);
+  const calendarDow = new Date(midnightUtc).getUTCDay();
   return {
-    localDay: parts.localDay,
-    localMonth: parts.localMonth,
-    localIsoWeek: parts.localIsoWeek,
-    localDow: (parts.calendarDow - weekStart + 7) % 7,
-    isWeekend: parts.calendarDow === 0 || parts.calendarDow === 6,
+    localDay,
+    localMonth: localDay.slice(0, 7),
+    localIsoWeek: isoWeekLabel(midnightUtc),
+    localDow: (calendarDow - weekStart + 7) % 7,
+    isWeekend: calendarDow === 0 || calendarDow === 6,
   };
 }
 
@@ -62,6 +66,7 @@ let lastCall: {
   drinkDefaults: unknown;
   timezone: string;
   weekStart: WeekStart;
+  dayStartHour: DayStartHour;
   result: DrinkEvent[];
 } | null = null;
 
@@ -83,7 +88,10 @@ let lastCall: {
  * - `sdu` is omitted when neither per-entry overrides nor `drinkDefaults`
  *   can supply both `ml` and `abv`.
  * - Pure. Memoised on input identity (sessions / drinksToUnits /
- *   drinkDefaults) plus string equality on `timezone` and `weekStart`.
+ *   drinkDefaults) plus equality of `timezone`, `weekStart` and `dayStartHour`.
+ *
+ * @param dayStartHour The hour the day of the sessions' owner starts at. Events
+ *   of several users are all put on their days by this one hour.
  */
 function buildDrinkEvents(
   sessions: UserDrinkingSessionsList | undefined,
@@ -91,6 +99,7 @@ function buildDrinkEvents(
   drinkDefaults: DrinkDefaults | undefined,
   timezone: SelectedTimezone,
   weekStart: WeekStart,
+  dayStartHour: DayStartHour,
 ): DrinkEvent[] {
   if (
     lastCall &&
@@ -98,7 +107,8 @@ function buildDrinkEvents(
     lastCall.drinksToUnits === drinksToUnits &&
     lastCall.drinkDefaults === drinkDefaults &&
     lastCall.timezone === timezone &&
-    lastCall.weekStart === weekStart
+    lastCall.weekStart === weekStart &&
+    lastCall.dayStartHour === dayStartHour
   ) {
     return lastCall.result;
   }
@@ -111,6 +121,7 @@ function buildDrinkEvents(
       drinkDefaults,
       timezone,
       weekStart,
+      dayStartHour,
       result: events,
     };
     return events;
@@ -146,9 +157,14 @@ function buildDrinkEvents(
       if (entries.length === 0) {
         continue;
       }
-      // The whole session is anchored to its start day; every drink below
-      // inherits these calendar fields (only `localHour` stays per-drink).
-      const anchor = anchorPartsForSession(startMs, sessionTz, weekStart);
+      // The whole session is anchored to its day; every drink below inherits
+      // these calendar fields (only `localHour` stays per-drink).
+      const anchor = anchorPartsForSession(
+        session,
+        sessionTz,
+        weekStart,
+        dayStartHour,
+      );
       if (!anchor) {
         continue;
       }
@@ -189,6 +205,7 @@ function buildDrinkEvents(
     drinkDefaults,
     timezone,
     weekStart,
+    dayStartHour,
     result: events,
   };
   return events;

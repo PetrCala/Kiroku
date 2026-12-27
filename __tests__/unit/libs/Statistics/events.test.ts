@@ -103,18 +103,22 @@ const SUN: WeekStart = 0;
 
 describe('buildDrinkEvents — empty inputs', () => {
   it('returns [] for undefined sessions', () => {
-    expect(buildDrinkEvents(undefined, UNITS, DEFAULTS, UTC, MON)).toEqual([]);
+    expect(buildDrinkEvents(undefined, UNITS, DEFAULTS, UTC, MON, 0)).toEqual(
+      [],
+    );
   });
 
   it('returns [] for empty multi-user object', () => {
-    expect(buildDrinkEvents({}, UNITS, DEFAULTS, UTC, MON)).toEqual([]);
+    expect(buildDrinkEvents({}, UNITS, DEFAULTS, UTC, MON, 0)).toEqual([]);
   });
 
   it('returns [] when every session has no drinks', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: Date.UTC(2024, 0, 15, 10)}},
     });
-    expect(buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON)).toEqual([]);
+    expect(buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0)).toEqual(
+      [],
+    );
   });
 });
 
@@ -128,7 +132,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       userId: 'u1',
@@ -150,7 +154,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, undefined, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, undefined, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].sdu).toBeUndefined();
     expect(events[0].units).toBe(2);
@@ -170,7 +174,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].sdu).toBeCloseTo(sduFrom(200, 0.14), 6);
   });
@@ -184,7 +188,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].sdu).toBeCloseTo(sduFrom(150, 0.12) * 2, 6);
   });
@@ -198,7 +202,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, undefined, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, undefined, UTC, MON, 0);
     expect(events[0].sdu).toBeUndefined();
   });
 
@@ -219,7 +223,9 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    expect(buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON)).toEqual([]);
+    expect(buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0)).toEqual(
+      [],
+    );
   });
 
   it('handles mixed legacy + v2-A entries at the same timestamp', () => {
@@ -236,7 +242,7 @@ describe('buildDrinkEvents — drink entry shapes', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(2);
     const beerEvent = events.find(e => e.drinkKey === 'beer');
     const wineEvent = events.find(e => e.drinkKey === 'wine');
@@ -260,7 +266,7 @@ describe('buildDrinkEvents — session filtering', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(2);
     expect(events.map(event => event.sessionId).sort()).toEqual([
       'done',
@@ -281,7 +287,7 @@ describe('buildDrinkEvents — session filtering', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].sessionId).toBe('good');
   });
@@ -299,7 +305,7 @@ describe('buildDrinkEvents — session filtering', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].ts).toBe(Date.UTC(2024, 0, 15, 11));
   });
@@ -318,7 +324,7 @@ describe('buildDrinkEvents — derived session fields', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].sessionDurationMin).toBe(90);
   });
 
@@ -332,7 +338,7 @@ describe('buildDrinkEvents — derived session fields', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].sessionDurationMin).toBeUndefined();
   });
 
@@ -350,7 +356,7 @@ describe('buildDrinkEvents — derived session fields', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(2);
     expect(events.every(e => e.blackoutSession === true)).toBe(true);
   });
@@ -368,7 +374,7 @@ describe('buildDrinkEvents — timezone handling', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].localDay).toBe('2024-01-16');
     expect(events[0].localHour).toBe(8);
   });
@@ -382,7 +388,14 @@ describe('buildDrinkEvents — timezone handling', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, NEW_YORK, MON);
+    const events = buildDrinkEvents(
+      sessions,
+      UNITS,
+      DEFAULTS,
+      NEW_YORK,
+      MON,
+      0,
+    );
     // 22:00 UTC = 17:00 EST (Jan 15)
     expect(events[0].localDay).toBe('2024-01-15');
     expect(events[0].localHour).toBe(17);
@@ -395,7 +408,7 @@ describe('buildDrinkEvents — day-of-week rotation', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: sun, drinks: makeDrinks([[sun, {beer: 1}]])}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].localDow).toBe(6);
   });
 
@@ -404,7 +417,7 @@ describe('buildDrinkEvents — day-of-week rotation', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: sun, drinks: makeDrinks([[sun, {beer: 1}]])}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN, 0);
     expect(events[0].localDow).toBe(0);
   });
 
@@ -419,8 +432,8 @@ describe('buildDrinkEvents — day-of-week rotation', () => {
         mon: {start: mon, drinks: makeDrinks([[mon, {beer: 1}]])},
       },
     });
-    const monStart = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
-    const sunStart = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN);
+    const monStart = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
+    const sunStart = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN, 0);
     const monWeekendFlags = monStart.map(e => e.isWeekend);
     const sunWeekendFlags = sunStart.map(e => e.isWeekend);
     expect(monWeekendFlags).toEqual([true, false]);
@@ -434,7 +447,7 @@ describe('buildDrinkEvents — calendar edge cases', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: ts, drinks: makeDrinks([[ts, {beer: 1}]])}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].localDay).toBe('2024-02-29');
     expect(events[0].localMonth).toBe('2024-02');
   });
@@ -455,7 +468,7 @@ describe('buildDrinkEvents — calendar edge cases', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events.map(e => e.localIsoWeek)).toEqual(['2020-W53', '2020-W53']);
   });
 
@@ -474,7 +487,7 @@ describe('buildDrinkEvents — calendar edge cases', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, LONDON, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, LONDON, MON, 0);
     // Before the jump: 00:30 UTC = 00:30 GMT (London still on GMT)
     expect(events[0].localHour).toBe(0);
     expect(events[0].localDay).toBe('2024-03-31');
@@ -498,7 +511,7 @@ describe('buildDrinkEvents — calendar edge cases', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, LONDON, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, LONDON, MON, 0);
     expect(events[0].localHour).toBe(1);
     expect(events[1].localHour).toBe(1);
     expect(events[0].localDay).toBe('2024-10-27');
@@ -523,7 +536,7 @@ describe('buildDrinkEvents — session-start anchoring', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(2);
     // Calendar identity is the session start for both drinks.
     expect(events.map(e => e.localDay)).toEqual(['2024-01-15', '2024-01-15']);
@@ -547,7 +560,7 @@ describe('buildDrinkEvents — session-start anchoring', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events.map(e => e.localMonth)).toEqual(['2024-01', '2024-01']);
     expect(events.map(e => e.localDay)).toEqual(['2024-01-31', '2024-01-31']);
   });
@@ -560,7 +573,7 @@ describe('buildDrinkEvents — multi-user attribution', () => {
       alice: {s1: {start: ts, drinks: makeDrinks([[ts, {beer: 1}]])}},
       bob: {s1: {start: ts, drinks: makeDrinks([[ts, {wine: 1}]])}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(2);
     const alice = events.find(e => e.userId === 'alice');
     const bob = events.find(e => e.userId === 'bob');
@@ -579,8 +592,8 @@ describe('buildDrinkEvents — memoisation', () => {
         },
       },
     });
-    const a = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
-    const b = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const a = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
+    const b = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(b).toBe(a);
   });
 
@@ -593,8 +606,8 @@ describe('buildDrinkEvents — memoisation', () => {
         },
       },
     });
-    const a = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
-    const b = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN);
+    const a = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
+    const b = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, SUN, 0);
     expect(b).not.toBe(a);
   });
 
@@ -606,8 +619,8 @@ describe('buildDrinkEvents — memoisation', () => {
     const s2 = makeMultiUser({
       u1: {s1: {start: Date.UTC(2024, 0, 15, 10), drinks}},
     });
-    const a = buildDrinkEvents(s1, UNITS, DEFAULTS, UTC, MON);
-    const b = buildDrinkEvents(s2, UNITS, DEFAULTS, UTC, MON);
+    const a = buildDrinkEvents(s1, UNITS, DEFAULTS, UTC, MON, 0);
+    const b = buildDrinkEvents(s2, UNITS, DEFAULTS, UTC, MON, 0);
     expect(b).not.toBe(a);
     expect(b).toEqual(a);
   });
@@ -626,7 +639,7 @@ describe('buildDrinkEvents — sessionType propagation', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events).toHaveLength(1);
     expect(events[0].sessionType).toBe(CONST.SESSION.TYPES.LIVE);
   });
@@ -641,7 +654,7 @@ describe('buildDrinkEvents — sessionType propagation', () => {
         },
       },
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].sessionType).toBe(CONST.SESSION.TYPES.EDIT);
   });
 
@@ -649,7 +662,7 @@ describe('buildDrinkEvents — sessionType propagation', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: Date.UTC(2024, 0, 15, 10), ongoing: true, drinks}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].sessionType).toBe(CONST.SESSION.TYPES.LIVE);
   });
 
@@ -657,7 +670,7 @@ describe('buildDrinkEvents — sessionType propagation', () => {
     const sessions = makeMultiUser({
       u1: {s1: {start: Date.UTC(2024, 0, 15, 10), drinks}},
     });
-    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON);
+    const events = buildDrinkEvents(sessions, UNITS, DEFAULTS, UTC, MON, 0);
     expect(events[0].sessionType).toBeUndefined();
   });
 });

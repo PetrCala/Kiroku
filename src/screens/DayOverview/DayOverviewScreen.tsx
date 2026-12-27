@@ -100,7 +100,10 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
 
   // dayList mode ignores `visibleDate`/`onDateChange`, but the shared
   // `SessionsCalendar` props require them.
-  const placeholderVisibleDate = useMemo(() => dateToDateData(new Date()), []);
+  const placeholderVisibleDate = useMemo(
+    () => dateToDateData(new Date(today)),
+    [today],
+  );
 
   const onPickDate = useCallback(
     (selectedDate: Date) => {

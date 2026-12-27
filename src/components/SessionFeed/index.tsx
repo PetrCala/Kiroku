@@ -396,6 +396,11 @@ function SessionFeed({
         <SessionFeedMenu
           item={menuItem}
           profile={userDataList?.[menuItem.ownerID]?.profile}
+          preferences={
+            menuItem.isOwn
+              ? ownPreferences
+              : userDataList?.[menuItem.ownerID]?.preferences
+          }
           isVisible={isMenuVisible}
           onClose={() => setIsMenuVisible(false)}
         />

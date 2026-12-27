@@ -16,6 +16,7 @@ import type {
 } from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {OnyxKey} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
@@ -46,9 +47,11 @@ import {
 } from './SessionEntries';
 import * as LiveSessionCache from './LiveSessionCache';
 import {roundToTwoDecimalPlaces} from './NumberUtils';
+import {getDayOfSession} from './SessionDay';
+import type {DatedSession} from './SessionDay';
 import {numberToVerboseString} from './TimeUtils';
 import {getDeviceTimezone} from './TimezoneUtils';
-import {getDay, getStartOfDay} from './ZonedTime';
+import {formatDay, getDay, getStartOfDay} from './ZonedTime';
 
 let editSessionData: DrinkingSession | undefined;
 Onyx.connect({
@@ -803,12 +806,45 @@ function getSessionTimezone(
   return session?.timezone ?? DateUtils.getAccountTimezone();
 }
 
-/** The day a session belongs to: the one it started on, in its own timezone. */
+/**
+ * The day a session belongs to: the one it started on, in its own timezone, and
+ * for one logged live by the hour its owner's day starts at (`getDayOfSession`).
+ *
+ * @param dayStartHour The owner's, whoever is reading (`DayBoundary`).
+ */
 function getSessionDay(
-  session: Pick<DrinkingSession, 'start_time' | 'timezone'>,
+  session: DatedSession & Pick<DrinkingSession, 'timezone'>,
+  dayStartHour: DayStartHour,
 ): DateString {
-  // A start that's stored as a string still has to land on its day.
-  return getDay(Number(session.start_time), getSessionTimezone(session));
+  return getDayOfSession(session, getSessionTimezone(session), dayStartHour);
+}
+
+/** The day a session belongs to in words, by a `date-fns` pattern. */
+function getLocalizedSessionDay(
+  session: DatedSession & Pick<DrinkingSession, 'timezone'>,
+  dayStartHour: DayStartHour,
+  pattern: string = CONST.DATE.SHORT_DATE_FORMAT,
+): string {
+  return session.start_time
+    ? formatDay(getSessionDay(session, dayStartHour), pattern)
+    : 'unknown';
+}
+
+/**
+ * The clock time a session started at, for a place that says its day too. When
+ * it was on another date by the clock, the weekday comes with it: "Sat 01:30"
+ * next to Friday.
+ */
+function getLocalizedSessionStart(
+  session: DatedSession & Pick<DrinkingSession, 'timezone'>,
+  dayStartHour: DayStartHour,
+): string {
+  const timezone = getSessionTimezone(session);
+  const time = DateUtils.getLocalizedTime(session.start_time, timezone);
+  const calendarDay = getDay(Number(session.start_time), timezone);
+  return calendarDay === getSessionDay(session, dayStartHour)
+    ? time
+    : `${formatDay(calendarDay, CONST.DATE.SHORT_WEEKDAY_FORMAT)} ${time}`;
 }
 
 /**
@@ -838,10 +874,11 @@ function getDayEntryStart(day: DateString): {
 function getSingleDayDrinkingSessions(
   day: DateString,
   sessions: DrinkingSessionList | undefined,
+  dayStartHour: DayStartHour,
 ): DrinkingSessionList {
   return Object.fromEntries(
     Object.entries(sessions ?? {}).filter(
-      ([, session]) => getSessionDay(session) === day,
+      ([, session]) => getSessionDay(session, dayStartHour) === day,
     ),
   );
 }
@@ -850,17 +887,22 @@ function getSingleDayDrinkingSessions(
 function getSingleMonthDrinkingSessions(
   month: string,
   sessions: DrinkingSessionArray,
+  dayStartHour: DayStartHour,
 ): DrinkingSessionArray {
-  return sessions.filter(session => getSessionDay(session).startsWith(month));
+  return sessions.filter(session =>
+    getSessionDay(session, dayStartHour).startsWith(month),
+  );
 }
 
 /** Whether the session would belong to another day if it was read in `timezone`. */
 function isDifferentDay(
   session: DrinkingSession,
   timezone: SelectedTimezone,
+  dayStartHour: DayStartHour,
 ): boolean {
   return (
-    getDay(Number(session.start_time), timezone) !== getSessionDay(session)
+    getDayOfSession(session, timezone, dayStartHour) !==
+    getSessionDay(session, dayStartHour)
   );
 }
 
@@ -989,6 +1031,8 @@ export {
   getSessionTimezone,
   getSessionTypeDescription,
   getSessionTypeTitle,
+  getLocalizedSessionDay,
+  getLocalizedSessionStart,
   getSingleDayDrinkingSessions,
   getSingleMonthDrinkingSessions,
   isDifferentDay,

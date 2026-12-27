@@ -80,9 +80,9 @@ describe('getDayEntryStart', () => {
         const {startTime, timezone} = DSUtils.getDayEntryStart(
           '2026-12-15' as DateString,
         );
-        expect(DSUtils.getSessionDay({start_time: startTime, timezone})).toBe(
-          '2026-12-15',
-        );
+        expect(
+          DSUtils.getSessionDay({start_time: startTime, timezone}, 0),
+        ).toBe('2026-12-15');
         expect(startTime).toBeLessThanOrEqual(Date.now());
       }),
     );

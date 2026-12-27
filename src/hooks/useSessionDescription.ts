@@ -4,6 +4,7 @@ import {getSessionDisplayName} from '@libs/SessionName';
 import type {DrinkingSession} from '@src/types/onyx';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useLocalize from './useLocalize';
+import useOwnDayStartHour from './useOwnDayStartHour';
 import useToday from './useToday';
 
 type SessionDescription = {
@@ -30,10 +31,17 @@ function useSessionDescription(session: DrinkingSession): SessionDescription {
     true,
   );
   const today = useToday();
+  const dayStartHour = useOwnDayStartHour();
 
   return {
-    name: getSessionDisplayName(session),
-    day: formatSessionDay(session, today, translate, preferredLocale),
+    name: getSessionDisplayName(session, dayStartHour),
+    day: formatSessionDay(
+      session,
+      dayStartHour,
+      today,
+      translate,
+      preferredLocale,
+    ),
     units: `${unitCount} ${translate('sessionNumbers.units', {unitCount})}`,
   };
 }

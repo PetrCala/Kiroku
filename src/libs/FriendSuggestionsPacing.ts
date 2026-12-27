@@ -7,7 +7,7 @@ import type {DateString} from '@src/types/onyx/OnyxCommon';
 /**
  * When the row of suggestions rests (docs/friend-suggestions.md, 4): it's kept
  * away for a while after some days on which it was on screen and nobody touched
- * it. Days are the device's calendar days, and each counts once.
+ * it. Days are the app's (`useToday`), and each counts once.
  */
 
 const {UNTOUCHED_DAYS, REST_DAYS} = CONST.FRIEND_SUGGESTIONS;

@@ -8,6 +8,7 @@ import useCurrentUserPreferences from './useCurrentUserPreferences';
 import useFeatureFlag from './useFeatureFlag';
 import {useIsLeavingLiveSession} from './useIsLeavingSession';
 import useLocalize from './useLocalize';
+import useOwnDayStartHour from './useOwnDayStartHour';
 
 const autoCloseDefaultSelector = (config: OnyxEntry<Config>) =>
   config?.auto_close_default_hours;
@@ -32,6 +33,7 @@ function useLiveActivity(): void {
   const isLeavingLiveSession = useIsLeavingLiveSession();
   const preferences = useCurrentUserPreferences();
   const {translate} = useLocalize();
+  const dayStartHour = useOwnDayStartHour();
   const [autoCloseDefaultHours] = useOnyx(ONYXKEYS.CONFIG, {
     selector: autoCloseDefaultSelector,
     canBeMissing: true,
@@ -49,6 +51,7 @@ function useLiveActivity(): void {
     LiveActivityActions.sync({
       session: isEnabled && !isLeavingLiveSession ? ongoingSession : undefined,
       drinksToUnits,
+      dayStartHour,
       translate,
       autoClosePreference,
       autoCloseDefaultHours,
@@ -59,6 +62,7 @@ function useLiveActivity(): void {
     isSessionHydrated,
     ongoingSession,
     drinksToUnits,
+    dayStartHour,
     translate,
     autoClosePreference,
     autoCloseDefaultHours,

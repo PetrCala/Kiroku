@@ -16,10 +16,12 @@ import type {AnimatedTextInputRef} from '@components/RNTextInput';
 import Text from '@components/Text';
 import Tooltip from '@components/Tooltip';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import DateUtils from '@libs/DateUtils';
+import {getLocalizedSessionDay} from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName, resolveSessionRename} from '@libs/SessionName';
 import variables from '@styles/variables';
 import * as DS from '@userActions/DrinkingSession';
@@ -97,8 +99,9 @@ function SessionHeader({
   const theme = useTheme();
   const {translate} = useLocalize();
   const {isExtraSmallScreenWidth} = useResponsiveLayout();
+  const dayStartHour = useOwnDayStartHour();
   const isLive = !!session.ongoing;
-  const displayName = getSessionDisplayName(session);
+  const displayName = getSessionDisplayName(session, dayStartHour);
 
   // The text in the name field while it is open, or null while the name is
   // only shown.
@@ -135,7 +138,7 @@ function SessionHeader({
     if (isRenameCancelledRef.current) {
       return;
     }
-    const rename = resolveSessionRename(session, draftName);
+    const rename = resolveSessionRename(session, draftName, dayStartHour);
     if (rename.type === 'invalid') {
       setIsNameRefused(true);
       return;
@@ -170,9 +173,9 @@ function SessionHeader({
     </Text>
   ) : (
     <Text style={styles.mutedTextLabel} numberOfLines={1}>
-      {DateUtils.getLocalizedDay(
-        session.start_time,
-        session.timezone,
+      {getLocalizedSessionDay(
+        session,
+        dayStartHour,
         CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT,
       )}
     </Text>

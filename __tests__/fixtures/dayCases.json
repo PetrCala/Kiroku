@@ -1,0 +1,492 @@
+[
+ {
+  "note": "05:59",
+  "at": "2026-03-07T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "05:59",
+  "at": "2026-03-07T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 5,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "05:59",
+  "at": "2026-03-07T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "05:59",
+  "at": "2026-03-07T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 12,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "06:00",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "06:00",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 5,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "06:00",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "06:00",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 12,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "01:30 on the first of a year",
+  "at": "2026-01-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-01-01"
+ },
+ {
+  "note": "01:30 on the first of a year",
+  "at": "2026-01-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 1,
+  "day": "2026-01-01"
+ },
+ {
+  "note": "01:30 on the first of a year",
+  "at": "2026-01-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 2,
+  "day": "2025-12-31"
+ },
+ {
+  "note": "01:30 on the first of a year",
+  "at": "2026-01-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2025-12-31"
+ },
+ {
+  "note": "01:30 on the first of March, no leap year",
+  "at": "2026-03-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-01"
+ },
+ {
+  "note": "01:30 on the first of March, no leap year",
+  "at": "2026-03-01T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-02-28"
+ },
+ {
+  "note": "clocks go forward: before the hour that is skipped",
+  "at": "2026-03-29T00:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: before the hour that is skipped",
+  "at": "2026-03-29T00:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 1,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: before the hour that is skipped",
+  "at": "2026-03-29T00:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 2,
+  "day": "2026-03-28"
+ },
+ {
+  "note": "clocks go forward: before the hour that is skipped",
+  "at": "2026-03-29T00:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 3,
+  "day": "2026-03-28"
+ },
+ {
+  "note": "clocks go forward: before the hour that is skipped",
+  "at": "2026-03-29T00:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-28"
+ },
+ {
+  "note": "clocks go forward: right after it",
+  "at": "2026-03-29T01:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: right after it",
+  "at": "2026-03-29T01:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 1,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: right after it",
+  "at": "2026-03-29T01:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 2,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: right after it",
+  "at": "2026-03-29T01:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 3,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: right after it",
+  "at": "2026-03-29T01:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-28"
+ },
+ {
+  "note": "clocks go forward: 05:59",
+  "at": "2026-03-29T03:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: 05:59",
+  "at": "2026-03-29T03:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-28"
+ },
+ {
+  "note": "clocks go forward: 06:00",
+  "at": "2026-03-29T04:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go forward: 06:00",
+  "at": "2026-03-29T04:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-03-29"
+ },
+ {
+  "note": "clocks go back: 02:30 the first time",
+  "at": "2026-10-25T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 02:30 the first time",
+  "at": "2026-10-25T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 2,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 02:30 the first time",
+  "at": "2026-10-25T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 3,
+  "day": "2026-10-24"
+ },
+ {
+  "note": "clocks go back: 02:30 the first time",
+  "at": "2026-10-25T00:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-10-24"
+ },
+ {
+  "note": "clocks go back: 02:30 the second time",
+  "at": "2026-10-25T01:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 02:30 the second time",
+  "at": "2026-10-25T01:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 2,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 02:30 the second time",
+  "at": "2026-10-25T01:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 3,
+  "day": "2026-10-24"
+ },
+ {
+  "note": "clocks go back: 02:30 the second time",
+  "at": "2026-10-25T01:30:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-10-24"
+ },
+ {
+  "note": "clocks go back: 05:59",
+  "at": "2026-10-25T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 05:59",
+  "at": "2026-10-25T04:59:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-10-24"
+ },
+ {
+  "note": "clocks go back: 06:00",
+  "at": "2026-10-25T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 0,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "clocks go back: 06:00",
+  "at": "2026-10-25T05:00:00Z",
+  "timezone": "Europe/Prague",
+  "hour": 6,
+  "day": "2026-10-25"
+ },
+ {
+  "note": "the same instant in New York",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "America/New_York",
+  "hour": 0,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "the same instant in New York",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "America/New_York",
+  "hour": 1,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "the same instant in New York",
+  "at": "2026-03-07T05:00:00Z",
+  "timezone": "America/New_York",
+  "hour": 6,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "New York goes back, 01:30 the second time",
+  "at": "2026-11-01T06:30:00Z",
+  "timezone": "America/New_York",
+  "hour": 0,
+  "day": "2026-11-01"
+ },
+ {
+  "note": "New York goes back, 01:30 the second time",
+  "at": "2026-11-01T06:30:00Z",
+  "timezone": "America/New_York",
+  "hour": 1,
+  "day": "2026-11-01"
+ },
+ {
+  "note": "New York goes back, 01:30 the second time",
+  "at": "2026-11-01T06:30:00Z",
+  "timezone": "America/New_York",
+  "hour": 2,
+  "day": "2026-10-31"
+ },
+ {
+  "note": "New York goes back, 01:30 the second time",
+  "at": "2026-11-01T06:30:00Z",
+  "timezone": "America/New_York",
+  "hour": 6,
+  "day": "2026-10-31"
+ },
+ {
+  "note": "a zone on 45 minutes, 05:59",
+  "at": "2026-03-07T00:14:00Z",
+  "timezone": "Asia/Kathmandu",
+  "hour": 0,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "a zone on 45 minutes, 05:59",
+  "at": "2026-03-07T00:14:00Z",
+  "timezone": "Asia/Kathmandu",
+  "hour": 6,
+  "day": "2026-03-06"
+ },
+ {
+  "note": "a zone on 45 minutes, 06:00",
+  "at": "2026-03-07T00:15:00Z",
+  "timezone": "Asia/Kathmandu",
+  "hour": 0,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "a zone on 45 minutes, 06:00",
+  "at": "2026-03-07T00:15:00Z",
+  "timezone": "Asia/Kathmandu",
+  "hour": 6,
+  "day": "2026-03-07"
+ },
+ {
+  "note": "clocks go forward by half an hour",
+  "at": "2026-10-03T15:30:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 0,
+  "day": "2026-10-04"
+ },
+ {
+  "note": "clocks go forward by half an hour",
+  "at": "2026-10-03T15:30:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 2,
+  "day": "2026-10-04"
+ },
+ {
+  "note": "clocks go forward by half an hour",
+  "at": "2026-10-03T15:30:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 3,
+  "day": "2026-10-03"
+ },
+ {
+  "note": "clocks go forward by half an hour",
+  "at": "2026-10-03T15:30:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 6,
+  "day": "2026-10-03"
+ },
+ {
+  "note": "clocks go back by half an hour",
+  "at": "2026-04-04T15:15:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 0,
+  "day": "2026-04-05"
+ },
+ {
+  "note": "clocks go back by half an hour",
+  "at": "2026-04-04T15:15:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 1,
+  "day": "2026-04-05"
+ },
+ {
+  "note": "clocks go back by half an hour",
+  "at": "2026-04-04T15:15:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 2,
+  "day": "2026-04-04"
+ },
+ {
+  "note": "clocks go back by half an hour",
+  "at": "2026-04-04T15:15:00Z",
+  "timezone": "Australia/Lord_Howe",
+  "hour": 6,
+  "day": "2026-04-04"
+ },
+ {
+  "note": "far behind UTC",
+  "at": "2026-07-01T11:30:00Z",
+  "timezone": "Pacific/Honolulu",
+  "hour": 0,
+  "day": "2026-07-01"
+ },
+ {
+  "note": "far behind UTC",
+  "at": "2026-07-01T11:30:00Z",
+  "timezone": "Pacific/Honolulu",
+  "hour": 1,
+  "day": "2026-07-01"
+ },
+ {
+  "note": "far behind UTC",
+  "at": "2026-07-01T11:30:00Z",
+  "timezone": "Pacific/Honolulu",
+  "hour": 2,
+  "day": "2026-06-30"
+ },
+ {
+  "note": "far behind UTC",
+  "at": "2026-07-01T11:30:00Z",
+  "timezone": "Pacific/Honolulu",
+  "hour": 6,
+  "day": "2026-06-30"
+ },
+ {
+  "note": "clocks go forward at midnight",
+  "at": "2026-09-06T04:10:00Z",
+  "timezone": "America/Santiago",
+  "hour": 0,
+  "day": "2026-09-06"
+ },
+ {
+  "note": "clocks go forward at midnight",
+  "at": "2026-09-06T04:10:00Z",
+  "timezone": "America/Santiago",
+  "hour": 1,
+  "day": "2026-09-06"
+ },
+ {
+  "note": "clocks go forward at midnight",
+  "at": "2026-09-06T04:10:00Z",
+  "timezone": "America/Santiago",
+  "hour": 6,
+  "day": "2026-09-05"
+ },
+ {
+  "note": "clocks go back at midnight",
+  "at": "2026-04-05T03:30:00Z",
+  "timezone": "America/Santiago",
+  "hour": 0,
+  "day": "2026-04-04"
+ },
+ {
+  "note": "clocks go back at midnight",
+  "at": "2026-04-05T03:30:00Z",
+  "timezone": "America/Santiago",
+  "hour": 1,
+  "day": "2026-04-04"
+ },
+ {
+  "note": "clocks go back at midnight",
+  "at": "2026-04-05T03:30:00Z",
+  "timezone": "America/Santiago",
+  "hour": 6,
+  "day": "2026-04-04"
+ },
+ {
+  "note": "clocks go back at midnight",
+  "at": "2026-04-05T03:30:00Z",
+  "timezone": "America/Santiago",
+  "hour": 12,
+  "day": "2026-04-04"
+ }
+]

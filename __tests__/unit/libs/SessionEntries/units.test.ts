@@ -167,8 +167,8 @@ describe('a legacy session and its v2 twin agree', () => {
       sessionsToDayMarking([legacy], PREFERENCES),
     );
     const day = dateToDateData(new Date(legacy.start_time));
-    expect(calculateThisMonthUnits(day, [twin], UNITS)).toBe(
-      calculateThisMonthUnits(day, [legacy], UNITS),
+    expect(calculateThisMonthUnits(day, [twin], UNITS, 0)).toBe(
+      calculateThisMonthUnits(day, [legacy], UNITS, 0),
     );
   });
 
@@ -180,6 +180,7 @@ describe('a legacy session and its v2 twin agree', () => {
       CONST.DRINK_DEFAULTS,
       UTC,
       1,
+      0,
     );
     const twinEvents = buildDrinkEvents(
       {[uid]: {s1: twin}},
@@ -187,6 +188,7 @@ describe('a legacy session and its v2 twin agree', () => {
       CONST.DRINK_DEFAULTS,
       UTC,
       1,
+      0,
     );
     expect(twinEvents).toEqual(legacyEvents);
     expect(legacyEvents).toHaveLength(4);

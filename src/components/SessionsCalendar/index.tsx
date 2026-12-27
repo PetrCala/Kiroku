@@ -26,6 +26,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLazyMarkedDates from '@hooks/useLazyMarkedDates';
 import useOlderFriendSessions from '@hooks/useOlderFriendSessions';
 import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
@@ -80,6 +81,7 @@ function SessionsCalendar({
 }: SessionsCalendarProps) {
   const {auth} = useFirebase();
   const today = useToday();
+  const dayStartHour = useDayStartHour(preferences);
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   // `useIsFocused` is false whenever this calendar's screen sits behind the live
   // session screen (it is presented over the central pane via the RHP, which
@@ -269,7 +271,7 @@ function SessionsCalendar({
   // or churn on every render. The view only calls this on real scroll
   // events, so referential stability isn't required.
   const handleRequestOlder = (earliestVisible: Date) => {
-    const floor = loadedFrom?.current ?? new Date();
+    const floor = loadedFrom?.current ?? new Date(today);
     // Self (canonical floor): stop once loaded back to the earliest tracked
     // month — with the fullscreen full-range derivation that's the case from
     // the very first call. In fullscreen, keep widening the *rendered* range
@@ -280,7 +282,7 @@ function SessionsCalendar({
       if (startOfMonth(floor).getTime() <= minDateFloor.getTime()) {
         if (mode === 'fullscreen') {
           setRenderFromDate(prev => {
-            const current = prev ?? loadedFromDate ?? new Date();
+            const current = prev ?? loadedFromDate ?? new Date(today);
             if (current.getTime() <= absoluteFloor.getTime()) {
               return prev;
             }
@@ -352,7 +354,7 @@ function SessionsCalendar({
     // scroll) on a month older than our default 12-month buffer, deepen the
     // prefetch to cover it. `loadUpTo` takes the deeper of any requested floor
     // — calling it twice is fine.
-    const defaultFloor = subMonths(new Date(), INITIAL_PREFETCH_MONTHS);
+    const defaultFloor = subMonths(new Date(today), INITIAL_PREFETCH_MONTHS);
     loadUpTo(defaultFloor);
     const targetMonthYear =
       initialMonthYear ?? (initialDay ? initialDay.slice(0, 7) : undefined);
@@ -369,6 +371,7 @@ function SessionsCalendar({
     initialDay,
     hasPersistedFloor,
     minDateFloor,
+    today,
   ]);
 
   // Compact calendar: keep the loaded window covering whatever month is
@@ -441,6 +444,7 @@ function SessionsCalendar({
         DSUtils.getSingleDayDrinkingSessions(
           day,
           drinkingSessionData ?? undefined,
+          dayStartHour,
         ),
       );
 
@@ -455,7 +459,7 @@ function SessionsCalendar({
       }
       setLongPressDrillDownDate(day);
     },
-    [drinkingSessionData, startEditSessionForDate],
+    [drinkingSessionData, dayStartHour, startEditSessionForDate],
   );
   const dayLongPressHandler = isSelf ? onDayLongPress : undefined;
 

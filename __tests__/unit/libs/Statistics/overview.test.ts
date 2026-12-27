@@ -360,6 +360,7 @@ describe('buildPeriodSummary — session-start anchoring (end-to-end)', () => {
       undefined,
       'UTC' as SelectedTimezone,
       1,
+      0,
     );
     const summary = buildPeriodSummary(
       events,

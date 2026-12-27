@@ -154,7 +154,7 @@ describe('getSessionTimezone and getSessionDay', () => {
       timezone: 'Asia/Tokyo' as const,
     };
     expect(getSessionTimezone(session)).toBe('Asia/Tokyo');
-    expect(getSessionDay(session)).toBe('2026-12-25');
+    expect(getSessionDay(session, 0)).toBe('2026-12-25');
   });
 
   it("are the account's for a session without a timezone, not the device's", () => {
@@ -164,7 +164,7 @@ describe('getSessionTimezone and getSessionDay', () => {
     };
     expect(getSessionTimezone(session)).toBe('Europe/Prague');
     expect(getSessionTimezone(undefined)).toBe('Europe/Prague');
-    expect(getSessionDay(session)).toBe('2026-12-25');
+    expect(getSessionDay(session, 0)).toBe('2026-12-25');
   });
 
   it('take a start that is stored as a string', () => {
@@ -172,7 +172,7 @@ describe('getSessionTimezone and getSessionDay', () => {
       start_time: String(CHRISTMAS_EVE) as unknown as number,
       timezone: 'Asia/Tokyo' as const,
     };
-    expect(getSessionDay(session)).toBe('2026-12-25');
+    expect(getSessionDay(session, 0)).toBe('2026-12-25');
   });
 
   it("are the device's while there is no account data", async () => {
@@ -182,6 +182,6 @@ describe('getSessionTimezone and getSessionDay', () => {
       timezone: undefined,
     };
     expect(getSessionTimezone(session)).toBe('America/New_York');
-    expect(getSessionDay(session)).toBe('2026-12-24');
+    expect(getSessionDay(session, 0)).toBe('2026-12-24');
   });
 });

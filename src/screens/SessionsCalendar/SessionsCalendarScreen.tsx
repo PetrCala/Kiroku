@@ -15,6 +15,7 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
 import useReadyAfterScreenTransition from '@hooks/useReadyAfterScreenTransition';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import {dateToDateData} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionsCalendarNavigatorParamList} from '@libs/Navigation/types';
@@ -69,8 +70,9 @@ function SessionsCalendarScreen({route}: SessionsCalendarScreenProps) {
     ? !preferences || drinkingSessionData === undefined
     : isFriendFetchLoading || isFriendSessionsLoading;
 
+  const today = useToday();
   const [visibleDate, setVisibleDate] = useState<DateData>(() =>
-    dateToDateData(new Date()),
+    dateToDateData(new Date(today)),
   );
 
   // The day whose drill-down sheet is open, or null when closed. Tapping a day

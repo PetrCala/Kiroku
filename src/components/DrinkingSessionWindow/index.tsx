@@ -22,6 +22,7 @@ import CONST from '@src/CONST';
 import useAndroidBackButtonHandler from '@hooks/useAndroidBackButtonHandler';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useSessionDescription from '@hooks/useSessionDescription';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -77,6 +78,7 @@ function DrinkingSessionWindow({
   const {auth} = useFirebase();
   const user = auth.currentUser;
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const theme = useTheme();
   const {translate} = useLocalize();
   const preferences = useCurrentUserPreferences();
@@ -579,7 +581,7 @@ function DrinkingSessionWindow({
               style={[styles.flexRow, styles.alignItemsCenter]}
               testID="session-name-heading">
               <Text style={styles.textHeadlineH2} numberOfLines={1}>
-                {getSessionDisplayName(session)}
+                {getSessionDisplayName(session, dayStartHour)}
               </Text>
               {!canRename ? null : (
                 <Icon
@@ -605,7 +607,7 @@ function DrinkingSessionWindow({
               </View>
             ) : (
               <Text style={[styles.textLabelSupporting, styles.mt1]}>
-                {`${translate('liveSessionScreen.sessionOn')} ${DateUtils.getLocalizedDay(session.start_time, session.timezone, CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT)}`}
+                {`${translate('liveSessionScreen.sessionOn')} ${DSUtils.getLocalizedSessionDay(session, dayStartHour, CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT)}`}
               </Text>
             )}
           </View>

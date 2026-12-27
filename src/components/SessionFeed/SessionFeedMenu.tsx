@@ -6,6 +6,7 @@ import type {PopoverMenuItem} from '@components/PopoverMenu';
 import ProfileImage from '@components/ProfileImage';
 import SessionMenu from '@components/SessionMenu';
 import Text from '@components/Text';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -14,7 +15,7 @@ import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import ROUTES from '@src/ROUTES';
-import type {Profile} from '@src/types/onyx';
+import type {Preferences, Profile} from '@src/types/onyx';
 import describeFeedItem from './describeFeedItem';
 
 type SessionFeedMenuProps = {
@@ -23,6 +24,9 @@ type SessionFeedMenuProps = {
 
   /** The owner's profile */
   profile: Profile | undefined;
+
+  /** The owner's preferences, as on the card */
+  preferences: Preferences | undefined;
 
   isVisible: boolean;
 
@@ -37,6 +41,7 @@ type SessionFeedMenuProps = {
 function SessionFeedMenu({
   item,
   profile,
+  preferences,
   isVisible,
   onClose,
 }: SessionFeedMenuProps) {
@@ -44,12 +49,14 @@ function SessionFeedMenu({
   const theme = useTheme();
   const {translate} = useLocalize();
   const today = useToday();
+  const dayStartHour = useDayStartHour(preferences);
   const {windowHeight} = useWindowDimensions();
   const anchorRef = useRef<View>(null);
   const {ownerID, sessionId, session, isOwn} = item;
   const {ownerName, sessionName, day} = describeFeedItem(
     item,
     profile,
+    dayStartHour,
     today,
     translate,
   );

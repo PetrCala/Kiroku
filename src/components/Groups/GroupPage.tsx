@@ -237,6 +237,7 @@ function GroupPage({groupID, state}: GroupPageProps) {
         <SessionFeedMenu
           item={menuItem}
           profile={userDataList?.[menuItem.ownerID]?.profile}
+          preferences={userDataList?.[menuItem.ownerID]?.preferences}
           isVisible={isMenuVisible}
           onClose={() => setIsMenuVisible(false)}
         />

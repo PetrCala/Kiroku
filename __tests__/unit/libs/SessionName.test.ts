@@ -7,6 +7,7 @@ import type {NameableSession} from '@libs/SessionName';
 import {getDeviceTimezone} from '@libs/TimezoneUtils';
 import type {DrinkingSession} from '@src/types/onyx';
 import CONST from '@src/CONST';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 const PRAGUE = 'Europe/Prague' as const;
@@ -61,8 +62,8 @@ function afterTheFact(
 
 function names(session: NameableSession): [string, string] {
   return [
-    getDefaultSessionName(session, 'en'),
-    getDefaultSessionName(session, 'cs_cz'),
+    getDefaultSessionName(session, 0, 'en'),
+    getDefaultSessionName(session, 0, 'cs_cz'),
   ];
 }
 
@@ -280,6 +281,88 @@ describe('getDefaultSessionName', () => {
   });
 });
 
+describe('a default name for somebody whose day starts at another hour', () => {
+  // 2026-09-18 is a Friday.
+  const nameAt = (local: string, dayStartHour: DayStartHour) =>
+    getDefaultSessionName(live(local), dayStartHour, 'en');
+
+  it.each<[string, DayStartHour, string]>([
+    ['2026-09-19 03:59', 4, 'Friday night'],
+    ['2026-09-19 04:00', 4, 'Saturday morning'],
+    ['2026-09-19 05:00', 4, 'Saturday morning'],
+    ['2026-09-19 00:30', 6, 'Friday night'],
+    ['2026-09-19 05:59', 6, 'Friday night'],
+    ['2026-09-19 06:00', 6, 'Saturday morning'],
+    ['2026-09-19 07:00', 8, 'Friday night'],
+    ['2026-09-19 08:00', 8, 'Saturday morning'],
+    ['2026-09-19 11:59', 12, 'Friday night'],
+    ['2026-09-19 12:00', 12, 'Saturday lunchtime'],
+    ['2026-09-19 00:30', 1, 'Friday night'],
+    ['2026-09-19 01:00', 1, 'Saturday morning'],
+    // Over the weekend's end and with the evening untouched
+    ['2026-09-21 01:00', 6, 'Sunday night'],
+    ['2026-09-18 22:00', 6, 'Friday night'],
+    ['2026-09-18 21:59', 6, 'Friday evening'],
+  ])('at %s with %i is "%s"', (local, dayStartHour, expected) => {
+    expect(nameAt(local, dayStartHour)).toBe(expected);
+  });
+
+  it('is what it is on midnight at every hour with 6, for a live session', () => {
+    for (let hour = 0; hour < 24; hour += 1) {
+      const session = live(`2026-09-19 ${String(hour).padStart(2, '0')}:30`);
+      expect(getDefaultSessionName(session, 6, 'en')).toBe(
+        getDefaultSessionName(session, 0, 'en'),
+      );
+      expect(getDefaultSessionName(session, 6, 'cs_cz')).toBe(
+        getDefaultSessionName(session, 0, 'cs_cz'),
+      );
+    }
+  });
+
+  it('leaves a session entered for a day on that day', () => {
+    const dayOnly = afterTheFact('2026-09-19 00:05');
+    expect(getDefaultSessionName(dayOnly, 6, 'en')).toBe('Saturday');
+    // With times of its own it's that day's night, as it's entered.
+    const timed = afterTheFact('2026-09-19 01:00');
+    expect(
+      getDefaultSessionName(
+        {...timed, end_time: timed.start_time + HOUR_MS},
+        6,
+        'en',
+      ),
+    ).toBe('Saturday night');
+  });
+
+  it("goes by the session's clock on the nights the clocks change", () => {
+    // 05:59 and 06:00 in Prague on both Sundays
+    const nameOf = (instant: string) =>
+      getDefaultSessionName(
+        {
+          start_time: Date.parse(instant),
+          end_time: Date.parse(instant),
+          timezone: PRAGUE,
+          type: CONST.SESSION.TYPES.LIVE,
+        },
+        6,
+        'en',
+      );
+    expect(nameOf('2026-03-29T03:59:00Z')).toBe('Saturday night');
+    expect(nameOf('2026-03-29T04:00:00Z')).toBe('Sunday morning');
+    expect(nameOf('2026-10-25T04:59:00Z')).toBe('Saturday night');
+    expect(nameOf('2026-10-25T05:00:00Z')).toBe('Sunday morning');
+  });
+
+  it('is taken off again when it is typed over a name', () => {
+    const early = {...live('2026-09-19 07:00'), name: 'Bar crawl'};
+    expect(
+      resolveSessionRename(early as DrinkingSession, 'Friday night', 8, 'en'),
+    ).toEqual({type: 'rename', name: ''});
+    expect(
+      resolveSessionRename(early as DrinkingSession, 'Friday night', 0, 'en'),
+    ).toEqual({type: 'rename', name: 'Friday night'});
+  });
+});
+
 describe('getSessionDisplayName', () => {
   // 2026-09-18 is a Friday. 19:00 UTC is 21:00 in Prague (CEST).
   const fridayEvening = Date.UTC(2026, 8, 18, 19, 0);
@@ -292,14 +375,14 @@ describe('getSessionDisplayName', () => {
   });
 
   it('prefers the stored name', () => {
-    expect(getSessionDisplayName(session({name: 'Bar crawl'}), 'en')).toBe(
+    expect(getSessionDisplayName(session({name: 'Bar crawl'}), 0, 'en')).toBe(
       'Bar crawl',
     );
   });
 
   it('falls back to the generated default without a name', () => {
-    expect(getSessionDisplayName(session(), 'en')).toBe('Friday evening');
-    expect(getSessionDisplayName(session(), 'cs_cz')).toBe('Páteční večer');
+    expect(getSessionDisplayName(session(), 0, 'en')).toBe('Friday evening');
+    expect(getSessionDisplayName(session(), 0, 'cs_cz')).toBe('Páteční večer');
   });
 
   it('falls back to the weekday for a session entered after the fact', () => {
@@ -308,27 +391,27 @@ describe('getSessionDisplayName', () => {
       end_time: at('2026-09-19 01:00'),
       type: CONST.SESSION.TYPES.EDIT,
     });
-    expect(getSessionDisplayName(dayOnly, 'en')).toBe('Saturday');
-    expect(getSessionDisplayName(dayOnly, 'cs_cz')).toBe('Sobota');
+    expect(getSessionDisplayName(dayOnly, 0, 'en')).toBe('Saturday');
+    expect(getSessionDisplayName(dayOnly, 0, 'cs_cz')).toBe('Sobota');
   });
 
   it('falls back for a blank or whitespace-only name', () => {
-    expect(getSessionDisplayName(session({name: ''}), 'en')).toBe(
+    expect(getSessionDisplayName(session({name: ''}), 0, 'en')).toBe(
       'Friday evening',
     );
-    expect(getSessionDisplayName(session({name: '   '}), 'en')).toBe(
+    expect(getSessionDisplayName(session({name: '   '}), 0, 'en')).toBe(
       'Friday evening',
     );
   });
 
   it('trims a stored name', () => {
-    expect(getSessionDisplayName(session({name: '  Bar crawl  '}), 'en')).toBe(
-      'Bar crawl',
-    );
+    expect(
+      getSessionDisplayName(session({name: '  Bar crawl  '}), 0, 'en'),
+    ).toBe('Bar crawl');
   });
 
   it('is empty without a session', () => {
-    expect(getSessionDisplayName(undefined, 'en')).toBe('');
+    expect(getSessionDisplayName(undefined, 0, 'en')).toBe('');
   });
 });
 
@@ -344,7 +427,7 @@ describe('resolveSessionRename', () => {
   });
 
   it('renames to what was typed, trimmed', () => {
-    expect(resolveSessionRename(session(), '  Pub quiz ', 'en')).toEqual({
+    expect(resolveSessionRename(session(), '  Pub quiz ', 0, 'en')).toEqual({
       type: 'rename',
       name: 'Pub quiz',
     });
@@ -352,19 +435,21 @@ describe('resolveSessionRename', () => {
 
   it('changes nothing when the field is left empty', () => {
     const named = session({name: 'Bar crawl'});
-    expect(resolveSessionRename(named, '', 'en')).toEqual({type: 'unchanged'});
-    expect(resolveSessionRename(named, '   ', 'en')).toEqual({
+    expect(resolveSessionRename(named, '', 0, 'en')).toEqual({
+      type: 'unchanged',
+    });
+    expect(resolveSessionRename(named, '   ', 0, 'en')).toEqual({
       type: 'unchanged',
     });
   });
 
   it('changes nothing when the name is left as it reads', () => {
     expect(
-      resolveSessionRename(session({name: 'Bar crawl'}), 'Bar crawl', 'en'),
+      resolveSessionRename(session({name: 'Bar crawl'}), 'Bar crawl', 0, 'en'),
     ).toEqual({type: 'unchanged'});
     // An unnamed session opens on its generated default. Leaving that alone
     // must not store it.
-    expect(resolveSessionRename(session(), 'Friday evening', 'en')).toEqual({
+    expect(resolveSessionRename(session(), 'Friday evening', 0, 'en')).toEqual({
       type: 'unchanged',
     });
   });
@@ -374,13 +459,14 @@ describe('resolveSessionRename', () => {
       resolveSessionRename(
         session({name: 'Bar crawl'}),
         'Friday evening',
+        0,
         'en',
       ),
     ).toEqual({type: 'rename', name: ''});
   });
 
   it('refuses a name the session-name rules reject', () => {
-    expect(resolveSessionRename(session(), 'fuck this', 'en')).toEqual({
+    expect(resolveSessionRename(session(), 'fuck this', 0, 'en')).toEqual({
       type: 'invalid',
     });
   });

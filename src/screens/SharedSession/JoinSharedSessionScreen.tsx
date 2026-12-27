@@ -51,12 +51,16 @@ function getPreviewName(preview: SharedSessionPreview): string {
   if (typed) {
     return typed;
   }
-  return getDefaultSessionName({
-    start_time: preview.start_time,
-    timezone: preview.timezone,
-    ongoing: true,
-    type: CONST.SESSION.TYPES.LIVE,
-  });
+  return getDefaultSessionName(
+    {
+      start_time: preview.start_time,
+      timezone: preview.timezone,
+      ongoing: true,
+      type: CONST.SESSION.TYPES.LIVE,
+    },
+    // The preview doesn't say when the host's day starts.
+    CONST.DAY_BOUNDARY.MIDNIGHT,
+  );
 }
 
 /** The host's name, or `undefined` when their profile has none. */

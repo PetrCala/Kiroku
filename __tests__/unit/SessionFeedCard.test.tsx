@@ -872,6 +872,7 @@ describe('SessionFeedMenu', () => {
       <SessionFeedMenu
         item={item}
         profile={profile}
+        preferences={undefined}
         isVisible
         onClose={jest.fn()}
       />,

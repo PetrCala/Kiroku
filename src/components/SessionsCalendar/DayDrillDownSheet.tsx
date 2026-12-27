@@ -15,6 +15,7 @@ import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -70,6 +71,7 @@ function DayDrillDownSheet({
   const StyleUtils = useStyleUtils();
   const {windowHeight} = useWindowDimensions();
   const drinkProfile = useDrinkProfile();
+  const dayStartHour = useDayStartHour(preferences);
   const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
@@ -89,8 +91,12 @@ function DayDrillDownSheet({
     const allSessions = liveSession?.id
       ? {...drinkingSessionData, [liveSession.id]: liveSession}
       : (drinkingSessionData ?? undefined);
-    return DSUtils.getSingleDayDrinkingSessions(date, allSessions);
-  }, [date, drinkingSessionData, liveSession]);
+    return DSUtils.getSingleDayDrinkingSessions(
+      date,
+      allSessions,
+      dayStartHour,
+    );
+  }, [date, dayStartHour, drinkingSessionData, liveSession]);
   const sessions = Object.entries(daySessions).map(([sessionId, session]) => ({
     sessionId,
     session,

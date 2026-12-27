@@ -3,6 +3,7 @@ import React, {useRef} from 'react';
 import {View} from 'react-native';
 import type {ValueOf} from 'type-fest';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type CONST from '@src/CONST';
@@ -13,7 +14,6 @@ import useSingleExecution from '@hooks/useSingleExecution';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
-import DateUtils from '@libs/DateUtils';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
   isSessionPrivate,
@@ -61,6 +61,7 @@ function SessionDetailsWindow({
   // The caption is what friends read on the session's card, so it comes with
   // the feed (docs/session-feed.md, 4.3).
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  const dayStartHour = useOwnDayStartHour();
 
   const blackoutSwitch: ReactNode = (
     <Switch
@@ -146,10 +147,7 @@ function SessionDetailsWindow({
     sliderData.push({
       translationKey: 'common.date',
       shouldShowRightIcon: true,
-      description: DateUtils.getLocalizedDay(
-        session.start_time,
-        session.timezone,
-      ),
+      description: DSUtils.getLocalizedSessionDay(session, dayStartHour),
       routeName: ROUTES.DRINKING_SESSION_SESSION_DATE_SCREEN.getRoute(
         sessionId,
         getRouteBackToThisScreen(),
