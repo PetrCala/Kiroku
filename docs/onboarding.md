@@ -164,9 +164,9 @@ type UsualDrinks = {
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | App killed on the drinks step                  | It opens there again. The step isn't saved as the last visited path, because an older build couldn't open it.                |
 | Flag turned off before the step is finished    | On the next launch the old two-step flow finishes as it does today.                                                          |
-| Offline                                        | Terms, picks and finishing are queued. The username still needs a connection, as today.                                      |
+| Offline                                        | Terms, the username, picks and finishing are queued.                                                                         |
 | An invite link brought them                    | It's handled once onboarding ends, as today. The step costs them one tap, and the drinks are right in the session they join. |
-| The API doesn't know the preference yet        | The pick works until the next app open and is then gone. That's why the API goes first.                                      |
+| The API doesn't know the preference yet        | It refuses the save, so the pick goes back and the user is told. That's why the API goes first.                              |
 | Flag turned off after a pick was saved         | The pick stays stored and nothing reads it.                                                                                  |
 | Flag turned off while the step is on screen    | The step still finishes normally. A flag that arrives late can't strand anybody.                                             |
 | Signed in on a second phone                    | It gets a new pick at once, or when it's next opened.                                                                        |
@@ -219,7 +219,6 @@ All of §1 is a proposal. These are the ones most worth a look:
 
 - **The Czech names of the two shots are about size, the servings about strength.** "Malý panák" (small shot) is the weak shot, 40 ml at 20%, but a Czech small shot is 20 ml at 40%. The pure alcohol is the same, so statistics aren't off, but this step now shows the serving beside the name. Either the Czech name or the Czech serving should change. Not changed here, because the wheel has the same mismatch.
 - **In a shared session, "the latest drink of that type" can be a friend's.** The wheel already offers the serving of whoever logged last. With this flag on, the live card's quick add does too. The person's own latest would be better, once shared sessions are on.
-- **A start that fails from the plus button leaves the loading overlay up.** Home's list clears its own.
 - **The browser's Back can leave onboarding** from the first step it opened on, the terms included. Home opens without the steps being finished, and onboarding is back at the next load. It was so before, and it's web only.
 
 ## 10. Later

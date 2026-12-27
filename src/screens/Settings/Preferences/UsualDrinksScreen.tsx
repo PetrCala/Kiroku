@@ -1,7 +1,6 @@
 import isEqual from 'lodash/isEqual';
 import React, {useRef, useState} from 'react';
 import {View} from 'react-native';
-import showAlert from '@components/Alert';
 import BottomActionBar from '@components/BottomActionBar';
 import Button from '@components/Button';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
@@ -69,15 +68,10 @@ function UsualDrinksForm() {
       return;
     }
     isSaved.current = true;
-    Preferences.saveUsualDrinks(toUsualDrinks(pick, Date.now()))
-      .then(() => Navigation.goBack())
-      .catch((error: unknown) => {
-        isSaved.current = false;
-        showAlert(
-          translate('preferencesScreen.error.save'),
-          error instanceof Error ? error.message : '',
-        );
-      });
+    (async () => {
+      await Preferences.saveUsualDrinks(toUsualDrinks(pick, Date.now()));
+      Navigation.goBack();
+    })();
   };
 
   return (

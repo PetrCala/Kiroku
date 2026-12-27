@@ -54,7 +54,7 @@ function DisplayNameScreen({navigation}: DisplayNameScreenProps) {
       try {
         if (isFirstRunSetupEnabled) {
           // Back from the usual drinks with the same name there is nothing to
-          // save, and no reason to need a connection a second time.
+          // save, and no reason to wait for the server a second time.
           const isSaved =
             userData?.profile?.username_chosen === true &&
             values.username.trim() === currentDisplayName;
