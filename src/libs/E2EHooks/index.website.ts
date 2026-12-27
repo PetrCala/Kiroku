@@ -6,6 +6,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import type {FeatureFlag} from '@libs/FeatureFlags';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import * as NetworkStore from '@libs/Network/NetworkStore';
+import {setDayStartHour} from '@userActions/DayBoundary';
 import * as DS from '@userActions/DrinkingSession';
 import * as Network from '@userActions/Network';
 import * as PersistedRequests from '@userActions/PersistedRequests';
@@ -27,13 +28,15 @@ type QueuedRequestSnapshot = {
 
 /**
  * What the web e2e suite can reach from the page (`window.kirokuE2E`): the
- * entry points to code no UI drives yet (session ops ship switched off),
+ * entry points to code no UI drives yet (session ops ship switched off, the day
+ * start hour has no settings screen),
  * read access to the state the specs assert on, and a way to delete a
  * session a failed spec left behind.
  */
 type E2EHooks = {
   setFeatureFlag: (flag: FeatureFlag, value: boolean | undefined) => void;
   sendSessionOp: typeof sendSessionOp;
+  setDayStartHour: typeof setDayStartHour;
   getServerTime: () => number;
   getApiRoot: () => string;
   setShouldForceOffline: (shouldForceOffline: boolean) => void;
@@ -108,6 +111,7 @@ export default function installE2EHooks() {
   const hooks: E2EHooks = {
     setFeatureFlag: FeatureFlags.setDevOverride,
     sendSessionOp,
+    setDayStartHour,
     getServerTime: DateUtils.getServerTime,
     getApiRoot: getKirokuApiRoot,
     setShouldForceOffline: Network.setShouldForceOffline,

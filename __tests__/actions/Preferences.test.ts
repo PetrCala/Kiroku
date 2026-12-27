@@ -9,8 +9,10 @@ import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Preferences} from '@src/types/onyx';
+import {setDayStartHour} from '@userActions/DayBoundary';
 import * as PreferencesActions from '@userActions/Preferences';
 
 // `Onyx.METHOD` is the only Onyx surface the action reads (it tags the optimistic
@@ -209,4 +211,39 @@ describe('openFriendPreferences', () => {
       CONST.API_REQUEST_TYPE.READ,
     );
   });
+});
+
+describe('setDayStartHour', () => {
+  it.each([6, 0] as const)(
+    'sends %i as a preference of the user, shown at once and taken back if refused',
+    hour => {
+      setDayStartHour(hour);
+
+      expect(mockedWrite).toHaveBeenCalledTimes(1);
+      const [command, parameters, onyxData] = mockedWrite.mock.calls[0];
+      expect(command).toBe(WRITE_COMMANDS.UPDATE_PREFERENCES);
+      // Midnight is a choice, so it's sent as one.
+      expect(parameters).toEqual({day_start_hour: hour});
+      expect(optimisticDataOf()).toEqual([
+        {
+          onyxMethod: 'merge',
+          key: ONYXKEYS.PREFERENCES,
+          value: {day_start_hour: hour},
+        },
+      ]);
+      const {failureData, refusalError} = onyxData as {
+        failureData: OptimisticUpdate[];
+        refusalError: unknown;
+      };
+      // Nothing was chosen before.
+      expect(failureData).toEqual([
+        {
+          onyxMethod: 'merge',
+          key: ONYXKEYS.PREFERENCES,
+          value: {day_start_hour: null},
+        },
+      ]);
+      expect(refusalError).toBe(ERRORS.USER.PREFERENCES_UPDATE_FAILED);
+    },
+  );
 });
