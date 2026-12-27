@@ -16,6 +16,7 @@ import * as TimezoneUtils from '@libs/TimezoneUtils';
 import {getStartOfDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
@@ -80,6 +81,24 @@ describe('SessionWindow floors', () => {
     expect(new Date(getBootSessionsFrom(NOW)).toISOString()).toBe(
       '2026-05-30T00:00:00.000Z',
     );
+  });
+
+  it("is still in the month before until the user's day starts on the 1st", async () => {
+    jest
+      .spyOn(TimezoneUtils, 'getDeviceTimezone')
+      .mockReturnValue('Europe/Prague');
+    await Onyx.multiSet({
+      [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
+      [ONYXKEYS.PREFERENCES]: {day_start_hour: 6} as Preferences,
+    });
+    const from = (now: string) =>
+      new Date(getWindowFrom(1, new Date(now))).toISOString().slice(0, 10);
+    // 05:59 and 06:00 on 1 November
+    expect(from('2026-11-01T04:59:00Z')).toBe('2026-08-30');
+    expect(from('2026-11-01T05:00:00Z')).toBe('2026-09-29');
+
+    await Onyx.merge(ONYXKEYS.CONFIG, {feature_flags: {DAY_BOUNDARY: false}});
+    expect(from('2026-11-01T04:59:00Z')).toBe('2026-09-29');
   });
 
   // `SessionHistory` keeps the older sessions only under the same window.

@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import type {Preferences, Profile, SessionVisibility} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import getFeedIntroSamples from './getFeedIntroSamples';
@@ -40,9 +41,10 @@ function FeedIntroPreview({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [now] = useState(() => Date.now());
+  const today = useToday();
   const [friendItem, ownItem] = getFeedIntroSamples({
     userID,
-    now,
+    today,
     caption: translate('feedIntro.sample.caption'),
     visibility,
   });

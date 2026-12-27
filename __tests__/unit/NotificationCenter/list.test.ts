@@ -70,6 +70,7 @@ function getList(
           key) as NotificationListOptions['textContext']['translate'],
         preferredLocale: CONST.LOCALES.EN,
         timezone: undefined,
+        dayStartHour: 0,
         groups: undefined,
       },
       ...options,
@@ -100,6 +101,7 @@ describe('getNotificationList and countNew', () => {
         translate: () => '',
         preferredLocale: CONST.LOCALES.EN,
         timezone: undefined,
+        dayStartHour: 0,
         groups: undefined,
       },
     });

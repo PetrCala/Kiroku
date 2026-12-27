@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {getDay, getDaysInMonth, startOfMonth} from 'date-fns';
 import Skeleton from '@components/Skeleton';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useToday from '@hooks/useToday';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 
@@ -33,12 +34,13 @@ function getWeekRowCount(date: Date): number {
  */
 function SessionsCalendarCompactSkeleton() {
   const styles = useThemeStyles();
+  const today = useToday();
   const daySize = variables.sessionsCalendarDaySize;
   const dayRadius = variables.sessionsCalendarTileRadius;
   const weekRows = useMemo(() => {
-    const count = getWeekRowCount(new Date());
+    const count = getWeekRowCount(new Date(today));
     return Array.from({length: count}, (_, i) => i);
-  }, []);
+  }, [today]);
 
   return (
     <View

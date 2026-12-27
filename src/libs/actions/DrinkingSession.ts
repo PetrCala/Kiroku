@@ -90,7 +90,8 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import Navigation from '@libs/Navigation/Navigation';
 import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
-import {setDay} from '@libs/ZonedTime';
+import {getOwnDayStartHour} from '@libs/DayBoundary';
+import {getStartOnDay} from '@libs/SessionDay';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import type {ValueOf} from 'type-fest';
 import {InteractionManager} from 'react-native';
@@ -2961,13 +2962,14 @@ function updateTimezone(
 }
 
 /**
- * Move a session to another day. Its start keeps its clock time there, also
- * across a clock change, and everything else moves by as much, so durations and
- * the order of the drinks hold.
+ * Move a session to another day, the one it then belongs to (`getStartOnDay`).
+ * Its start keeps its clock time there, also across a clock change, and
+ * everything else moves by as much, so durations and the order of the drinks
+ * hold.
  *
  * @param sessionId The ID of the session to modify
  * @param session The session to modify
- * @param day The day to move it to, in the session's own timezone
+ * @param day The day to move it to
  * @param shouldUpdateLiveSessionData Whether to update the live session data or not. If not specified, the function updates the edit session data.
  * @returns The modified session
  */
@@ -2980,10 +2982,11 @@ async function updateSessionDate(
   if (isRefusedOnSharedSession(sessionId, 'date')) {
     return;
   }
-  const newStartTime = setDay(
-    session.start_time,
+  const newStartTime = getStartOnDay(
+    session,
     DSUtils.getSessionTimezone(session),
     day,
+    getOwnDayStartHour(),
   );
   const modifiedSession = DSUtils.shiftSessionTimestamps(
     session,

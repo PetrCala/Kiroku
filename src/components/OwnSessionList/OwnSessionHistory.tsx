@@ -17,6 +17,7 @@ import Text from '@components/Text';
 import useInitialListScroll from '@hooks/useInitialListScroll';
 import type {ListLanding} from '@hooks/useInitialListScroll';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionDay} from '@libs/DrinkingSessionUtils';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -68,10 +69,11 @@ function OwnSessionHistory({
   const {translate} = useLocalize();
   const listRef = useRef<FlashListRef<SessionFeedItem>>(null);
 
+  const dayStartHour = useOwnDayStartHour();
   const [landingDay] = useState(initialDay);
   const dayIndex = useMemo(
-    () => findDayIndex(items, landingDay),
-    [items, landingDay],
+    () => findDayIndex(items, landingDay, dayStartHour),
+    [items, landingDay, dayStartHour],
   );
   const landing = useMemo<ListLanding>(() => {
     if (dayIndex !== undefined) {
@@ -141,9 +143,9 @@ function OwnSessionHistory({
       if (!hasUserScrolledRef.current || !top) {
         return;
       }
-      reportVisibleDay(getSessionDay(top.item.session));
+      reportVisibleDay(getSessionDay(top.item.session, dayStartHour));
     },
-    [reportVisibleDay],
+    [reportVisibleDay, dayStartHour],
   );
 
   return (

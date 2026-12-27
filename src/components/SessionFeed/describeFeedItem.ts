@@ -6,6 +6,7 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getSessionDisplayName} from '@libs/SessionName';
 import type {Profile} from '@src/types/onyx';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 
 type FeedItemDescription = {
   /** The friend's name, or "You" */
@@ -19,20 +20,23 @@ type FeedItemDescription = {
 };
 
 /**
- * Who, what and when, for a card and for the menu that belongs to it. `today`
- * is the reader's (`useToday`), the session's day its own.
+ * Who, what and when, for a card and for the menu that belongs to it.
+ *
+ * @param dayStartHour The hour the owner's day starts at.
+ * @param today The reader's (`useToday`).
  */
 function describeFeedItem(
   {isOwn, session}: SessionFeedItem,
   profile: Profile | undefined,
+  dayStartHour: DayStartHour,
   today: Timestamp,
   translate: LocaleContextProps['translate'],
 ): FeedItemDescription {
   return {
     ownerName: isOwn ? translate('common.you') : (profile?.display_name ?? ''),
-    sessionName: getSessionDisplayName(session),
+    sessionName: getSessionDisplayName(session, dayStartHour),
     day: formatRelativeDay(
-      getSessionDay(session),
+      getSessionDay(session, dayStartHour),
       timestampToDateString(today),
       translate,
     ),

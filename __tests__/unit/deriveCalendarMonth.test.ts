@@ -111,7 +111,7 @@ describe('groupSessionsByMonth', () => {
       },
     } as unknown as DrinkingSessionList;
 
-    const groups = groupSessionsByMonth(sessions, 'UTC');
+    const groups = groupSessionsByMonth(sessions, 'UTC', 0);
 
     expect(groups.get('2026-03')?.get('2026-03-01' as DateString)).toHaveLength(
       1,
@@ -127,7 +127,7 @@ describe('groupSessionsByMonth', () => {
       s1: {start_time: utcInstant, drinks: {}},
     } as unknown as DrinkingSessionList;
 
-    const groups = groupSessionsByMonth(sessions, 'Pacific/Auckland');
+    const groups = groupSessionsByMonth(sessions, 'Pacific/Auckland', 0);
     expect(groups.has('2026-03')).toBe(true);
   });
 
@@ -138,7 +138,7 @@ describe('groupSessionsByMonth', () => {
       whole: {start_time: Date.UTC(2026, 1, 10, 12), drinks: {}},
     } as unknown as DrinkingSessionList;
 
-    const groups = groupSessionsByMonth(sessions, 'UTC');
+    const groups = groupSessionsByMonth(sessions, 'UTC', 0);
     expect([...groups.keys()]).toEqual(['2026-02']);
     expect(groups.get('2026-02')?.get('2026-02-10' as DateString)).toHaveLength(
       1,

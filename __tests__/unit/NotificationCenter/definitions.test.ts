@@ -14,6 +14,7 @@ const {EN, CS_CZ} = CONST.LOCALES;
 
 const context = (
   preferredLocale: NotificationTextContext['preferredLocale'],
+  dayStartHour: NotificationTextContext['dayStartHour'] = 0,
 ): NotificationTextContext => ({
   translate: ((path: TranslationPaths, ...args: never[]) =>
     translate(
@@ -23,6 +24,7 @@ const context = (
     )) as NotificationTextContext['translate'],
   preferredLocale,
   timezone: 'Europe/Prague',
+  dayStartHour,
   groups: undefined,
 });
 
@@ -94,6 +96,18 @@ describe('the definitions', () => {
       });
       expect(getText(record, EN)).toContain('Friday night');
       expect(getText(record, CS_CZ)).toContain('Páteční');
+    });
+
+    it("goes by the hour the reader's day starts at", () => {
+      // Saturday, 07:00 in Prague
+      const record = closed({
+        sessionId: 's1',
+        startTime: String(new Date('2026-12-19T07:00:00+01:00').getTime()),
+        timezone: 'Europe/Prague',
+      });
+      const {getText: read} = NOTIFICATION_DEFINITIONS[record.type];
+      expect(read(record, context(EN))).toContain('Saturday morning');
+      expect(read(record, context(EN, 8))).toContain('Friday night');
     });
 
     it('has no row without either', () => {

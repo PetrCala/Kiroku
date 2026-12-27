@@ -17,6 +17,7 @@ import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import Button from '@components/Button';
 import DeleteSessionCopyModal from '@components/SharedSession/DeleteSessionCopyModal';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useIsLeavingSession from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
@@ -24,7 +25,6 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
 import Text from '@components/Text';
-import DateUtils from '@libs/DateUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import SwipeToRevealRow from '@components/SwipeToRevealRow';
 import type {RevealedAction} from '@components/SwipeToRevealRow';
@@ -54,10 +54,10 @@ function DrinkingSessionOverview({
   // otherwise hold a closed question for every shared session in it.
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] =
     useState<boolean>();
-  const timeString = DateUtils.getLocalizedTime(
-    session.start_time,
-    session.timezone,
-  );
+  // The owner's: these are a friend's sessions as well.
+  const dayStartHour = useDayStartHour(preferences);
+  // The row is under its day.
+  const timeString = DSUtils.getLocalizedSessionStart(session, dayStartHour);
   const shouldDisplayTime = session.type === CONST.SESSION.TYPES.LIVE;
 
   const onSessionButtonPress = () =>
@@ -88,7 +88,7 @@ function DrinkingSessionOverview({
     sessionColor = resolvePalette(preferences?.session_color_palette).black;
   }
 
-  const sessionName = getSessionDisplayName(session);
+  const sessionName = getSessionDisplayName(session, dayStartHour);
   const placeInList = [styles.mh1, styles.mb2];
   const rowStyle = [
     styles.sessionRow,

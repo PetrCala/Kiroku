@@ -13,6 +13,7 @@ import {
   sessionsToDayMarking,
 } from '@libs/DataHandling';
 import useAccountTimezone from '@hooks/useAccountTimezone';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLastCalendarDay from '@hooks/useLastCalendarDay';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useToday from '@hooks/useToday';
@@ -90,8 +91,10 @@ function useLazyMarkedDates(
   const deriveDownToOldestSession = options?.deriveDownToOldestSession === true;
   // A calendar stays mounted for days.
   const today = useToday();
+  // The viewed user's. The calendar still ends at the viewer's own today.
+  const dayStartHour = useDayStartHour(preferences);
   // The last day that's built.
-  const lastDay = useLastCalendarDay(sessions, ongoingOverlay);
+  const lastDay = useLastCalendarDay(sessions, ongoingOverlay, dayStartHour);
 
   // Resume the user's saved scroll depth (or 0 if this is the first visit).
   // Same logic for auth user and friends — state is per-UID now.
@@ -135,8 +138,8 @@ function useLazyMarkedDates(
   // sessions once the friend's history is exhausted, so the build can't run away
   // into empty pre-tracking months.
   const trackingStartDay = useMemo(
-    () => getTrackingStartDay(persistedEarliest, sessions),
-    [persistedEarliest, sessions],
+    () => getTrackingStartDay(persistedEarliest, sessions, dayStartHour),
+    [persistedEarliest, sessions, dayStartHour],
   );
   const monthsToTrackingStart = trackingStartDay
     ? Math.max(
@@ -164,10 +167,11 @@ function useLazyMarkedDates(
       : cappedMonths;
 
   // First pass: regroup the sessions by month and day only when the source
-  // list changes. Widening the loaded window doesn't touch this O(N) pass.
+  // list changes, or the hour the days start at. Widening the loaded window
+  // doesn't touch this O(N) pass.
   const sessionsByMonth = useMemo(
-    () => groupSessionsByMonth(sessions, accountTimezone),
-    [sessions, accountTimezone],
+    () => groupSessionsByMonth(sessions, accountTimezone, dayStartHour),
+    [sessions, accountTimezone, dayStartHour],
   );
 
   // Whether the loaded sessions stop short of the window's far end. Only
@@ -293,7 +297,8 @@ function useLazyMarkedDates(
     sessionEntriesByDay: overlaidSessionEntriesByDay,
   } = useMemo(() => {
     // Without a start it has no day to go on.
-    const dayKey = ongoingOverlay && DSUtils.getSessionDay(ongoingOverlay);
+    const dayKey =
+      ongoingOverlay && DSUtils.getSessionDay(ongoingOverlay, dayStartHour);
     if (!ongoingOverlay?.ongoing || !ongoingOverlay.id || !dayKey) {
       return {
         calendarMonths,
@@ -368,6 +373,7 @@ function useLazyMarkedDates(
     sessionEntriesByDay,
     effectivePreferences,
     paletteGreen,
+    dayStartHour,
   ]);
 
   // Mirror `loadedFromDate` into a ref for the orchestrator's arrow handler,

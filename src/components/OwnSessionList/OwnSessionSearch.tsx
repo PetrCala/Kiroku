@@ -8,6 +8,7 @@ import {
 } from '@components/SessionFeed/feedList';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -43,10 +44,11 @@ function OwnSessionSearch({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
+  const dayStartHour = useOwnDayStartHour();
   const listRef = useRef<FlashListRef<SessionFeedItem>>(null);
   const found = useMemo(
-    () => searchSessions(items, query, preferredLocale),
-    [items, query, preferredLocale],
+    () => searchSessions(items, query, preferredLocale, dayStartHour),
+    [items, query, preferredLocale, dayStartHour],
   );
 
   // A read that failed isn't repeated by itself, but each search tries it once.

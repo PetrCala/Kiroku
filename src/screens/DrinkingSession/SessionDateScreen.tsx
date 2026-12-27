@@ -9,6 +9,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useNow from '@hooks/useNow';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {dateStringToDate, formatDate} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
@@ -39,10 +40,12 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
   const styles = useThemeStyles();
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const now = useNow(true);
-  const today = getDay(now, DSUtils.getSessionTimezone(session));
+  const dayStartHour = useOwnDayStartHour();
+  // Where the session is, which can be a day ahead of this device or behind it.
+  const today = getDay(now, DSUtils.getSessionTimezone(session), dayStartHour);
   // Half a session, with no start yet, has no day.
   const sessionDay = session?.start_time
-    ? DSUtils.getSessionDay(session)
+    ? DSUtils.getSessionDay(session, dayStartHour)
     : today;
   const [selectedDay, setSelectedDay] = useState(sessionDay);
   // A session keeps its own day even when that's after today, as it can be once

@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import * as DS from '@userActions/DrinkingSession';
@@ -23,6 +24,7 @@ function SesssionTimezoneScreen({route}: SessionTimezoneScreenProps) {
   const {sessionId} = route.params;
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const initialTimezone: Timezone = {
     selected: DSUtils.getSessionTimezone(session),
@@ -46,7 +48,11 @@ function SesssionTimezoneScreen({route}: SessionTimezoneScreenProps) {
     if (!session) {
       return;
     }
-    const isDifferentDay = DSUtils.isDifferentDay(session, timezone);
+    const isDifferentDay = DSUtils.isDifferentDay(
+      session,
+      timezone,
+      dayStartHour,
+    );
     if (isDifferentDay) {
       // If the timezone would change the session day, show the confirm modal
       setSelectedTimezone(timezone);

@@ -61,14 +61,14 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
   it('getSessionDay reads the session tz, not the device', () => {
     const lateEvening = Date.UTC(2024, 0, 15, 23, 30);
     expect(
-      DSUtils.getSessionDay({start_time: lateEvening, timezone: UTC}),
+      DSUtils.getSessionDay({start_time: lateEvening, timezone: UTC}, 0),
     ).toBe('2024-01-15');
     expect(
-      DSUtils.getSessionDay({start_time: lateEvening, timezone: TOKYO}),
+      DSUtils.getSessionDay({start_time: lateEvening, timezone: TOKYO}, 0),
     ).toBe('2024-01-16');
-    expect(DSUtils.getSessionDay({start_time: lateEvening, timezone: LA})).toBe(
-      '2024-01-15',
-    );
+    expect(
+      DSUtils.getSessionDay({start_time: lateEvening, timezone: LA}, 0),
+    ).toBe('2024-01-15');
   });
 
   it('getSingleDayDrinkingSessions buckets by the session tz, not the device', () => {
@@ -82,12 +82,14 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
       DSUtils.getSingleDayDrinkingSessions(
         '2024-01-15' as DateString,
         sessions,
+        0,
       ),
     ).toEqual(sessions);
     expect(
       DSUtils.getSingleDayDrinkingSessions(
         '2024-01-16' as DateString,
         sessions,
+        0,
       ),
     ).toEqual({});
   });
@@ -97,10 +99,10 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
       {start_time: INSTANT, timezone: UTC},
     ];
     expect(
-      DSUtils.getSingleMonthDrinkingSessions('2024-01', sessions),
+      DSUtils.getSingleMonthDrinkingSessions('2024-01', sessions, 0),
     ).toHaveLength(1);
     expect(
-      DSUtils.getSingleMonthDrinkingSessions('2024-02', sessions),
+      DSUtils.getSingleMonthDrinkingSessions('2024-02', sessions, 0),
     ).toHaveLength(0);
   });
 
@@ -127,10 +129,11 @@ describe(`device tz = ${DEVICE_TZ} — session tz is the only input that matters
       );
     });
     expect(
-      DSUtils.getSingleMonthDrinkingSessions('2024-01', [
-        ...others,
-        ...january,
-      ]),
+      DSUtils.getSingleMonthDrinkingSessions(
+        '2024-01',
+        [...others, ...january],
+        0,
+      ),
     ).toEqual(january);
   });
 });

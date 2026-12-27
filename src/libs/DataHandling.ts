@@ -1,5 +1,6 @@
 import type {DateData} from 'react-native-calendars';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {
   CalendarColors,
   SessionsCalendarDayMarking,
@@ -251,15 +252,21 @@ function getLastDrinkAddedTime(session: DrinkingSession): number | null {
   return entries[entries.length - 1].ts;
 }
 
-/** The units of the sessions that belong to the month `dateData` is in. */
+/**
+ * The units of the sessions that belong to the month `dateData` is in.
+ *
+ * @param dayStartHour The hour the day of the sessions' owner starts at.
+ */
 function calculateThisMonthUnits(
   dateData: DateData,
   sessions: DrinkingSessionArray,
   drinksToUnits: DrinksToUnits,
+  dayStartHour: DayStartHour,
 ): number {
   return DSUtils.getSingleMonthDrinkingSessions(
     dateData.dateString.slice(0, 7),
     sessions,
+    dayStartHour,
   ).reduce(
     (sum, session) => sum + DSUtils.calculateTotalUnits(session, drinksToUnits),
     0,

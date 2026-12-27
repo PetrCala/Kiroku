@@ -3,10 +3,12 @@ import DateUtils from '@libs/DateUtils';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as Localize from '@libs/Localize';
 import BaseLocaleListener from '@libs/Localize/LocaleListener/BaseLocaleListener';
+import {getDayOfSession} from '@libs/SessionDay';
 import {resolveLocalParts} from '@libs/Statistics/localParts';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import * as ValidationUtils from './ValidationUtils';
 
 type PartOfDay = 'morning' | 'lunchtime' | 'afternoon' | 'evening' | 'night';
@@ -38,6 +40,49 @@ function getPartOfDay(hour: number): PartOfDay {
 }
 
 /**
+ * The weekday (0 is Sunday) and the part of the day a session is named after.
+ *
+ * On midnight the hours up to the morning belong to the night before, though the
+ * calendar has them on the date they're on. With another day start hour the name
+ * goes by the session's day, as the calendar does: the hours before it are the
+ * night, and the morning begins with it, however early.
+ */
+function getNameParts(
+  session: NameableSession,
+  dayStartHour: DayStartHour,
+): {weekdayIndex: number; partOfDay: PartOfDay} | null {
+  const timezone = getSessionTimezone(session);
+  const start = resolveLocalParts(session.start_time, timezone);
+  if (!start) {
+    return null;
+  }
+  const {localHour: hour, calendarDow} = start;
+  if (dayStartHour === CONST.DAY_BOUNDARY.MIDNIGHT) {
+    // Stepped back by index rather than by reading an earlier instant, which
+    // would name the wrong day around a daylight saving change.
+    const isNightBefore = hour < CONST.SESSION.PART_OF_DAY_START.MORNING;
+    return {
+      weekdayIndex: isNightBefore
+        ? (calendarDow + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK
+        : calendarDow,
+      partOfDay: getPartOfDay(hour),
+    };
+  }
+  const day = getDayOfSession(session, timezone, dayStartHour);
+  const weekdayIndex = new Date(Date.parse(day)).getUTCDay();
+  if (hour < dayStartHour) {
+    return {weekdayIndex, partOfDay: 'night'};
+  }
+  return {
+    weekdayIndex,
+    partOfDay:
+      hour < CONST.SESSION.PART_OF_DAY_START.LUNCHTIME
+        ? 'morning'
+        : getPartOfDay(hour),
+  };
+}
+
+/**
  * Whether a session's start says what time of day it happened at.
  *
  * A live session starts when the user taps start, so its start is a real clock
@@ -66,7 +111,8 @@ function hasTimeOfDay(session: NameableSession): boolean {
  * - A session with a time of day is named after its weekday and the part of
  *   the day it started in: "Friday evening", "Páteční večer". The hours after
  *   midnight belong to the night before, so a session started on Saturday at
- *   01:00 is "Friday night", the way people say it.
+ *   01:00 is "Friday night", the way people say it. How long the night lasts
+ *   goes by the hour the owner's day starts at (docs/day-boundary.md, 6).
  * - A session with a day only (see `hasTimeOfDay`) is named after that day:
  *   "Friday", "Pátek". It keeps the calendar day the user picked for it,
  *   whatever hour its stamp happens to carry.
@@ -78,41 +124,43 @@ function hasTimeOfDay(session: NameableSession): boolean {
  * is shown, so it follows the viewer's language and any later change to this
  * rule. The first letter is capitalized so it reads as a title in every
  * language.
+ *
+ * @param dayStartHour The hour the day of the session's owner starts at. Midnight
+ * where it isn't known.
  */
 function getDefaultSessionName(
   session: NameableSession,
+  dayStartHour: DayStartHour,
   locale: Locale = BaseLocaleListener.getPreferredLocale(),
 ): string {
-  const start = resolveLocalParts(
-    session.start_time,
-    getSessionTimezone(session),
-  );
-  // Half a session, with no start yet, has nothing to be named after.
-  if (!start) {
-    return '';
-  }
-  const {localHour: hour, calendarDow} = start;
   const dateFnsLocale = DateUtils.getDateFnsLocale(locale);
 
   if (!hasTimeOfDay(session)) {
-    return capitalize(getWeekdayName(calendarDow, dateFnsLocale));
+    // Only a session that wasn't logged live comes here, so the hour its owner's
+    // day starts at doesn't move it.
+    const calendarDay = resolveLocalParts(
+      session.start_time,
+      getSessionTimezone(session),
+    );
+    return calendarDay
+      ? capitalize(getWeekdayName(calendarDay.calendarDow, dateFnsLocale))
+      : '';
   }
 
-  // The weekday is stepped back by index rather than by reading an earlier
-  // instant, which would name the wrong day around a daylight saving change.
-  const weekdayIndex =
-    hour < CONST.SESSION.PART_OF_DAY_START.MORNING
-      ? (calendarDow + DAYS_IN_WEEK - 1) % DAYS_IN_WEEK
-      : calendarDow;
-  const partOfDay = Localize.translate(
-    locale,
-    `drinkingSession.partOfDay.${getPartOfDay(hour)}`,
-  );
+  const parts = getNameParts(session, dayStartHour);
+  // Half a session, with no start yet, has nothing to be named after.
+  if (!parts) {
+    return '';
+  }
+  const {weekdayIndex, partOfDay} = parts;
   return capitalize(
     Localize.translate(locale, 'drinkingSession.defaultName', {
       weekday: getWeekdayName(weekdayIndex, dateFnsLocale),
       weekdayIndex,
-      partOfDay,
+      partOfDay: Localize.translate(
+        locale,
+        `drinkingSession.partOfDay.${partOfDay}`,
+      ),
     }),
   );
 }
@@ -134,9 +182,12 @@ function capitalize(name: string): string {
  * default (`getDefaultSessionName`) when they gave none or blanked it out. A
  * session therefore reads as named everywhere it is listed, whether it was
  * started on the phone, on the watch, or converted by the backfill (RFC §15).
+ *
+ * @param dayStartHour As in `getDefaultSessionName`.
  */
 function getSessionDisplayName(
   session: DrinkingSession | undefined,
+  dayStartHour: DayStartHour,
   locale: Locale = BaseLocaleListener.getPreferredLocale(),
 ): string {
   const stored = session?.name?.trim();
@@ -146,7 +197,7 @@ function getSessionDisplayName(
   if (!session) {
     return '';
   }
-  return getDefaultSessionName(session, locale);
+  return getDefaultSessionName(session, dayStartHour, locale);
 }
 
 /** What typing over a session's name amounts to. */
@@ -163,14 +214,17 @@ type SessionRename =
  * - The generated default typed back over a name clears the stored one, so
  *   the session goes back to a name that is worked out when shown. Storing
  *   that text would freeze it in one language.
+ *
+ * @param dayStartHour As in `getDefaultSessionName`.
  */
 function resolveSessionRename(
   session: DrinkingSession,
   text: string,
+  dayStartHour: DayStartHour,
   locale: Locale = BaseLocaleListener.getPreferredLocale(),
 ): SessionRename {
   const name = text.trim();
-  if (!name || name === getSessionDisplayName(session, locale)) {
+  if (!name || name === getSessionDisplayName(session, dayStartHour, locale)) {
     return {type: 'unchanged'};
   }
   if (!ValidationUtils.isValidSessionName(name)) {
@@ -178,7 +232,8 @@ function resolveSessionRename(
   }
   return {
     type: 'rename',
-    name: name === getDefaultSessionName(session, locale) ? '' : name,
+    name:
+      name === getDefaultSessionName(session, dayStartHour, locale) ? '' : name,
   };
 }
 

@@ -17,6 +17,7 @@ import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer';
 import Text from '@components/Text';
 import ThemeProvider from '@components/ThemeProvider';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
@@ -67,6 +68,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   const palette = useResolvedPalette(preferences);
   const [now] = useState(() => Date.now());
   const today = useToday();
+  const dayStartHour = useDayStartHour(preferences);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const {photos, onLoadError} = useFeedPhotos(
     sessionId,
@@ -130,6 +132,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   const {ownerName, sessionName, day} = describeFeedItem(
     {ownerID, sessionId, session, isOwn: false},
     profile,
+    dayStartHour,
     today,
     translate,
   );

@@ -2,6 +2,7 @@ import {useMemo} from 'react';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useToday from '@hooks/useToday';
 import {timestampToDateString} from '@libs/DataHandling';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
@@ -39,6 +40,7 @@ function useLastSession(): LastSessionView | null {
   const preferences = useCurrentUserPreferences();
   const {translate} = useLocalize();
   const today = useToday();
+  const dayStartHour = useOwnDayStartHour();
   const drinksToUnits = preferences?.drinks_to_units;
 
   return useMemo(() => {
@@ -47,7 +49,7 @@ function useLastSession(): LastSessionView | null {
       return null;
     }
     const {sessionId, session} = lastSession;
-    const day = DSUtils.getSessionDay(session);
+    const day = DSUtils.getSessionDay(session, dayStartHour);
 
     return {
       sessionId,
@@ -55,7 +57,7 @@ function useLastSession(): LastSessionView | null {
       units: formatUnits(DSUtils.calculateTotalUnits(session, drinksToUnits)),
       dateString: day,
     };
-  }, [drinkingSessionData, drinksToUnits, today, translate]);
+  }, [drinkingSessionData, drinksToUnits, today, dayStartHour, translate]);
 }
 
 export default useLastSession;

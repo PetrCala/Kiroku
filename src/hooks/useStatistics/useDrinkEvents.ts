@@ -6,6 +6,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useAccountTimezone from '@hooks/useAccountTimezone';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import CONST from '@src/CONST';
 import type {
   DrinkingSessionList,
@@ -62,7 +63,10 @@ const EMPTY_EVENTS: DrinkEvent[] = [];
 // and the heavy walk never lands mid-transition.
 const REBUILD_BACKSTOP_MS = 1000;
 
-/** A day begins up to 26 hours apart around the world. */
+/**
+ * A day begins up to 26 hours apart around the world, and up to 12 hours later
+ * for a user who chose so.
+ */
 const WINDOW_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
 
 function resolveWeekStart(label: string | undefined): WeekStart {
@@ -150,6 +154,10 @@ function useDrinkEvents(
   const currentUserID = auth?.currentUser?.uid;
   const timezone = useAccountTimezone();
   const weekStart = resolveWeekStart(preferences?.first_day_of_week);
+  // Friends' sessions in the cache go by it too, which nothing shows: the tabs
+  // read the user's own events, and a friend's month comes from
+  // `useUserMonthlyStats`.
+  const dayStartHour = useOwnDayStartHour();
   const drinksToUnits = preferences?.drinks_to_units;
   const isHydrated = allSessionsMeta.status === 'loaded';
 
@@ -198,6 +206,7 @@ function useDrinkEvents(
           CONST.DRINK_DEFAULTS,
           timezone,
           weekStart,
+          dayStartHour,
         ),
       );
       setIsCompiled(true);
@@ -221,6 +230,7 @@ function useDrinkEvents(
     drinksToUnits,
     timezone,
     weekStart,
+    dayStartHour,
   ]);
 
   const resolvedUserIds = userIds ?? (currentUserID ? [currentUserID] : []);

@@ -9,6 +9,7 @@ import {formatDay} from '@libs/ZonedTime';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 
 /**
  * A session's day as people write it: the weekday, the day, the month by its
@@ -41,23 +42,37 @@ function getWords(text: string): string[] {
 // A search runs over the whole history with each letter. Onyx hands out a new
 // object when a session changes, so identity is a safe key. The day is kept
 // next to it: without a timezone of its own a session is in the account's,
-// which can change.
+// which can change. So is the hour the user's day starts at: the part of the day
+// in a name depends on it, also where the day doesn't.
 const wordsCache = new WeakMap<
   DrinkingSession,
-  {locale: Locale; day: DateString; words: string[]}
+  {
+    locale: Locale;
+    day: DateString;
+    dayStartHour: DayStartHour;
+    words: string[];
+  }
 >();
 
 /** Everything a session of the user's own can be found by. */
-function getSessionWords(session: DrinkingSession, locale: Locale): string[] {
-  const day = getSessionDay(session);
+function getSessionWords(
+  session: DrinkingSession,
+  locale: Locale,
+  dayStartHour: DayStartHour,
+): string[] {
+  const day = getSessionDay(session, dayStartHour);
   const cached = wordsCache.get(session);
-  if (cached?.locale === locale && cached.day === day) {
+  if (
+    cached?.locale === locale &&
+    cached.day === day &&
+    cached.dayStartHour === dayStartHour
+  ) {
     return cached.words;
   }
   const drinkKeys = new Set(getSessionEntries(session).map(({key}) => key));
   const words = getWords(
     [
-      getSessionDisplayName(session, locale),
+      getSessionDisplayName(session, dayStartHour, locale),
       session.caption,
       session.note,
       ...[...drinkKeys].map(key =>
@@ -68,7 +83,7 @@ function getSessionWords(session: DrinkingSession, locale: Locale): string[] {
       .filter(Boolean)
       .join(' '),
   );
-  wordsCache.set(session, {locale, day, words});
+  wordsCache.set(session, {locale, day, dayStartHour, words});
   return words;
 }
 
@@ -83,15 +98,18 @@ function isSearchQuery(query: string): boolean {
  * session with wine. Letters match inside a word, so results come up while the
  * user is still typing it. A number has to be the whole word, or the 2 of
  * "2 december" would find all of the 2020s.
+ *
+ * @param dayStartHour The hour the user's day starts at.
  */
 function searchSessions(
   items: SessionFeedItem[],
   query: string,
   locale: Locale,
+  dayStartHour: DayStartHour,
 ): SessionFeedItem[] {
   const terms = getWords(query);
   return items.filter(({session}) => {
-    const words = getSessionWords(session, locale);
+    const words = getSessionWords(session, locale, dayStartHour);
     return terms.every(term =>
       DIGITS_ONLY.test(term)
         ? words.includes(term)

@@ -6,6 +6,7 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
 import {READ_COMMANDS} from './API/types';
+import {getOwnDayStartHour} from './DayBoundary';
 import {getDeviceTimezone} from './TimezoneUtils';
 import {getDay} from './ZonedTime';
 
@@ -53,16 +54,22 @@ const WINDOW_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
  * The server goes by the instant and the calendar by the day where the session
  * took place, and the first of a month begins up to 26 hours apart around the
  * world. Without the margin a session on it further east would be left out,
- * and the calendar would show its day as one without a drink.
+ * and the calendar would show its day as one without a drink. Somebody's day
+ * can start later than midnight and never earlier, so that needs no more margin.
  *
- * Which month it is now is the device's to say, like "today". The floor itself
- * is counted from midnight in UTC, so it stays put while the device travels:
- * the history is only kept under a window that hasn't moved (`SessionHistory`).
+ * Which month it is now goes by "today" (`useToday`), since the calendar counts
+ * its months back from there: before the user's day starts on the 1st it's still
+ * the month before. The floor itself is counted from midnight in UTC, so it
+ * stays put while the device travels: the history is only kept under a window
+ * that hasn't moved (`SessionHistory`).
  */
 function getWindowFrom(monthsBack: number, now: Date = new Date()): number {
-  const [year, month] = getDay(now.getTime(), getDeviceTimezone())
-    .split('-')
-    .map(Number);
+  const today = getDay(
+    now.getTime(),
+    getDeviceTimezone(),
+    getOwnDayStartHour(),
+  );
+  const [year, month] = today.split('-').map(Number);
   return Date.UTC(year, month - 1 - monthsBack, 1) - WINDOW_MARGIN_MS;
 }
 

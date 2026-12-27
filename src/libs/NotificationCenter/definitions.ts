@@ -14,11 +14,12 @@ function getActorRoute(record: NotificationRecord) {
 
 /**
  * The name of the session a record is about: the typed one, or the default one
- * worked out from its start, as everywhere a session has no name.
+ * worked out from its start, as everywhere a session has no name. The session is
+ * the reader's own, so their day start counts.
  */
 function getRecordSessionName(
   {params}: NotificationRecord,
-  {preferredLocale, timezone}: NotificationTextContext,
+  {preferredLocale, timezone, dayStartHour}: NotificationTextContext,
 ): string | undefined {
   if (params?.sessionName) {
     return params.sessionName;
@@ -35,6 +36,7 @@ function getRecordSessionName(
       // clock reading: "Friday night", not just "Friday".
       type: CONST.SESSION.TYPES.LIVE,
     },
+    dayStartHour,
     preferredLocale,
   );
 }

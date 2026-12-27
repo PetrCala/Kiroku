@@ -176,6 +176,8 @@ function getSessionInviteName(
       ongoing: true,
       timezone,
     },
+    // The invite doesn't say when the host's day starts.
+    CONST.DAY_BOUNDARY.MIDNIGHT,
     locale,
   );
 }

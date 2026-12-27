@@ -300,6 +300,7 @@ describe('getSingleDayDrinkingSessions buckets by each session timezone', () => 
       DSUtils.getSingleDayDrinkingSessions(
         '2024-01-15' as DateString,
         sessions,
+        0,
       ),
     ).toEqual({tk: sessions.tk});
   });
@@ -309,6 +310,7 @@ describe('getSingleDayDrinkingSessions buckets by each session timezone', () => 
       DSUtils.getSingleDayDrinkingSessions(
         '2024-01-14' as DateString,
         sessions,
+        0,
       ),
     ).toEqual({la: sessions.la});
   });
@@ -316,13 +318,17 @@ describe('getSingleDayDrinkingSessions buckets by each session timezone', () => 
   it('skips half a session, which has no start and so no day', () => {
     const half = {timezone: TOKYO, note: 'Half'} as DrinkingSession;
     expect(
-      DSUtils.getSingleDayDrinkingSessions('2024-01-15' as DateString, {
-        ...sessions,
-        half,
-      }),
+      DSUtils.getSingleDayDrinkingSessions(
+        '2024-01-15' as DateString,
+        {
+          ...sessions,
+          half,
+        },
+        0,
+      ),
     ).toEqual({tk: sessions.tk});
-    expect(DSUtils.getSessionDay(half)).toBe('');
-    expect(DSUtils.isDifferentDay(half, LA)).toBe(false);
+    expect(DSUtils.getSessionDay(half, 0)).toBe('');
+    expect(DSUtils.isDifferentDay(half, LA, 0)).toBe(false);
   });
 
   it('is empty for undefined sessions', () => {
@@ -330,6 +336,7 @@ describe('getSingleDayDrinkingSessions buckets by each session timezone', () => 
       DSUtils.getSingleDayDrinkingSessions(
         '2024-01-15' as DateString,
         undefined,
+        0,
       ),
     ).toEqual({});
   });
@@ -344,11 +351,11 @@ describe('getSingleMonthDrinkingSessions buckets by each session timezone', () =
   ];
 
   it('keeps the behind-UTC session in January and the ahead-of-UTC session in February', () => {
-    const january = DSUtils.getSingleMonthDrinkingSessions('2024-01', arr);
+    const january = DSUtils.getSingleMonthDrinkingSessions('2024-01', arr, 0);
     expect(january).toHaveLength(1);
     expect(january[0].timezone).toBe(LA);
 
-    const february = DSUtils.getSingleMonthDrinkingSessions('2024-02', arr);
+    const february = DSUtils.getSingleMonthDrinkingSessions('2024-02', arr, 0);
     expect(february).toHaveLength(1);
     expect(february[0].timezone).toBe(TOKYO);
   });
@@ -356,7 +363,7 @@ describe('getSingleMonthDrinkingSessions buckets by each session timezone', () =
   it('skips half a session, which has no start and so no month', () => {
     const half = {timezone: LA, note: 'Half'} as DrinkingSession;
     expect(
-      DSUtils.getSingleMonthDrinkingSessions('2024-01', [half, ...arr]),
+      DSUtils.getSingleMonthDrinkingSessions('2024-01', [half, ...arr], 0),
     ).toEqual([arr[1]]);
   });
 });
@@ -368,7 +375,7 @@ describe('isDifferentDay', () => {
       start_time: Date.UTC(2024, 0, 15, 6, 0),
       timezone: TOKYO,
     };
-    expect(DSUtils.isDifferentDay(session, TOKYO)).toBe(false);
+    expect(DSUtils.isDifferentDay(session, TOKYO, 0)).toBe(false);
   });
 
   it('is true when converting to the target tz crosses midnight', () => {
@@ -377,7 +384,7 @@ describe('isDifferentDay', () => {
       start_time: Date.UTC(2024, 0, 15, 6, 0),
       timezone: TOKYO,
     };
-    expect(DSUtils.isDifferentDay(session, LA)).toBe(true);
+    expect(DSUtils.isDifferentDay(session, LA, 0)).toBe(true);
   });
 
   it('does not flip the day across a same-tz DST transition', () => {
@@ -386,7 +393,7 @@ describe('isDifferentDay', () => {
       start_time: Date.UTC(2025, 2, 9, 7, 0),
       timezone: NY,
     };
-    expect(DSUtils.isDifferentDay(session, NY)).toBe(false);
+    expect(DSUtils.isDifferentDay(session, NY, 0)).toBe(false);
   });
 });
 

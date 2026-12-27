@@ -9,6 +9,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import Text from '@components/Text';
 import TimeOfDayInput from '@components/TimeOfDayInput';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
@@ -42,6 +43,7 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
   const {sessionId, backTo} = route.params;
   const {translate, preferredLocale} = useLocalize();
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const isOngoing = !!session?.ongoing;
   const timezone = DSUtils.getSessionTimezone(session);
@@ -127,7 +129,7 @@ function SessionTimesScreen({route}: SessionTimesScreenProps) {
                 translate('sessionTimesScreen.start'),
                 startTime,
                 timezone,
-                DSUtils.getSessionDay(session),
+                DSUtils.getSessionDay(session, dayStartHour),
                 {translate, preferredLocale},
               )}
               testIDPrefix="session-start-time"

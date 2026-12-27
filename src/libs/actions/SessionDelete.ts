@@ -1,6 +1,7 @@
 import {AccessibilityInfo} from 'react-native';
 import Onyx from 'react-native-onyx';
 import Str from '@libs/common/str';
+import {getOwnDayStartHour} from '@libs/DayBoundary';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import getPlatform from '@libs/getPlatform';
 import Log from '@libs/Log';
@@ -174,7 +175,7 @@ function holdSessionDelete(
   const record: HeldSessionDelete = {
     userID,
     sessionId,
-    sessionName: getSessionDisplayName(session),
+    sessionName: getSessionDisplayName(session, getOwnDayStartHour()),
     runID: RUN_ID,
   };
   held = record;

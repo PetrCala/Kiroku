@@ -10,6 +10,7 @@ import useCurrentUserData from './useCurrentUserData';
 import useFeatureFlagResolver from './useFeatureFlagResolver';
 import useLocalize from './useLocalize';
 import useNetwork from './useNetwork';
+import useOwnDayStartHour from './useOwnDayStartHour';
 import useWaitingNotifications from './useWaitingNotifications';
 
 type UseNotificationList = {
@@ -46,6 +47,7 @@ function useNotificationList(now: Timestamp): UseNotificationList {
   const {blocked, timezone} = useCurrentUserData();
   const waiting = useWaitingNotifications();
   const isFlagEnabled = useFeatureFlagResolver();
+  const dayStartHour = useOwnDayStartHour();
 
   const list = getNotificationList(data?.items, {
     waiting,
@@ -58,6 +60,7 @@ function useNotificationList(now: Timestamp): UseNotificationList {
       translate,
       preferredLocale,
       timezone: timezone?.selected,
+      dayStartHour,
       groups: groupList?.groups,
     },
   });

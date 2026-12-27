@@ -1,10 +1,13 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
+import {useUserData} from '@components/OnyxProvider';
 import Text from '@components/Text';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {isBlocked} from '@libs/BlockUtils';
 import getGroupErrorTextPath from '@libs/GroupErrorText';
@@ -44,6 +47,12 @@ function GroupSessionCard({
   const styles = useThemeStyles();
   const {translate, preferredLocale} = useLocalize();
   const {friends, timezone} = useCurrentUserData();
+  const userDataList = useUserData();
+  const ownHour = useOwnDayStartHour();
+  // Midnight for a host who isn't a friend: only friends' preferences are here.
+  const hostHour = useDayStartHour(
+    userDataList?.[session.host_id]?.preferences,
+  );
   const {sessionId, is_member: isMember} = session;
   const {sessionName, host, detail} = describeGroupSession({
     session,
@@ -51,6 +60,7 @@ function GroupSessionCard({
     userID,
     friends,
     timezone: timezone?.selected,
+    dayStartHour: session.host_id === userID ? ownHour : hostHour,
     locale: preferredLocale,
     translate,
   });

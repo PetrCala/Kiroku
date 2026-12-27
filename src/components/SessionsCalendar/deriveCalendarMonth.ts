@@ -1,9 +1,10 @@
 import {endOfMonth} from 'date-fns';
 import {formatDate, sessionsToDayMarking} from '@libs/DataHandling';
-import {resolveLocalParts} from '@libs/Statistics/localParts';
 import {resolvePalette} from '@libs/SessionColorPalettes';
+import {getDayOfSession} from '@libs/SessionDay';
 import type {DrinkingSessionList, Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type DrinkingSessionKeyValue from '@src/types/utils/databaseUtils';
 import type {SessionsCalendarMarking} from './DayComponent/types';
 import buildMonthSections from './buildMonthSections';
@@ -50,30 +51,33 @@ type CalendarMonthData = {
 type MonthEntriesByDay = ReadonlyMap<DateString, DrinkingSessionKeyValue[]>;
 
 /**
- * Group a session list by the month of the day each session belongs to, the one
- * it started on in its own timezone ('YYYY-MM' → day → entries). So a session
- * near the end of a month is derived with the month it renders in.
+ * Group a session list by the month of the day each session belongs to
+ * (`getDayOfSession`), 'YYYY-MM' → day → entries. So a session near the end of a
+ * month is derived with the month it renders in.
  *
  * @param defaultTimezone For sessions without one: the account's.
+ * @param dayStartHour The hour the day of the sessions' owner starts at.
  */
 function groupSessionsByMonth(
   sessions: DrinkingSessionList,
   defaultTimezone: string,
+  dayStartHour: DayStartHour,
 ): Map<string, Map<DateString, DrinkingSessionKeyValue[]>> {
   const byMonth = new Map<string, Map<DateString, DrinkingSessionKeyValue[]>>();
   Object.entries(sessions).forEach(([sessionId, session]) => {
     // This runs over years of sessions each time the list changes, several times
-    // at launch. The resolver asks `Intl` once per timezone and month, not once
+    // at launch. `ZonedTime` asks `Intl` once per timezone and month, not once
     // per session.
-    const parts = resolveLocalParts(
-      Number(session.start_time),
+    const dayKey = getDayOfSession(
+      session,
       session.timezone ?? defaultTimezone,
+      dayStartHour,
     );
-    if (!parts) {
+    // Without a start it has none.
+    if (!dayKey) {
       return;
     }
-    const dayKey = parts.localDay as DateString;
-    const monthKey = parts.localMonth;
+    const monthKey = dayKey.slice(0, 7);
     let dayMap = byMonth.get(monthKey);
     if (!dayMap) {
       dayMap = new Map();

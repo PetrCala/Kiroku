@@ -16,6 +16,7 @@ import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
 import useNetwork from '@hooks/useNetwork';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
@@ -98,6 +99,7 @@ function formatJoinCode(code: string): string {
 function SessionInviteScreen({route}: SessionInviteScreenProps) {
   const {sessionId} = route.params;
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
@@ -377,7 +379,7 @@ function SessionInviteScreen({route}: SessionInviteScreenProps) {
                 style={[styles.textHeadlineH2, styles.textAlignCenter]}
                 numberOfLines={1}
                 testID="session-invite-name">
-                {getSessionDisplayName(session)}
+                {getSessionDisplayName(session, dayStartHour)}
               </Text>
             )}
             <Text

@@ -5,6 +5,7 @@ import {isSearchQuery, searchSessions} from '@libs/SessionSearch';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 
 const {EN, CS_CZ} = CONST.LOCALES;
 
@@ -58,7 +59,7 @@ const oldOne = makeItem('old', '2024-12-02T18:00:00Z', {name: 'Pub quiz'});
 const ALL = [market, boat, oldOne];
 
 const find = (query: string, locale: Locale = EN) =>
-  searchSessions(ALL, query, locale).map(({sessionId}) => sessionId);
+  searchSessions(ALL, query, locale, 0).map(({sessionId}) => sessionId);
 
 describe('searchSessions', () => {
   it('finds by name, caption and note', () => {
@@ -107,8 +108,8 @@ describe('searchSessions', () => {
     const late = makeItem('late', '2026-10-31T23:30:00Z', {
       timezone: 'Europe/Prague',
     });
-    expect(searchSessions([late], 'november', EN)).toEqual([late]);
-    expect(searchSessions([late], 'october', EN)).toEqual([]);
+    expect(searchSessions([late], 'november', EN, 0)).toEqual([late]);
+    expect(searchSessions([late], 'october', EN, 0)).toEqual([]);
   });
 
   it("follows the account's timezone for a session without its own", () => {
@@ -117,11 +118,26 @@ describe('searchSessions', () => {
       timezone: undefined,
     });
     account.mockReturnValue('Europe/Prague');
-    expect(searchSessions([late], 'november', EN)).toEqual([late]);
+    expect(searchSessions([late], 'november', EN, 0)).toEqual([late]);
     account.mockReturnValue('America/New_York');
-    expect(searchSessions([late], 'november', EN)).toEqual([]);
-    expect(searchSessions([late], 'october', EN)).toEqual([late]);
+    expect(searchSessions([late], 'november', EN, 0)).toEqual([]);
+    expect(searchSessions([late], 'october', EN, 0)).toEqual([late]);
     account.mockRestore();
+  });
+
+  it('finds a session by its day, as the user counts days', () => {
+    // 1 November, 01:30, a Sunday
+    const late = makeItem('late', '2026-11-01T00:30:00Z');
+    const findAt = (query: string, dayStartHour: DayStartHour) =>
+      searchSessions([late], query, EN, dayStartHour).length;
+    expect(findAt('november', 0)).toBe(1);
+    // The same session object: what was kept for one hour isn't used for another.
+    expect(findAt('november', 6)).toBe(0);
+    expect(findAt('october', 6)).toBe(1);
+    expect(findAt('october', 0)).toBe(0);
+    // The name goes along.
+    expect(findAt('night', 1)).toBe(0);
+    expect(findAt('night', 6)).toBe(1);
   });
 
   it('sees an edited session as it is now', () => {
@@ -130,8 +146,8 @@ describe('searchSessions', () => {
       ...oldOne,
       session: {...oldOne.session, name: 'Birthday'},
     };
-    expect(searchSessions([renamed], 'quiz', EN)).toEqual([]);
-    expect(searchSessions([renamed], 'birthday', EN)).toEqual([renamed]);
+    expect(searchSessions([renamed], 'quiz', EN, 0)).toEqual([]);
+    expect(searchSessions([renamed], 'birthday', EN, 0)).toEqual([renamed]);
   });
 });
 

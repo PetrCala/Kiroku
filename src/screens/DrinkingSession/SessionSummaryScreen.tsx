@@ -12,6 +12,7 @@ import {getSessionEntries, sumEntryCounts} from '@libs/SessionEntries';
 import Icon from '@components/Icon';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import type {
   DrinkingSession,
@@ -126,6 +127,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const {auth} = useFirebase();
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const palette = useResolvedPalette(preferences);
+  const dayStartHour = useOwnDayStartHour();
   const [now] = useState(() => Date.now());
   // With the feed on, a tap on a photo opens it in the viewer, which shows the
   // session's number over it, as the feed card does.
@@ -144,9 +146,9 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     true,
   );
   // Time info
-  const sessionDay = DateUtils.getLocalizedDay(
-    session.start_time,
-    session?.timezone,
+  const sessionDay = DSUtils.getLocalizedSessionDay(
+    session,
+    dayStartHour,
     CONST.DATE.MONTH_DAY_YEAR_ABBR_FORMAT,
   );
   const sessionStartTime = DateUtils.getLocalizedTime(
@@ -168,7 +170,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
     translate,
   );
   const hasPhotos = Object.keys(session.photos ?? {}).length > 0;
-  const sessionName = getSessionDisplayName(session);
+  const sessionName = getSessionDisplayName(session, dayStartHour);
   // Figure out last drink added
   const lastDrinkEditTimestamp = getLastDrinkAddedTime(session);
   const lastDrinkAdded = lastDrinkEditTimestamp
@@ -403,7 +405,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           </Text>
           <Text style={[styles.textSupporting, styles.mt1]}>
             {wasLiveSession
-              ? `${sessionDay} · ${sessionStartTime}`
+              ? `${sessionDay} · ${DSUtils.getLocalizedSessionStart(session, dayStartHour)}`
               : sessionDay}
           </Text>
           {formerMemberNotice ? (

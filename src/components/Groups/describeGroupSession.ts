@@ -7,6 +7,7 @@ import {getDefaultSessionName} from '@libs/SessionName';
 import type {Group} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {UserID, UserList} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 type GroupSessionDescription = {
@@ -35,6 +36,9 @@ type DescribeGroupSessionParams = {
 
   /** The reader's time zone, which the time is in */
   timezone: SelectedTimezone | undefined;
+
+  /** The hour the host's day starts at, as far as the reader knows */
+  dayStartHour: DayStartHour;
 
   locale: Locale | undefined;
   translate: LocaleContextProps['translate'];
@@ -69,6 +73,7 @@ function describeGroupSession({
   userID,
   friends,
   timezone,
+  dayStartHour,
   locale,
   translate,
 }: DescribeGroupSessionParams): GroupSessionDescription {
@@ -125,6 +130,7 @@ function describeGroupSession({
       timezone: session.timezone,
       ongoing: true,
     },
+    dayStartHour,
     locale,
   );
 

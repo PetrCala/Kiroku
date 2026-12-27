@@ -9,6 +9,7 @@ import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as ErrorUtils from '@libs/ErrorUtils';
@@ -43,6 +44,7 @@ function SessionNameScreen({route}: SessionNameScreenProps) {
   const {sessionId, backTo} = route.params;
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const drinkingSessions = useCurrentUserDrinkingSessions();
   const session =
     DSUtils.getDrinkingSessionData(sessionId) ?? drinkingSessions?.[sessionId];
@@ -55,7 +57,8 @@ function SessionNameScreen({route}: SessionNameScreenProps) {
     // name that is otherwise worked out when shown, in the viewer's language.
     // The same goes for typing the default back over a name, which clears it.
     const name = values.name.trim();
-    const isDefaultName = !!session && name === getDefaultSessionName(session);
+    const isDefaultName =
+      !!session && name === getDefaultSessionName(session, dayStartHour);
     DS.updateSessionName(sessionId, session, isDefaultName ? '' : name);
     Navigation.goBack(backTo);
   };
@@ -115,7 +118,7 @@ function SessionNameScreen({route}: SessionNameScreenProps) {
           InputComponent={TextInput}
           inputID={INPUT_IDS.NAME}
           label={translate('common.name')}
-          defaultValue={getSessionDisplayName(session)}
+          defaultValue={getSessionDisplayName(session, dayStartHour)}
           maxLength={CONST.SESSION_NAME_CHARACTER_LIMIT}
         />
       </FormProvider>

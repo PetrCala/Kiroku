@@ -7,6 +7,7 @@ import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useDrinkProfile from '@hooks/useDrinkProfile';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useLocalize from '@hooks/useLocalize';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
@@ -45,6 +46,7 @@ const QUICK_ADD_PLUS_SIZE = 16;
  */
 function LiveSessionCard() {
   const styles = useThemeStyles();
+  const dayStartHour = useOwnDayStartHour();
   const theme = useTheme();
   const {translate} = useLocalize();
   const [session] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
@@ -118,7 +120,7 @@ function LiveSessionCard() {
               ]}
               numberOfLines={1}
               testID="live-session-card-name">
-              {getSessionDisplayName(session)}
+              {getSessionDisplayName(session, dayStartHour)}
             </Text>
           </View>
           <View style={[styles.flexRow, styles.alignItemsBaseline]}>

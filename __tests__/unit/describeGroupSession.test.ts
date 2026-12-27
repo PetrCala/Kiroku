@@ -4,6 +4,7 @@ import describeGroupSession from '@components/Groups/describeGroupSession';
 import DateUtils from '@libs/DateUtils';
 import CONST from '@src/CONST';
 import type {GroupSession} from '@src/types/onyx';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import {
   ADAM,
   buildGroup,
@@ -22,6 +23,7 @@ function describeIt(
   overrides: Partial<GroupSession>,
   friends = [KUBA, TERKA],
   names: Record<string, string> = {},
+  dayStartHour: DayStartHour = 0,
 ) {
   const group = buildGroup();
   return describeGroupSession({
@@ -44,6 +46,7 @@ function describeIt(
     userID: ME,
     friends: Object.fromEntries(friends.map(friendID => [friendID, true])),
     timezone: PRAGUE,
+    dayStartHour,
     locale: CONST.LOCALES.DEFAULT,
     translate: translateEn as LocaleContextProps['translate'],
   });
@@ -130,5 +133,18 @@ describe('describeGroupSession', () => {
     );
     const unnamed = describeIt({name: '  ', timezone: PRAGUE}).sessionName;
     expect(unnamed.trim()).not.toBe('');
+  });
+
+  it("names it by the hour the host's day starts at", () => {
+    // Wednesday, 05:00
+    const early = {
+      name: '',
+      start_time: Date.UTC(2026, 11, 23, 4),
+      timezone: PRAGUE,
+    } as const;
+    const nameWith = (dayStartHour: DayStartHour) =>
+      describeIt(early, undefined, undefined, dayStartHour).sessionName;
+    expect(nameWith(0)).toBe('Tuesday night');
+    expect(nameWith(4)).toBe('Wednesday morning');
   });
 });
