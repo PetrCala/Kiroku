@@ -16,6 +16,9 @@ type ReadResult = {kind: string};
 
 const currentLinks = new Set<JoinedSessionId>();
 
+/** The links whose last read failed. */
+const failedLinks = new Set<JoinedSessionId>();
+
 /** The reads that are out, one for a link at most. */
 const reads = new Map<JoinedSessionId, Promise<ReadResult>>();
 
@@ -37,6 +40,7 @@ Onyx.connectWithoutView({
     // An answer that is still on its way says nothing of what comes after it.
     reads.clear();
     currentLinks.clear();
+    failedLinks.clear();
     emit();
   },
 });
@@ -63,8 +67,10 @@ function readOnce<TResult extends ReadResult>(
     // One that failed leaves it open what the device has missed.
     if (result.kind === 'ok') {
       currentLinks.add(joinedID);
+      failedLinks.delete(joinedID);
     } else {
       currentLinks.delete(joinedID);
+      failedLinks.add(joinedID);
     }
     emit();
     return result;
@@ -77,6 +83,10 @@ function isCurrent(joinedID: JoinedSessionId | undefined): boolean {
   return !!joinedID && currentLinks.has(joinedID);
 }
 
+function hasFailed(joinedID: JoinedSessionId | undefined): boolean {
+  return !!joinedID && failedLinks.has(joinedID);
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -84,4 +94,4 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export {isCurrent, readOnce, subscribe};
+export {hasFailed, isCurrent, readOnce, subscribe};

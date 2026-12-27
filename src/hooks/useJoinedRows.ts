@@ -1,8 +1,7 @@
-import {useMemo, useSyncExternalStore} from 'react';
+import {useMemo} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
 import {filterBlockedUsers} from '@libs/BlockUtils';
-import * as JoinedEntriesReads from '@libs/JoinedEntriesReads';
 import {getJoinedMemberName, getJoinedPeople} from '@libs/JoinedSessionUtils';
 import {getFriendFeedItems, getJoinedParts} from '@libs/SessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -10,9 +9,9 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {JoinedSessionId} from '@src/types/onyx';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import useCurrentUserData from './useCurrentUserData';
+import useJoinedEntriesAge from './useJoinedEntriesAge';
 import useJoinedSession from './useJoinedSession';
 import useLocalize from './useLocalize';
-import useNetwork from './useNetwork';
 
 /** Somebody else whose session is in the link. */
 type JoinedRow = {
@@ -40,6 +39,9 @@ type JoinedRows = {
 
   /** Set when the numbers aren't known to be current: when they were */
   asOf?: Timestamp;
+
+  /** The same once it has to be said, see `useJoinedEntriesAge` */
+  statedAsOf?: Timestamp;
 };
 
 const NOBODY: JoinedRows = {rows: []};
@@ -57,7 +59,6 @@ const NOBODY: JoinedRows = {rows: []};
  */
 function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
   const {translate} = useLocalize();
-  const {isOffline} = useNetwork();
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
   const {friends, blocked} = useCurrentUserData();
@@ -66,16 +67,12 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
   const [read] = useOnyx(
     `${ONYXKEYS.COLLECTION.JOINED_ENTRIES}${joinedID ?? 'none'}`,
   );
-  const isReadCurrent = useSyncExternalStore(JoinedEntriesReads.subscribe, () =>
-    JoinedEntriesReads.isCurrent(joinedID),
-  );
-  const isCurrent = isReadCurrent && !isOffline;
+  const {isCurrent, asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
 
   return useMemo(() => {
     if (!joinedID || !joined) {
       return NOBODY;
     }
-    const asOf = isCurrent ? undefined : read?.as_of;
     const friendIDs = filterBlockedUsers(Object.keys(friends ?? {}), blocked);
     const isAgeKnown = isCurrent || asOf !== undefined;
     const items = getJoinedParts(
@@ -111,8 +108,23 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
       (a, b) =>
         Number(b.isLive) - Number(a.isLive) || getPlace(a) - getPlace(b),
     );
-    return {rows, ...(asOf !== undefined && {asOf})};
-  }, [joinedID, joined, read, isCurrent, friends, blocked, userID, translate]);
+    return {
+      rows,
+      ...(asOf !== undefined && {asOf}),
+      ...(statedAsOf !== undefined && {statedAsOf}),
+    };
+  }, [
+    joinedID,
+    joined,
+    read,
+    isCurrent,
+    asOf,
+    statedAsOf,
+    friends,
+    blocked,
+    userID,
+    translate,
+  ]);
 }
 
 export default useJoinedRows;
