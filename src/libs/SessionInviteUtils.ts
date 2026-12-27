@@ -4,6 +4,7 @@ import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import type {
+  DrinkingSession,
   DrinkingSessionId,
   JoinedInvite,
   JoinedSessionMember,
@@ -14,6 +15,7 @@ import type {
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type Locale from '@src/types/onyx/Locale';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 
 /**
@@ -189,26 +191,55 @@ function getSessionInviteName(
   );
 }
 
+type JoinedInviteTimes = Pick<
+  JoinedInvite,
+  'start_time' | 'end_time' | 'timezone' | 'ongoing'
+>;
+
+/**
+ * The inviter's session, as far as an invite to join it tells: enough for its
+ * name and its day. The invite doesn't say whether it was logged live. It's taken
+ * to have been when it took some time, because one entered afterwards starts and
+ * ends at one stamp until somebody gives it hours.
+ */
+function getInvitedSession(
+  invite: JoinedInviteTimes,
+): JoinedInviteTimes & Pick<DrinkingSession, 'type'> {
+  const {
+    start_time: startTime,
+    end_time: endTime = startTime,
+    timezone,
+    ongoing,
+  } = invite;
+  return {
+    start_time: startTime,
+    end_time: endTime,
+    timezone,
+    ongoing,
+    type:
+      ongoing || endTime > startTime
+        ? CONST.SESSION.TYPES.LIVE
+        : CONST.SESSION.TYPES.EDIT,
+  };
+}
+
 /**
  * The same for an invite to join sessions. That one carries when the inviter's
  * session started, and where, so the default name is the one they see.
+ *
+ * @param dayStartHour The hour the inviter's day starts at. Midnight where it
+ * isn't known.
  */
 function getJoinedInviteName(
-  invite: Pick<JoinedInvite, 'name' | 'start_time' | 'timezone'>,
+  invite: JoinedInviteTimes & Pick<JoinedInvite, 'name'>,
+  dayStartHour: DayStartHour,
   locale?: Locale,
 ): string {
   const typed = invite.name?.trim();
   if (typed) {
     return typed;
   }
-  return getDefaultSessionName(
-    {
-      start_time: invite.start_time,
-      timezone: invite.timezone,
-      type: CONST.SESSION.TYPES.LIVE,
-    },
-    locale,
-  );
+  return getDefaultSessionName(getInvitedSession(invite), dayStartHour, locale);
 }
 
 /**
@@ -351,6 +382,7 @@ export {
   DELETED_ACCOUNT_UID,
   getFriendInviteRowStatus,
   getFriendInviteState,
+  getInvitedSession,
   getJoinedInviteName,
   getMissingInviterIDs,
   getPendingSessionInvites,

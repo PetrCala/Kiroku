@@ -1,11 +1,13 @@
 import React, {useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCurrentUserData from '@hooks/useCurrentUserData';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useMissingProfiles from '@hooks/useMissingProfiles';
 import useNetwork from '@hooks/useNetwork';
 import usePendingJoinedInvites from '@hooks/usePendingJoinedInvites';
 import usePendingSessionInvites from '@hooks/usePendingSessionInvites';
+import {resolveDayStartHour} from '@libs/DayBoundary';
 import Navigation from '@libs/Navigation/Navigation';
 import {
   getJoinedInviteName,
@@ -21,6 +23,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {Route} from '@src/ROUTES';
 import type {JoinedInvite} from '@src/types/onyx';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import HomeRequestCard from './HomeRequestCard';
 import type {HomeRequest} from './HomeRequestCard';
@@ -63,13 +66,16 @@ function getSharedItem(
   };
 }
 
-function getJoinedItem(invite: JoinedInvite): InviteItem {
+function getJoinedItem(
+  invite: JoinedInvite,
+  dayStartHour: DayStartHour,
+): InviteItem {
   return {
     id: invite.joined_id,
     rowTestID: 'joined-invite',
     invited_by: invite.invited_by,
     invitedAt: invite.invited_at,
-    sessionName: getJoinedInviteName(invite),
+    sessionName: getJoinedInviteName(invite, dayStartHour),
     route: ROUTES.JOINED_SESSION_INVITE_ACCEPT.getRoute(invite.joined_id),
     decline: () => declineJoinedInvite(invite),
   };
@@ -96,12 +102,21 @@ function SessionInvitesCard() {
 
   const sharedInvites = usePendingSessionInvites();
   const joinedInvites = usePendingJoinedInvites();
+  const isDayBoundaryOn = useFeatureFlag('DAY_BOUNDARY');
   // Each kind comes newest first; the ones without a time stay last.
   const invites = [
     ...sharedInvites.map(invite =>
       getSharedItem(invite, userData?.timezone?.selected),
     ),
-    ...joinedInvites.map(getJoinedItem),
+    ...joinedInvites.map(invite =>
+      getJoinedItem(
+        invite,
+        resolveDayStartHour(
+          userDataList?.[invite.invited_by]?.preferences,
+          isDayBoundaryOn,
+        ),
+      ),
+    ),
   ].sort((a, b) => (b.invitedAt ?? 0) - (a.invitedAt ?? 0));
   // Until an inviter's profile lands, their row is generic.
   useMissingProfiles(getMissingInviterIDs(invites, userDataList));

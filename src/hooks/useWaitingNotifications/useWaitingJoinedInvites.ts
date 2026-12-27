@@ -1,6 +1,9 @@
 import {useState} from 'react';
+import {useUserData} from '@components/OnyxProvider';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import usePendingJoinedInvites from '@hooks/usePendingJoinedInvites';
+import {resolveDayStartHour} from '@libs/DayBoundary';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {WaitingNotification} from '@libs/NotificationCenter/types';
@@ -20,6 +23,8 @@ const TYPE = CONST.NOTIFICATIONS.TYPE.JOINED_INVITE;
 function useWaitingJoinedInvites(): WaitingNotification[] {
   const {translate, preferredLocale} = useLocalize();
   const invites = usePendingJoinedInvites();
+  const userDataList = useUserData();
+  const isDayBoundaryOn = useFeatureFlag('DAY_BOUNDARY');
   const [failedDecline, setFailedDecline] = useState<{
     joinedID: JoinedSessionId;
     errors: Errors;
@@ -40,7 +45,14 @@ function useWaitingJoinedInvites(): WaitingNotification[] {
 
   return invites.map(invite => {
     const {joined_id: joinedID, invited_by: actorID} = invite;
-    const sessionName = getJoinedInviteName(invite, preferredLocale);
+    const sessionName = getJoinedInviteName(
+      invite,
+      resolveDayStartHour(
+        userDataList?.[actorID]?.preferences,
+        isDayBoundaryOn,
+      ),
+      preferredLocale,
+    );
     const route = ROUTES.JOINED_SESSION_INVITE_ACCEPT.getRoute(joinedID);
     return {
       type: TYPE,

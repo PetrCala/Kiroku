@@ -9,6 +9,7 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
+import Onyx from 'react-native-onyx';
 import {
   act,
   fireEvent,
@@ -19,6 +20,7 @@ import {
 import type {FeedPerson} from '@components/SessionFeed/getFeedPerson';
 import getPeopleLines from '@components/SessionFeed/getPeopleLines';
 import JoinedFeedCard from '@components/SessionFeed/JoinedFeedCard';
+import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
 import {PALETTES} from '@libs/SessionColorPalettes';
@@ -26,6 +28,7 @@ import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import {leaveJoinedSession} from '@userActions/JoinedSession';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSession,
   Preferences,
@@ -423,6 +426,52 @@ describe('who and when', () => {
     expect(labelOf(who())).toMatch(/^You, Kuba and Jana, me was out, /);
   });
 
+  it("names the first session and its day by its owner's hour, like their own card", async () => {
+    Onyx.init({keys: ONYXKEYS});
+    await act(() =>
+      Onyx.multiSet({
+        [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
+        [ONYXKEYS.PREFERENCES]: {day_start_hour: 0},
+      }),
+    );
+    // Saturday 07:00 in Prague
+    const start = Date.UTC(2026, 11, 12, 6);
+    const early = {name: '', start_time: start, end_time: start + HOUR};
+    /** The name and the day on the card of both, and on the first one's own. */
+    const wordsWith = (hours: Array<Preferences['day_start_hour']>) => {
+      const [first, second] = hours.map((hour, index) =>
+        person(index === 0 ? 'kuba' : 'jana', 1, early, {
+          ...makePreferences(),
+          day_start_hour: hour,
+        }),
+      );
+      const joint = render(card([first, second]));
+      const [, ...jointWords] = labelOf(who()).split(', ');
+      joint.unmount();
+      const own = render(
+        <SessionFeedCard
+          item={first.item}
+          profile={first.profile}
+          preferences={first.preferences}
+          now={NOW}
+          onOpen={onOpen}
+        />,
+      );
+      const [, ...ownWords] = labelOf(
+        screen.getByTestId('session-feed-card-kuba-session'),
+      ).split(', ');
+      own.unmount();
+      expect(jointWords.slice(0, 2)).toEqual(ownWords.slice(0, 2));
+      return jointWords;
+    };
+    const [nameByEight, dayByEight] = wordsWith([8, 0]);
+    const [nameByMidnight, dayByMidnight] = wordsWith([0, 8]);
+    expect(nameByEight).toBe('Friday night');
+    expect(nameByMidnight).toBe('Saturday morning');
+    expect(dayByEight).not.toBe(dayByMidnight);
+    await act(() => Onyx.clear());
+  });
+
   it('shows three faces at most, the first ones', () => {
     render(
       card([
@@ -734,12 +783,13 @@ describe('drawing it again', () => {
 });
 
 describe('the menu of a joint card', () => {
-  const {item, profile} = person('me', 1);
+  const {item, profile, preferences} = person('me', 1);
   const openMenu = (isOnJoinedCard: boolean) =>
     render(
       <SessionFeedMenu
         item={item}
         profile={profile}
+        preferences={preferences}
         isVisible
         isOnJoinedCard={isOnJoinedCard}
         onClose={jest.fn()}

@@ -136,6 +136,8 @@ On the page of a session of yours that has ended: "Add people you were with". Pi
 
 The person invited picks which of their own sessions it was. Sessions within 24 hours of yours are offered, the closest first. A private one says "Only you", and is only chosen already when there's no other. If they have none, "Add this evening" makes one with the same day and times, and opens it so they can add their drinks.
 
+An invite names the session and its day by the inviter's day start hour, or by midnight if you don't have it, and each of your own by yours. It doesn't say whether the session was logged live, so one that took some time counts as such. **One known gap:** "Add this evening" is stored as entered afterwards though its times are real. For somebody whose day starts at 6, an evening that began at 01:30 is then on the later date in their calendar.
+
 An invite waits 7 days. Whoever sent it can take it back, and leaving takes back the ones you sent.
 
 An invite says how things were when it was sent, and nobody tells it when the evening ends. So one sent during the evening is taken to be about people who are out for 6 hours, and about an evening that is over after that. Either guess can be wrong, and both lead on: if somebody is still out, "Add this evening" says so and offers to join them, and if everybody has ended, "Join" starts nothing and asks which of your sessions it was. If one of yours is running at that point, "Join" links that one.
@@ -237,7 +239,7 @@ Three finished looks of the card in the feed were built from the app's own parts
 
 `cardBG`, radius 12, everything clipped to it. From the top:
 
-1. **Who and when**, 44 high, with 10 above and 12 to the left, like every card. Instead of one avatar up to three, 32 across, each over the one before by 10, inside a 2 pt `cardBG` ring. After 12 the names on one line, "You, Kuba and Jana"; from the fourth person on "You, Kuba and 3 others", counting only people you can see. When they don't fit, fewer are named and the rest counted; a screen reader still gets all of them. Below them the session name and day of the first row. "..." is there when you're one of them: your own session's menu, plus "Leave".
+1. **Who and when**, 44 high, with 10 above and 12 to the left, like every card. Instead of one avatar up to three, 32 across, each over the one before by 10, inside a 2 pt `cardBG` ring. After 12 the names on one line, "You, Kuba and Jana"; from the fourth person on "You, Kuba and 3 others", counting only people you can see. When they don't fit, fewer are named and the rest counted; a screen reader still gets all of them. Below them the session name and day of the first row, by the hour that person's day starts at ([`day-boundary.md`](./day-boundary.md) §5), so they're the ones on that person's own card. "..." is there when you're one of them: your own session's menu, plus "Leave".
 2. **Photos**, everybody's in one row to swipe through, oldest first, sized as on every card. Whose it is stands at the bottom left: face 20, name in white 13/18 bold, on `photoScrim` at 72%, 24 high, radius 12, 12 from both edges. The count stays as it is, and the dots get a dark ground like it, because this card has no shade over the photo. A tap on a photo opens the viewer with that person's photos.
 3. **A row per person**, inset 12, at least 48 high (many kinds of drink wrap), with 10 above:
    - avatar 32, then 12
@@ -253,7 +255,7 @@ Captions aren't on the card: with several people it isn't clear whose words they
 
 ### 8.2 The page
 
-The standard header with the back button, titled with the day. Under it one card, the feed's own opened up:
+The standard header with the back button, titled with the day of the first row, as on the card. Under it one card, the feed's own opened up:
 
 1. **Photos**, everybody's in one row, as in §8.1.
 2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and their caption between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session.
