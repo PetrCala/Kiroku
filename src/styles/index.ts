@@ -1677,13 +1677,18 @@ const staticStyles = (theme: ThemeColors) =>
     // The tabs under the header, drawn as one segmented control.
     sessionTabs: {
       flexShrink: 0,
-      flexDirection: 'row',
-      gap: variables.sessionTabsGap,
       marginHorizontal: 12,
       marginBottom: 8,
       padding: variables.sessionTabsPadding,
       borderRadius: 14,
       backgroundColor: theme.cardBG,
+    },
+
+    // Without a padding of its own: a share of the width that something in it is
+    // from an edge is of the inside on iOS and Android, and of all of it on web.
+    sessionTabsRow: {
+      flexDirection: 'row',
+      gap: variables.sessionTabsGap,
     },
 
     sessionTab: {
@@ -4839,14 +4844,11 @@ const dynamicStyles = (theme: ThemeColors) =>
     sessionTabMark: (tabCount: number) =>
       ({
         position: 'absolute',
-        top: variables.sessionTabsPadding,
-        bottom: variables.sessionTabsPadding,
-        left: variables.sessionTabsPadding,
+        top: 0,
+        bottom: 0,
+        left: 0,
         right: `${(100 * (tabCount - 1)) / tabCount}%`,
-        marginRight:
-          ((tabCount - 1) * variables.sessionTabsGap -
-            (tabCount - 2) * variables.sessionTabsPadding) /
-          tabCount,
+        marginRight: ((tabCount - 1) * variables.sessionTabsGap) / tabCount,
         borderRadius: 10,
         backgroundColor: theme.buttonDefaultBG,
       }) satisfies ViewStyle,

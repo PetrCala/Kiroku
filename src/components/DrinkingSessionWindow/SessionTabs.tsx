@@ -59,60 +59,59 @@ function SessionTabs({
   const {translate} = useLocalize();
   const tabs = getSessionTabs(isTogether);
   const tabCount = tabs.length;
-  // The bar's width, which stays the same when a tab comes or goes. The mark's
+  // All the tabs' width, which stays the same when one comes or goes. The mark's
   // own would only be known once it has been laid out again.
-  const barWidth = useSharedValue(0);
-  const markStyle = useAnimatedStyle(() => {
-    const tabsWidth =
-      barWidth.get() -
-      2 * variables.sessionTabsPadding +
-      variables.sessionTabsGap;
-    return {
-      transform: [
-        {
-          translateX:
-            Math.min(position.get(), tabCount - 1) *
-            (Math.max(0, tabsWidth) / tabCount),
-        },
-      ],
-    };
-  });
+  const rowWidth = useSharedValue(0);
+  const markStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        translateX:
+          Math.min(position.get(), tabCount - 1) *
+          ((rowWidth.get() + variables.sessionTabsGap) / tabCount),
+      },
+    ],
+  }));
 
   return (
-    <View
-      style={styles.sessionTabs}
-      role={CONST.ROLE.TABLIST}
-      onLayout={event => barWidth.set(event.nativeEvent.layout.width)}>
-      <Animated.View
-        style={[
-          styles.sessionTabMark(tabCount),
-          styles.pointerEventsNone,
-          markStyle,
-        ]}
-        testID="session-tab-mark"
-      />
-      {tabs.map(tab => {
-        const isActive = tab === activeTab;
-        return (
-          <PressableWithFeedback
-            key={tab}
-            accessibilityLabel={translate(LABELS[tab])}
-            role={CONST.ROLE.TAB}
-            aria-selected={isActive}
-            onPress={() => onTabPress(tab)}
-            wrapperStyle={styles.flex1}
-            style={styles.sessionTab}
-            testID={`session-tab-${tab}`}>
-            <Text
-              style={[styles.sessionTabText, isActive && styles.textPlainColor]}
-              numberOfLines={1}
-              adjustsFontSizeToFit={isTogether}
-              minimumFontScale={MIN_LABEL_SCALE}>
-              {translate(LABELS[tab])}
-            </Text>
-          </PressableWithFeedback>
-        );
-      })}
+    <View style={styles.sessionTabs}>
+      <View
+        style={styles.sessionTabsRow}
+        role={CONST.ROLE.TABLIST}
+        onLayout={event => rowWidth.set(event.nativeEvent.layout.width)}>
+        <Animated.View
+          style={[
+            styles.sessionTabMark(tabCount),
+            styles.pointerEventsNone,
+            markStyle,
+          ]}
+          testID="session-tab-mark"
+        />
+        {tabs.map(tab => {
+          const isActive = tab === activeTab;
+          return (
+            <PressableWithFeedback
+              key={tab}
+              accessibilityLabel={translate(LABELS[tab])}
+              role={CONST.ROLE.TAB}
+              aria-selected={isActive}
+              onPress={() => onTabPress(tab)}
+              wrapperStyle={styles.flex1}
+              style={styles.sessionTab}
+              testID={`session-tab-${tab}`}>
+              <Text
+                style={[
+                  styles.sessionTabText,
+                  isActive && styles.textPlainColor,
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit={isTogether}
+                minimumFontScale={MIN_LABEL_SCALE}>
+                {translate(LABELS[tab])}
+              </Text>
+            </PressableWithFeedback>
+          );
+        })}
+      </View>
     </View>
   );
 }
