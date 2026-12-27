@@ -17,6 +17,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserDataList} from '@src/types/onyx';
 import type {DateString, Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone, Timezone} from '@src/types/onyx/UserData';
+import {getOwnDayStartHour} from './DayBoundary';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
 import {getCanonicalTimezone, getDeviceTimezone} from './TimezoneUtils';
 import {formatDay, formatTime, getDay} from './ZonedTime';
@@ -93,11 +94,12 @@ function getAccountTimezone(): SelectedTimezone {
 }
 
 /**
- * Today where the device is. In a component use `useToday`, which moves on by
+ * Today where the device is, for a user whose day starts at the hour they chose
+ * (`docs/day-boundary.md`). In a component use `useToday`, which moves on by
  * itself. `new Date()` can be on another day (`docs/timezones.md`, section 6).
  */
 function getToday(): DateString {
-  return getDay(Date.now(), getDeviceTimezone());
+  return getDay(Date.now(), getDeviceTimezone(), getOwnDayStartHour());
 }
 
 /**

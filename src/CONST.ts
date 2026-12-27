@@ -150,6 +150,13 @@ const CONST = {
     // included: only a remote override turns it on. It counts only while
     // `SESSIONS_V2_SCHEMA` is on too: the new screens log into v2 sessions.
     WATCH_REBUILD: false,
+    // The day boundary (docs/day-boundary.md): everybody chooses the hour their
+    // day starts at, so a session started at 01:30 counts on the evening it
+    // belongs to. Off, every day starts at midnight, whatever somebody has
+    // chosen. Off in every build, internal ones included, until kiroku-api
+    // stores the choice on production. Read it through `useDayStartHour` or
+    // `DayBoundary`.
+    DAY_BOUNDARY: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -166,6 +173,15 @@ const CONST = {
     // What's left of the Sessions v2 revamp, so testers use it on production
     // data before it reaches the stores.
     LIVE_SESSION_LOCK_SCREEN: true,
+  },
+  // When somebody's day starts (docs/day-boundary.md).
+  DAY_BOUNDARY: {
+    // Every hour that can be chosen, and all that kiroku-api takes. 0 is
+    // midnight, which is also what somebody who hasn't chosen has.
+    HOURS: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+    MIDNIGHT: 0,
+    // What the app proposes. Nobody gets it without choosing it.
+    SUGGESTED_HOUR: 6,
   },
   // Friend suggestions (docs/friend-suggestions.md, 4).
   FRIEND_SUGGESTIONS: {
