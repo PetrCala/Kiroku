@@ -4,6 +4,7 @@ import {getJoinedPeople} from '@libs/JoinedSessionUtils';
 import {openJoinedEntries} from '@userActions/JoinedSession';
 import {useFirebase} from '@context/global/FirebaseContext';
 import type {JoinedSessionId} from '@src/types/onyx';
+import useCurrentUserData from './useCurrentUserData';
 import useIsOnScreen from './useIsOnScreen';
 import useJoinedSession from './useJoinedSession';
 import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
@@ -13,9 +14,10 @@ import useNetwork from './useNetwork';
  * Read the others' sessions in a link for what shows their running numbers
  * (`useJoinedRows`), the live screen's "Together" tab: when it comes into view,
  * also after the phone was locked, once the device is back online, and when
- * somebody joins, whose preferences this device may not have. In between every
- * change is pushed, and nothing is asked for, unless a push finds that the last
- * read had failed.
+ * somebody joins, whose preferences this device may not have, or becomes a
+ * friend, whose session it may not read before. In between every change is
+ * pushed, and nothing is asked for, unless a push finds that the last read had
+ * failed.
  *
  * @param joinedID - `undefined` for a session that isn't in any, and while the
  *   numbers are out of sight
@@ -27,10 +29,14 @@ function useOpenJoinedEntries(joinedID: JoinedSessionId | undefined): void {
   const {auth} = useFirebase();
   const joined = useJoinedSession(joinedID);
   const ownUserID = auth?.currentUser?.uid;
-  // Somebody who left and came back is there with another session.
+  const {friends} = useCurrentUserData();
+  // Somebody who left and came back is there with another session, and somebody
+  // the user has made friends with here may have one to show.
   const people = getJoinedPeople(joined)
     .filter(({userID}) => userID !== ownUserID)
-    .map(({userID, member}) => `${userID}/${member.session_id}`)
+    .map(({userID, member}) =>
+      [userID, member.session_id, friends?.[userID] ? 'friend' : ''].join('/'),
+    )
     .join(',');
   const canRead = isOnScreen && isEnabled && !isOffline;
   // Who was in which link the last time. Not known until the link is here.

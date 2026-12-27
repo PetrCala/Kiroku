@@ -744,6 +744,23 @@ describe('when the live screen asks', () => {
     expect(askedTimes()).toBe(2);
   });
 
+  it('asks again when somebody in it becomes a friend', async () => {
+    await Onyx.set(LINK_KEY, link(ANN, BOB));
+    mockFriends = {[ANN]: true};
+    onServer = {items: wire(ANN, START)};
+    const view = await open();
+    expect(order(view)).toEqual(['ann*', 'bob']);
+    onServer = {items: {...wire(ANN, START), ...wire(BOB, START)}};
+    // Somebody who isn't in the link is none of its business.
+    mockFriends = {[ANN]: true, [CAT]: true};
+    await view.again();
+    expect(askedTimes()).toBe(1);
+    mockFriends = {[ANN]: true, [BOB]: true, [CAT]: true};
+    await view.again();
+    expect(askedTimes()).toBe(2);
+    expect(order(view)).toEqual(['ann*', 'bob*']);
+  });
+
   it('asks when it comes into view, and once for everything on it', async () => {
     await Onyx.set(LINK_KEY, link(ANN));
     mockIsOnScreen = false;
