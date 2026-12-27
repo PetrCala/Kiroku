@@ -60,19 +60,19 @@ It's a preference and not a field next to the timezone, because of who has to re
 
 ## 5. What follows the hour
 
-| Where                                                                  | How                                                                                                                                            |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Calendar (own, a friend's, full screen), day list, month totals        | Grouped by the session's day. It ends at today, or at a later day some session is already on                                                   |
-| Date of a new entry, last day a date screen offers                     | Today by the user's hour. A session's date screen uses the hour in the session's timezone                                                      |
-| Moving a session to another date                                       | The picked day is the one it ends up on. A session started at 01:30 and moved to Thursday starts on Friday's date at 01:30                     |
-| Changing a session's timezone                                          | The warning that it moves to another day compares days by the hour                                                                             |
-| Statistics: units, alcohol-free days, streaks, weeks, months, weekdays | By the session's day. A drink's own hour stays the clock's                                                                                     |
-| "Today", "Yesterday", the current week and month                       | Today by the reader's hour                                                                                                                     |
-| Feed and profile cards, last session banner                            | "Yesterday" from the session's day and the reader's today                                                                                      |
-| All sessions: list and search                                          | Newest day first, so an entry isn't left under a session from after midnight that belongs to the day before. Search finds a session by its day |
-| Default names                                                          | Section 6                                                                                                                                      |
-| How far back sessions are loaded                                       | Counted from the month today is in                                                                                                             |
-| A group's month (kiroku-api)                                           | Each member's days by their own hour, the reader's "today" by theirs                                                                           |
+| Where                                                                  | How                                                                                                                                                                          |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Calendar (own, a friend's, full screen), day list, month totals        | Grouped by the session's day. It ends at today, or at a later day some session is already on                                                                                 |
+| Date of a new entry, last day a date screen offers                     | Today by the user's hour. A session's date screen uses the hour in the session's timezone                                                                                    |
+| Moving a session to another date                                       | The picked day is the one it ends up on. A session started at 01:30 and moved to Thursday starts on Friday's date at 01:30. Today isn't offered for it until that has passed |
+| Changing a session's timezone                                          | The warning that it moves to another day compares days by the hour                                                                                                           |
+| Statistics: units, alcohol-free days, streaks, weeks, months, weekdays | By the session's day. A drink's own hour stays the clock's                                                                                                                   |
+| "Today", "Yesterday", the current week and month                       | Today by the reader's hour                                                                                                                                                   |
+| Feed and profile cards, last session banner                            | "Yesterday" from the session's day and the reader's today                                                                                                                    |
+| All sessions: list and search                                          | Newest day first, so an entry isn't left under a session from after midnight that belongs to the day before. Search finds a session by its day                               |
+| Default names                                                          | Section 6                                                                                                                                                                    |
+| How far back sessions are loaded                                       | Counted from the month today is in                                                                                                                                           |
+| A group's month (kiroku-api)                                           | Each member's days by their own hour, the reader's "today" by theirs                                                                                                         |
 
 **What doesn't follow it, on purpose:** clock times; the times in the notification list, which say when a message came; the Home feed's order, which is by start and shared with the server; the auto-close of a forgotten session, which counts hours; the drinks proposed for a time of day.
 
@@ -91,7 +91,7 @@ A session without a name is called after its weekday and part of the day. Before
 - **On midnight, chosen or not:** as before.
 - **With another hour:** the weekday is the session's day. Hours before the day start are its "night", and the morning begins at the day start. So with 4, a session started on Saturday at 05:00 is "Saturday morning", and with 8, one started at 07:00 is "Friday night". With 6, a session logged live has the name it had.
 
-Where the owner's hour isn't known (an invitation, a group's running session, somebody who isn't a friend), the name is made as on midnight. The Apple Watch makes names itself (`SessionName.swift`), so the phone sends it the hour with the rest of the profile.
+A group's running session is named by its host's hour when the host is the user or a friend. Where the owner's hour isn't known (an invitation, a host who's neither), the name is made as on midnight. The Apple Watch makes names itself (`SessionName.swift`), so the phone sends it the hour with the rest of the profile.
 
 ---
 
@@ -121,7 +121,7 @@ Where the owner's hour isn't known (an invitation, a group's running session, so
 
 - `ZonedTime`: every instant is in one day only, for every timezone in the list and hours 0 to 12, around each clock change.
 - `SessionDay`: 05:59 and 06:00, across the boundary, an entry at 00:00, a session without a type, both DST days, a timezone other than the device's, each at several hours.
-- **Same as before:** the calendar's months, the statistics, the names and the lists for a made-up history, recorded from the version before this one, compared with the flag off, with nothing chosen and with midnight chosen.
+- **Same as before:** the calendar's months, the statistics, the names, the last session, the list of all own sessions and the starts of moved ones for a made-up history, recorded from the version before this one, compared with the flag off, with nothing chosen and with midnight chosen.
 - Today at the boundary, a change of hour while the app is open, the last day the calendar shows, a friend with another hour than the reader.
 
 ---
