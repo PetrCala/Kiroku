@@ -277,6 +277,71 @@ test.describe('joined sessions', () => {
     });
   });
 
+  test.describe('on a wide window', () => {
+    // Only the end of the name tells these two apart.
+    test.use({
+      joinedOptions: {
+        people: {
+          [KUBA]: NAMES[KUBA],
+          [JANA]: 'Maximiliana Procházková-Nová',
+          [TERKA]: 'Maximiliana Procházková-Malá',
+        },
+      },
+    });
+
+    test('names on the live screen go by the width of the app', async ({
+      joined,
+    }) => {
+      const {world} = joined;
+      const kubas = addLiveNight(joined, KUBA, 1);
+      const [janas, terkas] = [JANA, TERKA].map(person => {
+        const start = Date.now() - HOUR;
+        const drinks = {beer: 12, wine: 10, strong_shot: 11};
+        return world.addSession(person, {
+          ongoing: true,
+          start_time: start,
+          end_time: start,
+          entries: Object.fromEntries(
+            Object.entries(drinks).map(([key, count], index) => [
+              `${person}-${key}`,
+              {
+                ts: start + index,
+                key,
+                count,
+                author_uid: person,
+                target_uid: person,
+                created_at: start + index,
+              } as Entry,
+            ]),
+          ),
+        });
+      });
+      world.addLink([
+        [KUBA, kubas.id],
+        [JANA, janas.id],
+        [TERKA, terkas.id],
+      ]);
+      const {page} = await joined.signIn(KUBA);
+      const kuba = pagesOf(page);
+      await page.setViewportSize({width: 1400, height: 900});
+      await kuba.home.liveSessionCard().click();
+
+      for (const [person, name] of [
+        [JANA, 'Maximiliana Procházková-N.'],
+        [TERKA, 'Maximiliana Procházková-M.'],
+      ]) {
+        // Three kinds would fit the window. The app is a column in the middle.
+        await expect(kuba.joined.liveDrinks(person)).toHaveCount(2);
+        const text = kuba.joined.liveRow(person).getByText(name, {exact: true});
+        await expect
+          .poll(() =>
+            text.evaluate(element => element.scrollWidth - element.clientWidth),
+          )
+          .toBeLessThanOrEqual(0);
+      }
+    });
+  });
+
   test("don't show a part its owner keeps private", async ({joined}) => {
     const {world} = joined;
     const start = Date.now() - 5 * HOUR;
