@@ -613,7 +613,7 @@ describe('a session over the most units one can hold', () => {
 describe('a session joined with others', () => {
   it("asks for the others' sessions while it runs, and never afterwards", () => {
     mockAccess = access({isShared: false, sharedSession: undefined});
-    const joined = {shared: false, joined_id: '-Link'};
+    const joined = {shared: undefined, joined_id: '-Link'};
     const {unmount} = renderWindow({...live, ...joined});
     expect(useOpenJoinedEntries).toHaveBeenLastCalledWith('-Link');
     unmount();
