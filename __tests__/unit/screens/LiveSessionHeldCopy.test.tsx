@@ -163,6 +163,14 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
+jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/JoinedSession/LeaveJoinedSessionModal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/ScreenWrapper', () => ({
   __esModule: true,
   default: ({children}: {children: React.ReactNode}) => children,
