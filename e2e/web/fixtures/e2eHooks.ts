@@ -38,6 +38,7 @@ type E2EHooks = {
     op: SessionOpInput,
     onyxData?: OnyxDataLike,
   ) => string | undefined;
+  setDayStartHour: (hour: number) => Promise<void>;
   getServerTime: () => number;
   getApiRoot: () => string;
   setShouldForceOffline: (shouldForceOffline: boolean) => void;
