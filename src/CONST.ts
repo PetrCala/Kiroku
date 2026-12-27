@@ -233,7 +233,8 @@ const CONST = {
   },
   // The morning recap (docs/morning-recap.md). Times are in ms.
   MORNING_RECAP: {
-    // A night is over once the device's clock has passed this hour.
+    // A night is over once the device's clock has passed this hour. The same for
+    // everybody: it isn't the hour the user's day starts at (`DAY_BOUNDARY`).
     MORNING_HOUR: 6,
     // How long ago the last drink was. Under the lower limit the night may
     // still be going on. Over the upper one it isn't last night any more.

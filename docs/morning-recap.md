@@ -35,6 +35,8 @@ The rules and the save come first (§2 to §8, all but what §2 leaves to the co
 
 "Now" is the server's time (`getRecapNow`), because drinks are stamped with it. A phone whose clock was moved overnight doesn't open the recap early.
 
+06:00 is the same for everybody, also for somebody whose own day starts at another hour ([day-boundary.md](day-boundary.md), section 9). It says when a night is over, not which day it counts on. For the same reason the most recent session is the one with the newest start, whatever day the calendar has it on.
+
 **A recap the user had added a drink in** comes first and goes on where it was, for as long as its session is running in both copies. The rest of the table no longer matters: what they remembered would be lost otherwise. One that was only opened has nothing to lose, so the table decides. If the session was used again that evening, nothing covers the screen.
 
 **What the code that opens it adds:**
@@ -141,6 +143,8 @@ It goes by the newest draft, so a drink tapped right before "Save" is in it. Tap
 
 **After saving** the user is on Home, with a bar that names the new end: "Friday evening ended about 00:35", and Edit, which opens the ended session. There's no Undo: a session can't be reopened once it has ended.
 
+**The night stays on its day.** The day comes from the session's start and its type ([day-boundary.md](day-boundary.md), section 3), and the recap changes neither. A night without a name of its own is called by the hour its owner's day starts at, on the bar like everywhere else.
+
 **Before a tap counts** the chips check the same two things as step 2 (`checkRecapDrink`). At 99 units they stop, with a line that says why. A type counted as 0 units has no chip.
 
 ## 8. What's stored
@@ -190,14 +194,15 @@ Not in the first version: nights with nothing logged, sessions the server has cl
 
 **To confirm:**
 
-| #   | Decision                                                               | Instead of                                               |
-| --- | ---------------------------------------------------------------------- | -------------------------------------------------------- |
-| 1   | From 06:00, and the last drink 4 to 30 hours old                       | right after waking, or with no upper limit               |
-| 2   | Nights over 16 hours and nights typed in the next morning are left out | asking about every one                                   |
-| 3   | 06:00 where the phone is now, by the server's time                     | the session's timezone, or the phone's own clock         |
-| 4   | Drinks within 10 minutes of the first are one group                    | every drink on its own                                   |
-| 5   | At most two gaps, from 90 minutes                                      | every quiet stretch                                      |
-| 6   | The night's own pace, 20 to 45 minutes, and three hours at most        | a fixed one                                              |
-| 7   | A refused drink stops the save before anything is written              | saving the rest and saying which one is missing          |
-| 8   | A recap with something added goes on for as long as the session runs   | forgetting it with the night                             |
-| 9   | Edit after saving                                                      | Undo, which would mean holding the save back for a while |
+| #   | Decision                                                               | Instead of                                                |
+| --- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
+| 1   | From 06:00, and the last drink 4 to 30 hours old                       | right after waking, or with no upper limit                |
+| 2   | Nights over 16 hours and nights typed in the next morning are left out | asking about every one                                    |
+| 3   | 06:00 where the phone is now, by the server's time                     | the session's timezone, or the phone's own clock          |
+| 4   | Drinks within 10 minutes of the first are one group                    | every drink on its own                                    |
+| 5   | At most two gaps, from 90 minutes                                      | every quiet stretch                                       |
+| 6   | The night's own pace, 20 to 45 minutes, and three hours at most        | a fixed one                                               |
+| 7   | A refused drink stops the save before anything is written              | saving the rest and saying which one is missing           |
+| 8   | A recap with something added goes on for as long as the session runs   | forgetting it with the night                              |
+| 9   | Edit after saving                                                      | Undo, which would mean holding the save back for a while  |
+| 10  | 06:00 for everybody, whatever hour their day starts at                 | the hour they chose, which is midnight for whoever hasn't |
