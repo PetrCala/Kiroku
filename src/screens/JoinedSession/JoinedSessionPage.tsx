@@ -170,6 +170,11 @@ function JoinedSessionPage({joinedID, state}: JoinedSessionPageProps) {
         <SessionFeedMenu
           item={menuItem}
           profile={userDataList?.[menuItem.ownerID]?.profile}
+          preferences={
+            menuItem.isOwn
+              ? ownPreferences
+              : userDataList?.[menuItem.ownerID]?.preferences
+          }
           isVisible={isMenuVisible}
           onClose={() => setIsMenuVisible(false)}
         />

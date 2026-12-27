@@ -10,6 +10,7 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {StyleProp, TextStyle} from 'react-native';
+import Onyx from 'react-native-onyx';
 import {
   act,
   fireEvent,
@@ -30,6 +31,7 @@ import {
   openJoinedEntries,
 } from '@userActions/JoinedSession';
 import type {JoinedSessionResult} from '@userActions/JoinedSession';
+import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, JoinedSession} from '@src/types/onyx';
 
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -419,6 +421,30 @@ describe('everybody there', () => {
     expect(screen.getByTestId('title')).toHaveTextContent('Dec 25');
     expect(openJoinedEntries).toHaveBeenCalledTimes(1);
     expect(openJoinedEntries).toHaveBeenCalledWith('j1');
+  });
+
+  it("is titled with the first one's day by their own hour, as on the card", async () => {
+    Onyx.init({keys: ONYXKEYS});
+    await act(() =>
+      Onyx.multiSet({[ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}}}),
+    );
+    // 01:30 on Friday in Prague
+    const early = {
+      type: 'live' as const,
+      start_time: Date.UTC(2026, 11, 25, 0, 30),
+    };
+    const kuba = {preferences: {...PREFERENCES, day_start_hour: 6}};
+    mockUserDataList = {...mockUserDataList, kuba};
+    setEntries({...TOGETHER, parts: [part('kuba', early), part('me', early)]});
+    const {unmount} = await open();
+    expect(screen.getByTestId('title')).toHaveTextContent('Dec 24');
+    unmount();
+
+    // Yours first: by your hour, which is midnight.
+    setEntries({...TOGETHER, parts: [part('me', early), part('kuba', early)]});
+    await open();
+    expect(screen.getByTestId('title')).toHaveTextContent('Dec 25');
+    await act(() => Onyx.clear());
   });
 
   it("opens each one's own page, and the live screen for yours while it runs", async () => {

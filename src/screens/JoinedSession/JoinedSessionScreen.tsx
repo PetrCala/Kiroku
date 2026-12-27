@@ -1,7 +1,11 @@
 import type {StackScreenProps} from '@react-navigation/stack';
 import React from 'react';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import {useUserData} from '@components/OnyxProvider';
 import ScreenWrapper from '@components/ScreenWrapper';
+import getFeedPerson from '@components/SessionFeed/getFeedPerson';
+import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useJoinedPage from '@hooks/useJoinedPage';
 import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useLocalize from '@hooks/useLocalize';
@@ -22,7 +26,7 @@ type JoinedSessionScreenProps = StackScreenProps<
 
 /**
  * The page behind a joint entry in the feed (docs/joined-sessions.md, 8.2),
- * titled with the day, which is the one of the first session.
+ * titled with the day, which is the one of the first session, as on the card.
  */
 function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
   const {translate, preferredLocale} = useLocalize();
@@ -31,11 +35,17 @@ function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
   const {joinedId: joinedID} = route.params;
   const state = useJoinedPage(joinedID);
   const {status, refresh} = state;
+  const userDataList = useUserData();
+  const ownPreferences = useCurrentUserPreferences();
+  const firstPart = status === 'ready' ? state.parts.at(0) : undefined;
+  const dayStartHour = useDayStartHour(
+    firstPart &&
+      getFeedPerson(firstPart, userDataList, ownPreferences).preferences,
+  );
   if (!isEnabled) {
     return <NotFoundScreen />;
   }
 
-  const firstPart = status === 'ready' ? state.parts.at(0) : undefined;
   return (
     <ScreenWrapper testID={JoinedSessionScreen.displayName}>
       <HeaderWithBackButton
@@ -43,6 +53,7 @@ function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
           firstPart
             ? formatSessionDay(
                 firstPart.session,
+                dayStartHour,
                 today,
                 translate,
                 preferredLocale,

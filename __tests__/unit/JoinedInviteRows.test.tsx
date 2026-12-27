@@ -227,6 +227,51 @@ describe("Home's card", () => {
   });
 });
 
+describe('without a name', () => {
+  // Saturday 07:00 in Prague, sent the same day
+  const START = Date.UTC(2026, 11, 12, 6);
+  const early = (invite: Partial<JoinedInvite> = {}) => ({
+    joined_invites: {
+      link: joinedInvite({
+        name: undefined,
+        start_time: START,
+        timezone: 'Europe/Prague',
+        ...invite,
+      }),
+    },
+  });
+  const haveDaysFrom = (hour: number) =>
+    Onyx.multiSet({
+      [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
+      [ONYXKEYS.USER_DATA_LIST]: {
+        [ME]: {preferences: {day_start_hour: 0}, ...early()},
+        kuba: {
+          profile: {display_name: 'Kuba', photo_url: ''},
+          preferences: {day_start_hour: hour},
+        },
+      },
+    } as unknown as Parameters<typeof Onyx.multiSet>[0]);
+
+  it('goes by the hour of the friend who sent it, in both places', async () => {
+    await haveDaysFrom(8);
+    await settle();
+    render(<SessionInvitesCard />);
+    await settle();
+    expect(screen.getByText('Friday night')).toBeTruthy();
+    const {result} = renderHook(() => useWaitingNotifications());
+    await settle();
+    expect(result.current[0].text).toBe('Invited you to Friday night');
+  });
+
+  it("goes by midnight when their hour isn't known", async () => {
+    await Onyx.merge(ONYXKEYS.CONFIG, {feature_flags: {DAY_BOUNDARY: true}});
+    await have(early());
+    render(<SessionInvitesCard />);
+    await settle();
+    expect(screen.getByText('Saturday morning')).toBeTruthy();
+  });
+});
+
 describe('waiting for you', () => {
   const show = async () => {
     const {result} = renderHook(() => useWaitingNotifications());

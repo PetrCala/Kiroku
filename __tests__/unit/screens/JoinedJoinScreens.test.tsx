@@ -52,7 +52,13 @@ jest.mock('react-native-onyx', () => {
   return {
     ...actual,
     __esModule: true,
-    useOnyx: (key: string) => [mockOnyx[key], {status: 'loaded'}],
+    useOnyx: (
+      key: string,
+      options?: {selector?: (value: unknown) => unknown},
+    ) => [
+      options?.selector ? options.selector(mockOnyx[key]) : mockOnyx[key],
+      {status: 'loaded'},
+    ],
   };
 });
 let mockUser: {uid: string} | null = {uid: 'me'};
@@ -112,10 +118,14 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => undefined,
 }));
+let mockKubasPreferences: Record<string, unknown> | undefined;
 jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   useUserData: () => ({
-    kuba: {profile: {display_name: 'Kuba', photo_url: ''}},
+    kuba: {
+      profile: {display_name: 'Kuba', photo_url: ''},
+      preferences: mockKubasPreferences,
+    },
   }),
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
@@ -384,6 +394,7 @@ beforeEach(() => {
   mockOnyx = {};
   mockStored = {};
   mockInvites = {};
+  mockKubasPreferences = undefined;
   mockUser = {uid: ME};
   mockIsOffline = false;
   mockAreJoinedOn = true;
@@ -718,6 +729,35 @@ describe('an invite to an evening that is over', () => {
       ROUTES.JOINED_SESSION.getRoute(LINK),
     );
   });
+
+  it.each([
+    ['by the hour of whoever sent it', 8, 3, 'Friday night', 'Dec 25'],
+    [
+      "by midnight when it isn't known",
+      undefined,
+      3,
+      'Saturday morning',
+      'Dec 26',
+    ],
+    ['by the date for one entered afterwards', 8, 0, 'Saturday', 'Dec 26'],
+  ])(
+    'names the evening and its day %s',
+    async (_name, hour, length, name, day) => {
+      mockOnyx[ONYXKEYS.CONFIG] = {feature_flags: {DAY_BOUNDARY: true}};
+      mockKubasPreferences = {day_start_hour: hour};
+      // Saturday 07:00 in Prague
+      const start = Date.UTC(2026, 11, 26, 6);
+      mockInvites = {
+        [LINK]: pastInvite({
+          start_time: start,
+          end_time: start + length * HOUR,
+        }),
+      };
+      await openInvite();
+      expect(textOf('shared-session-join-title')).toBe(name);
+      expect(screen.getByText(day)).toBeTruthy();
+    },
+  );
 
   it('adds the evening with the same times, and opens it for its drinks', async () => {
     mockStored = {that: evening('that', 27, 22)};

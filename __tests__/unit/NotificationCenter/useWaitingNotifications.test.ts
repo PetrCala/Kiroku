@@ -30,6 +30,11 @@ jest.mock('@hooks/useNearbyMatches', () => ({
   default: () => [],
   useWaitingNearbyMatches: () => [],
 }));
+// Invites to join sessions have theirs, in unit/JoinedInviteRows.
+jest.mock('@components/OnyxProvider', () => ({
+  __esModule: true,
+  useUserData: () => undefined,
+}));
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockIsSharedOn,

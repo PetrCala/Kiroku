@@ -7,6 +7,7 @@ import {
   PressableWithoutFeedback,
 } from '@components/Pressable';
 import Text from '@components/Text';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -70,9 +71,11 @@ function JoinedFeedCard({
   const today = useToday();
 
   const [first] = people;
+  const dayStartHour = useDayStartHour(first.preferences);
   const {sessionName, day} = describeFeedItem(
     first.item,
     first.profile,
+    dayStartHour,
     today,
     translate,
   );

@@ -14,6 +14,7 @@ import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
+import useDayStartHour from '@hooks/useDayStartHour';
 import useJoinedJoin from '@hooks/useJoinedJoin';
 import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useLocalize from '@hooks/useLocalize';
@@ -28,7 +29,11 @@ import type {JoinedFailureKind} from '@libs/JoinedErrorText';
 import {getPendingJoinedInvites, isLiveInvite} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {AuthScreensParamList} from '@libs/Navigation/types';
-import {getJoinedInviteName, getSessionInviter} from '@libs/SessionInviteUtils';
+import {
+  getInvitedSession,
+  getJoinedInviteName,
+  getSessionInviter,
+} from '@libs/SessionInviteUtils';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import {getDeviceTimezone} from '@libs/TimezoneUtils';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
@@ -178,6 +183,9 @@ function InviteAnswer({
   };
 
   const inviter = getSessionInviter(invite, userDataList);
+  const inviterDayStartHour = useDayStartHour(
+    userDataList?.[invite.invited_by]?.preferences,
+  );
   const lines = [
     inviter.displayName
       ? translate('sharedSessionJoin.invite.invitedYou', {
@@ -186,7 +194,15 @@ function InviteAnswer({
       : translate('sharedSessionJoin.invite.invitedYouGeneric'),
   ];
   if (!isLive) {
-    lines.push(formatSessionDay(invite, today, translate, preferredLocale));
+    lines.push(
+      formatSessionDay(
+        getInvitedSession(invite),
+        inviterDayStartHour,
+        today,
+        translate,
+        preferredLocale,
+      ),
+    );
   }
 
   const renderQuestion = () => {
@@ -261,7 +277,11 @@ function InviteAnswer({
       <JoinSessionHeader
         photoUrl={inviter.photoUrl}
         isHost={false}
-        title={getJoinedInviteName(invite, preferredLocale)}
+        title={getJoinedInviteName(
+          invite,
+          inviterDayStartHour,
+          preferredLocale,
+        )}
         lines={lines}
         startTime={isLive ? invite.start_time : undefined}
       />
