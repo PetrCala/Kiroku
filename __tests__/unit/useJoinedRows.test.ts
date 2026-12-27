@@ -702,10 +702,46 @@ describe('when the live screen asks', () => {
     await settle();
     expect(askedTimes()).toBe(1);
     await turnTo(true);
-    expect(jest.mocked(openJoinedEntries)).toHaveBeenLastCalledWith(LINK);
-    const asked = askedTimes();
+    // One read has whoever came meanwhile, too.
+    expect(askedTimes()).toBe(2);
     await turnTo(true);
-    expect(askedTimes()).toBe(asked);
+    expect(askedTimes()).toBe(2);
+  });
+
+  it('reads once more when somebody joins while a read is out', async () => {
+    await Onyx.set(LINK_KEY, link(ANN));
+    const answer = holdReads();
+    const view = await open();
+    await Onyx.merge(LINK_KEY, link(ANN, BOB));
+    await settle();
+    // Answered before Bob was there
+    onServer = {items: wire(ANN, START)};
+    await answer();
+    expect(order(view)).toEqual(['ann*', 'bob?']);
+    onServer = {items: {...wire(ANN, START), ...wire(BOB, START)}};
+    await answer();
+    expect(order(view)).toEqual(['ann*', 'bob*']);
+    // And that was that.
+    expect(askedTimes()).toBe(2);
+  });
+
+  it('leaves it at that when the read that was out fails', async () => {
+    await Onyx.set(LINK_KEY, link(ANN));
+    const answer = holdReads();
+    await open();
+    await Onyx.merge(LINK_KEY, link(ANN, BOB));
+    await settle();
+    await answer('unknown');
+    expect(askedTimes()).toBe(1);
+  });
+
+  it('asks again for somebody who is back with another session', async () => {
+    await Onyx.set(LINK_KEY, link(ANN));
+    await open();
+    expect(askedTimes()).toBe(1);
+    await Onyx.merge(LINK_KEY, {members: {[ANN]: {session_id: 'annsNext'}}});
+    await settle();
+    expect(askedTimes()).toBe(2);
   });
 
   it('asks when it comes into view, and once for everything on it', async () => {

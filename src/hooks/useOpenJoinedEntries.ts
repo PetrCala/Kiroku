@@ -1,6 +1,6 @@
 import {useEffect, useRef} from 'react';
-import {onBehind} from '@libs/JoinedEntriesReads';
-import {getOtherJoinedPeople} from '@libs/JoinedSessionUtils';
+import {askForNewcomer, onBehind} from '@libs/JoinedEntriesReads';
+import {getJoinedPeople} from '@libs/JoinedSessionUtils';
 import {openJoinedEntries} from '@userActions/JoinedSession';
 import {useFirebase} from '@context/global/FirebaseContext';
 import type {JoinedSessionId} from '@src/types/onyx';
@@ -26,8 +26,11 @@ function useOpenJoinedEntries(joinedID: JoinedSessionId | undefined): void {
   const {isOffline} = useNetwork();
   const {auth} = useFirebase();
   const joined = useJoinedSession(joinedID);
-  const people = getOtherJoinedPeople(joined, auth?.currentUser?.uid)
-    .map(({userID}) => userID)
+  const ownUserID = auth?.currentUser?.uid;
+  // Somebody who left and came back is there with another session.
+  const people = getJoinedPeople(joined)
+    .filter(({userID}) => userID !== ownUserID)
+    .map(({userID, member}) => `${userID}/${member.session_id}`)
     .join(',');
   const canRead = isOnScreen && isEnabled && !isOffline;
   // Who was in which link the last time. Not known until the link is here.
@@ -39,6 +42,8 @@ function useOpenJoinedEntries(joinedID: JoinedSessionId | undefined): void {
     if (!canRead || !joinedID) {
       return;
     }
+    // This read has whoever came while nobody was looking.
+    lastSeen.current = undefined;
     openJoinedEntries(joinedID);
     return onBehind(joinedID, () => {
       openJoinedEntries(joinedID);
@@ -55,9 +60,9 @@ function useOpenJoinedEntries(joinedID: JoinedSessionId | undefined): void {
     lastSeen.current = {joinedID, people: now};
     const hasSomebodyJoined =
       before?.joinedID === joinedID &&
-      now.some(userID => !before.people.includes(userID));
+      now.some(person => !before.people.includes(person));
     if (canRead && hasSomebodyJoined) {
-      openJoinedEntries(joinedID);
+      askForNewcomer(joinedID);
     }
   }, [canRead, joinedID, isLinkHere, people]);
 }
