@@ -1,5 +1,6 @@
 import Str from '@libs/common/str';
 import pluralizeCzech from '@libs/pluralizeCzech';
+import type {DrinkKey} from '@src/types/onyx';
 import type {TranslationBase} from './types';
 import type {
   BreakdownCenterUnitsParams,
@@ -43,6 +44,22 @@ import type {
   PouredDrinkCountParams,
   PouredDrinkParams,
   QuickAddDrinkParams,
+  RecapDrinkCount,
+  RecapAddedParams,
+  RecapAnnouncementParams,
+  RecapDrinkParams,
+  RecapDrinksParams,
+  RecapDrinkWithCountParams,
+  RecapEndParams,
+  RecapGapParams,
+  RecapLineLabelParams,
+  RecapLineLaterParams,
+  RecapLineMarkParams,
+  RecapLoggedParams,
+  RecapNightTotalParams,
+  RecapPositionParams,
+  RecapStartParams,
+  RecapTimeParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
@@ -180,6 +197,104 @@ function listPeople({names, otherCount}: GroupPeopleParams): string {
   return parts.length > 1
     ? `${parts.slice(0, -1).join(', ')} a ${parts.at(-1)}`
     : parts.join('');
+}
+
+/**
+ * The drinks of the morning recap in a sentence. Beers and wine are neuter, the
+ * rest masculine, and "první", "jeden" and "váš" follow that.
+ */
+const RECAP_DRINKS: Record<
+  DrinkKey,
+  {isNeuter: boolean; one: string; few: string; many: string}
+> = {
+  small_beer: {
+    isNeuter: true,
+    one: 'malé pivo',
+    few: 'malá piva',
+    many: 'malých piv',
+  },
+  beer: {isNeuter: true, one: 'pivo', few: 'piva', many: 'piv'},
+  wine: {isNeuter: true, one: 'víno', few: 'vína', many: 'vín'},
+  weak_shot: {
+    isNeuter: false,
+    one: 'malý panák',
+    few: 'malé panáky',
+    many: 'malých panáků',
+  },
+  strong_shot: {
+    isNeuter: false,
+    one: 'velký panák',
+    few: 'velké panáky',
+    many: 'velkých panáků',
+  },
+  cocktail: {
+    isNeuter: false,
+    one: 'koktejl',
+    few: 'koktejly',
+    many: 'koktejlů',
+  },
+  other: {isNeuter: false, one: 'drink', few: 'drinky', many: 'drinků'},
+};
+
+function startSentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function joinWithAnd(parts: string[]): string {
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} a ${parts[parts.length - 1]}`
+    : parts.join('');
+}
+
+/** "3 piva", "5 piv". Beside other types, "other" is "2 jiné drinky". */
+function countRecapDrink(
+  {key, count}: RecapDrinkCount,
+  isBesideOthers: boolean,
+): string {
+  if (key === 'other' && isBesideOthers) {
+    return `${count} ${pluralizeCzech('jiný drink', 'jiné drinky', 'jiných drinků', count)}`;
+  }
+  const {one, few, many} = RECAP_DRINKS[key];
+  return `${count} ${pluralizeCzech(one, few, many, count)}`;
+}
+
+/** "3 piva a víno". The drink without a type comes last: "jiný drink". */
+function listRecapDrinks(drinks: RecapDrinkCount[]): string {
+  const isOther = ({key}: RecapDrinkCount) => key === 'other';
+  const sorted = [
+    ...drinks.filter(drink => !isOther(drink)),
+    ...drinks.filter(isOther),
+  ];
+  const isBesideOthers = drinks.length > 1;
+  return joinWithAnd(
+    sorted.map(drink => {
+      if (drink.count > 1) {
+        return countRecapDrink(drink, isBesideOthers);
+      }
+      return isOther(drink) && isBesideOthers
+        ? 'jiný drink'
+        : RECAP_DRINKS[drink.key].one;
+    }),
+  );
+}
+
+/** "2 piva, 1 víno", for a list rather than a sentence. */
+function tallyRecapDrinks(drinks: RecapDrinkCount[]): string {
+  return drinks
+    .map(drink => countRecapDrink(drink, drinks.length > 1))
+    .join(', ');
+}
+
+/** "v 01:20", but "ve 02:50": the hours that start with two consonants. */
+function atTime(time: string): string {
+  const hour = Number(time.slice(0, 2));
+  const isVocalized = [2, 3, 4, 12, 13, 14, 20, 21, 22, 23].includes(hour);
+  return `${isVocalized ? 've' : 'v'} ${time}`;
+}
+
+/** A rough end is "asi v 01:20", an exact one "v 01:20". */
+function sayRecapEnd({time, isAbout}: RecapEndParams): string {
+  return `${isAbout ? 'asi ' : ''}${atTime(time)}`;
 }
 
 export default {
@@ -2187,6 +2302,117 @@ export default {
       offline: 'Jste offline. Připojte se a zkuste to znovu.',
       generic: 'Něco se pokazilo. Zkuste to znovu.',
     },
+  },
+  morningRecap: {
+    lastNight: 'Včera večer',
+    yesterday: 'Včera',
+    lastNightTest: 'Včera večer (test, nic se neuloží)',
+    close: 'Zavřít rekapitulaci',
+    dayFormat: 'EEEEEE d. M.',
+    stillRunning: ({day, time}: RecapStartParams) =>
+      `${day} · od ${time} · stále běží`,
+    startedAt: ({day, time}: RecapStartParams) => `${day} · od ${time}`,
+    endedAt: ({time, isAbout}: RecapEndParams) =>
+      `${isAbout ? 'asi ' : ''}do ${time}`,
+    startsAndEnds: ({time}: RecapTimeParams) =>
+      `začátek i konec ${atTime(time)}`,
+    opening: {
+      morning: 'Dnes ráno',
+      afternoon: 'Dnes odpoledne',
+      evening: 'Dnes večer',
+    },
+    cue: {
+      single: ({drinkKey}: RecapDrinkParams) =>
+        `${RECAP_DRINKS[drinkKey].isNeuter ? 'Jedno' : 'Jeden'} ${RECAP_DRINKS[drinkKey].one}`,
+      onlyDrink: 'Jediný zaznamenaný drink.',
+      drinks: ({drinks}: RecapDrinksParams) =>
+        startSentence(listRecapDrinks(drinks)),
+      allLogged: 'To je vše, co máte zaznamenané.',
+      first: ({drinkKey}: RecapDrinkParams) =>
+        `${RECAP_DRINKS[drinkKey].isNeuter ? 'Vaše' : 'Váš'} první ${RECAP_DRINKS[drinkKey].one}`,
+      logged: ({drinkCount, addedCount}: RecapLoggedParams) =>
+        `${drinkCount} ${pluralizeCzech('zaznamenaný drink', 'zaznamenané drinky', 'zaznamenaných drinků', drinkCount)}${addedCount > 0 ? `, ${addedCount} ${pluralizeCzech('přidaný', 'přidané', 'přidaných', addedCount)}` : ''}`,
+      position: ({from, to, drinkCount}: RecapPositionParams) =>
+        `${from === to ? `${from}.` : `${from}. až ${to}.`} drink ${takesVowelBefore(drinkCount) ? 'ze' : 'z'} ${drinkCount} zaznamenaných.`,
+    },
+    goThrough: 'Projít si večer',
+    goOn: 'Pokračovat',
+    nothingMissing: 'Nic nechybí',
+    nothingMore: 'Nic dalšího',
+    question: {
+      gap: ({from, to}: RecapGapParams) =>
+        `Něco mezi ${from}\u00A0a\u00A0${to}?`,
+      after: ({time}: RecapTimeParams) => `A po ${time}?`,
+      afterOnly: ({time}: RecapTimeParams) => `Co bylo po ${time}?`,
+      hint: 'Každým klepnutím přidáte jeden drink.',
+      full: ({maxUnits}: MaxUnitsParams) =>
+        `Relace může mít nejvýše ${maxUnits} jednotek.`,
+      unavailable: 'Teď to nejde přidat. Zkuste to za chvíli.',
+      somethingElse: 'Něco jiného',
+      add: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+        `Přidat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}${count > 0 ? `, přidáno: ${count}` : ''}`,
+      takeBack: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+        `Odebrat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}, přidáno: ${count}`,
+      nothingAdded: 'Zatím tu nic není.',
+      nothingRemembered: 'Na nic si nevzpomínám',
+      added: ({drinkKey, time = '', count, end}: RecapAnnouncementParams) =>
+        `Přidáno: ${RECAP_DRINKS[drinkKey].one}, asi ${atTime(time)}. Tady přidáno: ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}.${end ? ` Večer teď končí ${sayRecapEnd(end)}.` : ''}`,
+      takenBack: ({drinkKey, count, end}: RecapAnnouncementParams) =>
+        `Odebráno: ${RECAP_DRINKS[drinkKey].one}. Tady přidáno: ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}.${end ? ` Večer teď končí ${sayRecapEnd(end)}.` : ''}`,
+    },
+    summary: {
+      title: 'Souhrn večera',
+      total: ({drinkCount, unitCount}: RecapNightTotalParams) =>
+        `${drinkCount} ${pluralizeCzech('drink', 'drinky', 'drinků', drinkCount)} · ${String(unitCount).replace('.', ',')} ${pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount)}`,
+      loggedLastNight: 'Zaznamenáno včera',
+      loggedYesterday: 'Zaznamenáno včera',
+      logged: ({drinks}: RecapDrinksParams) => tallyRecapDrinks(drinks),
+      addedToday: 'Přidáno dnes',
+      added: ({drinks, times}: RecapAddedParams) =>
+        `${tallyRecapDrinks(drinks)} ${times.length > 3 ? `asi od ${times[0]} do ${times[times.length - 1]}` : `asi ${atTime(joinWithAnd(times))}`}`,
+      nothing: 'Nic',
+      ends: 'Konec',
+      endsAt: ({time, isAbout}: RecapEndParams) =>
+        `${sayRecapEnd({time, isAbout})}, s posledním drinkem`,
+      saving: ({time, isAbout}: RecapEndParams) =>
+        `Po uložení bude konec relace ${sayRecapEnd({time, isAbout})}, ne teď.`,
+      save: 'Uložit a ukončit relaci',
+    },
+    refused: {
+      misfits: ({drinks}: RecapDrinksParams) =>
+        `Nejde přidat: ${listRecapDrinks(drinks)}`,
+      noUnits:
+        'Drink, který má v nastavení 0 jednotek, do relace přidat nejde.',
+      takeBack: () => 'Odebrat',
+      unavailable: 'Teď to nejde uložit',
+      tryLater: 'Relace stále běží. Zkuste to za chvíli znovu.',
+      tryAgain: 'Zkusit znovu',
+      leave: 'Odejít a nic nepřidat',
+    },
+    ended: {
+      title: 'Tato relace už skončila',
+      shared: 'Tato relace je teď sdílená',
+      joined: 'Do této relace teď mohou přidávat drinky i ostatní',
+      stillRunning:
+        'Relace pořád běží. Přidat drinky a ukončit ji můžete přímo v ní.',
+      notSaved: 'Drinky přidané tady se neuložily.',
+      someNotSaved: 'Některé drinky přidané tady se neuložily.',
+      canEdit: 'Drinky a časy můžete dál upravovat přímo v relaci.',
+      open: 'Otevřít relaci',
+      deleted: 'Tato relace byla smazána',
+      emptied: 'V této relaci už nejsou žádné drinky',
+    },
+    line: {
+      label: ({marks, end}: RecapLineLabelParams) =>
+        `Průběh večera: ${marks.join(', ')}${end ? `. Konec ${sayRecapEnd(end)}` : ''}`,
+      logged: ({time, drinks}: RecapLineMarkParams) =>
+        `${time} ${listRecapDrinks(drinks)}`,
+      later: ({time, drinkCount}: RecapLineLaterParams) =>
+        `${time} ${drinkCount === 1 ? '' : `${drinkCount} `}${pluralizeCzech('zaznamenaný drink', 'zaznamenané drinky', 'zaznamenaných drinků', drinkCount)}`,
+      added: ({time, drinkKey}: RecapTimeParams & RecapDrinkParams) =>
+        `asi ${atTime(time)} ${RECAP_DRINKS[drinkKey].one}, přidáno dnes`,
+    },
+    test: 'Rekapitulace (test)',
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {

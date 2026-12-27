@@ -152,6 +152,9 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | subscription (Kiroku Plus)       | **předplatné** (named, not left out: "Předplatné se obnovuje…")                     | odběr, členství            |
 | change (the palette worn)        | **změnit** (paletu)                                                                 | vzít si, obléknout         |
 | tab (at a bar)                   | **lístek** ("na lístek", "na lístku")                                               | účet, účtenka              |
+| recap (of the night before)      | **rekapitulace** (a finished one: "souhrn")                                         | shrnutí, přehled           |
+| about (a rough time)             | **asi v / asi ve** ("asi ve 22:00")                                                 | kolem, zhruba              |
+| take back (an added drink)       | **odebrat**, like a logged one                                                      | vzít zpět, vrátit          |
 | morning (part of day)            | **ráno**                                                                            |                            |
 | lunchtime (part of day)          | **poledne**                                                                         | oběd                       |
 | afternoon (part of day)          | **odpoledne**                                                                       |                            |

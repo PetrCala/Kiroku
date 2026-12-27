@@ -5657,6 +5657,608 @@ const staticStyles = (theme: ThemeColors) =>
       paddingVertical: 12,
       gap: variables.groupRowGap,
     },
+
+    // The morning recap: the line and the sky
+
+    // The beer glass, smaller, with its bottom where the full one has it.
+    recapSmallBeerIcon: {
+      transform: [{scale: 0.68}],
+      transformOrigin: '50% 82%',
+    },
+
+    // Centred, because on a small phone it's a little wider than the texts.
+    recapLine: {
+      height: variables.recapLineHeight,
+      alignSelf: 'center',
+    },
+
+    recapLineAxis: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: variables.recapLineCenter,
+      height: 1,
+      backgroundColor: theme.border,
+    },
+
+    recapLineHour: {
+      position: 'absolute',
+      top: variables.recapLineCenter,
+      width: 28,
+      height: 40,
+      marginLeft: -14,
+      alignItems: 'center',
+    },
+
+    recapLineHourTick: {
+      width: 1,
+      height: 5,
+      backgroundColor: theme.border,
+    },
+
+    recapLineHourText: {
+      position: 'absolute',
+      top: 26,
+      fontSize: variables.recapHourFontSize,
+      lineHeight: variables.recapHourLineHeight,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'center',
+      color: theme.icon,
+    },
+
+    // Rounded where the asked stretch begins. An open one runs off the end.
+    recapLineBand: {
+      position: 'absolute',
+      top: 0,
+      height: 2 * variables.recapLineCenter,
+      borderTopLeftRadius: 20,
+      borderBottomLeftRadius: 20,
+      overflow: 'hidden',
+    },
+
+    recapLineBandSmall: {
+      top: 2,
+      height: 2 * variables.recapLineCenter - 4,
+    },
+
+    recapLineBandClosed: {
+      borderTopRightRadius: 20,
+      borderBottomRightRadius: 20,
+    },
+
+    recapLineSpan: {
+      position: 'absolute',
+      top: variables.recapLineCenter - 1,
+      height: 3,
+      borderRadius: 2,
+      backgroundColor: theme.icon,
+    },
+
+    recapLineCap: {
+      position: 'absolute',
+      right: 0,
+      top: -6,
+      width: variables.recapCapWidth,
+      height: 15,
+      borderRadius: 2,
+      backgroundColor: theme.text,
+    },
+
+    // The marker the opening moves along the line.
+    recapLineHead: {
+      position: 'absolute',
+      left: 0,
+      top: -4,
+      width: 2,
+      height: 48,
+      marginLeft: -1,
+      borderRadius: 1,
+      backgroundColor: theme.recapAccent,
+    },
+
+    recapMarkDisc: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 14,
+      backgroundColor: theme.border,
+    },
+
+    recapMarkDiscCurrent: {
+      backgroundColor: theme.appColor,
+    },
+
+    // Added today and not saved yet. Filled, so the line doesn't run through it.
+    recapMarkDiscAdded: {
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: theme.recapAccent,
+      backgroundColor: theme.recapNight,
+    },
+
+    recapMarkDiscAddedSmall: {
+      borderWidth: 1,
+    },
+
+    recapMarkDot: {
+      position: 'absolute',
+      left: '50%',
+      top: '50%',
+      width: 6,
+      height: 6,
+      marginLeft: -3,
+      marginTop: -3,
+      borderRadius: 3,
+      backgroundColor: theme.icon,
+    },
+
+    recapMarkDotAdded: {
+      backgroundColor: theme.recapAccent,
+    },
+
+    recapMarkText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.recapMarkFontSize,
+      lineHeight: variables.recapMarkLineHeight,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'center',
+      color: theme.text,
+    },
+
+    recapMarkTextSmall: {
+      fontSize: variables.recapMarkSmallFontSize,
+    },
+
+    // The morning recap: the frame, the walk and the summary
+
+    recapBody: {
+      flex: 1,
+      paddingHorizontal: variables.recapBodyMargin,
+      paddingBottom: variables.recapBodyMargin,
+    },
+
+    recapBodyNarrow: {
+      paddingHorizontal: variables.recapBodyMarginSmall,
+      paddingBottom: variables.recapBodyMarginSmall,
+    },
+
+    recapRoom: {
+      flexGrow: 1,
+      minHeight: variables.recapMinHeight,
+    },
+
+    recapHeaderBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      height: variables.recapHeaderBarHeight,
+      marginTop: 10,
+      marginBottom: 4,
+      // The cross stands in the middle of a box a finger can hit, and the box
+      // reaches past the texts.
+      marginRight: -12,
+    },
+
+    recapHeaderButton: {
+      width: variables.touchTargetSize,
+      height: variables.touchTargetSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
+    recapHeaderBack: {
+      marginLeft: -14,
+    },
+
+    recapHeaderTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeXXLarge,
+      lineHeight: variables.recapTitleLineHeight,
+      color: theme.text,
+    },
+
+    recapHeaderLine: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      columnGap: 4,
+      marginTop: 4,
+    },
+
+    // The small text of the recap: under the title, the clock and a question.
+    // It takes the focus for screen readers when a step begins, and the browser
+    // would draw a ring around it.
+    recapHeading: addOutlineWidth(theme, {}, 0),
+
+    recapNote: {
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+      color: theme.textSupporting,
+    },
+
+    recapNoteStrong: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.text,
+    },
+
+    recapHeaderEndFlash: {
+      color: theme.recapAccent,
+    },
+
+    recapLineSpace: {
+      marginTop: 20,
+    },
+
+    recapLineSpaceShort: {
+      marginTop: 14,
+    },
+
+    recapCue: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingBottom: 8,
+    },
+
+    recapCueDisc: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      height: variables.recapDiscSize,
+      minWidth: variables.recapDiscSize,
+      paddingHorizontal: 15,
+      borderRadius: variables.recapDiscSize / 2,
+      backgroundColor: theme.hoverComponentBG,
+    },
+
+    recapCueDiscShort: {
+      height: variables.recapDiscSizeShort,
+      minWidth: variables.recapDiscSizeShort,
+      paddingHorizontal: 11,
+    },
+
+    recapClock: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginTop: 14,
+    },
+
+    recapClockText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.recapClockFontSize,
+      lineHeight: variables.recapClockLineHeight,
+      textAlign: 'center',
+      color: theme.text,
+    },
+
+    recapClockTextSmall: {
+      fontSize: variables.recapClockFontSizeSmall,
+      lineHeight: variables.recapClockLineHeightSmall,
+    },
+
+    recapCueLabel: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      marginTop: 6,
+      fontSize: variables.fontSizeh2,
+      lineHeight: variables.recapHeadingLineHeight,
+      textAlign: 'center',
+      color: theme.text,
+    },
+
+    recapCueLine: {
+      marginTop: 4,
+      textAlign: 'center',
+    },
+
+    // The opening draws every digit of a place of the clock in that place,
+    // and shows one of them.
+    recapClockDigitLayer: {
+      ...StyleSheet.absoluteFillObject,
+      alignItems: 'center',
+    },
+
+    // The same for the texts of the count. Wider than the one that takes up
+    // room, so that a longer text isn't broken in two.
+    recapCueCountLayer: {
+      position: 'absolute',
+      top: 0,
+      left: '-50%',
+      right: '-50%',
+      alignItems: 'center',
+    },
+
+    // A screen reader's text on the web, which reads changes out of the page.
+    recapAnnouncement: {
+      position: 'absolute',
+      width: 1,
+      height: 1,
+      overflow: 'hidden',
+      opacity: 0,
+    },
+
+    // As high as the space it has, so the chips can give way. Only when even
+    // the lowest chips don't fit does it get higher and scroll
+    // (`recapQuestionMinHeight`).
+    recapQuestion: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingTop: 10,
+      paddingBottom: 12,
+    },
+
+    recapQuestionShort: {
+      paddingTop: 6,
+      paddingBottom: 4,
+    },
+
+    recapQuestionTitle: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeXLarge,
+      lineHeight: variables.recapQuestionLineHeight,
+      color: theme.text,
+    },
+
+    recapQuestionTitleNarrow: {
+      fontSize: variables.fontSizeh2,
+      lineHeight: variables.recapHeadingLineHeight,
+    },
+
+    // The hint and the reason a drink doesn't fit lie on top of each other, so
+    // swapping one for the other moves nothing.
+    recapQuestionHint: {
+      flexDirection: 'row',
+      width: '100%',
+      marginTop: 4,
+      marginBottom: 14,
+    },
+
+    recapQuestionHintShort: {
+      marginBottom: 10,
+    },
+
+    recapQuestionHintText: {
+      width: '100%',
+    },
+
+    recapQuestionHintOver: {
+      marginLeft: '-100%',
+    },
+
+    recapQuestionGrid: {
+      width: '100%',
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: variables.recapGridHeight,
+      minHeight: variables.recapGridMinHeight,
+      maxHeight: variables.recapGridMaxHeight,
+      gap: variables.recapGridGap,
+    },
+
+    recapQuestionGridShort: {
+      flexBasis: variables.recapGridHeightShort,
+      minHeight: variables.recapGridMinHeightShort,
+    },
+
+    recapQuestionGridRow: {
+      flex: 1,
+      flexDirection: 'row',
+      gap: variables.recapGridGap,
+    },
+
+    recapQuestionOther: {
+      width: '100%',
+      height: variables.recapRowHeight,
+      marginTop: variables.recapGridGap,
+    },
+
+    recapDrinkChip: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingTop: 10,
+      borderRadius: 12,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    recapDrinkChipShort: {
+      gap: 4,
+      paddingTop: 6,
+    },
+
+    recapDrinkChipFlat: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingTop: 0,
+    },
+
+    recapDrinkChipName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.recapChipNameFontSize,
+      lineHeight: variables.recapChipNameLineHeight,
+      textAlign: 'center',
+      color: theme.text,
+    },
+
+    recapDrinkChipNameNarrow: {
+      fontSize: variables.recapChipNameFontSizeSmall,
+    },
+
+    recapDrinkChipPlus: {
+      position: 'absolute',
+      top: 6,
+      right: 6,
+      width: variables.recapBadgeSize,
+      height: variables.recapBadgeSize,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: variables.recapBadgeSize / 2,
+      backgroundColor: theme.hoverComponentBG,
+    },
+
+    recapDrinkChipCount: {
+      position: 'absolute',
+      top: 6,
+      left: 6,
+      minWidth: variables.recapBadgeSize,
+      height: variables.recapBadgeSize,
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderRadius: variables.recapBadgeSize / 2,
+      backgroundColor: theme.appColor,
+    },
+
+    recapDrinkChipBadgeFlat: {
+      top: 11,
+    },
+
+    recapDrinkChipCountText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.recapBadgeFontSize,
+      lineHeight: variables.recapBadgeLineHeight,
+      color: theme.textOnBrand,
+    },
+
+    // Always there and always this high, whatever has been added.
+    recapTokens: {
+      width: '100%',
+      height: variables.recapRowHeight,
+      marginTop: 8,
+      flexGrow: 0,
+      flexShrink: 0,
+    },
+
+    recapTokensShort: {
+      marginTop: 6,
+    },
+
+    recapTokensContent: {
+      flexGrow: 1,
+      alignItems: 'center',
+      gap: variables.recapTokenGap,
+    },
+
+    recapToken: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 3,
+      height: variables.recapRowHeight,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: theme.recapAccent,
+      borderRadius: variables.recapRowHeight / 2,
+    },
+
+    recapTokenText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.recapTokenFontSize,
+      lineHeight: variables.recapTokenLineHeight,
+      color: theme.text,
+    },
+
+    recapSummary: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingTop: 12,
+      paddingBottom: 8,
+    },
+
+    recapSummaryShort: {
+      paddingTop: 6,
+      paddingBottom: 6,
+    },
+
+    recapSummaryTotal: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      marginTop: 6,
+      fontSize: variables.fontSizeXXLarge,
+      lineHeight: variables.recapTitleLineHeight,
+      color: theme.text,
+    },
+
+    recapSummaryTotalShort: {
+      marginTop: 2,
+      fontSize: variables.recapTotalFontSizeShort,
+      lineHeight: variables.recapTotalLineHeightShort,
+    },
+
+    // Only the two lists in it shrink and scroll. The end stays below them.
+    recapSummaryCard: {
+      flexShrink: 1,
+      marginTop: 16,
+      borderRadius: 12,
+      backgroundColor: theme.cardSoftBG,
+      overflow: 'hidden',
+    },
+
+    recapSummaryCardShort: {
+      marginTop: 10,
+    },
+
+    recapSummaryLists: {
+      flexShrink: 1,
+      minHeight: variables.recapRowHeight,
+    },
+
+    recapSummaryListsScroll: {
+      flexGrow: 0,
+      flexShrink: 1,
+    },
+
+    recapSummaryFade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: variables.recapListFadeHeight,
+    },
+
+    recapSummaryRow: {
+      flexDirection: 'row',
+      gap: 12,
+      padding: 12,
+    },
+
+    recapSummaryRowShort: {
+      paddingVertical: 7,
+    },
+
+    recapSummaryRowBorder: {
+      borderTopWidth: 1,
+      borderColor: theme.hoverComponentBG,
+    },
+
+    recapSummaryRowLabel: {
+      width: 104,
+    },
+
+    recapSummaryRowLabelNarrow: {
+      width: 88,
+    },
+
+    recapSummarySaving: {
+      marginTop: 12,
+    },
+
+    recapSummarySavingShort: {
+      marginTop: 8,
+    },
+
+    recapFooter: {
+      gap: 4,
+    },
+
+    recapFooterFlatButton: {
+      minHeight: variables.recapRowHeight,
+      backgroundColor: 'transparent',
+    },
+
+    recapNotice: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
   }) satisfies StaticStyles;
 
 const dynamicStyles = (theme: ThemeColors) =>
@@ -5851,7 +6453,9 @@ const dynamicStyles = (theme: ThemeColors) =>
     OnboardingNavigatorInnerView: (shouldUseNarrowLayout: boolean) =>
       ({
         width: shouldUseNarrowLayout ? variables.onboardingModalWidth : '100%',
-        height: shouldUseNarrowLayout ? 732 : '100%',
+        height: shouldUseNarrowLayout
+          ? variables.onboardingModalHeight
+          : '100%',
         maxHeight: '100%',
         borderRadius: shouldUseNarrowLayout ? 16 : 0,
         overflow: 'hidden',
@@ -5980,6 +6584,29 @@ const dynamicStyles = (theme: ThemeColors) =>
         fontSize: size * variables.groupTileFontRatio,
         lineHeight: size * variables.groupTileLineHeightRatio,
       }) satisfies TextStyle,
+
+    // The morning recap: the line and the sky
+
+    recapLineLeft: (x: number) => ({left: x}) satisfies ViewStyle,
+
+    // It starts at the line's left end. Its place comes from a transform.
+    recapMark: (width: number, size: number) =>
+      ({
+        position: 'absolute',
+        left: 0,
+        top: variables.recapLineCenter - size / 2,
+        width,
+        height: size,
+      }) satisfies ViewStyle,
+
+    // The morning recap: the frame, the walk and the summary
+
+    /** One character of the clock. Its width doesn't depend on the digit. */
+    recapClockCell: (width: number) =>
+      ({width, alignItems: 'center'}) satisfies ViewStyle,
+
+    recapQuestionMinHeight: (minHeight: number) =>
+      ({minHeight}) satisfies ViewStyle,
   }) satisfies DynamicStyles;
 
 // Styles that can't go through StyleSheet.create. Each group says why.

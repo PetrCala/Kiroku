@@ -77,6 +77,9 @@ const lightTheme = {
   googleButtonText: colors.googleButtonText,
   photoScrim: colors.productDark100,
   photoScaleEdge: colors.productDark900,
+  recapNight: colors.nightSkyLight,
+  recapDawn: colors.morningSkyLight,
+  recapAccent: colors.yellow600,
   searchBarBG: colors.productLight300,
 
   // Adding a color here will animate the status bar to the right color when the screen is opened.

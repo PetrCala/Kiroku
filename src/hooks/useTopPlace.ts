@@ -7,7 +7,7 @@ import SCREENS from '@src/SCREENS';
  * Where in the app the user is, for whatever comes up over it on its own.
  *
  * - `logging`: where drinks are logged or edited, or on a screen opened from
- *   there. Nothing may get in the way.
+ *   there, and the morning recap. Nothing may get in the way.
  * - `summary`: a session's summary, or a screen opened from it. It shares its
  *   panel with `logging`, and it's where the user lands after ending a session.
  * - `none`: onboarding, or the navigation isn't up yet.
@@ -57,6 +57,9 @@ function getTopPlace(): TopPlace {
       return 'none';
     case NAVIGATORS.BOTTOM_TAB_NAVIGATOR:
       return 'tabs';
+    case SCREENS.RECAP:
+    case SCREENS.RECAP_PREVIEW:
+      return 'logging';
     case NAVIGATORS.RIGHT_MODAL_NAVIGATOR: {
       const panel = getInnerRoutes(topRoute).at(-1);
       return panel?.name === SCREENS.RIGHT_MODAL.DRINKING_SESSION

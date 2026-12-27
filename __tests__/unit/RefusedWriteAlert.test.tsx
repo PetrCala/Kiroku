@@ -282,6 +282,8 @@ describe('RefusedWriteAlert', () => {
     ['the edit of a session', sessionPanel(EDIT)],
     ['the edit opened from the summary', sessionPanel(SUMMARY, EDIT)],
     ['the onboarding', {name: NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR}],
+    ['the morning recap', {name: SCREENS.RECAP}],
+    ['the test of it', {name: SCREENS.RECAP_PREVIEW}],
     ['the start of the navigation', undefined],
   ])('waits through %s, and shows after', async (_, route) => {
     mockTopRoute = route;

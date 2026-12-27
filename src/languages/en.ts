@@ -1,4 +1,5 @@
 import Str from '@libs/common/str';
+import type {DrinkKey} from '@src/types/onyx';
 import type {TranslationBase} from './types';
 import type {
   BreakdownCenterUnitsParams,
@@ -42,6 +43,23 @@ import type {
   PouredDrinkCountParams,
   PouredDrinkParams,
   QuickAddDrinkParams,
+  RecapDrinkCount,
+  RecapAddedParams,
+  RecapAnnouncementParams,
+  RecapDrinkParams,
+  RecapCountParams,
+  RecapDrinksParams,
+  RecapDrinkWithCountParams,
+  RecapEndParams,
+  RecapGapParams,
+  RecapLineLabelParams,
+  RecapLineLaterParams,
+  RecapLineMarkParams,
+  RecapLoggedParams,
+  RecapNightTotalParams,
+  RecapPositionParams,
+  RecapStartParams,
+  RecapTimeParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,
@@ -124,6 +142,64 @@ function listPeople({names, otherCount}: GroupPeopleParams): string {
   return parts.length > 1
     ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
     : parts.join('');
+}
+
+/** The drinks of the morning recap in a sentence: one of them, and more. */
+const RECAP_DRINKS: Record<DrinkKey, {one: string; many: string}> = {
+  small_beer: {one: 'small beer', many: 'small beers'},
+  beer: {one: 'beer', many: 'beers'},
+  wine: {one: 'wine', many: 'wines'},
+  weak_shot: {one: 'weak shot', many: 'weak shots'},
+  strong_shot: {one: 'strong shot', many: 'strong shots'},
+  cocktail: {one: 'cocktail', many: 'cocktails'},
+  other: {one: 'drink', many: 'drinks'},
+};
+
+function startSentence(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** "19:35", "19:35 and 20:10", "19:35, 20:10 and 21:00" */
+function joinWithAnd(parts: string[]): string {
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+    : parts.join('');
+}
+
+/** "3 beers and a wine". The drink without a type comes last: "another drink". */
+function listRecapDrinks(drinks: RecapDrinkCount[]): string {
+  const isOther = ({key}: RecapDrinkCount) => key === 'other';
+  const hasTypes = drinks.some(drink => !isOther(drink));
+  return joinWithAnd([
+    ...drinks
+      .filter(drink => !isOther(drink))
+      .map(({key, count}) =>
+        count === 1
+          ? `a ${RECAP_DRINKS[key].one}`
+          : `${count} ${RECAP_DRINKS[key].many}`,
+      ),
+    ...drinks.filter(isOther).map(({count}) => {
+      if (count === 1) {
+        return hasTypes ? 'another drink' : 'a drink';
+      }
+      return hasTypes ? `${count} other drinks` : `${count} drinks`;
+    }),
+  ]);
+}
+
+/** "2 beers, 1 wine", for a list rather than a sentence. */
+function tallyRecapDrinks(drinks: RecapDrinkCount[]): string {
+  return drinks
+    .map(
+      ({key, count}) =>
+        `${count} ${key === 'other' ? 'other ' : ''}${Str.pluralize(RECAP_DRINKS[key].one, RECAP_DRINKS[key].many, count)}`,
+    )
+    .join(', ');
+}
+
+/** A rough end is "about 01:20". An exact one is only the time. */
+function sayRecapEnd({time, isAbout}: RecapEndParams): string {
+  return isAbout ? `about ${time}` : time;
 }
 
 export default {
@@ -2110,6 +2186,149 @@ export default {
       offline: "You're offline. Connect and try again.",
       generic: 'Something went wrong. Try again.',
     },
+  },
+  // The morning recap (docs/morning-recap.md): the day after a night whose
+  // session was left running, the user goes through it once more, adds what
+  // they forgot and ends it. Times are "HH:mm" in the session's timezone. The
+  // added drinks have rough ones, always said as "about".
+  morningRecap: {
+    // Above the session's name. The second one is for a session that started in
+    // the daytime.
+    lastNight: 'Last night',
+    yesterday: 'Yesterday',
+    lastNightTest: 'Last night (test, saves nothing)',
+    close: 'Close the recap',
+    // "Fri 25 Dec", as a date-fns pattern.
+    dayFormat: 'EEE d MMM',
+    stillRunning: ({day, time}: RecapStartParams) =>
+      `${day} · from ${time} · still running`,
+    // "Fri 25 Dec · 19:35 to about 00:35". The end is set in bold, so it's a
+    // text of its own.
+    startedAt: ({day, time}: RecapStartParams) => `${day} · ${time} to`,
+    endedAt: ({time, isAbout}: RecapEndParams) => sayRecapEnd({time, isAbout}),
+    startsAndEnds: ({time}: RecapTimeParams) => `starts and ends ${time}`,
+    // What the opening says over the morning sky, by the time of day.
+    opening: {
+      morning: 'This morning',
+      afternoon: 'This afternoon',
+      evening: 'This evening',
+    },
+    // Under the clock: the drinks logged at that time, and where in the night
+    // they are.
+    cue: {
+      single: ({drinkKey}: RecapDrinkParams) =>
+        `One ${RECAP_DRINKS[drinkKey].one}`,
+      onlyDrink: 'The only drink you logged.',
+      drinks: ({drinks}: RecapDrinksParams) =>
+        startSentence(listRecapDrinks(drinks)),
+      allLogged: 'All you logged.',
+      first: ({drinkKey}: RecapDrinkParams) =>
+        `Your first ${RECAP_DRINKS[drinkKey].one}`,
+      logged: ({drinkCount, addedCount}: RecapLoggedParams) =>
+        `${drinkCount} ${Str.pluralize('drink', 'drinks', drinkCount)} logged${addedCount > 0 ? `, ${addedCount} added` : ''}`,
+      position: ({from, to, drinkCount}: RecapPositionParams) =>
+        from === to
+          ? `Drink ${from} of ${drinkCount} you logged.`
+          : `Drinks ${from} to ${to} of ${drinkCount} you logged.`,
+    },
+    goThrough: 'Go through the night',
+    // The same button when there is only one moment to go through.
+    goOn: 'Go on',
+    nothingMissing: "Nothing's missing",
+    // The same button once something was added.
+    nothingMore: 'Nothing more',
+    question: {
+      // The two times stay on one line.
+      gap: ({from, to}: RecapGapParams) =>
+        `Anything between ${from}\u00A0and\u00A0${to}?`,
+      after: ({time}: RecapTimeParams) => `And after ${time}?`,
+      // When everything was logged at one moment.
+      afterOnly: ({time}: RecapTimeParams) => `What came after ${time}?`,
+      hint: 'Tap what you had. Each tap adds one.',
+      // Takes the hint's place when a tapped drink doesn't fit.
+      full: ({maxUnits}: MaxUnitsParams) =>
+        `A session can hold up to ${maxUnits} units.`,
+      // The same, when the drink can't be added at all right now.
+      unavailable: "Couldn't add it. Try again in a moment.",
+      somethingElse: 'Something else',
+      add: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+        `Add one ${drinkKey === 'other' ? 'other ' : ''}${RECAP_DRINKS[drinkKey].one}${count > 0 ? `, ${count} added` : ''}`,
+      takeBack: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+        `Take back one ${drinkKey === 'other' ? 'other ' : ''}${RECAP_DRINKS[drinkKey].one}, ${count} added`,
+      nothingAdded: 'Nothing added here.',
+      nothingRemembered: 'Nothing I remember',
+      // Read out after every tap.
+      added: ({drinkKey, time = '', count, end}: RecapAnnouncementParams) =>
+        `${startSentence(RECAP_DRINKS[drinkKey].one)} added, about ${time}. ${count} ${Str.pluralize('drink', 'drinks', count)} added here.${end ? ` The night now ends ${sayRecapEnd(end)}.` : ''}`,
+      takenBack: ({drinkKey, count, end}: RecapAnnouncementParams) =>
+        `${startSentence(RECAP_DRINKS[drinkKey].one)} taken back. ${count} ${Str.pluralize('drink', 'drinks', count)} added here.${end ? ` The night now ends ${sayRecapEnd(end)}.` : ''}`,
+    },
+    summary: {
+      title: 'The night as it stands',
+      total: ({drinkCount, unitCount}: RecapNightTotalParams) =>
+        `${drinkCount} ${Str.pluralize('drink', 'drinks', drinkCount)} · ${unitCount} ${Str.pluralize('unit', 'units', unitCount)}`,
+      loggedLastNight: 'Logged last night',
+      loggedYesterday: 'Logged yesterday',
+      logged: ({drinks}: RecapDrinksParams) => tallyRecapDrinks(drinks),
+      addedToday: 'Added today',
+      // "1 beer, 1 wine about 00:35 and 01:20"
+      added: ({drinks, times}: RecapAddedParams) =>
+        `${tallyRecapDrinks(drinks)} about ${times.length > 3 ? `${times[0]} to ${times[times.length - 1]}` : joinWithAnd(times)}`,
+      nothing: 'Nothing',
+      ends: 'Ends',
+      endsAt: ({time, isAbout}: RecapEndParams) =>
+        `${sayRecapEnd({time, isAbout})}, with your last drink`,
+      saving: ({time, isAbout}: RecapEndParams) =>
+        `Saving ends the session ${isAbout ? 'about' : 'at'} ${time}, not now.`,
+      save: 'Save and end the session',
+    },
+    // In place of the night, when it couldn't be saved, or kept with the cross.
+    // The session is still running and nothing the user added is lost.
+    refused: {
+      // Which added drinks don't fit. Under it, why.
+      misfits: ({drinks}: RecapDrinksParams) =>
+        `Can't add ${listRecapDrinks(drinks)}`,
+      noUnits:
+        "A drink that counts as 0 units in your settings can't be added.",
+      takeBack: ({count}: RecapCountParams) =>
+        count === 1 ? 'Take it back' : 'Take them back',
+      unavailable: "Couldn't save it right now",
+      tryLater: 'The session is still running. Try again in a moment.',
+      tryAgain: 'Try again',
+      leave: 'Leave without adding anything',
+    },
+    // The session stopped running while the recap was open.
+    ended: {
+      title: 'This session has already ended',
+      // It was shared meanwhile, and a shared one isn't ended from here.
+      shared: 'This session is shared now',
+      // It was joined with others' meanwhile. It still runs, and a round can put
+      // drinks in it that the user never had, so the recap leaves it alone.
+      joined: 'Others can add drinks to this session now',
+      stillRunning:
+        'The session is still running. You can add drinks and end it there.',
+      notSaved: 'Nothing you added here was saved.',
+      // Another tab saved the rest.
+      someNotSaved: "Some drinks you added here weren't saved.",
+      canEdit: 'You can still change the drinks and times in the session.',
+      open: 'Open the session',
+      deleted: 'This session was deleted',
+      // Every logged drink was removed on another device. It still runs.
+      emptied: 'This session has no drinks now',
+    },
+    // The line of the evening, as a screen reader hears it.
+    line: {
+      label: ({marks, end}: RecapLineLabelParams) =>
+        `The evening: ${marks.join(', ')}${end ? `. Ends ${sayRecapEnd(end)}` : ''}`,
+      logged: ({time, drinks}: RecapLineMarkParams) =>
+        `${time} ${drinks.length === 1 && drinks[0].count === 1 ? RECAP_DRINKS[drinks[0].key].one : listRecapDrinks(drinks)}`,
+      later: ({time, drinkCount}: RecapLineLaterParams) =>
+        `${time} ${drinkCount === 1 ? 'a logged drink' : `${drinkCount} logged drinks`}`,
+      added: ({time, drinkKey}: RecapTimeParams & RecapDrinkParams) =>
+        `about ${time} ${RECAP_DRINKS[drinkKey].one}, added today`,
+    },
+    // In a session's menu, on test builds only: the recap of any session.
+    test: 'Recap (test)',
   },
   // Shared sessions (Sessions v2 W6a). Filled by the friend invites piece (P3).
   sharedSessionInvites: {

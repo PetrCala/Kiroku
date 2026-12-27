@@ -1,3 +1,4 @@
+import {CardStyleInterpolators} from '@react-navigation/stack';
 import type {
   StackCardInterpolationProps,
   StackNavigationOptions,
@@ -31,6 +32,7 @@ type ScreenOptions = {
   onboardingModalNavigator: GetOnboardingModalNavigatorOptions;
   sessionsCalendarNavigator: StackNavigationOptions;
   dayOverviewNavigator: StackNavigationOptions;
+  morningRecap: StackNavigationOptions;
   fullScreen: StackNavigationOptions;
   centralPaneNavigator: StackNavigationOptions;
   bottomTab: StackNavigationOptions;
@@ -137,6 +139,16 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
     gestureDirection: 'horizontal',
   };
 
+  const fullWindowCardStyle: StackNavigationOptions['cardStyle'] = {
+    ...StyleUtils.getNavigationModalCardStyle(),
+    backgroundColor: 'transparent',
+    width: '100%',
+    top: 0,
+    left: 0,
+    // We need to guarantee that it covers BottomTabBar on web, but fixed position is not supported in react native.
+    position: 'fixed' as ViewStyle['position'],
+  };
+
   return {
     // Function form so React Navigation re-evaluates gestureEnabled when the
     // nested stack state changes. Root-level swipe-back is enabled only when
@@ -173,21 +185,24 @@ const getRootNavigatorScreenOptions: GetRootNavigatorScreenOptions = (
       gestureEnabled: false,
       cardOverlayEnabled: false,
       presentation: 'transparentModal',
-      cardStyle: {
-        ...StyleUtils.getNavigationModalCardStyle(),
-        backgroundColor: 'transparent',
-        width: '100%',
-        top: 0,
-        left: 0,
-        // We need to guarantee that it covers BottomTabBar on web, but fixed position is not supported in react native.
-        position: 'fixed' as ViewStyle['position'],
-      },
+      cardStyle: fullWindowCardStyle,
     }),
     // Fullscreen sessions calendar and day-overview scroll share the same
     // center-lift modal (see centerModalScreenOptions) so the two calendar
     // drill-downs feel identical.
     sessionsCalendarNavigator: centerModalScreenOptions,
     dayOverviewNavigator: centerModalScreenOptions,
+    // Over the screen the user was on, which shows through while the recap
+    // opens and closes. It draws both itself, so the navigator does nothing.
+    morningRecap: {
+      headerShown: false,
+      animation: 'none',
+      gestureEnabled: false,
+      cardOverlayEnabled: false,
+      cardStyleInterpolator: CardStyleInterpolators.forNoAnimation,
+      presentation: 'transparentModal',
+      cardStyle: fullWindowCardStyle,
+    },
     fullScreen: {
       ...commonScreenOptions,
       cardStyleInterpolator: (props: StackCardInterpolationProps) =>

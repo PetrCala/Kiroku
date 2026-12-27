@@ -63,8 +63,21 @@ let doneList: RecapDoneList | undefined;
  */
 let currentDraft: RecapDraft | undefined;
 
+/** What was written here and hasn't come back from Onyx yet, oldest first. */
+let draftsOnTheirWay: string[] = [];
+
 /** The saves that are under way, and those that ended their session. */
 const writes = new Map<DrinkingSessionId, Promise<RecapResult>>();
+
+/** Tells one draft from another. Onyx may hand back a copy without its empty fields. */
+function getFingerprint({
+  sessionId,
+  step,
+  added,
+  takenBack,
+}: RecapDraft): string {
+  return JSON.stringify([sessionId, step, added.map(({id}) => id), takenBack]);
+}
 
 /**
  * Settles once the stored values have been read. This module may be loaded only
@@ -102,9 +115,18 @@ const hasLoaded = Promise.all([
     Onyx.connectWithoutView({
       key: ONYXKEYS.MORNING_RECAP_DRAFT,
       callback: value => {
-        // Of the draft it already has, the copy here is never the older one.
-        if (!value || value.sessionId !== currentDraft?.sessionId) {
-          currentDraft = value ?? undefined;
+        if (!value) {
+          currentDraft = undefined;
+          resolve();
+          return;
+        }
+        // While something written here is still on its way back, the copy here
+        // is the newer one. A draft that wasn't written here comes from another
+        // tab, and has to be built on: the next tap would drop its drinks.
+        const index = draftsOnTheirWay.indexOf(getFingerprint(value));
+        draftsOnTheirWay = draftsOnTheirWay.slice(index + 1);
+        if (index < 0 || draftsOnTheirWay.length === 0) {
+          currentDraft = value;
         }
         resolve();
       },
@@ -125,6 +147,7 @@ function storeDraft(draft: RecapDraft): void {
     return;
   }
   currentDraft = draft;
+  draftsOnTheirWay.push(getFingerprint(draft));
   Onyx.set(ONYXKEYS.MORNING_RECAP_DRAFT, draft);
 }
 

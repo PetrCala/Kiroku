@@ -119,6 +119,7 @@ export default {
   checkboxLabelHoverOpacity: 1,
   borderTopWidth: 1,
   onboardingModalWidth: 500,
+  onboardingModalHeight: 732,
   signInContentMinHeight: 800,
   signInLogoHeightSmallScreen: 64,
   signInLogoSize: 75,
@@ -229,6 +230,45 @@ export default {
   friendSuggestionsCardGap: 8,
   friendSuggestionsPhotoSize: 64,
 
+  // The morning recap's line of the evening. Its marks get smaller in a recap
+  // up to these wide, and the space beside it changes with the smallest.
+  recapMediumWidthBreakpoint: 380,
+  recapSmallWidthBreakpoint: 340,
+  recapLineMargin: 20,
+  recapLineMarginSmall: 12,
+  recapLineHeight: 64,
+  // From the top of the line's box to the line itself.
+  recapLineCenter: 20,
+  recapCapWidth: 3,
+
+  // The morning recap's walk. On a screen this low its parts move closer
+  // together, and the chips give up height before anything else does.
+  recapShortHeightBreakpoint: 660,
+  // Lower than this, everything can't be on the screen at once, and it scrolls.
+  recapMinHeight: 540,
+  recapBodyMargin: 20,
+  recapBodyMarginSmall: 16,
+  recapHeaderBarHeight: 44,
+  recapDiscSize: 56,
+  recapDiscSizeShort: 48,
+  recapGridHeight: 184,
+  recapGridHeightShort: 152,
+  recapGridMinHeight: 152,
+  recapGridMinHeightShort: 120,
+  recapGridMaxHeight: 240,
+  recapGridGap: 8,
+  recapRowHeight: 44,
+  recapBadgeSize: 22,
+  // The tokens share a row. Narrower than the least, the row scrolls.
+  recapTokenGap: 6,
+  recapTokenMinWidth: 48,
+  recapTokenMaxWidth: 84,
+  recapListFadeHeight: 30,
+  // Three names stand side by side, so they grow less than other text does.
+  recapChipNameFontSize: getValueUsingPixelRatio(13, 16),
+  recapChipNameFontSizeSmall: getValueUsingPixelRatio(12, 13),
+  recapChipNameLineHeight: getValueUsingPixelRatio(16, 20),
+
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,
 
@@ -237,6 +277,14 @@ export default {
   // of those grow with the setting.
   headerEnvBadgeFontSize: 7,
   countBadgeFontSize: 11,
+  recapHourFontSize: 11,
+  recapMarkSmallFontSize: 11,
+  recapMarkFontSize: 12,
+  recapBadgeFontSize: 13,
+  recapTokenFontSize: 15,
+  recapTotalFontSizeShort: 24,
+  recapClockFontSizeSmall: 56,
+  recapClockFontSize: 64,
   filterPillFontSize: 13,
   sectionTitleFontSize: 13,
   topTabBarLabelFontSize: 14,
@@ -250,6 +298,16 @@ export default {
   bottomTabBarLabelLineHeight: 14,
   captureChipDetailLineHeight: 14,
   microCapsLabelLineHeight: 14,
+  recapHourLineHeight: 14,
+  recapMarkLineHeight: 14,
+  recapBadgeLineHeight: 22,
+  recapTokenLineHeight: 20,
+  recapHeadingLineHeight: 24,
+  recapQuestionLineHeight: 28,
+  recapTotalLineHeightShort: 30,
+  recapTitleLineHeight: 34,
+  recapClockLineHeightSmall: 60,
+  recapClockLineHeight: 68,
   captureChipTextLineHeight: 16,
   sectionTitleLineHeight: 16,
   sessionDrinkRowDetailLineHeight: 17,
