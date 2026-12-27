@@ -177,6 +177,10 @@ function applyOp(sessionId: string, type: string, payload: Patch) {
         },
       },
     };
+  } else if (type === CONST.SESSION_OP.TYPE.DELETE_ENTRY) {
+    const entryId = String(payload.entryId);
+    const entry = session.entries?.[entryId];
+    patch = {entries: {[entryId]: {...entry, deleted: true}}};
   } else if (type === CONST.SESSION_OP.TYPE.END) {
     patch = {ongoing: false, end_time: payload.end_time};
   } else {
@@ -625,6 +629,12 @@ describe('a session the server closed by itself', () => {
     const next = logDrink(sessionId);
     await settle();
     expect(drinkIds(server.sessions[sessionId])).toEqual([drink, next].sort());
+
+    // Nor does it go when the drink the server closed it at is removed.
+    DS.removeSessionEntry(sessionId, next);
+    DS.removeSessionEntry(sessionId, drink);
+    await settle();
+    expect((await getLive())?.id).toBe(sessionId);
 
     // And the user can still end it on the other device.
     endOnOtherDevice(sessionId);

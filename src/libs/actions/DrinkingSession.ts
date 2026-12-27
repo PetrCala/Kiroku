@@ -525,15 +525,12 @@ function isStillInUse(
   stored: DrinkingSession,
   sessions: DrinkingSessionList | undefined,
 ): boolean {
-  const lastActivity = Math.max(
-    stored.start_time,
-    ...Object.values(stored.entries ?? {})
-      .filter(entry => !entry.deleted)
-      .map(entry => entry.ts),
-  );
-  // The server closes a session at its last drink. A later end is the user's.
+  const entries = Object.values(stored.entries ?? {});
   const closedAt = stored.end_time;
-  if (!stored.auto_closed || !closedAt || closedAt > lastActivity) {
+  // The server closes a session at its last drink, which can have been removed
+  // since. A later end is the user's.
+  const lastTs = Math.max(stored.start_time, ...entries.map(({ts}) => ts));
+  if (!stored.auto_closed || !closedAt || closedAt > lastTs) {
     return false;
   }
   const others = Object.entries(sessions ?? {}).filter(
@@ -545,7 +542,8 @@ function isStillInUse(
     return false;
   }
   return (
-    others.some(([, session]) => session.ongoing) || closedAt < lastActivity
+    others.some(([, session]) => session.ongoing) ||
+    entries.some(entry => !entry.deleted && entry.ts > closedAt)
   );
 }
 
