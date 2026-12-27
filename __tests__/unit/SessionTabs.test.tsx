@@ -57,8 +57,8 @@ const {default: theme} = jest.requireActual<{default: ThemeColors}>(
   '@styles/theme/themes/dark',
 );
 
-/** The bar on the narrowest phone, inside the screen's margins */
-const BAR_WIDTH = 296;
+/** The tabs on the narrowest phone, inside the screen's margins and the bar's */
+const ROW_WIDTH = 288;
 const onTabPress = jest.fn();
 const LABELS: Record<SessionTab, string> = {
   [ADD]: 'tabAdd',
@@ -91,15 +91,40 @@ type MarkStyle = {
   transform: [{translateX: number}];
 };
 
-/** Where the mark is in the bar, once it knows how wide that is. */
-function getMark(tabs: React.ReactElement) {
+/** The view that something with an ID of its own is laid out in. */
+function getRowOf(testID: string) {
+  let row = screen.getByTestId(testID).parent;
+  while (row && typeof row.type !== 'string') {
+    row = row.parent;
+  }
+  return row;
+}
+
+type Layout = 'Yoga' | 'web';
+
+/**
+ * Where the mark and a tab are in the row, once it knows how wide that is. A
+ * share of the width that something is from the edge is of the row's inside for
+ * Yoga (iOS and Android), and of all of it on web.
+ */
+function getPlaces(
+  tabs: React.ReactElement,
+  layout: Layout,
+  index: number,
+  tabCount: number,
+) {
   act(() => {
     fireEvent(screen.getByTestId('session-tab-mark'), 'layout', {
-      nativeEvent: {layout: {width: BAR_WIDTH}},
+      nativeEvent: {layout: {width: ROW_WIDTH}},
     });
   });
   // Outside a device nothing runs again when a shared value changes.
   screen.rerender(tabs);
+  const {padding = 0} =
+    StyleSheet.flatten(
+      getRowOf('session-tab-mark')?.props.style as {padding?: number},
+    ) ?? {};
+  const inside = ROW_WIDTH - 2 * padding;
   const {
     left,
     right,
@@ -108,19 +133,19 @@ function getMark(tabs: React.ReactElement) {
   } = StyleSheet.flatten(
     screen.getByTestId('session-tab-mark').props.style as MarkStyle,
   );
-  const width =
-    BAR_WIDTH - left - (parseFloat(right) / 100) * BAR_WIDTH - marginRight;
-  return {width, start: left + translateX};
-}
-
-/** Where a tab is, and how wide, when they share the bar. */
-function getPlace(index: number, tabCount: number) {
-  const room = BAR_WIDTH - 2 * variables.sessionTabsPadding;
-  const width = (room - (tabCount - 1) * variables.sessionTabsGap) / tabCount;
+  const share = parseFloat(right) / 100;
+  const gap = variables.sessionTabsGap;
+  const tabWidth = (inside - (tabCount - 1) * gap) / tabCount;
   return {
-    width,
-    start:
-      variables.sessionTabsPadding + index * (width + variables.sessionTabsGap),
+    mark: {
+      start: left + translateX,
+      width:
+        ROW_WIDTH -
+        left -
+        share * (layout === 'web' ? ROW_WIDTH : inside) -
+        marginRight,
+    },
+    tab: {start: padding + index * (tabWidth + gap), width: tabWidth},
   };
 }
 
@@ -156,21 +181,26 @@ describe('SessionTabs', () => {
     ]);
   });
 
-  it.each([
-    [ADD, 0, 2],
-    [DETAILS, 1, 2],
-    [ADD, 0, 3],
-    [DETAILS, 1, 3],
-    [TOGETHER, 2, 3],
-  ] as const)(
-    'has the mark right behind %s, tab %i of %i',
-    (tab, index, count) => {
-      const tabs = <Tabs activeTab={tab} isTogether={count === 3} />;
-      render(tabs);
-      const mark = getMark(<Tabs activeTab={tab} isTogether={count === 3} />);
-      const place = getPlace(index, count);
-      expect(mark.width).toBeCloseTo(place.width);
-      expect(mark.start).toBeCloseTo(place.start);
-    },
-  );
+  describe.each<Layout>(['Yoga', 'web'])('laid out by %s', layout => {
+    it.each([
+      [ADD, 0, 2],
+      [DETAILS, 1, 2],
+      [ADD, 0, 3],
+      [DETAILS, 1, 3],
+      [TOGETHER, 2, 3],
+    ] as const)(
+      'has the mark right behind %s, tab %i of %i',
+      (tab, index, count) => {
+        const tabs = () => <Tabs activeTab={tab} isTogether={count === 3} />;
+        render(tabs());
+        const places = getPlaces(tabs(), layout, index, count);
+        expect(places.mark.start).toBeCloseTo(places.tab.start);
+        expect(places.mark.width).toBeCloseTo(places.tab.width);
+        // Both are counted from the edge of the same view.
+        expect(getRowOf('session-tab-mark')).toBe(
+          getRowOf(`session-tab-${tab}`),
+        );
+      },
+    );
+  });
 });

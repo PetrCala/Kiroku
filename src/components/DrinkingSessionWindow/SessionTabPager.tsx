@@ -297,7 +297,13 @@ function SessionTabPager({
         activePosition !== pair.low &&
         activePosition !== pair.high
       ) {
+        // To the page it was going past. That one comes in where the lesser of
+        // the two is, and the other stays where it is.
+        const progress = (position.get() - pair.low) / (pair.high - pair.low);
         crossing.set(null);
+        position.set(
+          progress < 0.5 ? pair.low + progress : pair.high - 1 + progress,
+        );
       }
       isFollowingFinger.set(false);
       restingPosition.set(activePosition);
@@ -368,9 +374,15 @@ function SessionTabPager({
         );
         // One width is one page, also where that's the page after the next.
         const step = crossing.get() ? high - low : 1;
-        const dragged =
-          startPosition.get() - (event.translationX / width.get()) * step;
-        position.set(Math.min(high, Math.max(low, dragged)));
+        const start = startPosition.get();
+        const dragged = start - (event.translationX / width.get()) * step;
+        // It can be caught further away than that, on its way there.
+        position.set(
+          Math.min(
+            Math.max(high, start),
+            Math.max(Math.min(low, start), dragged),
+          ),
+        );
       })
       .onEnd((event, didSucceed) => {
         'worklet';

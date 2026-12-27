@@ -27,6 +27,8 @@ jest.mock('react-native-worklets', () =>
 
 /** Where a slide is when a test looks, if not at its end. */
 let mockSlidTo: number | undefined;
+/** Where the last one started. */
+let mockSlidFrom: number | undefined;
 // The library's mock hands out a new shared value on every render.
 jest.mock('react-native-reanimated', () => {
   const {useRef} = jest.requireActual<typeof React>('react');
@@ -38,6 +40,9 @@ jest.mock('react-native-reanimated', () => {
     useSharedValue: (initial: unknown) =>
       useRef(reanimated.useSharedValue(initial)).current,
     withSpring: (end: number) => mockSlidTo ?? end,
+    cancelAnimation: (position: Reanimated.SharedValue<number>) => {
+      mockSlidFrom = position.get();
+    },
   };
 });
 
@@ -346,6 +351,47 @@ describe('SessionTabPager', () => {
       expect(getPosition()).toBe(0);
       expect(onTabChange).toHaveBeenLastCalledWith(ADD);
     });
+  });
+
+  describe('when another tab is pressed during a slide', () => {
+    it('can be caught on the way through the middle one, without a jump', () => {
+      const {rerender} = render(<Pager isTogether />);
+      layOut();
+      mockSlidTo = 0.4;
+      rerender(<Pager isTogether activeTab={DETAILS} />);
+      mockSlidTo = 0.8;
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      startSwipe();
+      drag(0);
+      expect(getPosition()).toBeCloseTo(0.8);
+      drag(-30);
+      expect(getPosition()).toBeCloseTo(0.9);
+      // One page at most, from where it was heading.
+      drag(WIDTH);
+      expect(getPosition()).toBeCloseTo(0.8);
+      mockSlidTo = undefined;
+      letGo();
+      expect(onTabChange).toHaveBeenLastCalledWith(DETAILS);
+      expect(getPosition()).toBe(1);
+    });
+
+    it.each([
+      // How far it is from Add to Together, and which of them stays in place.
+      [0.4, 'drinks', 0.4],
+      [0.75, 'together', 1.75],
+    ])(
+      'lets the middle one in at %d of the way past it, and keeps %s in place',
+      (progress, _, position) => {
+        const {rerender} = render(<Pager isTogether />);
+        layOut();
+        mockSlidTo = 2 * progress;
+        rerender(<Pager isTogether activeTab={TOGETHER} />);
+        mockSlidTo = undefined;
+        rerender(<Pager isTogether activeTab={DETAILS} />);
+        expect(mockSlidFrom).toBeCloseTo(position);
+        expect(getPosition()).toBe(1);
+      },
+    );
   });
 
   describe('when the third tab comes', () => {
