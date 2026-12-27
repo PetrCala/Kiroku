@@ -1696,6 +1696,7 @@ export default {
       // No preposition, since "z" and "k" change before some hours.
       asOf: ({time}: SessionStartedAtParams) => `naposledy ${time}`,
       showEverybody: 'Zobrazit drinky všech',
+      seePhotosAndCaptions: 'Zobrazit fotky a popisky',
       takeBack: 'Zrušit',
       takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
         `Zrušit pozvánku: ${displayName}`,
@@ -2403,7 +2404,7 @@ export default {
     keepGoing: 'Pokračovat',
     tabAdd: 'Přidat',
     tabDetails: 'Podrobnosti',
-    tabTogether: 'Spolu',
+    tabEveryone: 'Všichni',
     startedAt: ({time}: SessionStartedAtParams) => `od ${time}`,
     drinksAutoSaved: 'Drinky se ukládají průběžně, jak je přidáváte.',
     discardingSession: ({discardWord}: DiscardSessionParams) =>

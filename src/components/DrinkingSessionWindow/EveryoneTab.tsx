@@ -25,9 +25,9 @@ import type {
   DrinkingSessionId,
   JoinedSessionId,
 } from '@src/types/onyx';
-import getTogetherPeople from './getTogetherPeople';
+import getEveryoneOnTab from './getEveryoneOnTab';
 
-type TogetherTabProps = {
+type EveryoneTabProps = {
   /** The user's own live session, as the Add tab has it */
   sessionId: DrinkingSessionId;
   session: DrinkingSession;
@@ -48,13 +48,13 @@ type TogetherTabProps = {
  * own first, who else is there, who was asked, and the way out. The user's own
  * numbers are the session on the Add tab, so the two are always the same.
  */
-function TogetherTab({
+function EveryoneTab({
   sessionId,
   session,
   joinedID,
   isInFront,
   onLeavePress,
-}: TogetherTabProps) {
+}: EveryoneTabProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -75,7 +75,7 @@ function TogetherTab({
     return null;
   }
 
-  const {own, people, others} = getTogetherPeople(
+  const {own, people, others} = getEveryoneOnTab(
     {ownerID: userID, sessionId, session, isOwn: true},
     rows,
     joined,
@@ -148,11 +148,11 @@ function TogetherTab({
             )
           }
           isPaneMenu
-          testID="session-together-invite"
+          testID="session-everyone-invite"
         />
         <MenuItem
           wrapperStyle={styles.sectionMenuItem}
-          title={translate('joinedSession.people.showEverybody')}
+          title={translate('joinedSession.people.seePhotosAndCaptions')}
           titleStyle={styles.plainSectionTitle}
           shouldShowRightIcon
           hoverAndPressStyle={styles.hoveredComponentBG}
@@ -160,7 +160,7 @@ function TogetherTab({
             Navigation.navigate(ROUTES.JOINED_SESSION.getRoute(joinedID))
           }
           isPaneMenu
-          testID="session-together-everybody"
+          testID="session-everyone-page"
         />
         <MenuItem
           wrapperStyle={styles.sectionMenuItem}
@@ -178,7 +178,7 @@ function TogetherTab({
   );
 }
 
-TogetherTab.displayName = 'TogetherTab';
+EveryoneTab.displayName = 'EveryoneTab';
 
-export default TogetherTab;
-export type {TogetherTabProps};
+export default EveryoneTab;
+export type {EveryoneTabProps};

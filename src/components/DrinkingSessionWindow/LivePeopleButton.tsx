@@ -25,7 +25,7 @@ type LivePeopleButtonProps = {
   isTogether: boolean;
 
   /** Show who they are */
-  onTogetherPress: () => void;
+  onEveryonePress: () => void;
 };
 
 /**
@@ -39,7 +39,7 @@ function LivePeopleButton({
   sharedSession,
   canInvite,
   isTogether,
-  onTogetherPress,
+  onEveryonePress,
 }: LivePeopleButtonProps) {
   const areJoinedSessionsOn = useJoinedSessionsEnabled();
 
@@ -55,7 +55,7 @@ function LivePeopleButton({
         joinedID={session.joined_id}
         canShare={canInvite}
         isTogether={isTogether}
-        onTogetherPress={onTogetherPress}
+        onEveryonePress={onEveryonePress}
       />
     );
   }

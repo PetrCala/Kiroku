@@ -1,14 +1,14 @@
 import CONST from '@src/CONST';
 import type {SessionTab} from './SessionTabs';
 
-const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
+const {ADD, DETAILS, EVERYONE} = CONST.SESSION.SCREEN_TABS;
 
 /**
  * The tabs from left to right. The pager (`SessionTabPager`) rests on the place
  * of one of them here, and is in between while it moves. The last one is there
  * only while the user is out with somebody.
  */
-const TAB_ORDER: SessionTab[] = [ADD, DETAILS, TOGETHER];
+const TAB_ORDER: SessionTab[] = [ADD, DETAILS, EVERYONE];
 
 /** Two pages by their places, the left one first. */
 type PagePair = {low: number; high: number};
@@ -20,7 +20,7 @@ const SWITCH_SHARE = 0.3;
 
 /** The tabs of a session screen, from left to right. */
 function getSessionTabs(isTogether: boolean): SessionTab[] {
-  return isTogether ? TAB_ORDER : TAB_ORDER.filter(tab => tab !== TOGETHER);
+  return isTogether ? TAB_ORDER : TAB_ORDER.filter(tab => tab !== EVERYONE);
 }
 
 /** Where the pager rests while a tab is on screen. */

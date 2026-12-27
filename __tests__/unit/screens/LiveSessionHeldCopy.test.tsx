@@ -163,7 +163,7 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
-jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+jest.mock('@components/DrinkingSessionWindow/EveryoneTab', () => ({
   __esModule: true,
   default: () => null,
 }));

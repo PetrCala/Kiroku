@@ -4,7 +4,7 @@
  * Asking people to join (docs/joined-sessions.md, 4.1, 4.3, 4.4 and 8.3): the
  * live header's button, inviting by code and from the friend list, and the rows
  * on the page of a session that is over. Who's there while it's live is in
- * `SessionTogetherTab.test`. Only the network, Onyx and the way out stand in. The
+ * `SessionEveryoneTab.test`. Only the network, Onyx and the way out stand in. The
  * words are the real ones.
  */
 import React from 'react';
@@ -458,7 +458,7 @@ beforeEach(() => {
 });
 
 describe("the live header's button", () => {
-  const onTogetherPress = jest.fn();
+  const onEveryonePress = jest.fn();
   const renderButton = (
     own: DrinkingSession,
     canInvite: boolean,
@@ -471,7 +471,7 @@ describe("the live header's button", () => {
         sharedSession={undefined}
         canInvite={canInvite}
         isTogether={isTogether}
-        onTogetherPress={onTogetherPress}
+        onEveryonePress={onEveryonePress}
       />,
     );
 
@@ -523,7 +523,7 @@ describe("the live header's button", () => {
     expect(textOf('session-members-count')).toBe('3');
     expect(screen.getByTestId(`session-member-face-${KUBA}`)).toBeTruthy();
     fireEvent.press(screen.getByTestId('session-members-button'));
-    expect(onTogetherPress).toHaveBeenCalledTimes(1);
+    expect(onEveryonePress).toHaveBeenCalledTimes(1);
     expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
@@ -540,7 +540,7 @@ describe("the live header's button", () => {
         session={session()}
         canInvite={false}
         isTogether={false}
-        onTogetherPress={onTogetherPress}
+        onEveryonePress={onEveryonePress}
       />,
     );
     expect(screen.queryByTestId('session-invite-button')).toBeNull();

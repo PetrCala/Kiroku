@@ -173,7 +173,7 @@ jest.mock('@components/DrinkingSessionWindow/SessionHeader', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+jest.mock('@components/DrinkingSessionWindow/EveryoneTab', () => ({
   __esModule: true,
   default: () => null,
 }));

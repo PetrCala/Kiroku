@@ -98,7 +98,7 @@ test.describe('joined sessions', () => {
       await kuba.session.addDrinkButton().click();
       await expect(kuba.session.totalUnits()).toHaveText('1');
       await expect(kuba.session.detailsTab()).toBeVisible();
-      await expect(kuba.joined.togetherTab()).toHaveCount(0);
+      await expect(kuba.joined.everyoneTab()).toHaveCount(0);
       await kuba.joined.inviteButton().click();
       await expect(kuba.joined.code()).toHaveText(/^\w{3} \w{3}$/);
       return kuba.joined.code().innerText();
@@ -132,16 +132,16 @@ test.describe('joined sessions', () => {
       ] as const) {
         await expect(people.peopleCount()).toHaveText('2');
         await people.peopleButton().click();
-        await expect(people.together()).toBeVisible();
-        await expect(people.togetherRows()).toHaveCount(2);
-        await expect(people.togetherRow(other)).toContainText(NAMES[other]);
-        await expect(people.togetherRow(other)).toContainText('Live');
-        await expect(people.unitsIn(people.togetherRows())).toHaveText([
+        await expect(people.everyone()).toBeVisible();
+        await expect(people.everyoneRows()).toHaveCount(2);
+        await expect(people.everyoneRow(other)).toContainText(NAMES[other]);
+        await expect(people.everyoneRow(other)).toContainText('Live');
+        await expect(people.unitsIn(people.everyoneRows())).toHaveText([
           '1',
           '1',
         ]);
         await session.addTab().click();
-        await expect(people.together()).toBeHidden();
+        await expect(people.everyone()).toBeHidden();
       }
     });
 
@@ -192,9 +192,9 @@ test.describe('joined sessions', () => {
       await expect(jana.joined.roundButton()).toBeHidden();
       // Whoever has ended theirs is still one of them.
       await jana.joined.peopleButton().click();
-      await expect(jana.joined.togetherRow(KUBA)).toContainText('Ended at');
+      await expect(jana.joined.everyoneRow(KUBA)).toContainText('Ended at');
       await expect(
-        jana.joined.unitsIn(jana.joined.togetherRow(KUBA)),
+        jana.joined.unitsIn(jana.joined.everyoneRow(KUBA)),
       ).toHaveText('1');
       expect(world.session(JANA, janasID)?.ongoing).toBe(true);
       await jana.session.save();
@@ -251,8 +251,8 @@ test.describe('joined sessions', () => {
       await kuba.joined.leave();
 
       // The tab goes with the others, and the user lands on the first one.
-      await expect(kuba.joined.togetherTab()).toHaveCount(0);
-      await expect(kuba.joined.together()).toHaveCount(0);
+      await expect(kuba.joined.everyoneTab()).toHaveCount(0);
+      await expect(kuba.joined.everyone()).toHaveCount(0);
       await expect(kuba.session.addDrinkButton()).toBeVisible();
       await expect(kuba.joined.inviteButton()).toBeVisible();
       await expect(kuba.joined.roundButton()).toBeHidden();
@@ -303,27 +303,27 @@ test.describe('joined sessions', () => {
         await kuba.home.liveSessionCard().click();
         await expect(kuba.session.addDrinkButton()).toBeVisible();
         await expect(kuba.joined.peopleCount()).toHaveText('4');
-        await expect(kuba.joined.together()).toBeHidden();
+        await expect(kuba.joined.everyone()).toBeHidden();
         expect(reads()).toEqual([]);
       });
 
       await test.step('a name is all there is of the other two', async () => {
-        await kuba.joined.togetherTab().click();
+        await kuba.joined.everyoneTab().click();
         await expect(
-          kuba.joined.unitsIn(kuba.joined.togetherRows()),
+          kuba.joined.unitsIn(kuba.joined.everyoneRows()),
         ).toHaveText(['2', '1']);
         for (const other of [TERKA, ADAM]) {
-          const row = kuba.joined.togetherOther(other);
+          const row = kuba.joined.everyoneOther(other);
           await expect(row).toContainText(NAMES[other]);
           await expect(row).toContainText('Live');
           await expect(kuba.joined.unitsIn(row)).toHaveCount(0);
         }
         // Only somebody who isn't a friend can be asked to be one.
         await expect(
-          kuba.joined.togetherOther(ADAM).getByRole('button'),
+          kuba.joined.everyoneOther(ADAM).getByRole('button'),
         ).toHaveCount(1);
         await expect(
-          kuba.joined.togetherOther(TERKA).getByRole('button'),
+          kuba.joined.everyoneOther(TERKA).getByRole('button'),
         ).toHaveCount(0);
       });
 
@@ -346,16 +346,16 @@ test.describe('joined sessions', () => {
         });
         await joined.deliver(KUBA);
         await expect(
-          kuba.joined.unitsIn(kuba.joined.togetherRow(JANA)),
+          kuba.joined.unitsIn(kuba.joined.everyoneRow(JANA)),
         ).toHaveText('2');
         expect(reads()).toHaveLength(readsBefore);
       });
 
       await test.step('and a row leads to their session', async () => {
-        await kuba.joined.openTogetherRow(JANA);
+        await kuba.joined.openEveryoneRow(JANA);
         await expect(kuba.joined.friendSession()).toContainText(NAMES[JANA]);
         await kuba.joined.backFrom(kuba.joined.friendSession()).click();
-        await expect(kuba.joined.together()).toBeVisible();
+        await expect(kuba.joined.everyone()).toBeVisible();
       });
     });
   });

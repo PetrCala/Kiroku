@@ -17,7 +17,7 @@ type JoinedInvitedPeopleProps = {
   /** The link they were asked to join */
   joined: JoinedSession;
 
-  /** As on the live screen's "Together" tab: one more of its cards */
+  /** As on the live screen's "Everyone" tab: one more of its cards */
   isCompact?: boolean;
 };
 

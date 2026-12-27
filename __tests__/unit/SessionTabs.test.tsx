@@ -11,7 +11,7 @@ import type {ThemeColors} from '@styles/theme/types';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 
-const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
+const {ADD, DETAILS, EVERYONE} = CONST.SESSION.SCREEN_TABS;
 
 // Worklets' native part can't start in a test.
 jest.mock('react-native-worklets', () =>
@@ -63,7 +63,7 @@ const onTabPress = jest.fn();
 const LABELS: Record<SessionTab, string> = {
   [ADD]: 'tabAdd',
   [DETAILS]: 'tabDetails',
-  [TOGETHER]: 'tabTogether',
+  [EVERYONE]: 'tabEveryone',
 };
 
 function Tabs({
@@ -160,21 +160,21 @@ describe('SessionTabs', () => {
   it('has two on your own, and a third while there is somebody else', () => {
     render(<Tabs activeTab={ADD} />);
     expect(screen.getAllByRole('tab')).toHaveLength(2);
-    expect(screen.queryByTestId('session-tab-together')).toBeNull();
+    expect(screen.queryByTestId('session-tab-everyone')).toBeNull();
     screen.rerender(<Tabs activeTab={ADD} isTogether />);
     expect(screen.getAllByRole('tab')).toHaveLength(3);
-    fireEvent.press(screen.getByTestId('session-tab-together'));
-    expect(onTabPress).toHaveBeenCalledWith(TOGETHER);
+    fireEvent.press(screen.getByTestId('session-tab-everyone'));
+    expect(onTabPress).toHaveBeenCalledWith(EVERYONE);
   });
 
   it('says which one is on screen', () => {
-    render(<Tabs activeTab={TOGETHER} isTogether />);
+    render(<Tabs activeTab={EVERYONE} isTogether />);
     const isSelected = (tab: SessionTab) =>
       screen.queryByRole('tab', {
         name: `liveSessionScreen.${LABELS[tab]}`,
         selected: true,
       }) !== null;
-    expect([ADD, DETAILS, TOGETHER].map(isSelected)).toEqual([
+    expect([ADD, DETAILS, EVERYONE].map(isSelected)).toEqual([
       false,
       false,
       true,
@@ -187,7 +187,7 @@ describe('SessionTabs', () => {
       [DETAILS, 1, 2],
       [ADD, 0, 3],
       [DETAILS, 1, 3],
-      [TOGETHER, 2, 3],
+      [EVERYONE, 2, 3],
     ] as const)(
       'has the mark right behind %s, tab %i of %i',
       (tab, index, count) => {

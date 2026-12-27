@@ -267,7 +267,7 @@ jest.mock('@components/DrinkingSessionWindow/SessionDetailsTab', () => ({
   },
 }));
 let mockIsLeaveQuestionUp: boolean | undefined;
-jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+jest.mock('@components/DrinkingSessionWindow/EveryoneTab', () => ({
   __esModule: true,
   default: () => null,
 }));

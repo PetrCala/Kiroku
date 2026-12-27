@@ -12,7 +12,7 @@ import useNetwork from './useNetwork';
 
 /**
  * Read the others' sessions in a link for what shows their running numbers
- * (`useJoinedRows`), the live screen's "Together" tab: when it comes into view,
+ * (`useJoinedRows`), the live screen's "Everyone" tab: when it comes into view,
  * also after the phone was locked, once the device is back online, and when
  * somebody joins, whose preferences this device may not have, or becomes a
  * friend, whose session it may not read before. In between every change is

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The live screen's "Together" tab (docs/joined-sessions.md, 8.3): when it's
+ * The live screen's "Everyone" tab (docs/joined-sessions.md, 8.3): when it's
  * there and when not, the button in the header that opens it, and who and what is
  * on it. The words, the numbers and the styles are the real ones. How the tabs
  * move is in `SessionTabPager.test`, and what the device knows of the others in
@@ -238,7 +238,7 @@ type PagerProps = {
   activeTab: string;
   addPanel: React.ReactNode;
   detailsPanel: React.ReactNode;
-  togetherPanel?: React.ReactNode;
+  everyonePanel?: React.ReactNode;
 };
 jest.mock('@components/DrinkingSessionWindow/SessionTabPager', () => {
   const {View} = jest.requireActual<NativeParts>('react-native');
@@ -247,7 +247,7 @@ jest.mock('@components/DrinkingSessionWindow/SessionTabPager', () => {
     // All of them stay mounted, and one shows.
     default: (panels: PagerProps) => (
       <>
-        {(['add', 'details', 'together'] as const).map(tab => (
+        {(['add', 'details', 'everyone'] as const).map(tab => (
           <View
             key={tab}
             testID={`panel-${tab}`}
@@ -597,7 +597,7 @@ const rowOf = (userID: string) =>
 
 async function openTab(own = session()) {
   const view = render(live(own));
-  await press('session-tab-together');
+  await press('session-tab-everyone');
   return view;
 }
 
@@ -625,7 +625,7 @@ afterEach(() => jest.useRealTimers());
 
 describe('the tab', () => {
   const TWO = ['add', 'details'];
-  const THREE = [...TWO, 'together'];
+  const THREE = [...TWO, 'everyone'];
 
   it('is there with somebody else, whether they are still out or not', () => {
     link({[ME]: active(1), [KUBA]: active(2)});
@@ -644,11 +644,19 @@ describe('the tab', () => {
     expect(screen.getByTestId('session-invite-button')).toBeTruthy();
   });
 
-  it('is called Spolu in Czech', () => {
-    mockLocale = 'cs_cz';
+  it.each([
+    ['en', 'Everyone', 'See photos and captions'],
+    ['cs_cz', 'Všichni', 'Zobrazit fotky a popisky'],
+  ] as const)('has its words in %s', async (locale, name, pageRow) => {
+    mockLocale = locale;
     link({[ME]: active(1), [KUBA]: active(2)});
-    render(live(session()));
-    expect(screen.getByText('Spolu')).toBeTruthy();
+    await openTab();
+    expect(
+      within(screen.getByTestId('session-tab-everyone')).getByText(name),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByTestId('session-everyone-page')).getByText(pageRow),
+    ).toBeTruthy();
   });
 
   it.each<[string, () => DrinkingSession, WindowProps['type']?]>([
@@ -677,11 +685,16 @@ describe('the tab', () => {
     );
   });
 
-  it("isn't there in a shared session, a past one, or with the flag off", () => {
+  it("isn't there in a shared session, even with a link still on it", () => {
     link({[ME]: active(1), [KUBA]: active(2)});
-    const {rerender} = render(live(session({shared: true})));
+    render(live(session({shared: true, joined_id: LINK})));
     expect(getTabs()).toEqual(TWO);
-    rerender(live(session({ongoing: false}), 'edit'));
+    expect(useOpenJoinedEntries).not.toHaveBeenCalled();
+  });
+
+  it("isn't there in a past session, or with the flag off", () => {
+    link({[ME]: active(1), [KUBA]: active(2)});
+    const {rerender} = render(live(session({ongoing: false}), 'edit'));
     expect(getTabs()).toEqual(TWO);
     mockAreJoinedOn = false;
     rerender(live(session()));
@@ -694,10 +707,10 @@ describe('the tab', () => {
     render(live(session()));
     expect(screen.getByTestId('session-members-count')).toHaveTextContent('2');
     await press('session-members-button');
-    expect(screen.getByTestId('panel-together')).toBeTruthy();
+    expect(screen.getByTestId('panel-everyone')).toBeTruthy();
     expect(isOnAdd()).toBe(false);
     await press('session-members-button');
-    expect(screen.getByTestId('panel-together')).toBeTruthy();
+    expect(screen.getByTestId('panel-everyone')).toBeTruthy();
     expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
@@ -705,7 +718,7 @@ describe('the tab', () => {
     link({[ME]: active(1), [KUBA]: active(2)});
     render(live(session()));
     expect(useOpenJoinedEntries).toHaveBeenLastCalledWith(undefined);
-    await press('session-tab-together');
+    await press('session-tab-everyone');
     expect(useOpenJoinedEntries).toHaveBeenLastCalledWith(LINK);
     await press('session-tab-add');
     expect(useOpenJoinedEntries).toHaveBeenLastCalledWith(undefined);
@@ -968,14 +981,14 @@ describe('what is on it', () => {
     expect(screen.queryByTestId('joined-take-back-error')).toBeNull();
   });
 
-  it('leads to inviting and to everybody’s entries', async () => {
+  it('leads to inviting and to the page with the photos and captions', async () => {
     link({[ME]: active(1), [KUBA]: active(2)});
     await openTab();
-    await press('session-together-invite');
+    await press('session-everyone-invite');
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
       ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
     );
-    await press('session-together-everybody');
+    await press('session-everyone-page');
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
       ROUTES.JOINED_SESSION.getRoute(LINK),
     );
@@ -1113,7 +1126,7 @@ describe('leaving', () => {
       expect.any(Error),
     );
     expect(isOnAdd()).toBe(false);
-    expect(getTabs()).toEqual(['add', 'details', 'together']);
+    expect(getTabs()).toEqual(['add', 'details', 'everyone']);
     // And they can try again.
     await press('joined-leave');
     expect(screen.getByTestId('question')).not.toBeBusy();
