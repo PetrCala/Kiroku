@@ -45,7 +45,7 @@ Petr asked for the first three, and later for J14 to J16. The rest are proposals
 | J12 | Totals                           | **No total for the group and no order by units**, in line with "a diary, not a contest" (feed decision F8).                                                          |
 | J13 | Both flags on                    | **Inviting asks which kind you want.** That's for comparing the two, and goes when one of them does (§9).                                                            |
 | J14 | Look                             | **A row each** (look A in §8), in the feed and on the page.                                                                                                          |
-| J15 | Others' numbers while you're out | **Not on the Add tab**, which stays as it is for a session on your own (§8.3). Where they go instead is open.                                                        |
+| J15 | Others' numbers while you're out | **A tab of their own, "Together"**, next to Add and Details, there only while you're joined. The Add tab stays as it is for a session on your own (§8.3).               |
 | J16 | The Round button                 | **To the left of Add**, in shared sessions too, because it's the same button.                                                                                        |
 
 ## 3. Data
@@ -124,7 +124,7 @@ The code works while at least one person's session is running.
 
 ### 4.3 Leave
 
-"Leave" is in the people list, and afterwards on the joint page. Your session goes on with every drink in it, rounds from others included, and stops being shown with theirs. You can come back with the code or an invite.
+"Leave" is on the "Together" tab (§8.3), and on the joint page during the evening and after it. Your session goes on with every drink in it, rounds from others included, and stops being shown with theirs. You can come back with the code or an invite.
 
 When one person is left, the link stays, so others can still join. It's shown as an ordinary session.
 
@@ -206,7 +206,7 @@ See §8.
 
 ## 7. The page behind it
 
-Route `joined/:joinedId`. It opens from the joint entry, from "With Kuba and Jana" on your own session's page, and from the people list.
+Route `joined/:joinedId`. It opens from the joint entry, from "With Kuba and Jana" on your own session's page, and from the "Together" tab.
 
 It's the feed's card opened up: everybody's photos, then a row each in the order of the card, with the name of their session and what they wrote. Tapping a row opens that session's own page, where everything works as it does today. If you were in it, the people whose entry you can't see are listed under the rows with their name and whether they're still out, and there's "Leave". §8.2 has the look.
 
@@ -265,15 +265,22 @@ Two others were built. A summary with everybody's feed card under it shows every
 
 ### 8.3 During a session
 
-The Add tab is what it is for a session on your own, with three things added: the people button in the header, Round to the left of Add, and "from Kuba" on a drink somebody else logged. No numbers of other people, and nothing that makes the wheel or the last drink's box smaller.
+**The Add tab** is what it is for a session on your own, with three things added: the people button in the header, Round to the left of Add, and "from Kuba" on a drink somebody else logged. No numbers of other people, and nothing that makes the wheel or the last drink's box smaller.
 
-- The people button is the shared session's, without the crown. Its list says who's still out and who has ended, offers "Add friend" to people you aren't friends with, "Invite", "See everybody's entries" and "Leave".
+- The people button looks like the shared session's, without the crown. Until somebody has joined it invites, and then it opens the "Together" tab.
 - "from Kuba" stands where the time is.
 - The note about it uses the app's bar with an action, the one that offers Undo: "Kuba logged a beer for you", "Not mine". Several at once make one note.
 
-Three finished layouts with the others' numbers on the Add tab were built and turned down, because each put too much on one screen: a card with a row each under your own number, a line a person with all strips on one scale, and one line of faces that opens into rows.
+**The "Together" tab** comes after Add and Details while somebody else is in the link, whether they're still out or not. Somebody who was asked and hasn't answered doesn't bring it; the invite screen lists them. It goes when you leave or the last of the others does, and if you were on it you're back on Add. A session on your own and a shared one have two tabs, as before. From the top:
 
-**Open:** where the others' numbers are shown during a session. The data for it is there (§7.1), and until it has a place nothing on the live screen asks for it.
+1. **A row per person** in one card, as on the page (§8.2): you first, then who's still out, then who has ended. Without the photos, the names of the sessions, the captions and "...", which are a tap away. Your own number is this device's, so it's always the one on the Add tab. A tap on somebody else's row opens their session.
+2. **"Also there"** in the same card, for people whose entry you can't see: a face, a name, where they stand, and "Add friend" for those who aren't friends.
+3. **Who was asked** and hasn't answered, with "Take back" on the invites you sent.
+4. **"Invite people", "See everybody's entries"** (the page) **and "Leave"**. They're plain rows: a large button at the bottom would be where Add is on the first tab.
+
+It takes the place of a people list like the shared session's, so that there's one place for who you're out with. It's called "Together" and not "People", because the shared session's "People" is a list without numbers. The others' sessions are read when the tab comes into sight, never for the Add tab (§7.1).
+
+Three finished layouts with the others' numbers on the Add tab were built and turned down, because each put too much on one screen: a card with a row each under your own number, a line a person with all strips on one scale, and one line of faces that opens into rows. Of four places outside it, the others were the people list, a sheet to pull up, and the top of Details.
 
 ## 9. If only one stays
 
