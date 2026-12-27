@@ -122,21 +122,26 @@ function JoinedPageRow({
   // Only "Live" stands beside the name. The longer ones would push it out, so
   // they start the second line, where nothing before them cuts them off.
   const longState = isLive && !isAgeStated ? '' : state;
-  // Beside "..." there's room for one more after the state or the title. After
-  // "as of", "so far" would only say it twice.
+  // After "as of", "so far" would only say it twice.
+  const said = numbers && {...numbers, isLive: isLive && !isAgeStated};
+  // Beside "..." there's room for one more after the state or the title.
   const duration =
-    numbers && (isPlain || (!longState && !title))
-      ? formatKnownDuration(
-          {...numbers, isLive: isLive && !isAgeStated},
-          translate,
-        )
+    said && (isPlain || (!longState && !title))
+      ? formatKnownDuration(said, translate)
       : undefined;
   const details = [longState, title, duration].filter(Boolean).join(' · ');
   const drinkCounts = numbers?.drinkCounts ?? [];
 
-  const label = numbers
+  const label = said
     ? getFeedCardLabel(
-        {ownerName, sessionName: title, isPrivate, state, caption, numbers},
+        {
+          ownerName,
+          sessionName: title,
+          isPrivate,
+          state,
+          caption,
+          numbers: said,
+        },
         translate,
       )
     : [ownerName, title, state, caption].filter(Boolean).join(', ');

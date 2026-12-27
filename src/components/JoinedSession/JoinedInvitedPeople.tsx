@@ -35,20 +35,29 @@ function JoinedInvitedPeople({
   const {auth} = useFirebase();
   const currentUserID = auth.currentUser?.uid;
   const [cancelling, setCancelling] = useState<UserID[]>([]);
-  const [hasFailed, setHasFailed] = useState(false);
+  // Whose invite couldn't be taken back.
+  const [failedFor, setFailedFor] = useState<UserID>();
   const invited = getInvitedPeople(joined);
+
+  // They've answered since, or it was taken back after all. It isn't about the
+  // next invite they get.
+  if (failedFor && !invited.some(({userID}) => userID === failedFor)) {
+    setFailedFor(undefined);
+  }
 
   if (invited.length === 0) {
     return null;
   }
 
   const takeBack = (userID: UserID) => {
-    setHasFailed(false);
+    setFailedFor(undefined);
     setCancelling(current => [...current, userID]);
     cancelJoinedInvite(joined.id, userID).then(({kind}) => {
       setCancelling(current => current.filter(id => id !== userID));
       // Gone already: they've answered it, or it ran out.
-      setHasFailed(kind !== 'ok' && kind !== 'not_found');
+      if (kind !== 'ok' && kind !== 'not_found') {
+        setFailedFor(userID);
+      }
     });
   };
 
@@ -86,7 +95,7 @@ function JoinedInvitedPeople({
           }
         />
       ))}
-      {hasFailed ? (
+      {failedFor ? (
         <Text
           style={[
             styles.textLabelSupporting,

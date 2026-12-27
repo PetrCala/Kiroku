@@ -5,8 +5,8 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
-import AddJoinedFriend from './AddJoinedFriend';
 import type {JoinedOther} from './getJoinedPageParts';
+import JoinedFriendRow from './JoinedFriendRow';
 import JoinedStateLabel from './JoinedStateLabel';
 
 type JoinedPageOthersProps = {
@@ -44,11 +44,9 @@ function JoinedPageOthers({
       <Text style={[styles.microCapsLabel, styles.joinedPageOthersTitle]}>
         {translate('joinedSessionPage.alsoThere')}
       </Text>
-      {people.map(({userID, profile, standing}) => (
-        <View
-          key={userID}
-          style={styles.joinedPageOther}
-          testID={`joined-page-other-${userID}`}>
+      {people.map(({userID, profile, standing}) => {
+        const name = profile.display_name || translate('common.unknown');
+        const person = (
           <View accessible style={styles.joinedPageOtherPerson}>
             <ProfileImage
               photoUrl={profile.photo_url}
@@ -62,7 +60,7 @@ function JoinedPageOthers({
                   styles.flexShrink1,
                 ]}
                 numberOfLines={1}>
-                {profile.display_name || translate('common.unknown')}
+                {name}
               </Text>
               {!!isRunning && !!standing && (
                 <JoinedStateLabel
@@ -73,9 +71,24 @@ function JoinedPageOthers({
               )}
             </View>
           </View>
-          {!!canAddFriends && <AddJoinedFriend userID={userID} />}
-        </View>
-      ))}
+        );
+        const testID = `joined-page-other-${userID}`;
+        return canAddFriends ? (
+          <JoinedFriendRow
+            key={userID}
+            userID={userID}
+            name={name}
+            style={styles.joinedPageOther}
+            errorRowStyles={[styles.ph3, styles.pb2]}
+            testID={testID}>
+            {person}
+          </JoinedFriendRow>
+        ) : (
+          <View key={userID} style={styles.joinedPageOther} testID={testID}>
+            {person}
+          </View>
+        );
+      })}
     </View>
   );
 }

@@ -19,14 +19,21 @@ import {StyleSheet} from 'react-native';
 import type {TextStyle} from 'react-native';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
 import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
+import {raiseAppError} from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
+import {
+  acceptFriendRequest,
+  clearFriendActionError,
+  sendFriendRequest,
+} from '@userActions/Friends';
 import {
   cancelJoinedInvite,
   leaveJoinedSession,
 } from '@userActions/JoinedSession';
 import CONST from '@src/CONST';
+import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, JoinedSession} from '@src/types/onyx';
@@ -220,7 +227,13 @@ type MenuItemParts = {
   disabled?: boolean;
   testID: string;
 };
-type ButtonParts = {text: string; onPress: () => void; testID: string};
+type ButtonParts = {
+  text: string;
+  accessibilityLabel?: string;
+  onPress: () => void;
+  isDisabled?: boolean;
+  testID: string;
+};
 type PagerProps = {
   activeTab: string;
   addPanel: React.ReactNode;
@@ -352,47 +365,86 @@ jest.mock('@components/MenuItem', () => {
   };
 });
 jest.mock('@components/Button', () => {
-  const {Text} = jest.requireActual<NativeParts>('react-native');
-  return {
-    __esModule: true,
-    default: ({text, onPress, testID}: ButtonParts) => (
-      <Text testID={testID} onPress={onPress}>
-        {text}
-      </Text>
-    ),
-  };
-});
-jest.mock('@components/Search/SendFriendRequestButton', () => {
-  const {View} = jest.requireActual<NativeParts>('react-native');
+  const {Text, Pressable} = jest.requireActual<NativeParts>('react-native');
   return {
     __esModule: true,
     default: ({
-      userTo,
-      requestStatus,
+      text,
+      accessibilityLabel,
+      onPress,
+      isDisabled,
+      testID,
+    }: ButtonParts) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        disabled={isDisabled}
+        testID={testID}>
+        <Text>{text}</Text>
+      </Pressable>
+    ),
+  };
+});
+jest.mock('@userActions/Friends', () => ({
+  __esModule: true,
+  acceptFriendRequest: jest.fn(),
+  clearFriendActionError: jest.fn(),
+  sendFriendRequest: jest.fn(),
+}));
+jest.mock('@components/OfflineWithFeedback', () => {
+  const {Text} = jest.requireActual<NativeParts>('react-native');
+  return {
+    __esModule: true,
+    default: ({
+      errors,
+      onClose,
+      children,
     }: {
-      userTo: string;
-      requestStatus?: string;
-    }) => <View testID={`add-friend-${userTo}-${requestStatus ?? 'none'}`} />,
+      errors?: Record<string, string> | null;
+      onClose: () => void;
+      children: React.ReactNode;
+    }) => (
+      <>
+        {children}
+        {Object.values(errors ?? {}).map(error => (
+          <Text key={error} testID="refusal" onPress={onClose}>
+            {error}
+          </Text>
+        ))}
+      </>
+    ),
   };
 });
 jest.mock('@components/ConfirmModal', () => {
   const {Text} = jest.requireActual<NativeParts>('react-native');
+  const {useEffect, useRef} = jest.requireActual<typeof React>('react');
   return {
     __esModule: true,
-    default: ({
+    default: function ConfirmModal({
       isVisible,
       isConfirmLoading,
       prompt,
       onConfirm,
       onCancel,
+      onModalHide,
     }: {
       isVisible: boolean;
       isConfirmLoading?: boolean;
       prompt: string;
       onConfirm: () => void;
       onCancel: () => void;
-    }) =>
-      isVisible ? (
+      onModalHide?: () => void;
+    }) {
+      // Gone at once, with no animation.
+      const wasVisible = useRef(false);
+      useEffect(() => {
+        if (wasVisible.current && !isVisible) {
+          onModalHide?.();
+        }
+        wasVisible.current = isVisible;
+      }, [isVisible, onModalHide]);
+      return isVisible ? (
         <>
           <Text testID="question" aria-busy={!!isConfirmLoading}>
             {prompt}
@@ -400,7 +452,8 @@ jest.mock('@components/ConfirmModal', () => {
           <Text testID="question-yes" onPress={onConfirm} />
           <Text testID="question-no" onPress={onCancel} />
         </>
-      ) : null,
+      ) : null;
+    },
   };
 });
 
@@ -793,9 +846,9 @@ describe('what is on it', () => {
     expect(other(JANA).getByText(/^Ended at /)).toBeTruthy();
     expect(screen.getAllByTestId('session-number-units')).toHaveLength(1);
     // Only somebody who isn't a friend can be added.
-    expect(other(ADAM).getByTestId('add-friend-adam-none')).toBeTruthy();
-    expect(other(JANA).getByTestId('add-friend-jana-sent')).toBeTruthy();
-    expect(other(KUBA).queryByTestId(/^add-friend-/)).toBeNull();
+    expect(other(ADAM).getByText('Add friend')).toBeTruthy();
+    expect(other(JANA).getByText('Request sent')).toBeTruthy();
+    expect(other(KUBA).queryByTestId(/^joined-friend-/)).toBeNull();
   });
 
   it('keeps a place for friends until the first read, and nobody jumps up', async () => {
@@ -866,6 +919,12 @@ describe('what is on it', () => {
     expect(colorOf(KUBA)).toBe(theme.icon);
     expect(colorOf(ME)).toBe(theme.text);
     expect(rowOf(ME).getByText('Live')).toBeTruthy();
+    // A screen reader says the same.
+    const label = String(
+      screen.getByTestId(`joined-page-open-${KUBA}`).props.accessibilityLabel,
+    );
+    expect(label).toMatch(/^Kuba, as of .+, 2 units, 2h 0m, /);
+    expect(label).not.toContain('so far');
   });
 
   it('lists who was asked, with a way to take that back', async () => {
@@ -874,6 +933,39 @@ describe('what is on it', () => {
     expect(getOrder()).not.toContain('pending-jana');
     await press(`joined-take-back-${JANA}`);
     expect(cancelJoinedInvite).toHaveBeenCalledWith(LINK, JANA);
+  });
+
+  it('says when an invite can’t be taken back, for as long as it matters', async () => {
+    const invite = (...userIDs: string[]) =>
+      link({
+        [ME]: active(1),
+        [KUBA]: active(2),
+        ...Object.fromEntries(userIDs.map(userID => [userID, invited(ME)])),
+      });
+    invite(JANA, TERKA);
+    await openTab();
+    jest
+      .mocked(cancelJoinedInvite)
+      .mockResolvedValue({kind: 'unknown'} as never);
+    await press(`joined-take-back-${JANA}`);
+    expect(screen.getByTestId('joined-take-back-error')).toBeTruthy();
+
+    // They've answered, and what went wrong isn't about anybody else.
+    invite(TERKA);
+    await arrive();
+    expect(screen.queryByTestId('joined-take-back-error')).toBeNull();
+    invite(TERKA, JANA);
+    await arrive();
+    expect(screen.queryByTestId('joined-take-back-error')).toBeNull();
+
+    // Nor when there was nobody else.
+    await press(`joined-take-back-${JANA}`);
+    expect(screen.getByTestId('joined-take-back-error')).toBeTruthy();
+    invite();
+    await arrive();
+    invite(JANA);
+    await arrive();
+    expect(screen.queryByTestId('joined-take-back-error')).toBeNull();
   });
 
   it('leads to inviting and to everybody’s entries', async () => {
@@ -887,6 +979,80 @@ describe('what is on it', () => {
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
       ROUTES.JOINED_SESSION.getRoute(LINK),
     );
+  });
+});
+
+describe('becoming friends', () => {
+  const metadata = (userID: string, value: Record<string, unknown> | null) => {
+    mockOnyx[ONYXKEYS.FRIENDS_METADATA] = {[userID]: value};
+  };
+  const REFUSED = {errors: {'1': 'No luck'}};
+
+  beforeEach(() => {
+    link({[ME]: active(1), [KUBA]: active(2), [ADAM]: active(3)});
+    entries([], [KUBA, ADAM]);
+    mockUserData = {friends: {[TERKA]: true}};
+  });
+
+  it('says who each button is for', async () => {
+    mockUserData = {
+      friends: {[TERKA]: true},
+      friend_requests: {[KUBA]: CONST.FRIEND_REQUEST_STATUS.RECEIVED},
+    };
+    await openTab();
+    await act(async () => {
+      fireEvent.press(
+        screen.getByRole('button', {name: 'Add Adam as a friend'}),
+      );
+      fireEvent.press(
+        screen.getByRole('button', {name: 'Accept request, Kuba'}),
+      );
+    });
+    expect(sendFriendRequest).toHaveBeenCalledWith(ADAM);
+    expect(acceptFriendRequest).toHaveBeenCalledWith(KUBA);
+  });
+
+  it('takes one answer to a request until the server has said, or refused', async () => {
+    mockUserData = {
+      friend_requests: {[KUBA]: CONST.FRIEND_REQUEST_STATUS.RECEIVED},
+    };
+    metadata(KUBA, {pendingAction: 'update'});
+    await openTab();
+    const button = () => screen.getByTestId(`joined-friend-accept-${KUBA}`);
+    expect(button()).toBeDisabled();
+    await press(`joined-friend-accept-${KUBA}`);
+    expect(acceptFriendRequest).not.toHaveBeenCalled();
+
+    metadata(KUBA, {pendingAction: 'update', ...REFUSED});
+    await arrive();
+    expect(button()).toBeEnabled();
+    await act(async () => {
+      fireEvent.press(screen.getByText('No luck'));
+    });
+    expect(clearFriendActionError).toHaveBeenCalledWith(KUBA, 'update');
+  });
+
+  it('says that a request was refused, and lets it be sent again', async () => {
+    mockUserData = {
+      friend_requests: {[ADAM]: CONST.FRIEND_REQUEST_STATUS.SENT},
+    };
+    metadata(ADAM, {pendingAction: 'add'});
+    await openTab();
+    expect(screen.queryByTestId(`joined-friend-add-${ADAM}`)).toBeNull();
+    expect(screen.getByText('Request sent')).toBeTruthy();
+
+    metadata(ADAM, {pendingAction: 'add', ...REFUSED});
+    await arrive();
+    expect(screen.getByText('No luck')).toBeTruthy();
+    await press(`joined-friend-add-${ADAM}`);
+    expect(sendFriendRequest).toHaveBeenCalledWith(ADAM);
+  });
+
+  it('takes nobody for a stranger before the user’s own data is in', async () => {
+    mockUserData = {};
+    await openTab();
+    expect(screen.getByTestId(`joined-page-other-${ADAM}`)).toBeTruthy();
+    expect(screen.queryByTestId(/^joined-friend-/)).toBeNull();
   });
 });
 
@@ -930,6 +1096,27 @@ describe('leaving', () => {
     link({[ME]: active(1), [JANA]: active(2)});
     rerender(live(session()));
     expect(screen.queryByTestId('question')).toBeNull();
+  });
+
+  it('stays there, and says so, when the server refuses', async () => {
+    link({[ME]: active(1), [KUBA]: active(2)});
+    await openTab();
+    jest
+      .mocked(leaveJoinedSession)
+      .mockResolvedValueOnce({kind: 'unknown'} as never);
+    await press('joined-leave');
+    await press('question-yes');
+    expect(screen.queryByTestId('question')).toBeNull();
+    expect(raiseAppError).toHaveBeenCalledTimes(1);
+    expect(raiseAppError).toHaveBeenCalledWith(
+      ERRORS.SESSION.LEAVE_JOINED_FAILED,
+      expect.any(Error),
+    );
+    expect(isOnAdd()).toBe(false);
+    expect(getTabs()).toEqual(['add', 'details', 'together']);
+    // And they can try again.
+    await press('joined-leave');
+    expect(screen.getByTestId('question')).not.toBeBusy();
   });
 
   it("can't be done offline", async () => {
