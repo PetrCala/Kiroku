@@ -63,6 +63,9 @@ let doneList: RecapDoneList | undefined;
  */
 let currentDraft: RecapDraft | undefined;
 
+/** The saves that are under way, and those that ended their session. */
+const writes = new Map<DrinkingSessionId, Promise<RecapResult>>();
+
 /**
  * Settles once the stored values have been read. This module may be loaded only
  * when the recap opens, and a draft that isn't read yet looks like none at all.
@@ -141,7 +144,7 @@ function openRecapDraft(sessionId: DrinkingSessionId): void {
 /**
  * One tap on a chip. The drink gets its final id here. Nothing is added unless
  * the answer is `ok`, however fast the taps come. `unavailable`: there's no
- * recap to add it to.
+ * recap to add it to, or it's being saved.
  */
 function addRecapDrink(
   question: RecapQuestion,
@@ -152,7 +155,7 @@ function addRecapDrink(
     userID && currentDraft
       ? getRecapNight(getSessions(userID), currentDraft.sessionId)
       : undefined;
-  if (!night || !currentDraft) {
+  if (!night || !currentDraft || writes.has(currentDraft.sessionId)) {
     return 'unavailable';
   }
   const check = checkRecapDrink(night, currentDraft, drink.key, drinksToUnits);
@@ -164,9 +167,9 @@ function addRecapDrink(
   return check;
 }
 
-/** Take an added drink back. */
+/** Take an added drink back. Too late once the recap is being saved. */
 function takeBackRecapDrink(id: SessionEntryId): void {
-  if (!currentDraft) {
+  if (!currentDraft || writes.has(currentDraft.sessionId)) {
     return;
   }
   storeDraft(withoutDrink(currentDraft, id));
@@ -379,7 +382,7 @@ async function writeRecap(
   }
   const fromRecap = new Set(draft.added.map(({id}) => id));
   const end = recapEnd(
-    plan,
+    planRecap(complete, draft) ?? plan,
     getSessionEntries(complete).filter(({id}) => fromRecap.has(id)),
   );
   const session: DrinkingSession = {
@@ -403,9 +406,6 @@ async function writeRecap(
   });
   return {status: 'ended', end};
 }
-
-/** The saves that are under way, and those that ended their session. */
-const writes = new Map<DrinkingSessionId, Promise<RecapResult>>();
 
 /**
  * The only thing in the recap that writes to the session

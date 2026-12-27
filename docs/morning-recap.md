@@ -133,7 +133,7 @@ At its last drink, logged or added (`recapEnd`). A drink added after the last lo
 
 The cross does the same without step 4, and leaves no note.
 
-It goes by the newest draft, so a drink tapped right before "Save" is in it.
+It goes by the newest draft, so a drink tapped right before "Save" is in it. Taps after that count for nothing. If a drink from another device arrives in that moment, the end moves with it, so the bar and the screen say the end that `finishRecap` answers.
 
 **Twice.** A second tap gets the answer of the first. If the app was closed halfway, the draft is still there and the recap goes on: the ids are the same, so no drink is added twice, on the phone or on the server. A drink that got into the session and was then taken back is removed from it.
 

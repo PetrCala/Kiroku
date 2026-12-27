@@ -415,6 +415,20 @@ describe('save and end', () => {
     ]);
   });
 
+  it('takes no more taps once it has begun', async () => {
+    const draft = await openAndTap(0, 1);
+    const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
+    const result = MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+    expect(MorningRecap.addRecapDrink(last, {key: 'beer'})).toBe('unavailable');
+    MorningRecap.takeBackRecapDrink(draft.added[0].id);
+    expect(await result).toMatchObject({status: 'ended'});
+    expect(await describeSent()).toEqual([
+      'add wine 00:35',
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
+    ]);
+  });
+
   it('sends the size and the strength', async () => {
     await openAndTap(0, 0);
     const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
@@ -607,6 +621,34 @@ describe('what another device did', () => {
       `${SET_TIMES} 00:35`,
       `${END} 00:35`,
     ]);
+  });
+
+  it('logged a drink in that moment: the end moves with it', async () => {
+    const draft = await openAndTap(0, 1);
+    const ts = now.time - 60 * 60 * 1000;
+    changeAfterAdding(() => {
+      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [UID]: {
+          [sessionId]: {
+            entries: {
+              elsewhere: {
+                ts,
+                key: 'beer',
+                count: 1,
+                author_uid: UID,
+                target_uid: UID,
+                created_at: ts,
+                source: 'watch',
+              },
+            },
+          },
+        },
+      });
+    });
+    expect(
+      await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+    ).toEqual({status: 'ended', end: {ts, isAbout: false}});
+    expect((await describeSent()).at(-1)).toBe(`${END} ${at(ts)}`);
   });
 
   it('deleted it in that moment: it does not come back', async () => {
