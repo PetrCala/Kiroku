@@ -300,17 +300,19 @@ async function recordHooks(
     }),
   );
   await settle();
-  const calendarMonths = calendar.result.current.calendarMonths.map(month => [
-    month.monthKey,
-    [
-      round(month.totalUnits),
-      ...Array.from(month.entriesByDay, ([day, entries]) => {
-        const cell = month.dayData.get(day);
-        const ids = entries.map(({sessionId}) => sessionId).join(',');
-        return `${day.slice(8)}=${round(cell?.units ?? 0)} ${cell?.marking.color}:${ids}`;
-      }),
-    ].join(' | '),
-  ]);
+  const calendarMonths = calendar.result.current.calendarMonths.map(
+    (month): [string, string] => [
+      month.monthKey,
+      [
+        round(month.totalUnits),
+        ...Array.from(month.entriesByDay, ([day, entries]) => {
+          const cell = month.dayData.get(day);
+          const ids = entries.map(({sessionId}) => sessionId).join(',');
+          return `${day.slice(8)}=${round(cell?.units ?? 0)} ${cell?.marking.color}:${ids}`;
+        }),
+      ].join(' | '),
+    ],
+  );
   calendar.unmount();
 
   const months: DayRecording['months'] = {};

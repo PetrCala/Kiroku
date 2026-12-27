@@ -141,8 +141,9 @@ describe.each(ON_SATURDAY)('with a day that starts at %i', (hour, saturday) => {
       const isFriday = localDay === '2026-10-30';
       expect(localIsoWeek).toBe('2026-W44');
       expect(isWeekend).toBe(!isFriday);
+      // Friday is 4 when the week starts on Monday.
       expect(localDow).toBe(
-        {'2026-10-30': 4, '2026-10-31': 5, '2026-11-01': 6}[localDay],
+        4 + ['2026-10-30', '2026-10-31', '2026-11-01'].indexOf(localDay),
       );
     });
     // The hour of a drink stays the clock's.

@@ -44,7 +44,7 @@ const before = JSON.parse(
   ),
 ) as DayRecording;
 
-const withHour = (hour?: DayStartHour): typeof PREFERENCES & Preferences => ({
+const withHour = (hour?: DayStartHour): Preferences => ({
   ...PREFERENCES,
   ...(hour !== undefined && {day_start_hour: hour}),
 });

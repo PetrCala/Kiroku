@@ -65,7 +65,7 @@ describe('the hour that counts', () => {
     expect(getOwnDayStartHour()).toBe(0);
     listener.mockClear();
 
-    await Onyx.merge(ONYXKEYS.PREFERENCES, storing(6) as Preferences);
+    await Onyx.merge(ONYXKEYS.PREFERENCES, storing(6));
     expect(getOwnDayStartHour()).toBe(6);
     expect(listener).toHaveBeenCalled();
     listener.mockClear();

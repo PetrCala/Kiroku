@@ -47,7 +47,12 @@ const full = (type: string): NotificationRecord => ({
 const getText = (
   record: NotificationRecord,
   locale: typeof EN | typeof CS_CZ,
-) => getNotificationDefinition(record.type)?.getText(record, context(locale));
+  dayStartHour?: NotificationTextContext['dayStartHour'],
+) =>
+  getNotificationDefinition(record.type)?.getText(
+    record,
+    context(locale, dayStartHour),
+  );
 
 describe('the definitions', () => {
   it.each(Object.values(TYPE))(
@@ -105,9 +110,8 @@ describe('the definitions', () => {
         startTime: String(new Date('2026-12-19T07:00:00+01:00').getTime()),
         timezone: 'Europe/Prague',
       });
-      const {getText: read} = NOTIFICATION_DEFINITIONS[record.type];
-      expect(read(record, context(EN))).toContain('Saturday morning');
-      expect(read(record, context(EN, 8))).toContain('Friday night');
+      expect(getText(record, EN)).toContain('Saturday morning');
+      expect(getText(record, EN, 8)).toContain('Friday night');
     });
 
     it('has no row without either', () => {
