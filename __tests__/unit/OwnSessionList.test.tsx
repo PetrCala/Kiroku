@@ -16,6 +16,7 @@ import {
 } from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import OwnSessionList from '@components/OwnSessionList';
+import {getLastSession} from '@libs/DrinkingSessionUtils';
 import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
 import {fetchSessionsPage} from '@userActions/SessionFeed';
@@ -356,6 +357,14 @@ describe('OwnSessionList', () => {
 
     await startAt(6);
     expect(shown()).toEqual(['morning', 'entry', 'night', 'evening']);
+    // The last session on Home is the one on top here, whichever is held.
+    const ids = ['morning', 'entry', 'night', 'evening'] as const;
+    ids.forEach((id, index) => {
+      const held = Object.fromEntries(
+        ids.slice(index).map(key => [key, sessions[key]]),
+      );
+      expect(getLastSession(held, 6)?.sessionId).toBe(id);
+    });
   });
 
   it('opens at the latest session of the day', async () => {

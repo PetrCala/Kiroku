@@ -44,7 +44,10 @@ function useLastSession(): LastSessionView | null {
   const drinksToUnits = preferences?.drinks_to_units;
 
   return useMemo(() => {
-    const lastSession = DSUtils.getLastSession(drinkingSessionData);
+    const lastSession = DSUtils.getLastSession(
+      drinkingSessionData,
+      dayStartHour,
+    );
     if (!lastSession) {
       return null;
     }

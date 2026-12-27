@@ -184,16 +184,23 @@ function getOngoingSessionId(
 }
 
 /**
- * Returns the most recent COMPLETED session (latest `start_time`), excluding
- * any ongoing/in-progress session, together with its collection key
- * (`sessionId`). `undefined` when there are none.
+ * Returns the most recent COMPLETED session, excluding any ongoing/in-progress
+ * session, together with its collection key (`sessionId`). `undefined` when there
+ * are none.
+ *
+ * It's the one on the latest day, and on that day the one with the latest start:
+ * the first in the list of all sessions (`useOwnSessions`). On midnight the start
+ * alone decides, as it does there.
  *
  * The key is returned explicitly because the session's own `id` field is only
  * populated locally and cannot be relied on, so callers that need to navigate to
  * a specific session use this `sessionId`.
+ *
+ * @param dayStartHour The hour the day of the sessions' owner starts at.
  */
 function getLastSession(
   drinkingSessions: DrinkingSessionList | null | undefined,
+  dayStartHour: DayStartHour,
 ): {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined {
   if (isEmptyObject(drinkingSessions)) {
     return undefined;
@@ -201,14 +208,24 @@ function getLastSession(
 
   let latest:
     {sessionId: DrinkingSessionId; session: DrinkingSession} | undefined;
+  let latestDay = '';
   Object.entries(drinkingSessions).forEach(([sessionId, session]) => {
     // A partial server update can leave a cached session without a start time.
     // Left in, it beats every later one, as no number is above undefined.
     if (!session || session.ongoing || !Number.isFinite(session.start_time)) {
       return;
     }
-    if (!latest || session.start_time > latest.session.start_time) {
+    const day =
+      dayStartHour === CONST.DAY_BOUNDARY.MIDNIGHT
+        ? ''
+        : getSessionDay(session, dayStartHour);
+    if (
+      !latest ||
+      day > latestDay ||
+      (day === latestDay && session.start_time > latest.session.start_time)
+    ) {
       latest = {sessionId, session};
+      latestDay = day;
     }
   });
 
