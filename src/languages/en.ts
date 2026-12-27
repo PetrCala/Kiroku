@@ -1653,6 +1653,8 @@ export default {
       joined: ({count}: EntryCountParams) => `Joined (${count})`,
       stillOut: 'Still out',
       endedAt: ({time}: SessionStartedAtParams) => `Ended at ${time}`,
+      // In place of "Live" while the device can't get newer numbers.
+      asOf: ({time}: SessionStartedAtParams) => `as of ${time}`,
       showEverybody: "See everybody's entries",
       takeBack: 'Take back',
       takeBackLabel: ({displayName}: InviteDisplayNameParams) =>

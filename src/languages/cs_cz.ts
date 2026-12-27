@@ -1696,6 +1696,8 @@ export default {
       stillOut: 'Relace ještě běží',
       // A colon, since "v" turns into "ve" before some hours.
       endedAt: ({time}: SessionStartedAtParams) => `Konec: ${time}`,
+      // No preposition, since "z" and "k" change before some hours.
+      asOf: ({time}: SessionStartedAtParams) => `naposledy ${time}`,
       showEverybody: 'Zobrazit drinky všech',
       takeBack: 'Zrušit',
       takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
