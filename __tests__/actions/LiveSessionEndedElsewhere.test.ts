@@ -101,6 +101,11 @@ const DRINKS_TO_UNITS = {
   wine: 1,
 };
 
+// Ids sort by when they were made. The ones this device makes in the tests are
+// `-Nid<n>`.
+const EARLIER = '-Na';
+const LATER = '-Nz';
+
 type Patch = Record<string, unknown>;
 
 /** One update in the user's log. */
@@ -340,15 +345,26 @@ async function startSession(): Promise<string> {
   return id;
 }
 
-function logDrink(sessionId: string): string | undefined {
+function tapDrink(sessionId: string): string | undefined {
   return DS.addSessionEntry(sessionId, {
     drinkKey: 'beer',
     drinksToUnits: DRINKS_TO_UNITS,
   })?.entryId;
 }
 
+/** A tap that has to log a drink. */
+function logDrink(sessionId: string): string {
+  const entryId = tapDrink(sessionId);
+  if (!entryId) {
+    throw new Error('the tap was dropped');
+  }
+  return entryId;
+}
+
 function endOnOtherDevice(sessionId: string) {
-  return applyOp(sessionId, CONST.SESSION_OP.TYPE.END, {end_time: Date.now()});
+  return applyOp(sessionId, CONST.SESSION_OP.TYPE.END, {
+    end_time: Date.now() + 1,
+  });
 }
 
 /** Another device starts a session. */
@@ -491,11 +507,11 @@ describe('a session ended on another device', () => {
     logDrink(sessionId);
     await settle();
 
-    startOnOtherDevice('-Nother');
+    startOnOtherDevice(LATER);
     await comeBack();
 
     expect((await getStored(sessionId))?.ongoing).toBe(false);
-    expect((await getLive())?.id).toBe('-Nother');
+    expect((await getLive())?.id).toBe(LATER);
   });
 
   it('is over for good: a drink the other device adds later does not bring it back', async () => {
@@ -550,6 +566,36 @@ describe('a session the server closed by itself', () => {
     expect(drinkIds(server.sessions[sessionId])).toEqual([early, late].sort());
   });
 
+  it('goes when the user has moved on to a session and ended that one too', async () => {
+    const sessionId = await startSession();
+    const early = logDrink(sessionId);
+    await settle();
+    await setOffline(true);
+    const late = logDrink(sessionId);
+
+    startOnOtherDevice(LATER);
+    endOnOtherDevice(LATER);
+    await setOffline(false);
+    await comeBack();
+
+    expect(await getLive()).toBeUndefined();
+    expect(drinkIds(await getStored(sessionId))).toEqual([early, late].sort());
+  });
+
+  it('goes when the session the user moved on to had its start moved back', async () => {
+    const sessionId = await startSession();
+    logDrink(sessionId);
+    await settle();
+
+    startOnOtherDevice(LATER);
+    applyOp(LATER, CONST.SESSION_OP.TYPE.SET_TIMES, {
+      start_time: Date.now() - 60 * 60 * 1000,
+    });
+    await comeBack();
+
+    expect((await getLive())?.id).toBe(LATER);
+  });
+
   it('gives way to the session the user moved on to all the same', async () => {
     const sessionId = await startSession();
     const early = logDrink(sessionId);
@@ -557,11 +603,11 @@ describe('a session the server closed by itself', () => {
     await setOffline(true);
     const late = logDrink(sessionId);
 
-    startOnOtherDevice('-Nother', Date.now() + 1000);
+    startOnOtherDevice(LATER);
     await setOffline(false);
     await comeBack();
 
-    expect((await getLive())?.id).toBe('-Nother');
+    expect((await getLive())?.id).toBe(LATER);
     expect(drinkIds(await getStored(sessionId))).toEqual([early, late].sort());
   });
 
@@ -570,7 +616,7 @@ describe('a session the server closed by itself', () => {
     const drink = logDrink(sessionId);
     await settle();
 
-    startOnOtherDevice('-Nyesterday', Date.now() - 24 * 60 * 60 * 1000);
+    startOnOtherDevice(EARLIER, Date.now() - 24 * 60 * 60 * 1000);
     await push();
     expect((await getStored(sessionId))?.ongoing).toBe(false);
     expect((await getLive())?.id).toBe(sessionId);
@@ -579,6 +625,11 @@ describe('a session the server closed by itself', () => {
     const next = logDrink(sessionId);
     await settle();
     expect(drinkIds(server.sessions[sessionId])).toEqual([drink, next].sort());
+
+    // And the user can still end it on the other device.
+    endOnOtherDevice(sessionId);
+    await push();
+    expect((await getLive())?.id).not.toBe(sessionId);
   });
 });
 
@@ -586,7 +637,7 @@ describe('what the user still does to it as it goes', () => {
   /** A live session this phone logged a drink in, just ended elsewhere. */
   async function haveSessionEnded() {
     const sessionId = await startSession();
-    const drink = logDrink(sessionId) ?? '';
+    const drink = logDrink(sessionId);
     await settle();
     const seen = await getLive();
     endOnOtherDevice(sessionId);
@@ -603,11 +654,27 @@ describe('what the user still does to it as it goes', () => {
     await settle();
 
     const all = [drink, late, later].sort();
-    expect(late).toBeDefined();
     expect(drinkIds(server.sessions[sessionId])).toEqual(all);
     expect(drinkIds(await getStored(sessionId))).toEqual(all);
     expect((await getStored(sessionId))?.ongoing).toBe(false);
     expect(await getLive()).toBeUndefined();
+  });
+
+  it('logs it too when the sync of the stored sessions took the session away', async () => {
+    const sessionId = await startSession();
+    const drink = logDrink(sessionId);
+    await settle();
+    // Nothing was written here since this full load, so the sync goes by any
+    // newer copy, and has no exception for a session still in use.
+    await openApp();
+    startOnOtherDevice(EARLIER, Date.now() - 24 * 60 * 60 * 1000);
+    await push();
+    expect((await getLive())?.id).not.toBe(sessionId);
+
+    const late = logDrink(sessionId);
+    await settle();
+
+    expect(drinkIds(server.sessions[sessionId])).toEqual([drink, late].sort());
   });
 
   it('takes the drink back out when the server refuses it', async () => {
@@ -665,7 +732,7 @@ describe('what the user still does to it as it goes', () => {
       ONYXKEYS.ONGOING_SESSION_DATA,
       true,
     );
-    expect(logDrink(sessionId)).toBeUndefined();
+    expect(tapDrink(sessionId)).toBeUndefined();
     await settle();
 
     expect(drinkIds(server.sessions[sessionId])).toEqual([drink]);
@@ -695,6 +762,24 @@ describe('drinks this phone has not sent yet', () => {
     expect(await getLive()).toBeUndefined();
     expect(drinkIds(await getStored(sessionId))).toEqual(
       [first, second, third].sort(),
+    );
+  });
+
+  it('do not keep it live once they are in, although the user logged them after ending it there', async () => {
+    const sessionId = await startSession();
+    const before = logDrink(sessionId);
+    await settle();
+    await setOffline(true);
+    endOnOtherDevice(sessionId);
+    await settle();
+    const after = logDrink(sessionId);
+
+    await setOffline(false);
+    await comeBack();
+
+    expect(await getLive()).toBeUndefined();
+    expect(drinkIds(await getStored(sessionId))).toEqual(
+      [before, after].sort(),
     );
   });
 
@@ -815,7 +900,7 @@ describe('an ended copy that is behind on a drink', () => {
 
   it('does not take it away while the copy has an older version of the drink', async () => {
     const sessionId = await startSession();
-    const drink = logDrink(sessionId) ?? '';
+    const drink = logDrink(sessionId);
     await settle();
     const live = await getLive();
     const entry = live?.entries?.[drink];

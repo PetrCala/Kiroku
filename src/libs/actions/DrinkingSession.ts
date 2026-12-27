@@ -517,26 +517,40 @@ function hasDrinksOf(stored: DrinkingSession, live: DrinkingSession): boolean {
  *   from a device that was offline, and is not what the user moved on to;
  * - nothing was logged for a long time. A device that was offline can have
  *   drinks from after that.
+ *
+ * Which of two sessions came first is told by their ids: they sort by when they
+ * were made, and a start can be changed.
  */
 function isStillInUse(
-  live: DrinkingSession,
+  sessionId: DrinkingSessionId,
   stored: DrinkingSession,
   sessions: DrinkingSessionList | undefined,
 ): boolean {
-  if (!stored.auto_closed) {
+  const lastActivity = Math.max(
+    stored.start_time,
+    ...Object.values(stored.entries ?? {})
+      .filter(entry => !entry.deleted)
+      .map(entry => entry.ts),
+  );
+  // The server closes a session at its last drink. A later end is the user's.
+  if (!stored.auto_closed || stored.end_time > lastActivity) {
     return false;
   }
-  const runningId = DSUtils.getOngoingSessionId(sessions);
-  const running = runningId ? sessions?.[runningId] : undefined;
-  if (running) {
-    return running.start_time < live.start_time;
+  const others = Object.entries(sessions ?? {}).filter(
+    ([id, session]) =>
+      id !== sessionId && session?.type === CONST.SESSION.TYPES.LIVE,
+  );
+  // Moved on, even if that one is over by now too.
+  if (others.some(([id]) => id > sessionId)) {
+    return false;
   }
-  return Object.values(live.entries ?? {}).some(
-    entry => !entry.deleted && entry.ts > stored.end_time,
+  return (
+    others.some(([, session]) => session.ongoing) ||
+    stored.end_time < lastActivity
   );
 }
 
-/** The session last taken away by `clearLiveBufferOfEndedSession`. */
+/** The session last taken out of the live buffer because it was ended elsewhere. */
 let endedElsewhereId: DrinkingSessionId | undefined;
 
 /**
@@ -602,7 +616,7 @@ function clearLiveBufferOfEndedSession(): void {
     !hasDrinksOf(stored, live) ||
     // Behind the other in a browser tab when the taps were in another one.
     !hasDrinksOf(stored, buffered) ||
-    isStillInUse(live, stored, sessions)
+    isStillInUse(live.id, stored, sessions)
   ) {
     return;
   }
@@ -1300,6 +1314,7 @@ async function syncLocalLiveSessionData(
         closeLiveSharedSession(bufferedId, drinkingSessionData);
         return;
       }
+      endedElsewhereId = bufferedId;
       Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
       return;
     }
