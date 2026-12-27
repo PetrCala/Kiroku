@@ -66,6 +66,11 @@ export class JoinedSessionPage {
     return this.liveRow(userID).getByTestId('session-number-units');
   }
 
+  /** The kinds of drinks they had, as many as there's room for */
+  liveDrinks(userID: string): Locator {
+    return this.liveRow(userID).getByTestId('joined-live-drink');
+  }
+
   // --- Inviting and joining ------------------------------------------------
 
   inviteScreen(): Locator {
