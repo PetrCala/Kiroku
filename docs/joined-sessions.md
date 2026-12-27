@@ -29,24 +29,24 @@ Petr, 2026-12-26:
 
 Petr asked for the first three, and later for J14 to J16. The rest are proposals that stand unless he changes them.
 
-| #   | Decision                  | Choice                                                                                                                                                               |
-| --- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| J1  | Whose session             | **Everybody's own.** The link says they were had together and nothing more.                                                                                          |
-| J2  | Host                      | **None.** Everybody in it can invite. Nobody can end, rename or delete somebody else's session, or take somebody else out.                                           |
-| J3  | Rounds                    | **One person logs, everybody gets the drink in their own session.**                                                                                                  |
-| J4  | Linking                   | **Only by saying yes.** You join with a code or accept an invite. Nothing is linked from time and place, which is what people disliked most about Strava's grouping. |
-| J5  | Friendship                | **Joining doesn't make anybody friends.** Without a host there's nobody to befriend, and nothing about your history opens up. "Add friend" is one tap away.          |
-| J6  | Who sees what             | **Each entry follows its owner's visibility.** A joint entry shows the parts you could open on their own, and doesn't hint at others.                                |
-| J7  | A round drink             | **It's yours the moment it lands.** Edit or remove it like any other. Whoever logged the round can take it back.                                                     |
-| J8  | Leaving                   | **Any time, during or after, and it costs nothing.** Your session keeps every drink.                                                                                 |
-| J9  | Joining after the evening | **Yes, by invite.** Many sessions are entered the day after.                                                                                                         |
-| J10 | One link at a time        | **A session is in one link at most.** Joining another asks first, then moves you.                                                                                    |
-| J11 | The table and claims      | **Not here** (§5.3).                                                                                                                                                 |
-| J12 | Totals                    | **No total for the group and no order by units**, in line with "a diary, not a contest" (feed decision F8).                                                          |
-| J13 | Both flags on             | **Inviting asks which kind you want.** That's for comparing the two, and goes when one of them does (§9).                                                            |
-| J14 | Look                      | **A row each, everywhere** (look A in §8): in the feed, on the page and on the live screen.                                                                          |
-| J15 | Others' numbers live      | **On the live screen, under your own**, and only for people whose session you could open anyway (§8.3).                                                              |
-| J16 | The Round button          | **To the left of Add**, in shared sessions too, because it's the same button.                                                                                        |
+| #   | Decision                         | Choice                                                                                                                                                               |
+| --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| J1  | Whose session                    | **Everybody's own.** The link says they were had together and nothing more.                                                                                          |
+| J2  | Host                             | **None.** Everybody in it can invite. Nobody can end, rename or delete somebody else's session, or take somebody else out.                                           |
+| J3  | Rounds                           | **One person logs, everybody gets the drink in their own session.**                                                                                                  |
+| J4  | Linking                          | **Only by saying yes.** You join with a code or accept an invite. Nothing is linked from time and place, which is what people disliked most about Strava's grouping. |
+| J5  | Friendship                       | **Joining doesn't make anybody friends.** Without a host there's nobody to befriend, and nothing about your history opens up. "Add friend" is one tap away.          |
+| J6  | Who sees what                    | **Each entry follows its owner's visibility.** A joint entry shows the parts you could open on their own, and doesn't hint at others.                                |
+| J7  | A round drink                    | **It's yours the moment it lands.** Edit or remove it like any other. Whoever logged the round can take it back.                                                     |
+| J8  | Leaving                          | **Any time, during or after, and it costs nothing.** Your session keeps every drink.                                                                                 |
+| J9  | Joining after the evening        | **Yes, by invite.** Many sessions are entered the day after.                                                                                                         |
+| J10 | One link at a time               | **A session is in one link at most.** Joining another asks first, then moves you.                                                                                    |
+| J11 | The table and claims             | **Not here** (§5.3).                                                                                                                                                 |
+| J12 | Totals                           | **No total for the group and no order by units**, in line with "a diary, not a contest" (feed decision F8).                                                          |
+| J13 | Both flags on                    | **Inviting asks which kind you want.** That's for comparing the two, and goes when one of them does (§9).                                                            |
+| J14 | Look                             | **A row each** (look A in §8), in the feed and on the page.                                                                                                          |
+| J15 | Others' numbers while you're out | **Not on the Add tab**, which stays as it is for a session on your own (§8.3). Where they go instead is open.                                                        |
+| J16 | The Round button                 | **To the left of Add**, in shared sessions too, because it's the same button.                                                                                        |
 
 ## 3. Data
 
@@ -214,20 +214,20 @@ It's the feed's card opened up: everybody's photos, then a row each in the order
 
 ### 7.1 Keeping it current
 
-The live screen has the others' numbers from the same place. It reads them when it comes into view, when the app comes back to the front, when the device is back online, and when somebody joins. In between nothing is asked for: whenever a part changes in a way others can see, everybody else in the link is sent a push.
+What shows the others' sessions reads them when it comes into view, when the app comes back to the front, when the device is back online, and when somebody joins. In between nothing is asked for: whenever a part changes in a way others can see, everybody else in the link is sent a push.
 
 - A push carries the whole session as its receiver may see it, without the photos, and `null` for what isn't there any more. So a device that missed something never holds half a session.
 - For a session its receiver can't see any more, the owner's name comes in its place. What's logged in it after that is told to nobody else.
 - Numbers count as current only from a read on, and until the device goes offline or the app to the background, since pushes may be missed there. Otherwise they're the last known ones: muted at once, and with the time they're from (`as_of`) when offline, or when a read failed or takes longer than two seconds. A quick read after unlocking the phone therefore doesn't flash the words.
 - A push to a device that isn't current has everything read again. It says nothing about the others, so it doesn't make their numbers newer.
-- On the page, a running session that nobody has confirmed, because only the feed's copy is here, is muted and without "Live". There's no time to give for it. The live screen shows no number for somebody until the first read is in.
+- On the page, a running session that nobody has confirmed, because only the feed's copy is here, is muted and without "Live". There's no time to give for it.
 - Somebody who wasn't in it gets no pushes. The page reads for them whenever they open it or come back to it, and what they read isn't current any more once they look away, like a running session's card in the feed.
 - A session of more than about 90 drinks is too large for a push, and changes at the next read.
 - A push that comes before the first read brings one person's part alone. The page then still takes the rest from the feed.
 
 ## 8. Look
 
-Three finished looks of the card in the feed were built from the app's own parts, and Petr picked the first, for everywhere these sessions show. Sizes are points on a 375 wide screen; type and colours are the feed's ([`session-feed.md`](./session-feed.md) §8).
+Three finished looks of the card in the feed were built from the app's own parts, and Petr picked the first. Sizes are points on a 375 wide screen; type and colours are the feed's ([`session-feed.md`](./session-feed.md) §8).
 
 - **A. A row each** (picked). One card, one row per person, every row ending in that person's own strip. It's what was asked for, "a joint list", and the only one that shows everybody without a tap.
 - **B. A page each.** Today's card with everybody's faces on top, and a swipe to the next person. Only one entry is on screen, and the swipe competes with the one through photos.
@@ -265,37 +265,15 @@ Two others were built. A summary with everybody's feed card under it shows every
 
 ### 8.3 During a session
 
-Your own number and the others' are one card at the top of the Add tab, in place of the block with your number alone:
+The Add tab is what it is for a session on your own, with three things added: the people button in the header, Round to the left of Add, and "from Kuba" on a drink somebody else logged. No numbers of other people, and nothing that makes the wheel or the last drink's box smaller.
 
-1. **Your number**, as large as without anybody else, with "units" and your drinks by type beside it, and your strip under it.
-2. **Others, a row each**, 44 high: face 24, first name (with as much of the surname as it takes where two people share one), "Live" or "Ended", their drinks by type (three kinds at most, fewer when the name needs the room), their number at 20/24, and their strip as the row's edge. People still out come first, then those who have ended, never by units.
-3. **The rest in one line**, faces with a number each, a dot on whoever is still out, and "+3" for those who don't fit. Somebody whose session you can't see is a face without a number.
+- The people button is the shared session's, without the crown. Its list says who's still out and who has ended, offers "Add friend" to people you aren't friends with, "Invite", "See everybody's entries" and "Leave".
+- "from Kuba" stands where the time is.
+- The note about it uses the app's bar with an action, the one that offers Undo: "Kuba logged a beer for you", "Not mine". Several at once make one note.
 
-The others' part is one button and opens the page. Nothing there needs a tap to be read, and your own number is no button and is read out as without them.
+Three finished layouts with the others' numbers on the Add tab were built and turned down, because each put too much on one screen: a card with a row each under your own number, a line a person with all strips on one scale, and one line of faces that opens into rows.
 
-**The wheel comes first.** At least about four of its rows (3.75, or 218 points) stay in sight, and the others get the lines that leaves, one at the least and three at the most. When there are more people than lines, the last line is the faces, so the rows go first. By the height of the screen without the notch and the home bar:
-
-| Height                      | Lines | With one other | With two | With three or more   |
-| --------------------------- | ----- | -------------- | -------- | -------------------- |
-| 754 and up (iPhone 15)      | 3     | their row      | two rows | two rows, then faces |
-| 710 to 753 (iPhone 13 mini) | 2     | their row      | two rows | one row, then faces  |
-| under 710 (iPhone SE)       | 1     | their row      | faces    | faces                |
-
-Below about 666 there aren't four rows even on your own. One line takes nothing from the wheel there, because the last drink's box gives up a row for it (below): with it the wheel is as high as without anybody else, two rows on 320 x 568. Opening the serving bar or losing the connection takes from the wheel as it does on your own.
-
-The size of the card follows from the screen and the number of people alone, so nothing moves under your finger when somebody logs.
-
-To make the room, the last drink's box is one row high while somebody else is in the link: the drink on the left, "All 5" on the right.
-
-**When the numbers aren't current**, "as of 21:40" stands where "Live" does, and the numbers and strips are muted (§7.1). Your own number is always current and never muted.
-
-The rest of the screen:
-
-- The people button in the header is the shared session's, without the crown. Its list says who's still out and who has ended, offers "Add friend" to people you aren't friends with, "Invite", "See everybody's entries" and "Leave".
-- A drink somebody else logged says "from Kuba" where the time is.
-- The note about it uses the app's bar with an action, the one that offers Undo: "Kuba logged a beer for you", "Not mine". Several at once make one note. It lies over the others' rows, never over your number.
-
-Two others were built. One line a person with all strips on one scale takes less room, but it reads as a race, and it has no drinks by type. One line of faces that opens into rows leaves the wheel the most room and costs a tap to see who had what; short screens get its closed line.
+**Open:** where the others' numbers are shown during a session. The data for it is there (§7.1), and until it has a place nothing on the live screen asks for it.
 
 ## 9. If only one stays
 
