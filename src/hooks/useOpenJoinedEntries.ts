@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react';
+import {onBehind} from '@libs/JoinedEntriesReads';
 import {getOtherJoinedPeople} from '@libs/JoinedSessionUtils';
 import {openJoinedEntries} from '@userActions/JoinedSession';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -13,7 +14,7 @@ import useNetwork from './useNetwork';
  * numbers (`useJoinedRows`): when it comes into view, also after the phone was
  * locked, once the device is back online, and when somebody joins, whose
  * preferences this device may not have. In between every change is pushed, and
- * nothing is asked for.
+ * nothing is asked for, unless a push finds that the last read had failed.
  *
  * Called once for a screen, and never by what shows the numbers: that can be
  * several components, some of which come and go while the screen stays.
@@ -40,6 +41,9 @@ function useOpenJoinedEntries(joinedID: JoinedSessionId | undefined): void {
       return;
     }
     openJoinedEntries(joinedID);
+    return onBehind(joinedID, () => {
+      openJoinedEntries(joinedID);
+    });
   }, [canRead, joinedID]);
 
   const isLinkHere = !!joined;

@@ -1,10 +1,11 @@
-import {useIsFocused} from '@react-navigation/native';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
+import {expire, onBehind} from '@libs/JoinedEntriesReads';
 import {openJoinedEntries} from '@userActions/JoinedSession';
 import type {JoinedSessionResult} from '@userActions/JoinedSession';
 import type {JoinedSessionId} from '@src/types/onyx';
 import useJoinedEntries from './useJoinedEntries';
 import type {JoinedEntriesState} from './useJoinedEntries';
+import useIsOnScreen from './useIsOnScreen';
 import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
 import useNetwork from './useNetwork';
 
@@ -45,11 +46,15 @@ function getStatus(
 
 /**
  * The page behind a joint entry (docs/joined-sessions.md, 7). It opens with what
- * the device has and is read whenever it comes into view, and once the device is
- * back online.
+ * the device has and is read whenever it comes into view, also after the app was
+ * in the background, and once the device is back online.
+ *
+ * Somebody in the link is pushed every change from then on. For anybody else what
+ * was read is current only while they look, so the next look starts with old
+ * numbers until it's read.
  */
 function useJoinedPage(joinedID: JoinedSessionId): JoinedPageState {
-  const isFocused = useIsFocused();
+  const isOnScreen = useIsOnScreen();
   const isEnabled = useJoinedSessionsEnabled();
   const {isOffline} = useNetwork();
   const entries = useJoinedEntries(joinedID);
@@ -61,11 +66,31 @@ function useJoinedPage(joinedID: JoinedSessionId): JoinedPageState {
   );
 
   useEffect(() => {
-    if (!isFocused || !isEnabled || isOffline) {
+    if (!isOnScreen || !isEnabled || isOffline) {
       return;
     }
     refresh();
-  }, [isFocused, isEnabled, isOffline, refresh]);
+    return onBehind(joinedID, () => {
+      refresh();
+    });
+  }, [isOnScreen, isEnabled, isOffline, joinedID, refresh]);
+
+  // Asked only once they look away: that the user is in it can be news of a read.
+  const isInIt = useRef(false);
+  useEffect(() => {
+    isInIt.current = entries.ownSessionId !== undefined;
+  }, [entries.ownSessionId]);
+  useEffect(() => {
+    if (!isOnScreen) {
+      return;
+    }
+    return () => {
+      if (isInIt.current) {
+        return;
+      }
+      expire(joinedID);
+    };
+  }, [isOnScreen, joinedID]);
 
   return {
     ...entries,

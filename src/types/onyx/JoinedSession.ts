@@ -144,8 +144,9 @@ type JoinedSessionStart = {
  */
 type JoinedEntries = {
   /**
-   * The server's time (ms) of the read, or of the last push since. Missing in
-   * what was read before the server sent it.
+   * When all of them were like this, by the server's clock (ms): at the read, or
+   * at the last push for as long as every push has got here. Missing before the
+   * first read, which one person's part can come ahead of.
    */
   as_of?: Timestamp;
 
