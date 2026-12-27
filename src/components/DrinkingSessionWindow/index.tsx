@@ -40,6 +40,7 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
 import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
 import useRoundProfiles from '@hooks/useRoundProfiles';
@@ -140,6 +141,8 @@ function DrinkingSessionWindow({
   useOpenSharedSession(sessionId, isShared && !membershipEnd);
   // Rounds go to the people this device knows are out, so it asks who that is.
   useOpenJoinedSession(session.joined_id);
+  // While it's running, the screen has the others' numbers.
+  useOpenJoinedEntries(session.ongoing ? session.joined_id : undefined);
   const roundProfiles = useRoundProfiles(session);
   const onLeavePress =
     canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
