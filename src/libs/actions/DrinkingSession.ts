@@ -510,6 +510,53 @@ function hasDrinksOf(stored: DrinkingSession, live: DrinkingSession): boolean {
 }
 
 /**
+ * Whether a session the server closed by itself is still the one in use. It
+ * goes by two signs, and this device can know better about both:
+ *
+ * - another session was started. One that was started earlier can arrive late,
+ *   from a device that was offline, and is not what the user moved on to;
+ * - nothing was logged for a long time. A device that was offline can have
+ *   drinks from after that.
+ */
+function isStillInUse(
+  live: DrinkingSession,
+  stored: DrinkingSession,
+  sessions: DrinkingSessionList | undefined,
+): boolean {
+  if (!stored.auto_closed) {
+    return false;
+  }
+  const runningId = DSUtils.getOngoingSessionId(sessions);
+  const running = runningId ? sessions?.[runningId] : undefined;
+  if (running) {
+    return running.start_time < live.start_time;
+  }
+  return Object.values(live.entries ?? {}).some(
+    entry => !entry.deleted && entry.ts > stored.end_time,
+  );
+}
+
+/** The session last taken away by `clearLiveBufferOfEndedSession`. */
+let endedElsewhereId: DrinkingSessionId | undefined;
+
+/**
+ * The stored copy of the session that was just taken away, for what the user
+ * still does to it: its screen takes taps while it closes, and a note can be
+ * open on top of it for minutes. The server takes changes to an ended session.
+ */
+function getSessionEndedElsewhere(
+  sessionId: DrinkingSessionId | undefined,
+): (DrinkingSession & {id: DrinkingSessionId}) | undefined {
+  if (!sessionId || sessionId !== endedElsewhereId) {
+    return undefined;
+  }
+  const stored = getOwnCachedSessions()?.[sessionId];
+  return stored && shouldUseSessionOps(stored)
+    ? {...stored, id: sessionId}
+    : undefined;
+}
+
+/**
  * Take the user's own session out of the live buffer once it was ended
  * somewhere else: on another device, in another tab, by the stale-session
  * sweep.
@@ -526,6 +573,8 @@ function hasDrinksOf(stored: DrinkingSession, live: DrinkingSession): boolean {
  *   its data still to come, held back by a gap in the updates;
  * - when the copy doesn't say, or there is none: an older snapshot doesn't know
  *   a new session;
+ * - when the server closed it by itself and the user is still in it
+ *   (`isStillInUse`);
  * - for a legacy session, whose drinks have no ids to compare, and for a shared
  *   one, which has its own way out (`clearLiveBufferOfClosedSharedSession`).
  *
@@ -533,10 +582,11 @@ function hasDrinksOf(stored: DrinkingSession, live: DrinkingSession): boolean {
  */
 function clearLiveBufferOfEndedSession(): void {
   const live = LiveSessionCache.get();
+  const buffered = ongoingSessionData;
   if (
     !live?.id ||
     !live.ongoing ||
-    live.id !== ongoingSessionData?.id ||
+    live.id !== buffered?.id ||
     !ongoingSessionSyncLoaded ||
     !PersistedRequests.hasLoaded() ||
     !isSchemaV2Session(live) ||
@@ -545,13 +595,21 @@ function clearLiveBufferOfEndedSession(): void {
   ) {
     return;
   }
-  const stored = getOwnCachedSessions()?.[live.id];
-  if (stored?.ongoing !== false || !hasDrinksOf(stored, live)) {
+  const sessions = getOwnCachedSessions();
+  const stored = sessions?.[live.id];
+  if (
+    stored?.ongoing !== false ||
+    !hasDrinksOf(stored, live) ||
+    // Behind the other in a browser tab when the taps were in another one.
+    !hasDrinksOf(stored, buffered) ||
+    isStillInUse(live, stored, sessions)
+  ) {
     return;
   }
   Log.info('[DrinkingSession] The live session was ended elsewhere', false, {
     sessionId: live.id,
   });
+  endedElsewhereId = live.id;
   clearLiveBufferOf(live.id).then(() => {
     // Starting another session ends this one, so there may be one to show
     // instead. Unless the user has started one here meanwhile.
@@ -2491,6 +2549,20 @@ function applyEntriesPatch(
     return false;
   }
   LoggingFlow.entriesChanged(session, patch);
+  const userID = getFirebaseAuth().currentUser?.uid;
+  if (onyxKey === ONYXKEYS.CACHED_DRINKING_SESSIONS && session.id && userID) {
+    // Ended elsewhere a moment ago (`resolveEntryTarget`).
+    sendSessionOps(
+      buildEntryPatchOps(session.entries, patch),
+      session.id,
+      cachedSessionApplier(userID, session.id),
+      {
+        error: ERRORS.SESSION.CHANGE_FAILED,
+        undoBase: getStoredUndoBase(session),
+      },
+    );
+    return true;
+  }
   // Compose the next mutation on the freshest value, not on a lagging
   // Onyx.connect snapshot: the cache is read synchronously by the next tap.
   DSUtils.setLocalSessionCache(onyxKey, {
@@ -2518,7 +2590,11 @@ function applyEntriesPatch(
   return true;
 }
 
-/** The session and the Onyx key it is being edited under, or `undefined`. */
+/**
+ * The session and the Onyx key it is being edited under, or `undefined`. A
+ * session that was ended elsewhere under the user's hands isn't in a buffer any
+ * more, and its stored copy takes the change.
+ */
 function resolveEntryTarget(sessionId: DrinkingSessionId | undefined):
   | {
       session: DrinkingSession;
@@ -2529,7 +2605,14 @@ function resolveEntryTarget(sessionId: DrinkingSessionId | undefined):
   const session = DSUtils.getDrinkingSessionData(sessionId);
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(sessionId);
   if (!session || !onyxKey || !sessionId) {
-    return undefined;
+    const ended = getSessionEndedElsewhere(sessionId);
+    return (
+      ended && {
+        session: ended,
+        onyxKey: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        sessionId: ended.id,
+      }
+    );
   }
   if (!isSchemaV2Session(session)) {
     Log.warn(
@@ -2709,6 +2792,14 @@ function updateNote(
 ): void {
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(session?.id);
   if (!onyxKey) {
+    const ended = getSessionEndedElsewhere(session?.id);
+    if (ended) {
+      sendStoredMetaOp(
+        ended.id,
+        ended,
+        buildSetNoteOp(ended.note ?? '', newNote),
+      );
+    }
     return;
   }
   const current = DSUtils.getDrinkingSessionData(session?.id) ?? session;
@@ -2742,10 +2833,18 @@ function updateCaption(
   newCaption: string,
 ): void {
   const onyxKey = DSUtils.getDrinkingSessionOnyxKey(session?.id);
+  const caption = newCaption.trim();
   if (!onyxKey) {
+    const ended = getSessionEndedElsewhere(session?.id);
+    if (ended) {
+      sendStoredMetaOp(
+        ended.id,
+        ended,
+        buildSetCaptionOp(ended.caption, caption),
+      );
+    }
     return;
   }
-  const caption = newCaption.trim();
   const current = DSUtils.getDrinkingSessionData(session?.id) ?? session;
   if (caption === (current?.caption ?? '')) {
     return;
