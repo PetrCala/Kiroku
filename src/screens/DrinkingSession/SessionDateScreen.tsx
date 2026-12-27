@@ -13,6 +13,7 @@ import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {dateStringToDate, formatDate} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
+import {getLastDayToMoveTo} from '@libs/SessionDay';
 import {getDay} from '@libs/ZonedTime';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {StackScreenProps} from '@react-navigation/stack';
@@ -42,15 +43,19 @@ function SesssionDateScreen({route}: SessionDateScreenProps) {
   const now = useNow(true);
   const dayStartHour = useOwnDayStartHour();
   // Where the session is, which can be a day ahead of this device or behind it.
-  const today = getDay(now, DSUtils.getSessionTimezone(session), dayStartHour);
+  const timezone = DSUtils.getSessionTimezone(session);
+  const today = getDay(now, timezone, dayStartHour);
   // Half a session, with no start yet, has no day.
   const sessionDay = session?.start_time
     ? DSUtils.getSessionDay(session, dayStartHour)
     : today;
   const [selectedDay, setSelectedDay] = useState(sessionDay);
+  const lastDay = session?.start_time
+    ? getLastDayToMoveTo(session, timezone, now, dayStartHour)
+    : today;
   // A session keeps its own day even when that's after today, as it can be once
   // its timezone was changed to one further west.
-  const maxDay = sessionDay > today ? sessionDay : today;
+  const maxDay = sessionDay > lastDay ? sessionDay : lastDay;
 
   const confirmTextKey: TranslationPaths = isBeingCreated
     ? 'common.confirm'
