@@ -4,6 +4,10 @@ A night out runs past midnight, a calendar day doesn't. A drink logged at 01:30 
 
 Flag: `DAY_BOUNDARY`, off in every build, internal ones included, until kiroku-api stores the choice on production. Off, every day starts at midnight.
 
+![The same sessions with a day that starts at midnight and at 06:00](images/day-boundary.webp)
+
+It's 02:48 on the 27th in the picture. The 8 units on the 22nd were entered afterwards, so they stay.
+
 Read [`timezones.md`](timezones.md) first: it says how an instant becomes a clock time and a day. This page is only about where a day begins.
 
 ---
