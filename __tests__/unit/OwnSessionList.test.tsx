@@ -28,6 +28,7 @@ import type {
   Preferences,
 } from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -325,6 +326,36 @@ describe('OwnSessionList', () => {
     expect(screen.getByTestId('card-nov2').props.isDated).toBe(true);
     expect(screen.getByTestId('footer')).toHaveTextContent('ownSessions.end');
     expect(fetchPage).not.toHaveBeenCalled();
+  });
+
+  it('has the days in order when they start later than midnight', async () => {
+    const sessions = {
+      // Entered for Saturday 12 December, so stamped with its midnight
+      entry: makeSession('2026-12-11T23:00:00Z', {
+        type: CONST.SESSION.TYPES.EDIT,
+        name: 'Entry',
+      }),
+      // 01:30 that night, and the evening before it
+      night: makeSession('2026-12-12T00:30:00Z', {name: 'Night'}),
+      evening: makeSession('2026-12-11T18:00:00Z', {name: 'Evening'}),
+      // Saturday, 07:00
+      morning: makeSession('2026-12-12T06:00:00Z', {name: 'Morning'}),
+    };
+    const startAt = (hour: DayStartHour) =>
+      act(async () => {
+        await Onyx.multiSet({
+          [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
+          [ONYXKEYS.PREFERENCES]: {day_start_hour: hour} as Preferences,
+        });
+      });
+    await hold(sessions);
+    await startAt(0);
+    await renderList();
+    // By their starts alone, as before
+    expect(shown()).toEqual(['morning', 'night', 'entry', 'evening']);
+
+    await startAt(6);
+    expect(shown()).toEqual(['morning', 'entry', 'night', 'evening']);
   });
 
   it('opens at the latest session of the day', async () => {

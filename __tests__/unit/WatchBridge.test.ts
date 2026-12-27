@@ -731,6 +731,34 @@ describe('WatchBridge', () => {
         expect(lastProfile()).not.toHaveProperty('autoCloseHours');
       });
 
+      it("has the hour the user's day starts at once they chose one", async () => {
+        const chosen = {drinks_to_units: {beer: 1.25}, day_start_hour: 6};
+        const switchTo = async (isOn: boolean) => {
+          mockFlags = {...mockFlags, DAY_BOUNDARY: isOn};
+          mockNotifyFlagListeners();
+          await settle();
+        };
+        const before = lastPayload().profile;
+
+        answer(ONYXKEYS.PREFERENCES, chosen);
+        await settle();
+        // Not while the feature is off: the payload is what it was.
+        expect(lastPayload().profile).toBe(before);
+
+        await switchTo(true);
+        expect(lastProfile().dayStartHour).toBe(6);
+
+        answer(ONYXKEYS.PREFERENCES, {...chosen, day_start_hour: 0});
+        await settle();
+        expect(lastPayload().profile).toBe(before);
+
+        answer(ONYXKEYS.PREFERENCES, chosen);
+        await settle();
+        expect(lastProfile().dayStartHour).toBe(6);
+        await switchTo(false);
+        expect(lastPayload().profile).toBe(before);
+      });
+
       it('reads the servings from the user own list, without the live session', async () => {
         const beer = (volume: number, ts: number) => ({
           ...V2_SESSION,

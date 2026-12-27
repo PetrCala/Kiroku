@@ -22,19 +22,14 @@ type DayPreferences = Pick<Preferences, 'day_start_hour'> | null | undefined;
 
 const listeners = new Set<() => void>();
 
-function notifyListeners() {
-  listeners.forEach(listener => listener());
-}
-
 let ownPreferences: OnyxEntry<Preferences>;
 Onyx.connectWithoutView({
   key: ONYXKEYS.PREFERENCES,
   callback: value => {
     ownPreferences = value;
-    notifyListeners();
+    listeners.forEach(listener => listener());
   },
 });
-FeatureFlags.subscribe(notifyListeners);
 
 /**
  * The hour somebody chose, `undefined` while they haven't. Midnight is a choice
@@ -75,8 +70,10 @@ function getOwnDayStartHour(): DayStartHour {
 /** Hear about everything that can change `getOwnDayStartHour`. */
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
+  const unsubscribeFromFlags = FeatureFlags.subscribe(listener);
   return () => {
     listeners.delete(listener);
+    unsubscribeFromFlags();
   };
 }
 
