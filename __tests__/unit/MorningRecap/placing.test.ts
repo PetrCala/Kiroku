@@ -194,6 +194,17 @@ describe('limits', () => {
   });
 });
 
+it('an end at a start moved past the added drinks is not rough', () => {
+  const plan = planOf(buildNight({drinks: ['20:00 beer'], start: '21:30'}));
+  expect(
+    describeAdded(
+      plan,
+      tap(plan.questions[0], 1),
+      SAMPLE_NIGHTS.fiveDrinks.now,
+    ),
+  ).toEqual({times: ['20:30'], end: '21:30'});
+});
+
 describe('a drink logged since the question was asked', () => {
   const before = buildNight({drinks: ['20:00 beer', '23:50 beer']});
   const [askedGap, askedAfter] = planOf(before).questions;

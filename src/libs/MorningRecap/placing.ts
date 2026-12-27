@@ -116,11 +116,9 @@ function recapEnd(
   plan: RecapPlan,
   placed: ReadonlyArray<Pick<PlacedRecapDrink, 'ts'>>,
 ): RecapEnd {
+  const known = Math.max(plan.startTime, plan.lastDrinkTime);
   const lastPlaced = Math.max(...placed.map(({ts}) => ts));
-  return {
-    ts: Math.max(plan.startTime, plan.lastDrinkTime, lastPlaced),
-    isAbout: lastPlaced > plan.lastDrinkTime,
-  };
+  return {ts: Math.max(known, lastPlaced), isAbout: lastPlaced > known};
 }
 
 export {isSameQuestion, placeAdded, recapEnd};
