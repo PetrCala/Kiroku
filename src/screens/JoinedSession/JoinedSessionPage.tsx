@@ -2,6 +2,11 @@ import {useFocusEffect} from '@react-navigation/native';
 import React, {useCallback, useState} from 'react';
 import {RefreshControl, View} from 'react-native';
 import Button from '@components/Button';
+import getJoinedPageParts, {
+  getJoinedPageOthers,
+} from '@components/JoinedSession/getJoinedPageParts';
+import JoinedPageOthers from '@components/JoinedSession/JoinedPageOthers';
+import JoinedPageRow from '@components/JoinedSession/JoinedPageRow';
 import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessionModal';
 import {useUserData} from '@components/OnyxProvider';
 import ScrollView from '@components/ScrollView';
@@ -20,9 +25,6 @@ import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import ROUTES from '@src/ROUTES';
 import type {JoinedSessionId} from '@src/types/onyx';
-import getJoinedPageParts, {getJoinedPageOthers} from './getJoinedPageParts';
-import JoinedPageOthers from './JoinedPageOthers';
-import JoinedPageRow from './JoinedPageRow';
 
 /** How often "now" moves on, for a session that's still running. */
 const CLOCK_INTERVAL = 60 * 1000;
