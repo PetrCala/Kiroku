@@ -52,6 +52,20 @@ export class JoinedSessionPage {
     return this.id('poured-drink-note-action');
   }
 
+  /** Everybody else, under the user's own number. It opens the joint page. */
+  liveOthers(): Locator {
+    return this.id('joined-live');
+  }
+
+  /** One of them, on a screen high enough for a row each */
+  liveRow(userID: string): Locator {
+    return this.id(`joined-live-row-${userID}`);
+  }
+
+  liveUnits(userID: string): Locator {
+    return this.liveRow(userID).getByTestId('session-number-units');
+  }
+
   // --- Inviting and joining ------------------------------------------------
 
   inviteScreen(): Locator {
@@ -178,7 +192,7 @@ export class JoinedSessionPage {
     return this.id(`joined-page-part-${userID}`);
   }
 
-  /** "Also there: Jana", for whoever's session isn't shown */
+  /** Under "Also there", whoever's session isn't shown */
   jointPageOthers(): Locator {
     return this.id('joined-page-others');
   }
