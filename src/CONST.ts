@@ -1083,6 +1083,9 @@ const CONST = {
     // kiroku-api's clock in epoch ms on every response, for the server-time
     // offset (see `HttpUtils` and `DateUtils.getServerTime`).
     SERVER_TIME_HEADER: 'X-Server-Time',
+    // The app's version, platform and kind of install, on every request. See
+    // `libs/ClientFacts`.
+    CLIENT_HEADER: 'X-Kiroku-Client',
     NETWORK_STATUS: {
       ONLINE: 'online',
       OFFLINE: 'offline',

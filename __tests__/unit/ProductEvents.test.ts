@@ -314,6 +314,7 @@ describe('a batch', () => {
     expect(init.headers).toEqual({
       Authorization: 'Bearer token-one',
       'Content-Type': 'application/json',
+      'X-Kiroku-Client': `${pkg.version} ios store`,
     });
     const id = expect.stringMatching(/^[A-Za-z0-9-]{8,40}$/) as string;
     expect(bodies()).toEqual([
