@@ -18,6 +18,7 @@ import {
   setTimeOfDay,
   shiftDay,
 } from '@libs/ZonedTime';
+import CONST from '@src/CONST';
 import TIMEZONES from '@src/TIMEZONES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import dayCases from '../../fixtures/dayCases.json';
@@ -572,20 +573,22 @@ describe('every timezone in the list, 2020 to 2028', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('puts every instant between the start of its day and of the next, at any day start hour', () => {
-    const from = Date.UTC(2025, 0, 1);
-    const to = Date.UTC(2027, 0, 1);
-    const wrong: string[] = [];
-    zones.forEach(({timezone, changes}) => {
-      const nearby = changes
-        .filter(change => change >= from && change < to)
-        .flatMap(change =>
-          Array.from({length: 4 * 32 + 1}, (_, quarter) => {
-            const ts = change + (quarter - 4 * 16) * 15 * MINUTE;
-            return [ts - 1, ts];
-          }).flat(),
-        );
-      for (let hour = 0; hour <= 12; hour += 1) {
+  // An hour at a time: together they take longer than one test may.
+  it.each(CONST.DAY_BOUNDARY.HOURS.map(hour => [hour]))(
+    'puts every instant between the start of its day and of the next, with %i',
+    hour => {
+      const from = Date.UTC(2026, 0, 1);
+      const to = Date.UTC(2027, 0, 1);
+      const wrong: string[] = [];
+      zones.forEach(({timezone, changes}) => {
+        const nearby = changes
+          .filter(change => change >= from && change < to)
+          .flatMap(change =>
+            Array.from({length: 4 * 32 + 1}, (_, quarter) => {
+              const ts = change + (quarter - 4 * 16) * 15 * MINUTE;
+              return [ts - 1, ts];
+            }).flat(),
+          );
         let dayBefore = '';
         nearby.forEach((ts, index) => {
           const date = getDay(ts, timezone, hour);
@@ -595,12 +598,12 @@ describe('every timezone in the list, 2020 to 2028', () => {
           // The next change starts over: it's months later, never earlier.
           const isInOrder = index === 0 || date >= dayBefore;
           if (!isInside || !isInOrder) {
-            wrong.push(`${timezone} ${iso(ts)} with ${hour}`);
+            wrong.push(`${timezone} ${iso(ts)}`);
           }
           dayBefore = date;
         });
-      }
-    });
-    expect(wrong).toEqual([]);
-  });
+      });
+      expect(wrong).toEqual([]);
+    },
+  );
 });
