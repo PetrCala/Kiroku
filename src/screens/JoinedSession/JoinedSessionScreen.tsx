@@ -22,13 +22,14 @@ type JoinedSessionScreenProps = StackScreenProps<
 
 /**
  * The page behind a joint entry in the feed (docs/joined-sessions.md, 8.2),
- * titled with the day, which is the one of the first card.
+ * titled with the day, which is the one of the first session.
  */
 function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
   const {translate, preferredLocale} = useLocalize();
   const today = useToday();
   const isEnabled = useJoinedSessionsEnabled();
-  const state = useJoinedPage(route.params.joinedId);
+  const {joinedId: joinedID} = route.params;
+  const state = useJoinedPage(joinedID);
   const {status, refresh} = state;
   if (!isEnabled) {
     return <NotFoundScreen />;
@@ -51,7 +52,7 @@ function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
         onBackButtonPress={() => Navigation.goBack(ROUTES.HOME)}
       />
       {status === 'ready' ? (
-        <JoinedSessionPage state={state} />
+        <JoinedSessionPage joinedID={joinedID} state={state} />
       ) : (
         <JoinedSessionStatus status={status} refresh={refresh} />
       )}

@@ -7,6 +7,9 @@ import type {FeedItemDescription} from './describeFeedItem';
 type FeedCardLabelParams = Pick<FeedItemDescription, 'ownerName'> &
   Partial<Pick<FeedItemDescription, 'sessionName' | 'day'>> & {
     isPrivate: boolean;
+
+    /** Where they stand, when it isn't just "Live" or nothing */
+    state?: string;
     caption?: string;
     numbers: SessionNumbers;
   };
@@ -23,6 +26,7 @@ function getFeedCardLabel(
     sessionName,
     day,
     isPrivate,
+    state,
     caption,
     numbers,
   }: FeedCardLabelParams,
@@ -34,7 +38,7 @@ function getFeedCardLabel(
     ownerName,
     sessionName,
     day,
-    isLive && translate('homeScreen.feed.live'),
+    state ?? (isLive && translate('homeScreen.feed.live')),
     isPrivate && translate('homeScreen.feed.onlyYou'),
     `${units} ${translate('sessionNumbers.units', {unitCount: units})}`,
     formatKnownDuration(numbers, translate),

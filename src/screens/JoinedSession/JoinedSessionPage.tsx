@@ -1,33 +1,31 @@
 import {useFocusEffect} from '@react-navigation/native';
-import {FlashList} from '@shopify/flash-list';
-import type {ListRenderItemInfo} from '@shopify/flash-list';
 import React, {useCallback, useState} from 'react';
-import {View} from 'react-native';
+import {RefreshControl, View} from 'react-native';
 import Button from '@components/Button';
 import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessionModal';
 import {useUserData} from '@components/OnyxProvider';
-import {
-  getFeedCardType,
-  getFeedItemKey,
-} from '@components/SessionFeed/feedList';
-import getFeedPerson from '@components/SessionFeed/getFeedPerson';
+import ScrollView from '@components/ScrollView';
+import JoinedFeedPhotos from '@components/SessionFeed/JoinedFeedPhotos';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
-import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import Text from '@components/Text';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useJoinedEntriesAge from '@hooks/useJoinedEntriesAge';
 import type {JoinedPageState} from '@hooks/useJoinedPage';
+import useJoinedSession from '@hooks/useJoinedSession';
 import useLocalize from '@hooks/useLocalize';
+import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import ROUTES from '@src/ROUTES';
+import type {JoinedSessionId} from '@src/types/onyx';
+import getJoinedPageParts, {getJoinedPageOthers} from './getJoinedPageParts';
+import JoinedPageOthers from './JoinedPageOthers';
+import JoinedPageRow from './JoinedPageRow';
 
 /** How often "now" moves on, for a session that's still running. */
 const CLOCK_INTERVAL = 60 * 1000;
-
-/** Cards never push what's being read up or down, as on Home. */
-const MAINTAIN_VISIBLE_CONTENT_POSITION = {disabled: true};
 
 /** A person's own page of their session. The user's running one is the live screen. */
 function openPart(item: SessionFeedItem): void {
@@ -39,6 +37,8 @@ function openPart(item: SessionFeedItem): void {
 }
 
 type JoinedSessionPageProps = {
+  joinedID: JoinedSessionId;
+
   state: Pick<
     JoinedPageState,
     'parts' | 'others' | 'ownSessionId' | 'hasLoaded' | 'refresh'
@@ -46,19 +46,20 @@ type JoinedSessionPageProps = {
 };
 
 /**
- * Everybody's session as their ordinary feed card, the user's own first, and
- * under them who else was there and the way out (docs/joined-sessions.md, 8.2).
- * Both only for somebody who was in it.
+ * The joint card of the feed opened up (docs/joined-sessions.md, 8.2):
+ * everybody's photos, a row for each, the user's own first, and then who else was
+ * there. Under the card is the way out. The last two are only for somebody who
+ * was in it.
  */
-function JoinedSessionPage({state}: JoinedSessionPageProps) {
-  const {parts, others, ownSessionId, hasLoaded, refresh} = state;
+function JoinedSessionPage({joinedID, state}: JoinedSessionPageProps) {
+  const {parts: items, ownSessionId, hasLoaded, refresh} = state;
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const userDataList = useUserData();
   const ownPreferences = useCurrentUserPreferences();
   const [isLeaveVisible, setIsLeaveVisible] = useState(false);
 
-  // One "now" for every card, so they agree across the list.
+  // One "now" for every row, so that they agree.
   const [now, setNow] = useState(() => Date.now());
   useFocusEffect(
     useCallback(() => {
@@ -77,85 +78,92 @@ function JoinedSessionPage({state}: JoinedSessionPageProps) {
 
   const [menuItem, setMenuItem] = useState<SessionFeedItem>();
   const [isMenuVisible, setIsMenuVisible] = useState(false);
-  const openMenu = useCallback((item: SessionFeedItem) => {
+  const openMenu = (item: SessionFeedItem) => {
     setMenuItem(item);
     setIsMenuVisible(true);
-  }, []);
+  };
 
-  const renderItem = useCallback(
-    ({item: part}: ListRenderItemInfo<SessionFeedItem>) => {
-      const {item, profile, preferences} = getFeedPerson(
-        part,
-        userDataList,
-        ownPreferences,
-      );
-      // What the menu does takes a finished session.
-      const isRunningHere = item.isOwn && !!item.session.ongoing;
-      return (
-        <View style={styles.ph4} testID={`joined-page-part-${item.ownerID}`}>
-          <SessionFeedCard
-            item={item}
-            profile={profile}
-            preferences={preferences}
-            now={now}
-            onOpen={openPart}
-            onOpenMenu={isRunningHere ? undefined : openMenu}
-          />
-        </View>
-      );
-    },
-    [userDataList, ownPreferences, now, openMenu, styles.ph4],
-  );
-
+  // Neither of the two is here for somebody who isn't in the link.
+  const joined = useJoinedSession(joinedID);
   const isInIt = ownSessionId !== undefined;
-  const otherNames = others
-    .map(({profile}) => profile.display_name)
-    .filter(name => name !== '')
-    .sort((a, b) => a.localeCompare(b));
+  const others = isInIt ? getJoinedPageOthers(state.others, joined) : [];
+  // Only the link says where somebody without a session here stands.
+  useOpenJoinedSession(others.length > 0 ? joinedID : undefined);
+
+  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
+  const parts = getJoinedPageParts(
+    items,
+    joined,
+    userDataList,
+    ownPreferences,
+    now,
+  );
+  const people = parts.map(({person}) => person);
+  const hasPhotos = items.some(
+    ({session}) => Object.keys(session.photos ?? {}).length > 0,
+  );
+  const isRunning =
+    parts.some(({isLive}) => isLive) ||
+    others.some(({standing}) => standing?.isLive);
   const isWithSomebody = parts.length > 1 || others.length > 0;
 
   return (
     <>
-      <FlashList
-        data={parts}
-        renderItem={renderItem}
-        keyExtractor={getFeedItemKey}
-        getItemType={getFeedCardType}
-        ListFooterComponent={
-          isInIt ? (
-            <View style={[styles.ph4, styles.pt2, styles.gap4]}>
-              {otherNames.length > 0 && (
-                <Text style={styles.mutedTextLabel} testID="joined-page-others">
-                  {translate('joinedSessionPage.alsoThere', {
-                    people: translate('homeScreen.feed.joined.people', {
-                      names: otherNames,
-                    }),
-                  })}
-                </Text>
-              )}
-              {!!hasLoaded && !isWithSomebody && (
-                <Text style={styles.mutedTextLabel} testID="joined-page-alone">
-                  {translate('joinedSessionPage.alone')}
-                </Text>
-              )}
-              {!!isWithSomebody && (
-                <Button
-                  large
-                  text={translate('joinedSessionPage.leave')}
-                  onPress={() => setIsLeaveVisible(true)}
-                  testID="joined-leave"
-                />
-              )}
-            </View>
-          ) : null
+      <ScrollView
+        refreshControl={
+          <RefreshControl refreshing={isPulling} onRefresh={onPull} />
         }
-        refreshing={isPulling}
-        onRefresh={onPull}
-        maintainVisibleContentPosition={MAINTAIN_VISIBLE_CONTENT_POSITION}
-        contentContainerStyle={[styles.pt2, styles.pb5]}
+        contentContainerStyle={[styles.pt2, styles.pb5, styles.ph4]}
         showsVerticalScrollIndicator={false}
-        testID="joined-page"
-      />
+        testID="joined-page">
+        <View style={styles.sessionFeedCard}>
+          {!!hasPhotos && (
+            <JoinedFeedPhotos joinedID={joinedID} people={people} now={now} />
+          )}
+          {parts.map((part, index) => {
+            const {item} = part.person;
+            // What the menu does takes a finished session.
+            const isRunningHere = item.isOwn && !!item.session.ongoing;
+            return (
+              <JoinedPageRow
+                key={item.sessionId}
+                part={part}
+                now={now}
+                asOf={asOf}
+                statedAsOf={statedAsOf}
+                isRunning={isRunning}
+                isAtBottom={others.length === 0 && index === parts.length - 1}
+                onOpen={openPart}
+                onOpenMenu={isRunningHere ? undefined : openMenu}
+              />
+            );
+          })}
+          {others.length > 0 && (
+            <JoinedPageOthers
+              people={others}
+              isRunning={isRunning}
+              statedAsOf={statedAsOf}
+            />
+          )}
+        </View>
+        {!!isInIt && !!hasLoaded && !isWithSomebody && (
+          <Text
+            style={[styles.mutedTextLabel, styles.pt2]}
+            testID="joined-page-alone">
+            {translate('joinedSessionPage.alone')}
+          </Text>
+        )}
+        {!!isInIt && !!isWithSomebody && (
+          <View style={styles.pt2}>
+            <Button
+              large
+              text={translate('joinedSessionPage.leave')}
+              onPress={() => setIsLeaveVisible(true)}
+              testID="joined-leave"
+            />
+          </View>
+        )}
+      </ScrollView>
       {!!menuItem && (
         <SessionFeedMenu
           item={menuItem}
