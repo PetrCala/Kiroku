@@ -134,18 +134,32 @@ test.describe('joined sessions', () => {
         await expect(people.person(other)).toContainText('Still out');
         await people.backFrom(people.peopleScreen()).click();
         await expect(people.peopleScreen()).toBeHidden();
+        await expect(people.liveRow(other)).toContainText('Live');
+        await expect(people.liveUnits(other)).toHaveText('1');
       }
+    });
+
+    await test.step("the other's number changes as they log, and Add stays put", async () => {
+      const before = await kuba.session.addDrinkButton().boundingBox();
+      await jana.session.addDrinkButton().click();
+      await expect(jana.session.totalUnits()).toHaveText('2');
+      await expect.poll(() => world.drinks(JANA, janasID).length).toBe(2);
+      await joined.deliver(KUBA);
+      await expect(kuba.joined.liveUnits(JANA)).toHaveText('2');
+      await expect(kuba.session.totalUnits()).toHaveText('1');
+      expect(await kuba.session.addDrinkButton().boundingBox()).toEqual(before);
     });
 
     await test.step("a round reaches the other, who says it isn't theirs", async () => {
       await jana.joined.roundButton().click();
-      await expect(jana.session.totalUnits()).toHaveText('2');
+      await expect(jana.session.totalUnits()).toHaveText('3');
       await expect.poll(() => world.drinks(KUBA, kubasID).length).toBe(2);
       await joined.deliver(KUBA);
       await expect(kuba.joined.pouredNote()).toContainText(
         `${NAMES[JANA]} logged a beer for you`,
       );
       await expect(kuba.session.totalUnits()).toHaveText('2');
+      await expect(kuba.joined.liveUnits(JANA)).toHaveText('3');
 
       await kuba.joined.pouredNoteAction().click();
       await expect(kuba.session.totalUnits()).toHaveText('1');
@@ -171,17 +185,19 @@ test.describe('joined sessions', () => {
 
       // It came to the other, and went again.
       await joined.deliverNext(JANA);
-      await expect(jana.session.totalUnits()).toHaveText('3');
+      await expect(jana.session.totalUnits()).toHaveText('4');
       await joined.deliver(JANA);
-      await expect(jana.session.totalUnits()).toHaveText('2');
+      await expect(jana.session.totalUnits()).toHaveText('3');
+      await expect(jana.joined.liveUnits(KUBA)).toHaveText('1');
       // "Not mine" was about the other session only.
-      expect(world.drinks(JANA, janasID)).toHaveLength(2);
+      expect(world.drinks(JANA, janasID)).toHaveLength(3);
     });
 
     await test.step('each ends their own', async () => {
       await kuba.session.save();
       await joined.deliver(JANA);
       await expect(jana.joined.roundButton()).toBeHidden();
+      await expect(jana.joined.liveRow(KUBA)).toContainText('Ended at');
       await jana.joined.peopleButton().click();
       await expect(jana.joined.person(KUBA)).toContainText('Ended at');
       await jana.joined.backFrom(jana.joined.peopleScreen()).click();
@@ -206,6 +222,7 @@ test.describe('joined sessions', () => {
       await kuba.joined.openJointPage(joinedID);
       await expect(kuba.joined.jointPageParts()).toHaveCount(2);
       await expect(kuba.joined.jointPagePart(JANA)).toContainText(NAMES[JANA]);
+      await expect(kuba.joined.jointPagePart(JANA)).toContainText(/3\s*units/);
 
       await jana.joined.jointRow(kubasID).click();
       await janasPage.waitForURL(new RegExp(`/${kubasID}/summary`));
@@ -236,12 +253,17 @@ test.describe('joined sessions', () => {
       await kuba.home.liveSessionCard().click();
       await expect(kuba.joined.roundCount()).toHaveText('2');
       await expect(kuba.session.totalUnits()).toHaveText('2');
+      await expect(kuba.joined.liveUnits(JANA)).toHaveText('1');
+      await kuba.joined.liveOthers().click();
+      await expect(kuba.joined.jointPageParts()).toHaveCount(2);
+      await kubasPage.goBack();
       await kuba.joined.peopleButton().click();
       await kuba.joined.leave();
 
       await expect(kuba.joined.peopleScreen()).toBeHidden();
       await expect(kuba.joined.inviteButton()).toBeVisible();
       await expect(kuba.joined.roundButton()).toBeHidden();
+      await expect(kuba.joined.liveOthers()).toBeHidden();
       await expect(kuba.session.totalUnits()).toHaveText('2');
       expect(world.drinks(KUBA, kubas.id)).toHaveLength(2);
       expect(world.membersOf(joinedID)).toEqual([JANA]);
