@@ -70,6 +70,11 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => undefined,
 }));
+let mockDayStartHour = 0;
+jest.mock('@hooks/useOwnDayStartHour', () => ({
+  __esModule: true,
+  default: () => mockDayStartHour,
+}));
 const SOLO_SESSION = {start_time: 1, end_time: 2, type: 'live', drinks: {}};
 let mockSession: Record<string, unknown>;
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
@@ -208,6 +213,7 @@ beforeEach(() => {
   mockGallery.mockClear();
   mockMenuItem.mockClear();
   mockSession = SOLO_SESSION;
+  mockDayStartHour = 0;
 });
 
 describe('the route', () => {
@@ -221,6 +227,39 @@ describe('the route', () => {
     expect(ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s1', 'friend-1')).toBe(
       'drinking-session/s1/summary?ownerID=friend-1',
     );
+  });
+});
+
+describe('when it was', () => {
+  // 01:30 in the night from Friday to Saturday
+  const night = {
+    ...SOLO_SESSION,
+    start_time: Date.parse('2026-12-26T00:30:00Z'),
+    end_time: Date.parse('2026-12-26T02:00:00Z'),
+    timezone: 'Europe/Prague',
+  };
+
+  it("has the weekday by the clock next to the day before, when it's on that", () => {
+    mockSession = night;
+    mockDayStartHour = 6;
+    renderRoute({sessionId: 's1'});
+    expect(screen.getByText('Dec 25, 2026 · Sat 01:30')).toBeTruthy();
+    expect(screen.getByTestId('session-detail-name')).toHaveTextContent(
+      'Friday night',
+    );
+  });
+
+  it('has the date and the time for everybody else', () => {
+    mockSession = night;
+    renderRoute({sessionId: 's1'});
+    expect(screen.getByText('Dec 26, 2026 · 01:30')).toBeTruthy();
+  });
+
+  it('has the date alone for one entered afterwards', () => {
+    mockSession = {...night, type: 'edit'};
+    mockDayStartHour = 6;
+    renderRoute({sessionId: 's1'});
+    expect(screen.getByText('Dec 26, 2026')).toBeTruthy();
   });
 });
 

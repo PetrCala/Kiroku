@@ -784,6 +784,30 @@ describe('session meta while live', () => {
     const edit = sentOps().at(1)?.payload as {entryId: string; ts: number};
     expect(edit).toMatchObject({entryId: 'e1', ts: START - 86_400_000});
   });
+
+  it("starts after midnight on the picked day when the user's day goes on until then", async () => {
+    mockFlags = {...mockFlags, DAY_BOUNDARY: true};
+    await Onyx.merge(ONYXKEYS.PREFERENCES, {day_start_hour: 6});
+    const ts = Date.parse('2023-11-18T00:30:00Z');
+    // 01:30 on Saturday in Prague, on Friday the 17th for this user
+    const night = liveSession({start_time: ts, end_time: ts});
+    await seedLiveSession(night);
+    const moveTo = (day: string) =>
+      DS.updateSessionDate(SESSION_ID, night, day as DateString, true);
+
+    // It's on that day already.
+    await moveTo('2023-11-17');
+    await settle();
+    expect(sentOps()).toHaveLength(0);
+
+    // To Thursday: 01:30 on Friday's date
+    await moveTo('2023-11-16');
+    await waitFor(() => sentOps().length === 1);
+    expect(sentOps().at(0)).toMatchObject({
+      type: CONST.SESSION_OP.TYPE.SET_TIMES,
+      payload: {start_time: Date.parse('2023-11-17T00:30:00Z')},
+    });
+  });
 });
 
 /**

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+/* eslint-disable rulesdir/prefer-actions-set-data -- the test of the day start hour seeds Onyx directly, the way the server's updates do */
 
 /**
  * A card of the Home feed in each of its states (docs/session-feed.md, 8.6),
@@ -15,6 +16,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import Onyx from 'react-native-onyx';
 import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import type {SessionFeedCardProps} from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
@@ -28,8 +30,10 @@ import type {ThemeColors} from '@styles/theme/types';
 import * as DS from '@userActions/DrinkingSession';
 import * as SessionDelete from '@userActions/SessionDelete';
 import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, Preferences, Profile} from '@src/types/onyx';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 
 // Not shown but used, so these have to be what the app has.
 const mockDateFormats: Record<string, string> = {
@@ -277,7 +281,10 @@ function cardWithoutMenu(
   );
 }
 
-function renderCard(item: SessionFeedItem) {
+function renderCard(
+  item: SessionFeedItem,
+  props: Partial<SessionFeedCardProps> = {},
+) {
   return render(
     <SessionFeedCard
       item={item}
@@ -286,6 +293,7 @@ function renderCard(item: SessionFeedItem) {
       now={NOW}
       onOpen={onOpen}
       onOpenMenu={onOpenMenu}
+      {...props}
     />,
   );
 }
@@ -313,6 +321,36 @@ describe('SessionFeedCard', () => {
     expect(screen.queryByTestId('session-feed-private')).toBeNull();
     expect(screen.queryByTestId('session-feed-photos-s1')).toBeNull();
     expect(screen.queryByTestId('session-feed-caption')).toBeNull();
+  });
+
+  it("says the owner's day, and counts to it from the reader's today", async () => {
+    Onyx.init({keys: ONYXKEYS});
+    await act(() =>
+      Onyx.multiSet({
+        [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
+        [ONYXKEYS.PREFERENCES]: {day_start_hour: 6} as Preferences,
+      }),
+    );
+    // 05:00 on a Tuesday two weeks ago in Prague, whenever this runs
+    const start = Date.UTC(2026, 11, 15, 4);
+    const item = makeItem({name: '', start_time: start, end_time: start + 1});
+    const dayWith = (hour?: DayStartHour) => {
+      const {unmount} = renderCard(item, {
+        isDated: true,
+        preferences: {
+          ...preferences,
+          ...(hour !== undefined && {day_start_hour: hour}),
+        },
+      });
+      const text = label();
+      unmount();
+      return text;
+    };
+    // The reader's 6 changes nothing for an owner with another hour, or none.
+    expect(dayWith(6)).toContain('Dec 14');
+    expect(dayWith(4)).toContain('Dec 15');
+    expect(dayWith()).toContain('Dec 15');
+    await act(() => Onyx.clear());
   });
 
   it('is one button that says everything on it to a screen reader', () => {
