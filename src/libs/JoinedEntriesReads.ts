@@ -25,6 +25,9 @@ const failedLinks = new Set<JoinedSessionId>();
 /** The reads that are out, one for a link at most. */
 const reads = new Map<JoinedSessionId, Promise<ReadResult>>();
 
+/** The links to be read once more after the read that is out. */
+const overtakenLinks = new Set<JoinedSessionId>();
+
 const listeners = new Set<() => void>();
 
 /** Whoever shows a link and reads it again when it turns out to be behind. */
@@ -38,6 +41,7 @@ function emit(): void {
 function expireAll(): void {
   // An answer that is still on its way says nothing of what comes after it.
   reads.clear();
+  overtakenLinks.clear();
   currentLinks.clear();
   failedLinks.clear();
   emit();
@@ -71,6 +75,7 @@ AppState.addEventListener('change', state => {
  */
 function expire(joinedID: JoinedSessionId): void {
   reads.delete(joinedID);
+  overtakenLinks.delete(joinedID);
   currentLinks.delete(joinedID);
   failedLinks.delete(joinedID);
   emit();
@@ -85,9 +90,23 @@ function askAgain(joinedID: JoinedSessionId): void {
 }
 
 /**
+ * Somebody has joined, and what's read of them isn't pushed. Have the link read
+ * by whoever shows it, once more after a read that is out already: that one may
+ * have been answered before they came. Each join asks once, and the read it
+ * leads to asks for nothing.
+ */
+function askForNewcomer(joinedID: JoinedSessionId): void {
+  if (reads.has(joinedID)) {
+    overtakenLinks.add(joinedID);
+    return;
+  }
+  askAgain(joinedID);
+}
+
+/**
  * Hear that a link this device isn't up to date with has to be read again: a push
- * for it got here, so the server can be reached after all (`notePush`), or the
- * answer to an older read came last. One call for each of those at most, and none
+ * for it got here, so the server can be reached after all (`notePush`), the
+ * answer to an older read came last, or somebody joined. One call for each of those at most, and none
  * for a read that failed, so nothing here goes round in circles.
  */
 function onBehind(joinedID: JoinedSessionId, listener: () => void): () => void {
@@ -122,6 +141,7 @@ function readOnce<TResult extends ReadResult>(
       return result;
     }
     reads.delete(joinedID);
+    const isOvertaken = overtakenLinks.delete(joinedID);
     // One that failed leaves it open what the device has missed.
     if (result.kind === 'ok') {
       currentLinks.add(joinedID);
@@ -131,6 +151,9 @@ function readOnce<TResult extends ReadResult>(
       failedLinks.add(joinedID);
     }
     emit();
+    if (isOvertaken && result.kind === 'ok') {
+      askAgain(joinedID);
+    }
     return result;
   });
   reads.set(joinedID, started);
@@ -191,6 +214,7 @@ function notePush(updates: OnyxUpdate[]): void {
 }
 
 export {
+  askForNewcomer,
   expire,
   hasFailed,
   isCurrent,
