@@ -15,6 +15,7 @@ import React from 'react';
 import {act, render, screen} from '@testing-library/react-native';
 import showAlert from '@components/Alert';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
+import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
 import type {SharedSessionAccess} from '@hooks/useSharedSessionAccess';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
@@ -117,6 +118,10 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
   default: jest.fn(),
 }));
 jest.mock('@hooks/useOpenJoinedSession', () => ({
+  __esModule: true,
+  default: jest.fn(),
+}));
+jest.mock('@hooks/useOpenJoinedEntries', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
@@ -602,5 +607,17 @@ describe('a session over the most units one can hold', () => {
       await Promise.resolve();
     });
     expectToldWhy();
+  });
+});
+
+describe('a session joined with others', () => {
+  it("asks for the others' sessions while it runs, and never afterwards", () => {
+    mockAccess = access({isShared: false, sharedSession: undefined});
+    const joined = {shared: false, joined_id: '-Link'};
+    const {unmount} = renderWindow({...live, ...joined});
+    expect(useOpenJoinedEntries).toHaveBeenLastCalledWith('-Link');
+    unmount();
+    renderWindow({...past, ...joined});
+    expect(useOpenJoinedEntries).toHaveBeenLastCalledWith(undefined);
   });
 });
