@@ -1228,22 +1228,20 @@ describe('offline and restart durability', () => {
 describe('failure paths', () => {
   it('rolls a permission refusal (460) back and drops it from the queue', async () => {
     await seedLiveSession();
+    let refuse: (() => void) | undefined;
     mockXhr.mockImplementation((command: string) => {
       if (command !== WRITE_COMMANDS.SESSION_OP) {
         return okResponse();
       }
-      // Answered after a beat, so the optimistic state is observable before
-      // the refusal rolls it back.
+      // Answered on cue, so the optimistic state is observable before the
+      // refusal rolls it back.
       return new Promise((_resolve, reject) => {
-        setTimeout(
-          () =>
-            reject(
-              Object.assign(new Error('Permission denied'), {
-                status: String(CONST.HTTP_STATUS.PERMISSION_DENIED),
-              }),
-            ),
-          50,
-        );
+        refuse = () =>
+          reject(
+            Object.assign(new Error('Permission denied'), {
+              status: String(CONST.HTTP_STATUS.PERMISSION_DENIED),
+            }),
+          );
       });
     });
 
@@ -1254,16 +1252,20 @@ describe('failure paths', () => {
       CONST.DRINKS.ACTIONS.ADD,
       DRINKS_TO_UNITS,
     );
-    await settle();
+    await waitFor(() => !!refuse);
     // The drink shows immediately, while the op is still in flight.
     expect(Object.keys((await readBuffer())?.entries ?? {})).toHaveLength(1);
 
-    await waitFor(() => PersistedRequests.getAll().length === 0);
+    refuse?.();
+    // `getAll` leaves out the request in flight, so it's empty before the
+    // refusal is handled.
+    await waitFor(() => PersistedRequests.getUnanswered().length === 0);
     await settle();
 
     // A permission refusal is deterministic, so the op is dropped rather than
     // retried forever, and its failure data takes the drink back out.
-    expect(await readBuffer()).toMatchObject({entries: {}});
+    expect((await readBuffer())?.entries).toEqual({});
+    expect(PersistedRequests.getUnanswered()).toEqual([]);
     expect(sentOps()).toHaveLength(1);
   });
 
