@@ -24,7 +24,12 @@ let mockIsLive = false;
 let mockIsLeaving = false;
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
-  default: {connect: jest.fn(), set: jest.fn(), merge: jest.fn()},
+  default: {
+    connect: jest.fn(),
+    connectWithoutView: jest.fn(),
+    set: jest.fn(),
+    merge: jest.fn(),
+  },
   useOnyx: (key: string) => [
     key === 'ongoingSessionData' ? mockIsLive : undefined,
     {status: 'loaded'},
@@ -78,6 +83,10 @@ jest.mock('@hooks/useLastSession', () => ({
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
+}));
+jest.mock('@hooks/useScrollToTopOnTabPress', () => ({
+  __esModule: true,
+  default: jest.fn(),
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -149,6 +158,12 @@ jest.mock('@components/SessionsCalendar/SessionsCalendarCompactSkeleton', () =>
 jest.mock('@components/TipJarPromptCard', () => mockPart());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockPart());
 jest.mock('@components/SessionInvitesCard', () => mockPart());
+jest.mock('@components/Nearby/NearbyCard', () => mockPart());
+jest.mock('@components/Nearby/NearbyHomeLine', () => mockPart());
+jest.mock('@components/LateDrinksCard', () => mockPart());
+jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
+  mockPart(),
+);
 jest.mock('@components/SessionFeed', () => mockPart());
 jest.mock('@components/FeedIntro', () => mockPart());
 jest.mock('@screens/HomeScreenSkeleton', () => mockPart());

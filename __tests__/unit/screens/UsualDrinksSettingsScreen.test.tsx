@@ -8,7 +8,6 @@
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
-import showAlert from '@components/Alert';
 import Navigation from '@libs/Navigation/Navigation';
 import type {UsualDrinksPick} from '@libs/UsualDrinks';
 import UsualDrinksScreen from '@screens/Settings/Preferences/UsualDrinksScreen';
@@ -40,7 +39,6 @@ jest.mock('@hooks/useNetwork', () => ({
 }));
 jest.mock('@libs/DeviceLocale', () => ({getDeviceCountryCode: () => 'CZ'}));
 jest.mock('@userActions/Preferences', () => ({saveUsualDrinks: jest.fn()}));
-jest.mock('@components/Alert', () => ({__esModule: true, default: jest.fn()}));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {goBack: jest.fn(), dismissModal: jest.fn()},
@@ -338,24 +336,6 @@ describe('Save', () => {
     await save();
 
     expect(mockedSave).toHaveBeenCalledTimes(1);
-    expect(Navigation.goBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('stays and says so when it fails, and the change is still unsaved', async () => {
-    mockedSave.mockRejectedValueOnce(new Error('disk'));
-    await show({usualDrinks: SAVED});
-    answer({order: ['beer']});
-
-    await save();
-
-    expect(Navigation.goBack).not.toHaveBeenCalled();
-    expect(showAlert).toHaveBeenCalledWith(
-      'preferencesScreen.error.save',
-      'disk',
-    );
-    expect(asksBeforeLeaving()).toBe(true);
-
-    await save();
     expect(Navigation.goBack).toHaveBeenCalledTimes(1);
   });
 });

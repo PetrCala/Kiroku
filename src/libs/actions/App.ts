@@ -114,7 +114,7 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   ONYXKEYS.NEARBY_OWED_TURN_OFFS,
 ];
 
-function setLocale(locale: Locale) {
+function setLocale(locale: Locale, isUserChange = true) {
   if (locale === preferredLocale) {
     return;
   }
@@ -135,7 +135,7 @@ function setLocale(locale: Locale) {
 
   // Persist through kiroku-api's preferences endpoint. Its optimistic data
   // also sets NVP_PREFERRED_LOCALE, so the UI switches language immediately.
-  updatePreferences({locale});
+  updatePreferences({locale}, {isUserChange});
 }
 
 /**
@@ -147,7 +147,7 @@ function setLocaleByDefault(locale: Locale): Promise<void> {
     if (preferredLocale) {
       return;
     }
-    setLocale(locale);
+    setLocale(locale, false);
   });
 }
 

@@ -306,7 +306,7 @@ describe('what a quick add logs', () => {
   });
 
   it('names no serving where the session screen shows none', async () => {
-    await show(V2_SESSION, {FIRST_RUN_SETUP: true});
+    await show(V2_SESSION, {FIRST_RUN_SETUP: true, SESSIONS_V2_SCHEMA: false});
     tap('wine');
     expect(mockAddDrinks.mock.calls).toEqual([['wine', 1]]);
   });

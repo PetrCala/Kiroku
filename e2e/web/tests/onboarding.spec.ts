@@ -130,7 +130,7 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
       expect.objectContaining({
         usual_drinks: {
           order: ['wine', 'beer'],
-          order_at: expect.any(Number) as number,
+          order_at: expect.any(Number) as unknown,
           servings: [{key: 'beer', volume_ml: 400, abv: 0.05}],
         },
       }),
@@ -138,9 +138,9 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
 
     await firstRun.firstDrink('beer').click();
     await expect(session.liveScreen()).toBeVisible();
-    await expect(session.drinkRows()).toHaveCount(1);
-    await expect(session.drinkRows()).toContainText('Beer');
-    await expect(session.drinkRows()).toContainText('400 ml');
+    await expect(session.lastDrinkRow()).toHaveCount(1);
+    await expect(session.lastDrinkRow()).toContainText('Beer');
+    await expect(session.lastDrinkRow()).toContainText('400 ml');
     await expect
       .poll(() =>
         writesTo(SESSION_OPS_PATH).filter(({type}) => type === 'add_entry'),
@@ -180,7 +180,7 @@ test.describe('Onboarding', {tag: '@dev-build'}, () => {
       expect.objectContaining({
         usual_drinks: expect.objectContaining({
           order: [],
-          order_at: expect.any(Number) as number,
+          order_at: expect.any(Number) as unknown,
         }) as unknown,
       }),
     ]);
@@ -280,8 +280,8 @@ test.describe('Home before the first session', () => {
     await firstRun.firstDrink('wine').dblclick();
 
     await expect(session.liveScreen()).toBeVisible();
-    await expect(session.drinkRows()).toHaveCount(1);
-    await expect(session.drinkRows()).toContainText('200 ml');
+    await expect(session.lastDrinkRow()).toHaveCount(1);
+    await expect(session.lastDrinkRow()).toContainText('200 ml');
 
     await authedPage.goBack();
     await expect(home.liveSessionCard()).toBeVisible();
@@ -310,7 +310,7 @@ test.describe('Home before the first session', () => {
     await firstRun.firstDrink('wine').click();
     // The session asks only now, with the drink already in it.
     await expect(session.locationSheetButton()).toBeVisible();
-    await expect(session.drinkRows()).toHaveCount(1);
+    await expect(session.lastDrinkRow()).toHaveCount(1);
     expect(writesTo(CAPTURE_LOCATION_PATH)).toEqual([]);
 
     // Stands in for the browser's own question, which a test can't answer.
@@ -377,7 +377,7 @@ test.describe('Home before the first session', () => {
 
     await firstRun.somethingElseButton().click();
     await expect(session.liveScreen()).toBeVisible();
-    await expect(session.drinkRows()).toHaveCount(0);
+    await expect(session.lastDrinkRow()).toHaveCount(0);
   });
 
   test('works offline', {tag: '@dev-build'}, async ({authedPage}) => {
@@ -399,8 +399,8 @@ test.describe('Home before the first session', () => {
     await firstRun.firstDrink('beer').click();
 
     await expect(session.liveScreen()).toBeVisible();
-    await expect(session.drinkRows()).toHaveCount(1);
-    await expect(session.drinkRows()).toContainText('Beer');
+    await expect(session.lastDrinkRow()).toHaveCount(1);
+    await expect(session.lastDrinkRow()).toContainText('Beer');
     expect(writesTo(SESSION_OPS_PATH)).toEqual([]);
 
     await setForceOffline(authedPage, false);
@@ -447,7 +447,7 @@ test.describe('Usual drinks in Settings', () => {
         expect.objectContaining({
           usual_drinks: {
             order: ['beer', 'cocktail'],
-            order_at: expect.any(Number) as number,
+            order_at: expect.any(Number) as unknown,
             servings: [],
           },
         }),

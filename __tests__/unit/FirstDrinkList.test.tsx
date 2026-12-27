@@ -11,6 +11,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import showAlert from '@components/Alert';
 import FirstDrinkList from '@components/FirstDrinkList';
+import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import * as App from '@userActions/App';
@@ -164,6 +165,17 @@ const mockedUpdateDrinks = jest.mocked(DS.updateDrinks);
 const mockedOpen = jest.mocked(DS.navigateToOngoingSessionScreen);
 const mockedLoadingText = jest.mocked(App.setLoadingText);
 
+/**
+ * Starts `session` the way the real action does: it's in the live cache by the
+ * time its id is back.
+ */
+function startWith(session: DrinkingSession) {
+  mockedStart.mockImplementation(async () => {
+    DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, session);
+    return 'new';
+  });
+}
+
 type Account = {
   usualDrinks?: UsualDrinks;
   hasServings?: boolean;
@@ -230,7 +242,8 @@ beforeAll(() => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  mockedStart.mockResolvedValue(V2_SESSION);
+  DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, undefined);
+  startWith(V2_SESSION);
   await act(async () => {
     await Onyx.clear();
   });
@@ -280,7 +293,8 @@ describe('a tap on a drink', () => {
     const calls: string[] = [];
     mockedStart.mockImplementation(async () => {
       calls.push('start');
-      return V2_SESSION;
+      DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, V2_SESSION);
+      return 'new';
     });
     mockedAddEntry.mockImplementation(() => {
       calls.push('add');
@@ -319,7 +333,7 @@ describe('a tap on a drink', () => {
   });
 
   it('writes no serving into a session of the old kind', async () => {
-    mockedStart.mockResolvedValue(LEGACY_SESSION);
+    startWith(LEGACY_SESSION);
     await show({usualDrinks: USUAL, hasServings: false});
 
     await tap('wine');
