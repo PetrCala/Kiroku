@@ -1376,11 +1376,12 @@ const CONST = {
   SESSION_EXPIRY: 60 * 60 * 1000 * 12, // 12 hours
   SESSION: {
     TYPES: SESSION_TYPES,
-    // The tabs under the capture screen's header: logging drinks, and
-    // everything else about the session.
+    // The tabs under the capture screen's header: logging drinks, everything
+    // else about the session, and the people the user is out with, if any.
     SCREEN_TABS: {
       ADD: 'add',
       DETAILS: 'details',
+      TOGETHER: 'together',
     },
     // Sessions v2 (docs/sessions-v2.md §4). A session carrying this
     // `schema_version` stores its drinks as `entries`; a session without it is

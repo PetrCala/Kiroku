@@ -1687,7 +1687,7 @@ const staticStyles = (theme: ThemeColors) =>
       textAlign: 'center',
     },
 
-    // The two tabs under the header, drawn as one segmented control.
+    // The tabs under the header, drawn as one segmented control.
     sessionTabs: {
       flexShrink: 0,
       flexDirection: 'row',
@@ -1706,26 +1706,13 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: 10,
     },
 
-    // What marks the tab on screen. It lies behind the first tab, as wide as
-    // one, and slides over to the second.
-    sessionTabMark: {
-      position: 'absolute',
-      top: variables.sessionTabsPadding,
-      bottom: variables.sessionTabsPadding,
-      left: variables.sessionTabsPadding,
-      right: '50%',
-      marginRight: variables.sessionTabsGap / 2,
-      borderRadius: 10,
-      backgroundColor: theme.buttonDefaultBG,
-    },
-
     sessionTabText: {
       ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
       fontSize: variables.fontSizeNormal,
       color: theme.textSupporting,
     },
 
-    // A tab's content. The two lie on top of each other, and `SessionTabPager`
+    // A tab's content. They lie on top of each other, and `SessionTabPager`
     // moves them side by side.
     sessionTabPanel: {
       position: 'absolute',
@@ -4858,6 +4845,23 @@ const dynamicStyles = (theme: ThemeColors) =>
       ({
         borderColor: edge,
         backgroundColor: color,
+      }) satisfies ViewStyle,
+
+    // What marks the tab on screen. It lies behind the first tab, as wide as
+    // one, and slides over to the others.
+    sessionTabMark: (tabCount: number) =>
+      ({
+        position: 'absolute',
+        top: variables.sessionTabsPadding,
+        bottom: variables.sessionTabsPadding,
+        left: variables.sessionTabsPadding,
+        right: `${(100 * (tabCount - 1)) / tabCount}%`,
+        marginRight:
+          ((tabCount - 1) * variables.sessionTabsGap -
+            (tabCount - 2) * variables.sessionTabsPadding) /
+          tabCount,
+        borderRadius: 10,
+        backgroundColor: theme.buttonDefaultBG,
       }) satisfies ViewStyle,
 
     // One drink's share of the bar. The gap after it is part of the share, so

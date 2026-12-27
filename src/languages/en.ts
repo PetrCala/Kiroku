@@ -2413,9 +2413,11 @@ export default {
     endSessionPrompt: 'End this session?',
     endSessionNote: 'You can still edit it afterwards.',
     keepGoing: 'Keep going',
-    // The two tabs under the capture screen's header.
+    // The tabs under the capture screen's header. The last is there while the
+    // user is out with somebody.
     tabAdd: 'Add',
     tabDetails: 'Details',
+    tabTogether: 'Together',
     startedAt: ({time}: SessionStartedAtParams) => `from ${time}`,
     // Live sessions persist every drink as it's logged, so "End session" only
     // stamps the end time. This line pre-empts "do I need to save?".
