@@ -2,6 +2,18 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import {resolvePalette} from '@libs/SessionColorPalettes';
 import type {Preferences, SessionColorPalette} from '@src/types/onyx';
 
+/** What `useResolvedPalette` answers, where the viewer's preferences are known. */
+function getResolvedPalette(
+  viewedUserPreferences: Preferences | undefined,
+  ownPreferences: Preferences | undefined,
+): SessionColorPalette {
+  const useOwn = ownPreferences?.use_own_palette_for_others === true;
+  const source = useOwn
+    ? ownPreferences?.session_color_palette
+    : viewedUserPreferences?.session_color_palette;
+  return resolvePalette(source);
+}
+
 /**
  * Resolves which session color palette to render with for a given user's data.
  *
@@ -16,12 +28,8 @@ import type {Preferences, SessionColorPalette} from '@src/types/onyx';
 function useResolvedPalette(
   viewedUserPreferences: Preferences | undefined,
 ): SessionColorPalette {
-  const ownPreferences = useCurrentUserPreferences();
-  const useOwn = ownPreferences?.use_own_palette_for_others === true;
-  const source = useOwn
-    ? ownPreferences?.session_color_palette
-    : viewedUserPreferences?.session_color_palette;
-  return resolvePalette(source);
+  return getResolvedPalette(viewedUserPreferences, useCurrentUserPreferences());
 }
 
 export default useResolvedPalette;
+export {getResolvedPalette};

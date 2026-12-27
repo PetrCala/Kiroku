@@ -423,6 +423,26 @@ describe('SessionDrinkList', () => {
     expect(screen.queryByTestId('session-drinks-door')).toBeNull();
   });
 
+  it('is one row with the door at its end when others need the room', () => {
+    const drinks = {
+      first: drinkEntry(),
+      second: drinkEntry({ts: START + 60_000}),
+    };
+    const {rerender} = render(<List session={session(drinks)} isOneRow />);
+    expect(shownRowIds()).toEqual(['timeline-entry-second']);
+    expect(screen.queryByText('liveSessionScreen.lastDrink')).toBeNull();
+    fireEvent.press(screen.getByTestId('session-drinks-door'));
+    expect(screen.getByTestId('drinks-sheet')).toBeTruthy();
+
+    // The same box with one drink, or none yet.
+    rerender(<List session={session({only: drinkEntry()})} isOneRow />);
+    expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+    expect(rowStyle().height).toBe(variables.sessionDrinkRowHeight);
+    rerender(<List session={session({})} isOneRow />);
+    expect(screen.getByTestId('session-timeline-empty')).toBeTruthy();
+    expect(rowStyle().height).toBe(variables.sessionDrinkRowHeight);
+  });
+
   it('shows the drink before it once the last one is gone', () => {
     const older = drinkEntry();
     const {rerender} = render(
