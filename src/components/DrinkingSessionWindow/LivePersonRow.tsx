@@ -1,27 +1,29 @@
 import React from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
+import getJoinedStateText from '@components/JoinedSession/getJoinedStateText';
 import JoinedStateLabel from '@components/JoinedSession/JoinedStateLabel';
 import ProfileImage from '@components/ProfileImage';
 import SessionNumberScale from '@components/SessionNumberBlock/SessionNumberScale';
 import Text from '@components/Text';
+import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import useWindowDimensions from '@hooks/useWindowDimensions';
 import DrinkData from '@libs/DrinkData';
 import CONST from '@src/CONST';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import {getDrinkKindCount} from './livePeople';
 import type {LivePerson} from './livePeople';
 
 const DRINK_ICON_SIZE = 14;
 // Small beer and beer share an icon; the smaller glass tells them apart.
 const DRINK_ICON_SIZE_SMALL = 11;
-/** More kinds than this would leave no room for the name. */
-const MAX_DRINK_KINDS = 3;
 
 type LivePersonRowProps = {
   person: LivePerson;
 
-  /** Their first name: the line has their state and their drinks as well */
+  /** Their first name, which goes before their drinks when there's little room */
   name: string;
 
   /** Whether the number may be an old one */
@@ -47,6 +49,19 @@ function LivePersonRow({
 }: LivePersonRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
+  const {translate} = useLocalize();
+  const {windowWidth} = useWindowDimensions();
+  const {isLive, endedAt} = row;
+  const drinkCounts = numbers?.drinkCounts ?? [];
+  const kindCount = getDrinkKindCount({
+    name,
+    state: getJoinedStateText({isLive, endedAt, statedAsOf}, translate),
+    hasLiveDot: isLive && statedAsOf === undefined,
+    isAgeStated: isLive && statedAsOf !== undefined,
+    counts: drinkCounts.map(({count}) => count),
+    units: numbers?.units ?? 0,
+    windowWidth,
+  });
 
   return (
     <View
@@ -67,35 +82,36 @@ function LivePersonRow({
             {name}
           </Text>
           <JoinedStateLabel
-            isLive={row.isLive}
-            endedAt={row.endedAt}
+            isLive={isLive}
+            endedAt={endedAt}
             statedAsOf={statedAsOf}
           />
         </View>
         {!!numbers && (
           <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
-            {numbers.drinkCounts
-              .slice(0, MAX_DRINK_KINDS)
-              .map(({key, count}) => {
-                const icon = DrinkData.find(drink => drink.key === key)?.icon;
-                const size =
-                  key === CONST.DRINKS.KEYS.SMALL_BEER
-                    ? DRINK_ICON_SIZE_SMALL
-                    : DRINK_ICON_SIZE;
-                return (
-                  <View key={key} style={styles.livePersonDrink}>
-                    {!!icon && (
-                      <Icon
-                        src={icon}
-                        width={size}
-                        height={size}
-                        fill={theme.textSupporting}
-                      />
-                    )}
-                    <Text style={styles.mutedTextLabel}>{count}</Text>
-                  </View>
-                );
-              })}
+            {drinkCounts.slice(0, kindCount).map(({key, count}) => {
+              const icon = DrinkData.find(drink => drink.key === key)?.icon;
+              const size =
+                key === CONST.DRINKS.KEYS.SMALL_BEER
+                  ? DRINK_ICON_SIZE_SMALL
+                  : DRINK_ICON_SIZE;
+              return (
+                <View
+                  key={key}
+                  style={styles.livePersonDrink}
+                  testID="joined-live-drink">
+                  {!!icon && (
+                    <Icon
+                      src={icon}
+                      width={size}
+                      height={size}
+                      fill={theme.textSupporting}
+                    />
+                  )}
+                  <Text style={styles.mutedTextLabel}>{count}</Text>
+                </View>
+              );
+            })}
           </View>
         )}
         {!!numbers && (
