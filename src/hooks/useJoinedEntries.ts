@@ -12,6 +12,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSessionId,
   FeedItem,
+  JoinedEntries,
   JoinedSessionId,
   SessionFeedData,
   SessionMemberProfile,
@@ -44,7 +45,7 @@ type JoinedEntriesState = {
 
   /**
    * Whether the parts were read on this device at least once. Until then
-   * they're the ones the feed has.
+   * they're the ones the feed has, and what was pushed since.
    */
   hasLoaded: boolean;
 };
@@ -60,20 +61,38 @@ const NOTHING: JoinedEntriesState = {
 function withLink(
   items: Record<string, FeedItem>,
   joinedID: JoinedSessionId,
-): SessionFeedData {
+): Record<string, FeedItem> {
+  return Object.fromEntries(
+    Object.entries(items).map(([id, item]) => [
+      id,
+      {...item, joined_id: joinedID},
+    ]),
+  );
+}
+
+/**
+ * What a push brought before the sessions were ever read here, which is one
+ * person's alone, with the rest from the feed. The push is the newer of the two,
+ * also about whose session isn't to be seen any more.
+ */
+function withFeed(
+  pushed: JoinedEntries,
+  feed: SessionFeedData | undefined,
+  joinedID: JoinedSessionId,
+): Record<string, FeedItem> {
+  const rest = Object.entries(feed?.items ?? {}).filter(
+    ([, item]) => !pushed.others?.[item?.owner_uid],
+  );
   return {
-    items: Object.fromEntries(
-      Object.entries(items).map(([id, item]) => [
-        id,
-        {...item, joined_id: joinedID},
-      ]),
-    ),
+    ...Object.fromEntries(rest),
+    ...withLink(pushed.items ?? {}, joinedID),
   };
 }
 
 /**
  * What the page behind a joint entry lists (docs/joined-sessions.md, 7), from
- * what this device holds. `JoinedSession.openJoinedEntries` reads the rest.
+ * what this device holds. `JoinedSession.openJoinedEntries` reads the rest, and
+ * for the people in the link pushes keep it current.
  *
  * Friends' sessions come from that read, and the user's own from where all of
  * theirs do, so an edit shows at once and a session that was just deleted is
@@ -100,10 +119,23 @@ function useJoinedEntries(
     if (!isEnabled || !joinedID || !userID) {
       return NOTHING;
     }
-    const data = read ? withLink(read.items ?? {}, joinedID) : feed;
+    const ownItems = getOwnFeedItems(cachedByUser?.[userID], userID, true);
+    const ownInLink = ownItems.find(item => item.joinedID === joinedID);
+    // Somebody in the link is sent their own with every read and never by a push,
+    // and nobody else is sent any pushes.
+    const hasBeenRead =
+      !!read &&
+      (!ownInLink ||
+        Object.values(read.items ?? {}).some(
+          item => item?.owner_uid === userID,
+        ));
+    const data = {
+      items: hasBeenRead
+        ? withLink(read.items ?? {}, joinedID)
+        : withFeed(read ?? {}, feed, joinedID),
+    };
     const friendIDs = filterBlockedUsers(Object.keys(friends ?? {}), blocked);
 
-    const ownItems = getOwnFeedItems(cachedByUser?.[userID], userID, true);
     const loadedFrom =
       loadedFromByUser?.[userID] ?? ownItems.at(-1)?.session.start_time;
     const [readOwn] = getFriendFeedItems(data, [userID], true);
@@ -113,8 +145,7 @@ function useJoinedEntries(
       readOwn.session.start_time < loadedFrom &&
       !ownItems.some(item => item.sessionId === readOwn.sessionId);
     const own =
-      ownItems.find(item => item.joinedID === joinedID) ??
-      (isBelowLoaded ? {...readOwn, isOwn: true} : undefined);
+      ownInLink ?? (isBelowLoaded ? {...readOwn, isOwn: true} : undefined);
     const isHeld = !!own && own.sessionId === heldSessionId;
 
     return {
@@ -128,7 +159,7 @@ function useJoinedEntries(
         profile,
       })),
       ownSessionId: isHeld ? undefined : own?.sessionId,
-      hasLoaded: !!read,
+      hasLoaded: hasBeenRead,
     };
   }, [
     isEnabled,
