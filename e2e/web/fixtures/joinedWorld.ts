@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util';
 import type {Answer} from './groups';
 
 /**
@@ -8,8 +9,9 @@ import type {Answer} from './groups';
  * behind one per person.
  *
  * It keeps the server's rules where a spec could be fooled by their absence:
- * who is in a link, whom a round reaches, what a friend may see. Elsewhere it's
- * plain. Blocks, bans, rate limits, photos and shared sessions aren't in it.
+ * who is in a link, whom a round reaches, what a friend may see, and what the
+ * others in a link are sent when somebody's session there changes. Elsewhere
+ * it's plain. Blocks, bans, rate limits, photos and shared sessions aren't in it.
  */
 
 /** Two friends, who are the default world. */
@@ -250,23 +252,28 @@ function toFriendSession(session: Session): Json {
   };
 }
 
+/** What of a session leaves the server for others, beside its drinks */
+const FEED_FIELDS = [
+  'schema_version',
+  'name',
+  'caption',
+  'start_time',
+  'end_time',
+  'timezone',
+  'type',
+  'ongoing',
+  'blackout',
+] as const;
+
 /** A session as the feed and the joint page carry it: only what's named here */
-function toFeedSession(session: Session): Json {
+function toFeedSession(session: Session): Json & {
+  entries?: Record<string, Json>;
+} {
   const drinks = Object.entries(session.entries ?? {}).filter(
     ([, entry]) => !entry.deleted,
   );
   return {
-    ...pick(session, [
-      'schema_version',
-      'name',
-      'caption',
-      'start_time',
-      'end_time',
-      'timezone',
-      'type',
-      'ongoing',
-      'blackout',
-    ]),
+    ...pick(session, FEED_FIELDS),
     ...(drinks.length > 0 && {
       entries: Object.fromEntries(
         drinks.map(([id, entry]) => [
@@ -277,6 +284,63 @@ function toFeedSession(session: Session): Json {
     }),
   };
 }
+
+/** One person's session in a link */
+type Part = {joinedID: string; owner: string; session: Session};
+
+const itemID = ({owner, session}: Pick<Part, 'owner' | 'session'>) =>
+  `${owner}_${session.id}`;
+
+function toItem({joinedID, owner, session}: Part): Json {
+  return {
+    owner_uid: owner,
+    session_id: session.id,
+    session: toFeedSession(session),
+    joined_id: joinedID,
+  };
+}
+
+/**
+ * The same for a push, which is merged into whatever a device has of it: whole,
+ * with `null` for every field and drink that isn't there now.
+ */
+function toPushedItem(part: Part, before: Session | undefined): Json {
+  const {entries: drinks, ...shown} = toFeedSession(part.session);
+  const held = before?.entries ?? {};
+  const pushDrink = (id: string): Json | null => {
+    const drink = drinks?.[id];
+    if (!drink) {
+      return null;
+    }
+    const lost = (['volume_ml', 'abv'] as const).filter(
+      field => drink[field] === undefined && held[id]?.[field] !== undefined,
+    );
+    return {...drink, ...Object.fromEntries(lost.map(field => [field, null]))};
+  };
+  const ids = Object.keys({...held, ...part.session.entries});
+  return {
+    ...toItem(part),
+    session: {
+      ...Object.fromEntries(FEED_FIELDS.map(field => [field, null])),
+      ...shown,
+      drinks: null,
+      entries: drinks
+        ? Object.fromEntries(ids.map(id => [id, pushDrink(id)]))
+        : null,
+    },
+  };
+}
+
+/** Whether nobody else can tell one from the other */
+function looksSame(a: Session, b: Session): boolean {
+  const seen = (session: Session) =>
+    session.visibility === 'private' ? null : toFeedSession(session);
+  return isDeepStrictEqual(seen(a), seen(b));
+}
+
+/** When a session ended, for the people it was joined with */
+const endOf = (session: Session) =>
+  session.ongoing ? undefined : session.end_time;
 
 export class JoinedWorld {
   /** Every call, from everybody, in the order they came */
@@ -471,11 +535,13 @@ export class JoinedWorld {
       .slice(1)
       .map(decodeURIComponent);
     this.telling = new Map();
+    const before = this.allParts();
     try {
       const {sidecars, read, raw} = handler(person, params, {
         query: url.searchParams,
         body: isObject(body) ? body : {},
       });
+      this.tellOfParts(before);
       const own = this.publishAll(person);
       return {
         status: 200,
@@ -689,6 +755,93 @@ export class JoinedWorld {
       ongoing: session.ongoing,
       ...patch,
     });
+  }
+
+  /** Every session that is in a link, as it is at this moment */
+  private allParts(): Part[] {
+    return Object.keys(this.links).flatMap(joinedID =>
+      this.membersOf(joinedID).flatMap(owner => {
+        const session = this.partOf(joinedID, owner);
+        return session
+          ? [{joinedID, owner, session: structuredClone(session)}]
+          : [];
+      }),
+    );
+  }
+
+  /**
+   * After a request, tell the people in each link what it did to the sessions in
+   * it, compared with how they were `before`. First that somebody's is over, or
+   * was over at another time, to everybody. Then what the others hold of the
+   * session, and nothing when they can't tell a difference: it's whole for whoever
+   * sees it, and whoever doesn't hears only when that changes.
+   */
+  private tellOfParts(before: Part[]): void {
+    const isSame = (a: Part) => (b: Part) =>
+      a.joinedID === b.joinedID && itemID(a) === itemID(b);
+    const now = this.allParts();
+    now.forEach(part => {
+      const was = before.find(isSame(part));
+      if (was && endOf(was.session) !== endOf(part.session)) {
+        this.tellEnded(part);
+      }
+    });
+    before
+      .filter(part => !now.some(isSame(part)))
+      .forEach(part => {
+        const isStillIn = !!this.partOf(part.joinedID, part.owner);
+        this.tellEntries(part, () => ({
+          items: {[itemID(part)]: null},
+          others: isStillIn ? {} : {[part.owner]: null},
+        }));
+      });
+    now.forEach(part => {
+      const {owner, session} = part;
+      const was = before.find(isSame(part))?.session;
+      if (was && looksSame(was, session)) {
+        return;
+      }
+      this.tellEntries(part, viewer => {
+        const isShown = this.canSee(viewer, owner, session);
+        if (!isShown && was && !this.canSee(viewer, owner, was)) {
+          return undefined;
+        }
+        return {
+          items: {[itemID(part)]: isShown ? toPushedItem(part, was) : null},
+          others: {[owner]: isShown ? null : this.profile(owner)},
+        };
+      });
+    });
+  }
+
+  /** Tell everybody in the link but the owner of a session of what they hold. */
+  private tellEntries(
+    {joinedID, owner}: Part,
+    newsFor: (viewer: string) => Json | undefined,
+  ): void {
+    this.membersOf(joinedID)
+      .filter(viewer => viewer !== owner)
+      .forEach(viewer => {
+        const news = newsFor(viewer);
+        if (news) {
+          this.tell(
+            viewer,
+            merge(`joinedEntries_${joinedID}`, {as_of: this.now(), ...news}),
+          );
+        }
+      });
+  }
+
+  /** Tell everybody in the link when somebody's session was over. */
+  private tellEnded({joinedID, owner, session}: Part): void {
+    const link = this.links[joinedID];
+    const patch = {
+      members: {[owner]: {ended_at: endOf(session) ?? null}},
+      ...this.wireCode(link),
+    };
+    this.membersOf(joinedID).forEach(person =>
+      this.tell(person, merge(`joinedSessions_${joinedID}`, patch)),
+    );
   }
 
   /** Tell everybody in the link but `except`. */
@@ -1128,20 +1281,6 @@ export class JoinedWorld {
     const patch = {ongoing: false, end_time: end};
     this.write(session, patch);
     this.tellSession(me, session.id, patch);
-    this.tellEnded(me, session);
-  }
-
-  /** Tell the others in the link that somebody's session is over. */
-  private tellEnded(me: string, session: Session): void {
-    const joinedID = this.joinedIDOf(me, session);
-    if (!joinedID) {
-      return;
-    }
-    const link = this.links[joinedID];
-    this.tellLink(link, me, {
-      members: {[me]: {ended_at: session.end_time}},
-      ...(!this.isLive(link) && {join_code: null}),
-    });
   }
 
   private addEntry(me: string, session: Session, input: Json): void {
@@ -1399,9 +1538,6 @@ export class JoinedWorld {
         ...entries,
       },
     });
-    if (stored?.ongoing && !next.ongoing) {
-      this.tellEnded(me, next);
-    }
     return {};
   }
 
@@ -1834,7 +1970,11 @@ export class JoinedWorld {
   /** Take somebody out, with the invites they sent. The last one closes it. */
   private takeOut(me: string, link: Link): void {
     delete link.members[me];
-    this.tell(me, set(`joinedSessions_${link.id}`, null));
+    this.tell(
+      me,
+      set(`joinedSessions_${link.id}`, null),
+      set(`joinedEntries_${link.id}`, null),
+    );
     const isOver = this.membersOf(link.id).length === 0;
     const uninvited = Object.entries(link.members)
       .filter(
@@ -1870,22 +2010,19 @@ export class JoinedWorld {
       read: [
         ...this.peopleUpdates(owners.filter(owner => owner !== me)),
         set(`joinedEntries_${joinedID}`, {
+          as_of: this.now(),
           items: Object.fromEntries(
             parts.map(({owner, session}) => [
-              `${owner}_${session.id}`,
-              {
-                owner_uid: owner,
-                session_id: session.id,
-                session: toFeedSession(session),
-                ...(parts.length > 1 && {joined_id: joinedID}),
-              },
+              itemID({owner, session}),
+              toItem({joinedID, owner, session}),
             ]),
           ),
-          ...(isMember && {
-            others: Object.fromEntries(
-              hidden.map(person => [person, this.profile(person)]),
-            ),
-          }),
+          ...(isMember &&
+            hidden.length > 0 && {
+              others: Object.fromEntries(
+                hidden.map(person => [person, this.profile(person)]),
+              ),
+            }),
         }),
       ],
     };
