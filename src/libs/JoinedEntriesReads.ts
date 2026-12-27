@@ -106,8 +106,9 @@ function askForNewcomer(joinedID: JoinedSessionId): void {
 /**
  * Hear that a link this device isn't up to date with has to be read again: a push
  * for it got here, so the server can be reached after all (`notePush`), the
- * answer to an older read came last, or somebody joined. One call for each of those at most, and none
- * for a read that failed, so nothing here goes round in circles.
+ * answer to an older read came last, or somebody joined. One call for each of
+ * those at most, and none for a read that failed, so nothing here goes round in
+ * circles.
  */
 function onBehind(joinedID: JoinedSessionId, listener: () => void): () => void {
   const forLink = behindListeners.get(joinedID) ?? new Set();
