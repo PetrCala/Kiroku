@@ -60,7 +60,6 @@ const SCREENS = {
     JOINED: 'DrinkingSession_Joined',
     JOINED_INVITE: 'DrinkingSession_JoinedInvite',
     JOINED_INVITE_FRIENDS: 'DrinkingSession_JoinedInviteFriends',
-    JOINED_PEOPLE: 'DrinkingSession_JoinedPeople',
     INVITE: 'DrinkingSession_Invite',
     INVITE_FRIENDS: 'DrinkingSession_InviteFriends',
     MEMBERS: 'DrinkingSession_Members',

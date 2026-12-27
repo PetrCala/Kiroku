@@ -15,7 +15,6 @@ import React from 'react';
 import {act, render, screen} from '@testing-library/react-native';
 import showAlert from '@components/Alert';
 import DrinkingSessionWindow from '@components/DrinkingSessionWindow';
-import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
 import type {SharedSessionAccess} from '@hooks/useSharedSessionAccess';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
 import * as DS from '@userActions/DrinkingSession';
@@ -118,10 +117,6 @@ jest.mock('@hooks/useOpenSharedSession', () => ({
   default: jest.fn(),
 }));
 jest.mock('@hooks/useOpenJoinedSession', () => ({
-  __esModule: true,
-  default: jest.fn(),
-}));
-jest.mock('@hooks/useOpenJoinedEntries', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
@@ -272,6 +267,14 @@ jest.mock('@components/DrinkingSessionWindow/SessionDetailsTab', () => ({
   },
 }));
 let mockIsLeaveQuestionUp: boolean | undefined;
+jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/JoinedSession/LeaveJoinedSessionModal', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/SharedSession/LeaveSessionModal', () => ({
   __esModule: true,
   default: ({isVisible}: {isVisible: boolean}) => {
@@ -608,10 +611,4 @@ describe('a session over the most units one can hold', () => {
     });
     expectToldWhy();
   });
-});
-
-it("doesn't ask for the sessions joined with it, which it shows nothing of", () => {
-  mockAccess = access({isShared: false, sharedSession: undefined});
-  renderWindow({...live, shared: undefined, joined_id: '-Link'});
-  expect(useOpenJoinedEntries).not.toHaveBeenCalled();
 });

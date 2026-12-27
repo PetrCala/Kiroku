@@ -106,9 +106,6 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             [SCREENS.DRINKING_SESSION.JOINED_INVITE_FRIENDS]: {
               path: ROUTES.DRINKING_SESSION_JOINED_INVITE_FRIENDS.route,
             },
-            [SCREENS.DRINKING_SESSION.JOINED_PEOPLE]: {
-              path: ROUTES.DRINKING_SESSION_JOINED_PEOPLE.route,
-            },
             [SCREENS.DRINKING_SESSION.INVITE]: {
               path: ROUTES.DRINKING_SESSION_INVITE.route,
             },

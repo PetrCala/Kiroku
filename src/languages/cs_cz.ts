@@ -1691,8 +1691,6 @@ export default {
       invite: 'Pozvat lidi',
       count: ({count}: EntryCountParams) =>
         `Lidé v propojených relacích: ${count}`,
-      joined: ({count}: EntryCountParams) => `Připojení (${count})`,
-      stillOut: 'Relace ještě běží',
       // A colon, since "v" turns into "ve" before some hours.
       endedAt: ({time}: SessionStartedAtParams) => `Konec: ${time}`,
       // No preposition, since "z" and "k" change before some hours.

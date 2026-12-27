@@ -221,9 +221,20 @@ async function open(joinedID: string | undefined = LINK) {
 
 type View = Awaited<ReturnType<typeof open>>;
 
-/** Who's there, with a * for a number: "ann*". */
+/** What's known of somebody's session: that it's here, or that it's hidden. */
+function getMark({item, isHidden}: JoinedRow): string {
+  if (item) {
+    return '*';
+  }
+  return isHidden ? '' : '?';
+}
+
+/**
+ * Who's there, with a * for a number: "ann*". "ann" alone can't be seen, and
+ * "ann?" isn't known yet.
+ */
 const order = (view: View) =>
-  view.rows().map(({userID, item}) => `${userID}${item ? '*' : ''}`);
+  view.rows().map(row => `${row.userID}${getMark(row)}`);
 
 const drinksOf = (view: View, userID: string) =>
   Object.keys(view.row(userID)?.item?.session.entries ?? {});
@@ -254,7 +265,7 @@ beforeEach(async () => {
 });
 
 describe('who is on the rows', () => {
-  it('lists the ones still out first, each lot by start, never by units', async () => {
+  it('lists the ones still out first, each lot as they joined, never by units', async () => {
     await Onyx.set(LINK_KEY, link(DAN, CAT, BOB, ANN, 'kim', 'lee'));
     await end(ANN, NOW);
     await end('kim', NOW);
@@ -275,15 +286,20 @@ describe('who is on the rows', () => {
       },
     };
     const view = await open();
-    expect(order(view)).toEqual(['cat*', 'bob*', 'lee', 'ann*', 'dan*', 'kim']);
+    expect(order(view)).toEqual(['cat*', 'bob*', 'lee', 'dan*', 'ann*', 'kim']);
     expect(view.row(ANN)).toMatchObject({
       name: 'ANN',
       isLive: false,
       endedAt: NOW,
-      item: {ownerID: ANN, sessionId: 'anns', isOwn: false, joinedID: LINK},
+      item: {ownerID: ANN, sessionId: 'anns', isOwn: false},
     });
     expect(view.row(CAT)).not.toHaveProperty('endedAt');
-    expect(view.row('lee')).toEqual({userID: 'lee', name: 'LEE', isLive: true});
+    expect(view.row('lee')).toEqual({
+      userID: 'lee',
+      name: 'LEE',
+      isLive: true,
+      isHidden: true,
+    });
   });
 
   it('has names and photos from the link, and a word for no name', async () => {
@@ -296,8 +312,14 @@ describe('who is on the rows', () => {
     });
     const view = await open();
     expect(view.rows()).toEqual([
-      {userID: ANN, name: 'Ann', photoURL: 'https://photo', isLive: true},
-      {userID: BOB, name: 'common.unknown', isLive: true},
+      {
+        userID: ANN,
+        name: 'Ann',
+        photoURL: 'https://photo',
+        isLive: true,
+        isHidden: false,
+      },
+      {userID: BOB, name: 'common.unknown', isLive: true, isHidden: false},
     ]);
   });
 
@@ -305,7 +327,7 @@ describe('who is on the rows', () => {
     await Onyx.set(LINK_KEY, link(ANN, BOB));
     onServer = {items: {...wire(ANN, START), ...wire(BOB, START)}};
     mockFriends = {[BOB]: true};
-    expect(order(await open())).toEqual(['bob*', 'ann']);
+    expect(order(await open())).toEqual(['ann', 'bob*']);
     mockFriends = {[ANN]: true, [BOB]: true};
     mockBlocked = {[BOB]: true};
     expect(order(await open())).toEqual(['ann*', 'bob']);
@@ -322,10 +344,10 @@ describe('who is on the rows', () => {
       },
     };
     const view = await open();
-    expect(order(view)).toEqual(['cat*', 'ann', 'bob']);
+    expect(order(view)).toEqual(['ann?', 'bob?', 'cat*']);
     await push({items: {[getFeedItemId(CAT, 'cats')]: {owner_uid: null}}});
     await settle();
-    expect(order(view)).toEqual(['ann', 'bob', 'cat']);
+    expect(order(view)).toEqual(['ann?', 'bob?', 'cat?']);
   });
 });
 
@@ -402,8 +424,13 @@ describe('what a push does', () => {
       others: {[ANN]: {display_name: 'ANN', photo_url: ''}},
     });
     await settle();
-    expect(order(view)).toEqual(['bob*', 'ann']);
-    expect(view.row(ANN)).toEqual({userID: ANN, name: 'ANN', isLive: true});
+    expect(order(view)).toEqual(['ann', 'bob*']);
+    expect(view.row(ANN)).toEqual({
+      userID: ANN,
+      name: 'ANN',
+      isLive: true,
+      isHidden: true,
+    });
 
     await push({
       items: wire(ANN, START, {...ABSENT, entries: {a: drink(START)}}),
@@ -415,10 +442,11 @@ describe('what a push does', () => {
   });
 
   it('is no number yet before anything was read', async () => {
-    await Onyx.set(LINK_KEY, link(ANN, BOB));
+    // Kim isn't a friend, so there can't be one.
+    await Onyx.set(LINK_KEY, link(ANN, BOB, 'kim'));
     const answer = holdReads();
     const view = await open();
-    expect(order(view)).toEqual(['ann', 'bob']);
+    expect(order(view)).toEqual(['ann?', 'bob?', 'kim']);
 
     await push({
       items: wire(BOB, START, {
@@ -429,12 +457,13 @@ describe('what a push does', () => {
     });
     await settle();
     // Nobody could say how old it is once the read has failed.
-    expect(order(view)).toEqual(['ann', 'bob']);
+    expect(order(view)).toEqual(['ann?', 'bob?', 'kim']);
     expect(view.asOf()).toBeNull();
 
-    onServer = {items: {...wire(ANN, START), ...wire(BOB, START + MINUTE)}};
+    // Bob started first. Nobody changes places for that.
+    onServer = {items: {...wire(ANN, START + MINUTE), ...wire(BOB, START)}};
     await answer();
-    expect(order(view)).toEqual(['ann*', 'bob*']);
+    expect(order(view)).toEqual(['ann*', 'bob*', 'kim']);
     expect(view.asOf()).toBeUndefined();
     expect(askedTimes()).toBe(1);
   });
@@ -493,7 +522,7 @@ describe('how old the numbers are', () => {
     await setOffline(true);
     await Onyx.set(ENTRIES_KEY, onServer as never);
     const view = await open();
-    expect(order(view)).toEqual(['ann']);
+    expect(order(view)).toEqual(['ann?']);
     expect(view.asOf()).toBeNull();
     await setOffline(false);
     await view.again();
@@ -644,6 +673,41 @@ describe('a push while the numbers are old', () => {
 });
 
 describe('when the live screen asks', () => {
+  it('asks only while its tab is in sight, each time it comes there', async () => {
+    await Onyx.set(LINK_KEY, link(ANN));
+    let isInSight = false;
+    const {rerender} = renderHook(() =>
+      useOpenJoinedEntries(isInSight ? LINK : undefined),
+    );
+    const turnTo = async (isTab: boolean) => {
+      isInSight = isTab;
+      rerender(undefined);
+      await settle();
+    };
+    await settle();
+    // Neither on the Add tab nor for somebody who joins meanwhile
+    await Onyx.merge(LINK_KEY, link(ANN, BOB));
+    await turnTo(false);
+    expect(askedTimes()).toBe(0);
+    await turnTo(true);
+    expect(jest.mocked(openJoinedEntries).mock.calls).toEqual([[LINK]]);
+
+    await turnTo(false);
+    await Onyx.merge(LINK_KEY, link(ANN, BOB, CAT));
+    setInBackground(true);
+    await turnTo(false);
+    setInBackground(false);
+    await turnTo(false);
+    await push({items: wire(ANN, START), others: {[ANN]: null}});
+    await settle();
+    expect(askedTimes()).toBe(1);
+    await turnTo(true);
+    expect(jest.mocked(openJoinedEntries)).toHaveBeenLastCalledWith(LINK);
+    const asked = askedTimes();
+    await turnTo(true);
+    expect(askedTimes()).toBe(asked);
+  });
+
   it('asks when it comes into view, and once for everything on it', async () => {
     await Onyx.set(LINK_KEY, link(ANN));
     mockIsOnScreen = false;
@@ -683,7 +747,7 @@ describe('when the live screen asks', () => {
     await end(ANN, NOW);
     await Onyx.merge(LINK_KEY, {members: {[BOB]: null}});
     await settle();
-    expect(order(view)).toEqual(['ann']);
+    expect(order(view)).toEqual(['ann?']);
     expect(askedTimes()).toBe(2);
   });
 

@@ -104,15 +104,12 @@ type DrinkingSessionNavigatorParamList = {
   [SCREENS.DRINKING_SESSION.JOINED]: {
     joinedId: JoinedSessionId;
   };
-  // The user's own session, joined with other people's: the code to join with,
-  // the friend picker, and who is there.
+  // The user's own session, joined with other people's: the code to join with
+  // and the friend picker.
   [SCREENS.DRINKING_SESSION.JOINED_INVITE]: {
     sessionId: DrinkingSessionId;
   };
   [SCREENS.DRINKING_SESSION.JOINED_INVITE_FRIENDS]: {
-    sessionId: DrinkingSessionId;
-  };
-  [SCREENS.DRINKING_SESSION.JOINED_PEOPLE]: {
     sessionId: DrinkingSessionId;
   };
   // Shared sessions (SHARED_SESSIONS): the invite sheet with the QR code and

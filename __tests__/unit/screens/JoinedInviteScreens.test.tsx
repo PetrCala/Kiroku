@@ -1,23 +1,22 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) and fixture keys are dictated from outside */
 
 /**
- * The people of joined sessions (docs/joined-sessions.md, 4.1, 4.3, 4.4 and
- * 8.3): the live header's button, inviting by code and from the friend list,
- * who is there, leaving, and the rows on the page of a session that is over.
- * Only the network, Onyx and the way out stand in. The words are the real ones.
+ * Asking people to join (docs/joined-sessions.md, 4.1, 4.3, 4.4 and 8.3): the
+ * live header's button, inviting by code and from the friend list, and the rows
+ * on the page of a session that is over. Who's there while it's live is in
+ * `SessionTogetherTab.test`. Only the network, Onyx and the way out stand in. The
+ * words are the real ones.
  */
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import {Share} from 'react-native';
 import LivePeopleButton from '@components/DrinkingSessionWindow/LivePeopleButton';
 import SessionCompanions from '@components/JoinedSession/SessionCompanions';
-import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import {translate as mockTranslate} from '@libs/Localize';
 import Navigation from '@libs/Navigation/Navigation';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import JoinedInviteFriendsScreen from '@screens/JoinedSession/JoinedInviteFriendsScreen';
 import JoinedInviteScreen from '@screens/JoinedSession/JoinedInviteScreen';
-import JoinedPeopleScreen from '@screens/JoinedSession/JoinedPeopleScreen';
 import * as JoinedSessionActions from '@userActions/JoinedSession';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -132,8 +131,6 @@ jest.mock('@userActions/JoinedSession', () => ({
   cancelJoinedInvite: jest.fn(),
   getJoinedSessionCode: jest.fn(),
   inviteToJoinedSession: jest.fn(),
-  leaveJoinedSession: jest.fn(),
-  openJoinedSession: jest.fn(),
   resetJoinedSessionCode: jest.fn(),
 }));
 
@@ -384,7 +381,6 @@ const mockGetCode = jest.mocked(JoinedSessionActions.getJoinedSessionCode);
 const mockResetCode = jest.mocked(JoinedSessionActions.resetJoinedSessionCode);
 const mockInvite = jest.mocked(JoinedSessionActions.inviteToJoinedSession);
 const mockTakeBack = jest.mocked(JoinedSessionActions.cancelJoinedInvite);
-const mockLeave = jest.mocked(JoinedSessionActions.leaveJoinedSession);
 
 function session(overrides: Partial<DrinkingSession> = {}): DrinkingSession {
   return {
@@ -463,17 +459,23 @@ beforeEach(() => {
   mockGetCode.mockResolvedValue({kind: 'ok', joinedID: LINK, code: 'P5KEXN'});
   mockResetCode.mockResolvedValue({kind: 'ok', joinedID: LINK, code: 'NEW123'});
   mockTakeBack.mockResolvedValue({kind: 'ok'});
-  mockLeave.mockResolvedValue({kind: 'ok'});
 });
 
 describe("the live header's button", () => {
-  const renderButton = (own: DrinkingSession, canInvite: boolean) =>
+  const onTogetherPress = jest.fn();
+  const renderButton = (
+    own: DrinkingSession,
+    canInvite: boolean,
+    isTogether = false,
+  ) =>
     render(
       <LivePeopleButton
         sessionId={MINE}
         session={own}
         sharedSession={undefined}
         canInvite={canInvite}
+        isTogether={isTogether}
+        onTogetherPress={onTogetherPress}
       />,
     );
 
@@ -507,15 +509,26 @@ describe("the live header's button", () => {
     );
   });
 
-  it('shows who is there and opens the list of them', () => {
-    link({[ME]: active(1), [KUBA]: active(2), [JANA]: active(3, NOW)});
+  it('goes on inviting until somebody who was asked has joined', () => {
+    link({[ME]: active(1), [KUBA]: invited(ME)});
     renderButton(session({joined_id: LINK}), true);
+    expect(screen.queryByTestId('session-members-button')).toBeNull();
+    fireEvent.press(screen.getByTestId('session-invite-button'));
+    // Which kind was settled when the first one was asked.
+    expect(screen.queryByTestId('kind-sheet')).toBeNull();
+    expect(Navigation.navigate).toHaveBeenCalledWith(
+      ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
+    );
+  });
+
+  it('shows who is there, and leads to them', () => {
+    link({[ME]: active(1), [KUBA]: active(2), [JANA]: active(3, NOW)});
+    renderButton(session({joined_id: LINK}), true, true);
     expect(textOf('session-members-count')).toBe('3');
     expect(screen.getByTestId(`session-member-face-${KUBA}`)).toBeTruthy();
     fireEvent.press(screen.getByTestId('session-members-button'));
-    expect(Navigation.navigate).toHaveBeenCalledWith(
-      ROUTES.DRINKING_SESSION_JOINED_PEOPLE.getRoute(MINE),
-    );
+    expect(onTogetherPress).toHaveBeenCalledTimes(1);
+    expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
   it('is the shared kind with joined sessions off, or none at all', () => {
@@ -530,6 +543,8 @@ describe("the live header's button", () => {
         sessionId={MINE}
         session={session()}
         canInvite={false}
+        isTogether={false}
+        onTogetherPress={onTogetherPress}
       />,
     );
     expect(screen.queryByTestId('session-invite-button')).toBeNull();
@@ -674,131 +689,6 @@ describe('inviting friends', () => {
       mockTranslate('en', 'joinedSession.invite.afterwardsTitle'),
     );
     expect(screen.getByTestId('joined-invite-afterwards')).toBeTruthy();
-  });
-});
-
-describe('the list of people', () => {
-  it('says who is out, who has ended and who was asked', async () => {
-    have(session({joined_id: LINK}));
-    link({
-      [ME]: active(1),
-      [KUBA]: active(2),
-      [JANA]: active(3, Date.UTC(2026, 11, 26, 20, 10)),
-      [TERKA]: invited(ME),
-    });
-    await open(JoinedPeopleScreen);
-    expect(useOpenJoinedSession).toHaveBeenCalledWith(
-      LINK,
-      expect.any(Function),
-    );
-    expect(screen.getByText('Joined (3)')).toBeTruthy();
-    expect(screen.getByText('You · Still out')).toBeTruthy();
-    expect(textOf(`joined-member-out-${KUBA}`)).toBe('Still out');
-    expect(textOf(`joined-member-ended-${JANA}`)).toMatch(/^Ended at /);
-    expect(screen.getByTestId(`joined-take-back-${TERKA}`)).toBeTruthy();
-    // Only somebody who isn't a friend can be added.
-    expect(screen.getByTestId(`add-friend-${JANA}`)).toBeTruthy();
-    expect(screen.queryByTestId(`add-friend-${KUBA}`)).toBeNull();
-    expect(screen.queryByTestId(`add-friend-${ME}`)).toBeNull();
-  });
-
-  it('leaves after one question', async () => {
-    have(session({joined_id: LINK}));
-    link({[ME]: active(1), [KUBA]: active(2)});
-    await open(JoinedPeopleScreen);
-    await press('joined-leave');
-    await press('question-no');
-    expect(mockLeave).not.toHaveBeenCalled();
-    await press('joined-leave');
-    await press('question-yes');
-    expect(mockLeave).toHaveBeenCalledWith(MINE);
-    expect(Navigation.goBack).toHaveBeenCalled();
-  });
-
-  it('is busy until the server has answered', async () => {
-    let answer: (result: {kind: 'ok'}) => void = () => {};
-    mockLeave.mockReturnValueOnce(
-      new Promise(resolve => {
-        answer = resolve;
-      }),
-    );
-    have(session({joined_id: LINK}));
-    link({[ME]: active(1), [KUBA]: active(2)});
-    await open(JoinedPeopleScreen);
-    await press('joined-leave');
-    expect(screen.queryByTestId('question-busy')).toBeNull();
-    await press('question-yes');
-    expect(screen.getByTestId('question-busy')).toBeTruthy();
-    expect(Navigation.goBack).not.toHaveBeenCalled();
-    await act(async () => answer({kind: 'ok'}));
-    expect(screen.queryByTestId('question')).toBeNull();
-    expect(Navigation.goBack).toHaveBeenCalledTimes(1);
-  });
-
-  it('says so when they could not be read, and tries again', async () => {
-    have(session({joined_id: LINK}));
-    await open(JoinedPeopleScreen);
-    expect(screen.getByTestId('joined-people-empty')).toBeTruthy();
-    const onRead = jest.mocked(useOpenJoinedSession).mock.lastCall?.[1];
-    act(() => onRead?.('unknown'));
-    expect(screen.getByText("Couldn't load the sessions.")).toBeTruthy();
-
-    jest
-      .mocked(JoinedSessionActions.openJoinedSession)
-      .mockResolvedValueOnce({kind: 'not_found'});
-    await press('joined-page-retry');
-    expect(JoinedSessionActions.openJoinedSession).toHaveBeenCalledWith(LINK);
-    expect(screen.getByTestId('joined-page-gone')).toBeTruthy();
-  });
-
-  it('says when somebody ended in Czech without a preposition', async () => {
-    mockLocale = 'cs_cz';
-    have(session({joined_id: LINK}));
-    link({[ME]: active(1), [KUBA]: active(2, NOW)});
-    await open(JoinedPeopleScreen);
-    expect(textOf(`joined-member-ended-${KUBA}`)).toMatch(/^Konec: \d/);
-  });
-
-  it('offers nothing to leave while nobody else has joined', async () => {
-    have(session({joined_id: LINK}));
-    link({[ME]: active(1), [KUBA]: invited(ME)});
-    await open(JoinedPeopleScreen);
-    expect(screen.queryByTestId('joined-leave')).toBeNull();
-    expect(screen.queryByTestId('joined-people-everybody')).toBeNull();
-  });
-
-  it("opens everybody's entries and inviting, live and afterwards", async () => {
-    have(session({joined_id: LINK}));
-    link({[ME]: active(1), [KUBA]: active(2)});
-    await open(JoinedPeopleScreen);
-    await press('joined-people-everybody');
-    expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.JOINED_SESSION.getRoute(LINK),
-    );
-    await press('session-members-invite');
-    expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
-    );
-    screen.unmount();
-
-    mockOnyx[ONYXKEYS.ONGOING_SESSION_DATA] = undefined;
-    have(session({joined_id: LINK, ongoing: false}));
-    await open(JoinedPeopleScreen);
-    await press('session-members-invite');
-    expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.DRINKING_SESSION_JOINED_INVITE_FRIENDS.getRoute(MINE),
-    );
-  });
-
-  it('says so offline before it was ever loaded', async () => {
-    mockIsOffline = true;
-    have(session({joined_id: LINK}));
-    await open(JoinedPeopleScreen);
-    expect(
-      screen.getByText(
-        mockTranslate('en', 'sharedSessionLive.membersScreen.offline'),
-      ),
-    ).toBeTruthy();
   });
 });
 

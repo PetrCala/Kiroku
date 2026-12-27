@@ -1,4 +1,5 @@
 import React, {useState} from 'react';
+import {View} from 'react-native';
 import Button from '@components/Button';
 import Section from '@components/Section';
 import Text from '@components/Text';
@@ -15,13 +16,19 @@ import JoinedPersonRow from './JoinedPersonRow';
 type JoinedInvitedPeopleProps = {
   /** The link they were asked to join */
   joined: JoinedSession;
+
+  /** As on the live screen's "Together" tab: one more of its cards */
+  isCompact?: boolean;
 };
 
 /**
  * Who was asked and hasn't answered, whoever asked them. The user can take back
  * the invites they sent themselves. Renders nothing when there are none.
  */
-function JoinedInvitedPeople({joined}: JoinedInvitedPeopleProps) {
+function JoinedInvitedPeople({
+  joined,
+  isCompact = false,
+}: JoinedInvitedPeopleProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
@@ -45,18 +52,17 @@ function JoinedInvitedPeople({joined}: JoinedInvitedPeopleProps) {
     });
   };
 
-  return (
-    <Section
-      title={translate('sharedSessionLive.membersScreen.invited', {
-        count: invited.length,
-      })}
-      titleStyles={styles.sectionTitleSimple}
-      childrenStyles={styles.pt2}>
+  const title = translate('sharedSessionLive.membersScreen.invited', {
+    count: invited.length,
+  });
+  const people = (
+    <>
       {invited.map(({userID, member}) => (
         <JoinedPersonRow
           key={userID}
           userID={userID}
           joined={joined}
+          isCompact={isCompact}
           description={translate('sharedSessionLive.membersScreen.notAnswered')}
           action={
             member.invited_by === currentUserID ? (
@@ -82,11 +88,31 @@ function JoinedInvitedPeople({joined}: JoinedInvitedPeopleProps) {
       ))}
       {hasFailed ? (
         <Text
-          style={[styles.textLabelSupporting, styles.textDanger, styles.mt2]}
+          style={[
+            styles.textLabelSupporting,
+            styles.textDanger,
+            isCompact ? [styles.ph3, styles.pv1] : styles.mt2,
+          ]}
           testID="joined-take-back-error">
           {translate('joinedSession.people.takeBackFailed')}
         </Text>
       ) : null}
+    </>
+  );
+
+  return isCompact ? (
+    <View style={[styles.sessionFeedCard, styles.joinedPageOthers]}>
+      <Text style={[styles.microCapsLabel, styles.joinedPageOthersTitle]}>
+        {title}
+      </Text>
+      {people}
+    </View>
+  ) : (
+    <Section
+      title={title}
+      titleStyles={styles.sectionTitleSimple}
+      childrenStyles={styles.pt2}>
+      {people}
     </Section>
   );
 }

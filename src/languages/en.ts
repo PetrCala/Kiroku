@@ -1649,8 +1649,6 @@ export default {
       invite: 'Invite people',
       count: ({count}: EntryCountParams) =>
         `People with joined sessions: ${count}`,
-      joined: ({count}: EntryCountParams) => `Joined (${count})`,
-      stillOut: 'Still out',
       endedAt: ({time}: SessionStartedAtParams) => `Ended at ${time}`,
       // In place of "Live" while the device can't get newer numbers.
       asOf: ({time}: SessionStartedAtParams) => `as of ${time}`,

@@ -191,6 +191,21 @@ describe('what has no age', () => {
   });
 });
 
+it('waits from when their tab comes into sight', () => {
+  let isInSight = false;
+  const {result, rerender} = renderHook(() =>
+    useJoinedEntriesAge('j1', true, isInSight),
+  );
+  wait(10 * PATIENCE_MS);
+  expect(result.current).toEqual(UNSAID);
+  isInSight = true;
+  rerender({});
+  wait(PATIENCE_MS - 1);
+  expect(result.current).toEqual(UNSAID);
+  wait(1);
+  expect(result.current).toEqual(SAID);
+});
+
 it('is nothing to say without a link', () => {
   const {result} = renderHook(() => useJoinedEntriesAge(undefined));
   wait(PATIENCE_MS);
