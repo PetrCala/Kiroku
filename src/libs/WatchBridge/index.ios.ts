@@ -16,6 +16,7 @@ import throttle from 'lodash/throttle';
 import Onyx from 'react-native-onyx';
 import {getKirokuApiEnv} from '@libs/ApiUtils';
 import AppStateMonitor from '@libs/AppStateMonitor';
+import {getDayStartHour} from '@libs/DayBoundary';
 import {getDrinkCount} from '@libs/DrinkEntryUtils';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
 import * as FeatureFlags from '@libs/FeatureFlags';
@@ -227,6 +228,7 @@ async function pushCredentialToWatch(): Promise<void> {
             ongoingSessionId,
             locale: preferredLocale,
             autoCloseDefaultHours: config?.auto_close_default_hours,
+            dayStartHour: getDayStartHour(preferences),
           }),
         )
       : undefined;

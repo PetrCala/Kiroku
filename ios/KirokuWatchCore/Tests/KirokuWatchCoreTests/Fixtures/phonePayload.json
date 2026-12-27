@@ -63,7 +63,8 @@
     "unitsToColors": {"yellow": 4, "orange": 8},
     "locale": "cs_cz",
     "visibility": "private",
-    "autoCloseHours": 12
+    "autoCloseHours": 12,
+    "dayStartHour": 5
   },
   "ongoingSession": {
     "id": "-SamplePhoneSession0",

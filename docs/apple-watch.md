@@ -145,6 +145,7 @@ A session without a name shows the phone's default name ("Friday evening", "Pát
 | `locale`         | `en` or `cs_cz`                                                                                                                                   |
 | `visibility`     | The default visibility for a new session. Left out when the user never chose one                                                                  |
 | `autoCloseHours` | After how many hours without a drink the server closes a session by itself (`resolveAutoCloseHours`). Left out when it doesn't                    |
+| `dayStartHour`   | The hour the user's day starts at, which a session's default name goes by ([`day-boundary.md`](day-boundary.md), 6). Left out at midnight         |
 
 The watch keeps the last profile, so it is right from the first moment of a cold start. Signing out on the phone removes it.
 

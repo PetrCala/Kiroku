@@ -138,7 +138,7 @@ final class WatchModel {
     var startedAt: Date? { session.map(\.startDate) }
 
     var sessionName: String {
-        session.map { SessionName.shown(for: $0, language: WatchLanguage(phoneLocale: profile.locale)) } ?? ""
+        session.map { name(of: $0) } ?? ""
     }
 
     /// The timezone the session's times are shown in.
@@ -650,6 +650,14 @@ final class WatchModel {
         ))
     }
 
+    private func name(of session: DrinkingSession) -> String {
+        SessionName.shown(
+            for: session,
+            language: WatchLanguage(phoneLocale: profile.locale),
+            dayStartHour: profile.dayStartHour
+        )
+    }
+
     private func summary(of session: DrinkingSession, isElsewhere: Bool) -> NightSummary {
         let uid = service.accountUid ?? ""
         let drinks = session.ownDrinks(uid: uid)
@@ -657,10 +665,7 @@ final class WatchModel {
         // noticed at once. With the last drink a while ago it says nothing.
         let isTimeKnown = !isElsewhere || now().timeIntervalSince(drinks.last?.date ?? .distantPast) < 3600
         return NightSummary(
-            title: isElsewhere ? nil : SessionName.shown(
-                for: session,
-                language: WatchLanguage(phoneLocale: profile.locale)
-            ),
+            title: isElsewhere ? nil : name(of: session),
             units: session.units(uid: uid, profile: profile),
             drinkCount: drinks.reduce(0) { $0 + $1.count },
             duration: isTimeKnown ? now().timeIntervalSince(session.startDate) : nil,
