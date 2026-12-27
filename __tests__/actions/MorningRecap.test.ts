@@ -12,6 +12,7 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {createDraft, planRecap, recapEnd, placeAdded} from '@libs/MorningRecap';
 import type {RecapNow} from '@libs/MorningRecap';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import {getDayOfSession} from '@libs/SessionDay';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {formatTime} from '@libs/ZonedTime';
 import * as DS from '@userActions/DrinkingSession';
@@ -25,7 +26,7 @@ import type {
   RecapEndedNight,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
-import {buildNight} from '../utils/morningRecapNights';
+import {buildNight, FRIDAY, SATURDAY} from '../utils/morningRecapNights';
 import type {SampleNight} from '../utils/morningRecapNights';
 
 jest.mock('react-native-onyx/dist/batch', () => ({
@@ -400,6 +401,24 @@ describe('save and end', () => {
       payload: {start_time: start},
     });
     expect(await readStored()).toMatchObject({start_time: start});
+  });
+
+  it('leaves a night from after midnight on the day it was on', async () => {
+    // Started on Saturday at 01:30, which is Friday for a day that starts at 6.
+    await seed(getNight(['01:30 beer', '02:10 beer']));
+    const getDays = (session?: DrinkingSession) =>
+      session &&
+      ([0, 6] as const).map(hour =>
+        getDayOfSession(session, 'Europe/Prague', hour),
+      );
+    expect(getDays(await readStored())).toEqual([SATURDAY, FRIDAY]);
+
+    const draft = await openAndTap(0, 1);
+    await MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+    await settle();
+    const stored = await readStored();
+    expect(stored?.ongoing).toBe(false);
+    expect(getDays(stored)).toEqual([SATURDAY, FRIDAY]);
   });
 
   it('saves a drink that was tapped after the draft was drawn', async () => {
