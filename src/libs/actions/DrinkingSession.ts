@@ -2757,6 +2757,11 @@ function addSessionEntry(
     drinkKey: DrinkKey;
     amount?: number;
     drinksToUnits: DrinksToUnits | undefined;
+    /**
+     * The id for the entry, from a caller that may have to send it again: the
+     * server takes a drink that arrives twice under one id as the same drink.
+     */
+    entryId?: SessionEntryId;
   } & AddEntryOverrides,
 ): {entryId: SessionEntryId; ts: number} | undefined {
   const target = resolveEntryTarget(sessionId);
@@ -2773,7 +2778,7 @@ function addSessionEntry(
     options.drinksToUnits,
     authorUid,
     getEntrySource(),
-    generatePushID,
+    () => options.entryId ?? generatePushID(),
     {ts: overrideTs, volume_ml: volumeMl, abv},
   );
   const [entryId] = Object.keys(patch);
