@@ -2,6 +2,7 @@ package com.alcohol_tracker.bootsplash;
 
 import android.app.Dialog;
 import android.content.Context;
+import android.graphics.PixelFormat;
 import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowManager.LayoutParams;
@@ -35,6 +36,12 @@ public class BootSplashDialog extends Dialog {
         : R.drawable.bootsplash;
 
       window.setBackgroundDrawableResource(backgroundDrawableRes);
+
+      // A window with an opaque background gets an opaque surface. Android neither clears such a
+      // surface between frames nor blends it with the window below, so while hide() fades the
+      // view out, each frame is painted over whatever its buffer held before, and the splash
+      // flickers and then cuts. A translucent surface dissolves onto the app.
+      window.setFormat(PixelFormat.TRANSLUCENT);
     }
   }
 }
