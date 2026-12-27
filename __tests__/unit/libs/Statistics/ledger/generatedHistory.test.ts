@@ -123,7 +123,11 @@ describe('a generated history', () => {
   });
 
   it('has the days, totals and colours of the calendar', () => {
-    const byMonth = groupSessionsByMonth(sessions, FALLBACK_ZONE);
+    const byMonth = groupSessionsByMonth(
+      sessions,
+      FALLBACK_ZONE,
+      CONST.DAY_BOUNDARY.MIDNIGHT,
+    );
     const recordByDay = new Map(
       ledger.days.map(day => [toDayKey(day.day), day]),
     );

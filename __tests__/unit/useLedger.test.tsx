@@ -3,7 +3,7 @@
 /* eslint-disable rulesdir/no-api-in-views -- the real openApp needs the whole app around it, so its request is written here */
 
 import {act, renderHook} from '@testing-library/react-native';
-import {startOfMonth, subMonths} from 'date-fns';
+import {subMonths} from 'date-fns';
 import type React from 'react';
 import {AppState} from 'react-native';
 import type {AppStateStatus} from 'react-native';
@@ -705,7 +705,8 @@ describe('useLedger', () => {
 
   describe('older history', () => {
     const now = new Date();
-    const floor = startOfMonth(subMonths(now, 3)).getTime();
+    // Midnight where the person is, wherever the tests run
+    const floor = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 3, 1);
     const firstSessionMs = subMonths(now, 20).getTime();
     const recent = makeSession(subMonths(now, 1).toISOString(), {beer: 1});
     const old = makeSession(new Date(firstSessionMs).toISOString(), {beer: 3});

@@ -45,7 +45,7 @@ function PeriodTabs<TKind extends string>({
             <View
               style={[
                 styles.statsPeriodTabPill,
-                isSelected && styles.sessionTabActive,
+                isSelected && styles.statsPeriodSelected,
               ]}>
               <Text
                 numberOfLines={1}

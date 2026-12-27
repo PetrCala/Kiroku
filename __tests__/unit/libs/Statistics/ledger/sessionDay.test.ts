@@ -1,5 +1,6 @@
 import {groupSessionsByMonth} from '@components/SessionsCalendar/deriveCalendarMonth';
 import {sessionDay, toDayKey} from '@libs/Statistics/ledger';
+import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {makeSession} from '../../../../utils/ledgerSessions';
@@ -51,7 +52,8 @@ describe('sessionDay', () => {
     // Left from a drink at the start, saved before the zone was changed and
     // moved since: the fields are tagged with the new zone all the same.
     const session = startingIn('Europe/Prague', '2026-12-10T23:30:00Z');
-    const stale: DrinkingSession = {
+    // An older version kept them, and they can still be on the device.
+    const stale = {
       ...session,
       drinksTimeParts: {
         tz: 'Europe/Prague',
@@ -60,7 +62,11 @@ describe('sessionDay', () => {
         },
       },
     };
-    const calendar = groupSessionsByMonth({stale}, 'UTC');
+    const calendar = groupSessionsByMonth(
+      {stale},
+      'UTC',
+      CONST.DAY_BOUNDARY.MIDNIGHT,
+    );
     const [calendarDay] = calendar.get('2026-12')?.keys() ?? [];
     expect(calendarDay).toBe('2026-12-11');
     expect(dayOf(stale)).toBe(calendarDay);

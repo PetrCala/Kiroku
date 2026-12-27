@@ -38,7 +38,7 @@ function PeriodRow({
         .filter(Boolean)
         .join(', ')}
       aria-selected={isSelected}
-      style={[styles.statsPeriodRow, isSelected && styles.sessionTabActive]}
+      style={[styles.statsPeriodRow, isSelected && styles.statsPeriodSelected]}
       testID={`statistics-period-row-${-period.offset}`}>
       <Text style={[styles.statsCardTitle, styles.flex1]} numberOfLines={2}>
         {name}
