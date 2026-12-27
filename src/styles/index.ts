@@ -1290,17 +1290,24 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
-    // The one-time screen before the feed first shows (8.10). The preview is
-    // a strip of the Home feed: a real card at 60% on a sheet of the screen's
-    // own colour, cut off at the bottom.
-    // The screen itself is the app's width: the frame on a desktop browser.
-    feedIntroScreen: {
+    // A screen that slides up over Home to ask one thing (`FeedIntro`,
+    // `DayBoundaryIntro`). It's the app's width: the frame on a desktop browser.
+    introScreen: {
       flex: 1,
       width: '100%',
       alignSelf: 'center',
       backgroundColor: theme.appBG,
     },
 
+    introText: {
+      color: theme.textSupporting,
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightXLarge,
+    },
+
+    // The preview of the screen before the feed first shows (8.10) is a strip
+    // of the Home feed: a real card at 60% on a sheet of the screen's own
+    // colour, cut off at the bottom.
     feedIntroPreview: {
       height: 238,
       overflow: 'hidden',
@@ -1322,10 +1329,156 @@ const staticStyles = (theme: ThemeColors) =>
       transformOrigin: 'top center',
     },
 
-    feedIntroText: {
-      color: theme.textSupporting,
+    // The night in `DayBoundaryPreview`, drawn from 18:00 to 18:00. What moves
+    // with the hour is placed at the left edge and shifted from there.
+    dayBoundaryPreview: {
+      width: '100%',
+      overflow: 'hidden',
+      backgroundColor: theme.cardSoftBG,
+    },
+
+    // The day before the hour. The rest of the picture is the day after it.
+    dayBoundaryPreviewDayBefore: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      left: 0,
+      width: '100%',
+      backgroundColor: theme.cardBG,
+    },
+
+    dayBoundaryPreviewTrack: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: 2,
+      backgroundColor: theme.border,
+    },
+
+    dayBoundaryPreviewTick: {
+      position: 'absolute',
+      width: 2,
+      height: 14,
+      backgroundColor: theme.border,
+    },
+
+    // A gap in the track around a session, in the colour of its day.
+    dayBoundaryPreviewBarGap: {
+      position: 'absolute',
+      height: 20,
+      padding: 2,
+      borderRadius: 10,
+    },
+
+    dayBoundaryPreviewBar: {
+      flex: 1,
+      borderRadius: 8,
+    },
+
+    dayBoundaryPreviewLine: {
+      position: 'absolute',
+      left: 0,
+      width: 2,
+      backgroundColor: theme.text,
+    },
+
+    // As wide as an hour can get with large text, and centred on its place.
+    dayBoundaryPreviewHour: {
+      position: 'absolute',
+      left: 0,
+      width: variables.dayBoundaryHourWidth,
+      alignItems: 'center',
+    },
+
+    dayBoundaryPreviewHourText: {
+      color: theme.icon,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+      fontVariant: ['tabular-nums'],
+    },
+
+    dayBoundaryPreviewPill: {
+      minWidth: 54,
+      alignItems: 'center',
+      paddingVertical: 2,
+      paddingHorizontal: 8,
+      borderRadius: 14,
+      backgroundColor: theme.text,
+    },
+
+    dayBoundaryPreviewPillText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.appBG,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+      fontVariant: ['tabular-nums'],
+    },
+
+    dayBoundaryPreviewDay: {
+      position: 'absolute',
+      left: 0,
+      width: variables.dayBoundaryTileSize,
+      alignItems: 'center',
+      gap: 8,
+    },
+
+    // These three go over the calendar's own tile, which is smaller.
+    dayBoundaryPreviewTile: {
+      width: variables.dayBoundaryTileSize,
+      height: variables.dayBoundaryTileSize,
+      borderRadius: 14,
+    },
+
+    dayBoundaryPreviewTileLabel: {
+      top: 6,
+      left: 8,
+      fontSize: variables.dayBoundaryTileLabelFontSize,
+      lineHeight: variables.dayBoundaryTileLabelLineHeight,
+    },
+
+    dayBoundaryPreviewTileUnits: {
+      fontSize: variables.dayBoundaryTileUnitsFontSize,
+      lineHeight: variables.dayBoundaryTileUnitsLineHeight,
+    },
+
+    dayBoundaryPicker: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 10,
+      paddingLeft: 16,
+      paddingRight: 10,
+      borderRadius: 16,
+      backgroundColor: theme.cardBG,
+    },
+
+    dayBoundaryPickerLabel: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      flex: 1,
+      color: theme.text,
       fontSize: variables.fontSizeNormal,
       lineHeight: variables.lineHeightXLarge,
+    },
+
+    dayBoundaryPickerValue: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      minWidth: 78,
+      color: theme.text,
+      fontSize: variables.dayBoundaryPickerValueFontSize,
+      lineHeight: variables.dayBoundaryPickerValueLineHeight,
+      textAlign: 'center',
+      fontVariant: ['tabular-nums'],
+    },
+
+    // Two lines, so that the text below stays put as the hour changes.
+    dayBoundaryEffect: {
+      minHeight: 2 * variables.lineHeightXLarge,
+    },
+
+    dayBoundaryIntroClose: {
+      position: 'absolute',
+      right: 8,
+      zIndex: 1,
     },
 
     notificationBell: {
@@ -1725,7 +1878,8 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 4,
     },
 
-    servingStepperButton: {
+    // Minus or plus beside a value (`StepButton`).
+    stepButton: {
       width: variables.touchTargetSize,
       height: variables.touchTargetSize,
       alignItems: 'center',
@@ -1738,12 +1892,12 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 2,
     },
 
-    servingStepperButtonNarrow: {
+    stepButtonNarrow: {
       width: variables.servingStepperButtonNarrowWidth,
     },
 
     // The end of the steps: the button stays where it is and goes quiet.
-    servingStepperButtonDisabled: {
+    stepButtonDisabled: {
       opacity: 0.35,
     },
 

@@ -172,6 +172,9 @@ const SettingsModalStackNavigator =
     [SCREENS.SETTINGS.PREFERENCES.THEME]: () =>
       require<ReactComponentModule>('@screens/Settings/Preferences/ThemeScreen')
         .default,
+    [SCREENS.SETTINGS.PREFERENCES.DAY_START]: () =>
+      require<ReactComponentModule>('@screens/Settings/Preferences/DayStartScreen')
+        .default,
     [SCREENS.SETTINGS.PREFERENCES.FIRST_DAY_OF_WEEK]: () =>
       require<ReactComponentModule>('@screens/Settings/Preferences/FirstDayOfWeekScreen')
         .default,

@@ -183,6 +183,17 @@ const CONST = {
     // What the app proposes. Nobody gets it without choosing it.
     SUGGESTED_HOUR: 6,
   },
+  // The popup that asks for that hour (`isDayBoundaryIntroDue`).
+  DAY_BOUNDARY_INTRO: {
+    // How long Home has to be in front, with nothing else up, before it opens (ms).
+    OPEN_DELAY: 1000,
+    // How long it stays away after the feed's own one-time screen (ms).
+    REST_AFTER_FEED_INTRO: 1000 * 60 * 60 * 24, // 1 day
+    // How long it stays away after being closed without a choice (ms).
+    REST_AFTER_CLOSE: 1000 * 60 * 60 * 24 * 3, // 3 days
+    // Closed this many times on a device, it doesn't come back there.
+    MAX_CLOSES: 3,
+  },
   // Friend suggestions (docs/friend-suggestions.md, 4).
   FRIEND_SUGGESTIONS: {
     // The row comes after this many of the feed's sessions, or after the last

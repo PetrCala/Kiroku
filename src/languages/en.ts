@@ -8,6 +8,7 @@ import type {
   BreakdownTileSubtitleParams,
   CommonFriendsLabelParams,
   ConfirmWithProviderPromptParams,
+  DayStartHourParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
   DrinkCountParams,
@@ -17,6 +18,7 @@ import type {
   DrinkWithServingParams,
   ServingDetailsParams,
   EntryCountParams,
+  HourRangeParams,
   HoursAgoParams,
   MinutesAgoParams,
   ServingFieldParams,
@@ -36,7 +38,9 @@ import type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  LatestMovedSessionParams,
   MaxUnitsParams,
+  MovedSessionsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
@@ -2456,6 +2460,57 @@ export default {
     sample: {
       friendName: 'Alex',
       caption: 'Catching up after work',
+    },
+  },
+  // When the user's day starts (docs/day-boundary.md): the popup that asks once,
+  // and the screen in Settings.
+  dayBoundary: {
+    title: 'When does your day start?',
+    text: 'Until now it was midnight, so a session you started at 01:30 landed on the next day. Pick a later hour and it stays with the evening before.',
+    pickerLabel: 'Your day starts at',
+    earlier: 'One hour earlier',
+    later: 'One hour later',
+    // The two days in the picture, as a date-fns pattern: "Fri".
+    weekdayFormat: 'EEE',
+    // What the hour in the picker would do to the user's own sessions.
+    effect: {
+      nothing: 'Nothing changes.',
+      midnight: 'A new day keeps starting at midnight.',
+      back: ({count}: MovedSessionsParams) =>
+        `${count} of your sessions ${count === 1 ? 'moves' : 'move'} to the day before.`,
+      forward: ({count}: MovedSessionsParams) =>
+        `${count} of your sessions ${count === 1 ? 'moves' : 'move'} to the day after.`,
+      none: 'None of your sessions change day.',
+      latest: ({day, time}: LatestMovedSessionParams) =>
+        `Latest: ${day}, ${time}.`,
+      // The day in "Latest", as date-fns patterns. The second one is for a
+      // session from another year.
+      dayFormat: 'EEEE d MMMM',
+      dayWithYearFormat: 'EEEE d MMMM yyyy',
+      // While some of the user's history isn't on the device, so no count.
+      unknownBack: ({from, to}: HourRangeParams) =>
+        `Sessions that started between ${from} and ${to} move to the day before.`,
+      unknownForward: ({from, to}: HourRangeParams) =>
+        `Sessions that started between ${from} and ${to} move to the day after.`,
+    },
+    footnote:
+      'Drinks and their times stay as they are. You can change the hour in Settings, under Preferences.',
+    confirm: ({hour}: DayStartHourParams) => `Start my day at ${hour}`,
+    keepMidnight: 'Keep midnight',
+    settings: {
+      title: 'Start of the day',
+      sessions: {
+        title: 'Sessions',
+        text: 'One you start before this hour counts toward the day before. One that runs past it stays whole on the day it started.',
+      },
+      today: {
+        title: 'Today',
+        text: 'Until this hour, the calendar still shows the day before as today.',
+      },
+      stays: {
+        title: 'What stays',
+        text: 'Drinks keep their times, and a session you added by date keeps its date. Friends see your sessions on the same days as you do.',
+      },
     },
   },
   sessionTimezoneScreen: {

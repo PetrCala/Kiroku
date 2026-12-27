@@ -143,6 +143,7 @@ zde`, `Přidejte si je zde`, `Zkuste hledat zde`.
 | afternoon (part of day)          | **odpoledne**                                                                       |                            |
 | evening (part of day)            | **večer**                                                                           |                            |
 | night (part of day)              | **noc**                                                                             |                            |
+| start of the day (its hour)      | **začátek dne** ("Den vám začíná v 06:00")                                          | hranice dne, předěl        |
 | iOS Settings app                 | **Nastavení** (Apple's own name)                                                    |                            |
 | iOS: Face ID & Passcode          | **Face ID a kód** (Apple's own name)                                                | Face ID a heslo            |
 | iOS: Live Activities (setting)   | **Živé aktivity** (Apple's own name, only when pointing at the Settings entry)      |                            |

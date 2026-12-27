@@ -58,6 +58,7 @@ import NoSessionsInfo from '@components/NoSessionsInfo';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
 import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSuggestionsSection';
+import DayBoundaryIntro from '@components/DayBoundary/DayBoundaryIntro';
 import SessionFeed from '@components/SessionFeed';
 import FeedIntro from '@components/FeedIntro';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
@@ -142,6 +143,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
+  const isDayBoundaryEnabled = useFeatureFlag('DAY_BOUNDARY');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
   const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
@@ -261,6 +263,11 @@ function HomeScreen({route}: HomeScreenProps) {
     contentState === 'data' &&
     !isSessionOngoing &&
     !isFeedIntroDue;
+
+  // The popup about the start of the day needs a calendar with something in it
+  // (docs/day-boundary.md). It decides the rest itself.
+  const isHomeWithSessions =
+    isUserDataReady && !loadingText && contentState === 'data';
 
   const renderMainContent = () => {
     if (contentState === 'loading') {
@@ -490,6 +497,17 @@ function HomeScreen({route}: HomeScreenProps) {
           userID={user.uid}
           profile={userData?.profile}
           preferences={preferences}
+        />
+      ) : null}
+      {isDayBoundaryEnabled ? (
+        <DayBoundaryIntro
+          userID={user.uid}
+          preferences={preferences}
+          sessions={drinkingSessionData}
+          isHomeFocused={isFocused}
+          isHomeReady={isHomeWithSessions}
+          isSessionOngoing={!!isSessionOngoing}
+          isFeedIntroDue={isFeedIntroDue}
         />
       ) : null}
     </>

@@ -9,6 +9,7 @@ import type {
   BreakdownTileSubtitleParams,
   CommonFriendsLabelParams,
   ConfirmWithProviderPromptParams,
+  DayStartHourParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
   DrinkCountParams,
@@ -18,6 +19,7 @@ import type {
   DrinkWithServingParams,
   ServingDetailsParams,
   EntryCountParams,
+  HourRangeParams,
   HoursAgoParams,
   MinutesAgoParams,
   ServingFieldParams,
@@ -37,7 +39,9 @@ import type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  LatestMovedSessionParams,
   MaxUnitsParams,
+  MovedSessionsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,
@@ -2418,6 +2422,60 @@ export default {
     sample: {
       friendName: 'Marek',
       caption: 'Pokec po práci',
+    },
+  },
+  dayBoundary: {
+    title: 'Kdy vám začíná den?',
+    text: 'Dosud to bylo o půlnoci, takže relace zahájená v 01:30 spadla do dalšího dne. Zvolte pozdější hodinu a zůstane u předchozího večera.',
+    pickerLabel: 'Den vám začíná v',
+    earlier: 'O hodinu dříve',
+    later: 'O hodinu později',
+    weekdayFormat: 'EEEEEE',
+    effect: {
+      nothing: 'Nic se nemění.',
+      midnight: 'Nový den bude dál začínat o půlnoci.',
+      back: ({count}: MovedSessionsParams) =>
+        `${count} z vašich relací ${pluralizeCzech(
+          'se přesune',
+          'se přesunou',
+          'se přesune',
+          count,
+        )} o den zpět.`,
+      forward: ({count}: MovedSessionsParams) =>
+        `${count} z vašich relací ${pluralizeCzech(
+          'se přesune',
+          'se přesunou',
+          'se přesune',
+          count,
+        )} o den dopředu.`,
+      none: 'Žádná z vašich relací nezmění den.',
+      latest: ({day, time}: LatestMovedSessionParams) =>
+        `Poslední: ${day}, ${time}.`,
+      dayFormat: 'EEEE d. MMMM',
+      dayWithYearFormat: 'EEEE d. MMMM yyyy',
+      unknownBack: ({from, to}: HourRangeParams) =>
+        `Relace zahájené mezi ${from} a ${to} se přesunou o den zpět.`,
+      unknownForward: ({from, to}: HourRangeParams) =>
+        `Relace zahájené mezi ${from} a ${to} se přesunou o den dopředu.`,
+    },
+    footnote:
+      'Drinky i jejich časy zůstanou, jak jsou. Hodinu můžete změnit v Nastavení v části Předvolby.',
+    confirm: ({hour}: DayStartHourParams) => `Začínat den v ${hour}`,
+    keepMidnight: 'Nechat půlnoc',
+    settings: {
+      title: 'Začátek dne',
+      sessions: {
+        title: 'Relace',
+        text: 'Relace zahájená před touto hodinou se počítá k předchozímu dni. Když ji přesáhne, zůstane celá ve dni, kdy začala.',
+      },
+      today: {
+        title: 'Dnešek',
+        text: 'Do této hodiny kalendář ukazuje jako dnešek ještě předchozí den.',
+      },
+      stays: {
+        title: 'Co zůstává',
+        text: 'Drinky si nechají své časy a relace přidaná podle data své datum. Přátelé vidí vaše relace ve stejných dnech jako vy.',
+      },
     },
   },
   sessionTimezoneScreen: {

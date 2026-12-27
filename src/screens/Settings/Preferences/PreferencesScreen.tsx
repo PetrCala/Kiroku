@@ -1,9 +1,12 @@
 import React, {useCallback, useEffect, useMemo} from 'react';
 import {BackHandler} from 'react-native';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useFeatureFlag from '@hooks/useFeatureFlag';
+import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import type {StackScreenProps} from '@react-navigation/stack';
 import type {SettingsNavigatorParamList} from '@libs/Navigation/types';
 import type SCREENS from '@src/SCREENS';
+import {formatDayStartHour} from '@libs/DayBoundaryPreview';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
 import type {TranslationPaths} from '@src/languages/types';
@@ -32,6 +35,7 @@ type MenuData = {
   pageRoute?: Route;
   disabled?: boolean;
   rightComponent?: React.ReactNode;
+  testID?: string;
 };
 
 type Menu = {
@@ -52,6 +56,8 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
   const {singleExecution} = useSingleExecution();
   const preferences = useCurrentUserPreferences();
   const waitForNavigate = useWaitForNavigation();
+  const isDayBoundaryEnabled = useFeatureFlag('DAY_BOUNDARY');
+  const dayStartHour = useOwnDayStartHour();
 
   // const handleFirstDayOfWeekToggle = (value: boolean) => {
   //   const newValue = value ? 'Monday' : 'Sunday';
@@ -79,9 +85,25 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
           )}`,
           pageRoute: ROUTES.SETTINGS_THEME,
         },
+        ...(isDayBoundaryEnabled
+          ? [
+              {
+                title: translate('dayBoundary.settings.title'),
+                description: formatDayStartHour(dayStartHour),
+                pageRoute: ROUTES.SETTINGS_DAY_START,
+                testID: 'preferences-day-start',
+              },
+            ]
+          : []),
       ],
     }),
-    [translate, preferences?.theme, preferredLocale],
+    [
+      translate,
+      preferences?.theme,
+      preferredLocale,
+      isDayBoundaryEnabled,
+      dayStartHour,
+    ],
   ); // Check whether preferred locale does not cause infinite re-render
 
   // A defined palette that matches no preset means the custom slot is active
@@ -156,6 +178,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
               shouldShowRightIcon={!detail.rightComponent}
               shouldShowRightComponent={!!detail.rightComponent}
               rightComponent={detail.rightComponent}
+              testID={detail.testID}
               onPress={singleExecution(() => {
                 waitForNavigate(() => {
                   Navigation.navigate(detail.pageRoute);

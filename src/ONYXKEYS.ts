@@ -348,6 +348,13 @@ const ONYXKEYS = {
    */
   IS_SERVING_DETAILS_EXPANDED: 'isServingDetailsExpanded',
 
+  /**
+   * When and how often the popup about the start of the day was closed on this
+   * device without a choice. The choice itself is a preference of the account.
+   * Goes at sign-out, so that it doesn't answer for the next account.
+   */
+  DAY_BOUNDARY_INTRO_CLOSED: 'dayBoundaryIntroClosed',
+
   /** Persisted filters for the Statistics tab navigator (range preset, custom range, drink-type subset). */
   STATISTICS_FILTERS: 'statisticsFilters',
 
@@ -536,6 +543,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;
   [ONYXKEYS.IS_SERVING_DETAILS_EXPANDED]: boolean;
+  [ONYXKEYS.DAY_BOUNDARY_INTRO_CLOSED]: OnyxTypes.DayBoundaryIntroClosed;
   [ONYXKEYS.STATISTICS_FILTERS]: OnyxTypes.StatisticsFilters;
   [ONYXKEYS.FEEDBACK_LIST]: OnyxTypes.FeedbackList;
   [ONYXKEYS.BUG_LIST]: OnyxTypes.BugList;

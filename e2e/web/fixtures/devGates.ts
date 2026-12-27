@@ -5,6 +5,42 @@ import type {Page} from '@playwright/test';
  */
 const LATE_GATE_WAIT = 1500;
 
+/** Pages that are about the "When does your day start?" popup. */
+const pagesKeepingDayBoundaryIntro = new WeakSet<Page>();
+
+/** Pages that already close it, so the handler is registered once on each. */
+const pagesClosingDayBoundaryIntro = new WeakSet<Page>();
+
+/**
+ * Leave the popup of docs/day-boundary.md up on this page, for the spec that is
+ * about it. Call it before the first `reachAuthenticatedApp`.
+ */
+export function keepDayBoundaryIntro(page: Page): void {
+  pagesKeepingDayBoundaryIntro.add(page);
+}
+
+/**
+ * The popup comes up about a second after Home does, so no gate loop can wait
+ * for it without slowing every spec. A locator handler costs nothing until it
+ * is there: Playwright then presses the cross before the next action or
+ * retrying assertion. The cross stores nothing on the account.
+ */
+async function closeDayBoundaryIntroWhenShown(page: Page): Promise<void> {
+  if (
+    pagesKeepingDayBoundaryIntro.has(page) ||
+    pagesClosingDayBoundaryIntro.has(page)
+  ) {
+    return;
+  }
+  pagesClosingDayBoundaryIntro.add(page);
+  await page.addLocatorHandler(
+    page.getByTestId('day-boundary-intro'),
+    async () => {
+      await page.getByTestId('day-boundary-intro-close').click();
+    },
+  );
+}
+
 /**
  * Whether the signed-in Firebase user is already email-verified, read from the
  * auth record Firebase keeps in IndexedDB (`firebaseLocalStorageDb`, store
@@ -92,6 +128,10 @@ export async function isAccountEmailVerified(page: Page): Promise<boolean> {
  *     over Home while `SESSION_FEED` is on and the account hasn't been past it.
  *     Continue keeps "Friends", what a session gets anyway, and the server
  *     stores that the account saw it, so later runs don't meet it again.
+ *   - the **"When does your day start?"** popup (docs/day-boundary.md), up over
+ *     Home a moment after it while `DAY_BOUNDARY` is on and the account hasn't
+ *     chosen. It's too late for the loop below, so it's closed whenever it
+ *     shows, for as long as the page lives (`keepDayBoundaryIntro` opts out).
  *
  * All are best-effort: an already-verified account that has accepted the
  * current terms goes straight to Home and the loop exits on the first check
@@ -101,6 +141,8 @@ export async function isAccountEmailVerified(page: Page): Promise<boolean> {
  * verified account would not see the gate at all.
  */
 export async function reachAuthenticatedApp(page: Page): Promise<void> {
+  await closeDayBoundaryIntroWhenShown(page);
+
   const home = page.getByTestId('Home Screen');
   const skipVerification = page.getByRole('button', {
     name: 'Skip verification (dev only)',

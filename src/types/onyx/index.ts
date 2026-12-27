@@ -5,6 +5,7 @@ import type {AppSettings, Maintenance} from './Config';
 import type Credentials from './Credentials';
 import type DataVisibility from './DataVisibility';
 import type DatabaseProps from './DatabaseProps';
+import type DayBoundaryIntroClosed from './DayBoundaryIntroClosed';
 import type DrinkingSession from './DrinkingSession';
 import type FeatureAccessOverrides from './FeatureAccessOverrides';
 import type {FeatureOverride} from './FeatureAccessOverrides';
@@ -168,6 +169,7 @@ export type {
   Credentials,
   DatabaseProps,
   DataVisibility,
+  DayBoundaryIntroClosed,
   DrinkingSession,
   DrinkingSessionArray,
   DrinkingSessionId,

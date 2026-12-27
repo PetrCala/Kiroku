@@ -161,6 +161,7 @@ const ROUTES = {
   SETTINGS_PRIVACY_BLOCKED_USERS: 'settings/privacy/blocked-users',
   SETTINGS_LANGUAGE: 'settings/preferences/language',
   SETTINGS_THEME: 'settings/preferences/theme',
+  SETTINGS_DAY_START: 'settings/preferences/day-start',
   SETTINGS_FIRST_DAY_OF_WEEK: 'settings/preferences/first-day-of-week',
   SETTINGS_UNITS_TO_COLORS: 'settings/preferences/units-to-colors',
   SETTINGS_DRINKS_TO_UNITS: 'settings/preferences/drinks-to-units',

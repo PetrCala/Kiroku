@@ -229,6 +229,9 @@ type MenuItemBaseProps = {
 
   /** Handles what to do when the item is focused */
   onFocus?: () => void;
+
+  /** Test ID on the row that is pressed */
+  testID?: string;
 };
 
 type MenuItemProps = (IconProps | AvatarProps | NoIcon) & MenuItemBaseProps;
@@ -294,6 +297,7 @@ function MenuItem(
     isPaneMenu = false,
     shouldPutLeftPaddingWhenNoIcon = false,
     onFocus,
+    testID,
   }: MenuItemProps,
   ref: PressableRef,
 ) {
@@ -445,7 +449,8 @@ function MenuItem(
             role={CONST.ROLE.MENUITEM}
             accessibilityLabel={title ? title.toString() : ''}
             accessible
-            onFocus={onFocus}>
+            onFocus={onFocus}
+            testID={testID}>
             {({pressed}) => (
               <>
                 <View style={[styles.flexColumn, styles.flex1]}>

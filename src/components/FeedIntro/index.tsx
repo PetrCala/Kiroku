@@ -95,7 +95,7 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
       testID="feed-intro">
       <View
         style={[
-          styles.feedIntroScreen,
+          styles.introScreen,
           StyleUtils.getMaximumWidth(appWidth),
           StyleUtils.getPaddingTop(insets.top),
         ]}>
@@ -122,7 +122,7 @@ function FeedIntro({isVisible, userID, profile, preferences}: FeedIntroProps) {
             <Text role={CONST.ROLE.HEADING} style={styles.textHeadlineH1}>
               {translate('feedIntro.title')}
             </Text>
-            <Text style={[styles.feedIntroText, styles.mt2]}>
+            <Text style={[styles.introText, styles.mt2]}>
               {translate('feedIntro.text')}
             </Text>
             <Text

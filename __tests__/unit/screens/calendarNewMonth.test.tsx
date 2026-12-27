@@ -223,6 +223,7 @@ jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
   mockNothing(),
 );
 jest.mock('@components/Social/AddFriendButton', () => mockNothing());
+jest.mock('@components/DayBoundary/DayBoundaryIntro', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
 jest.mock('@components/FlexibleLoadingIndicator', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());

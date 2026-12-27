@@ -22,13 +22,20 @@ const addDrinkPanelGap = 10;
 const addDrinkButtonHeight = 66;
 const servingStepperHeight = 74;
 
+// A day in the picture of `DayBoundaryPreview` is the calendar's tile at this
+// size, and what's written in it grows by as much.
+const sessionsCalendarDaySize = 44;
+const sessionsCalendarDayLabelFontSize = 10;
+const dayBoundaryTileSize = 60;
+const dayBoundaryTileScale = dayBoundaryTileSize / sessionsCalendarDaySize;
+
 export default {
   bottomTabHeight: 72,
   contentHeaderHeight: getValueUsingPixelRatio(72, 100),
   componentSizeSmall: getValueUsingPixelRatio(28, 32),
-  sessionsCalendarDaySize: 44,
+  sessionsCalendarDaySize,
   sessionsCalendarTileRadius: 10,
-  sessionsCalendarDayLabelFontSize: 10,
+  sessionsCalendarDayLabelFontSize,
   periodHeaderNavButtonSize: 32,
   componentSizeNormal: 40,
   componentSizeMedium: 48,
@@ -201,6 +208,21 @@ export default {
   friendSuggestionsCardWidth: 152,
   friendSuggestionsCardGap: 8,
   friendSuggestionsPhotoSize: 64,
+
+  dayBoundaryTileSize,
+  // The calendar's own two sizes: the date keeps its size, the units grow with
+  // the text size set on the phone.
+  dayBoundaryTileLabelFontSize:
+    sessionsCalendarDayLabelFontSize * dayBoundaryTileScale,
+  dayBoundaryTileLabelLineHeight:
+    sessionsCalendarDayLabelFontSize * dayBoundaryTileScale,
+  dayBoundaryTileUnitsFontSize:
+    getValueUsingPixelRatio(15, 21) * dayBoundaryTileScale,
+  dayBoundaryTileUnitsLineHeight:
+    getValueUsingPixelRatio(20, 28) * dayBoundaryTileScale,
+  dayBoundaryHourWidth: 120,
+  dayBoundaryPickerValueFontSize: getValueUsingPixelRatio(22, 30),
+  dayBoundaryPickerValueLineHeight: getValueUsingPixelRatio(28, 38),
 
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,

@@ -122,6 +122,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
               path: ROUTES.SETTINGS_THEME,
               exact: true,
             },
+            [SCREENS.SETTINGS.PREFERENCES.DAY_START]: {
+              path: ROUTES.SETTINGS_DAY_START,
+              exact: true,
+            },
             [SCREENS.SETTINGS.PREFERENCES.FIRST_DAY_OF_WEEK]: {
               path: ROUTES.SETTINGS_FIRST_DAY_OF_WEEK,
               exact: true,

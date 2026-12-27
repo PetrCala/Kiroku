@@ -48,6 +48,7 @@ function mockPassThrough() {
 jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/ScrollView', () => mockPassThrough());
 jest.mock('@components/Button', () => mockNothing());
+jest.mock('@components/DayBoundary/DayBoundaryIntro', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());
 jest.mock('@components/Info/HomeBanner', () => ({

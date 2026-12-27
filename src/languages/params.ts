@@ -89,6 +89,28 @@ type DiscardSessionParams = {
   discardWord: string;
 };
 
+/** The hour a day starts at, already written out: "06:00". */
+type DayStartHourParams = {
+  hour: string;
+};
+
+/** How many of the user's sessions change day. */
+type MovedSessionsParams = {
+  count: number;
+};
+
+/** When the latest of those sessions started, already localized. */
+type LatestMovedSessionParams = {
+  day: string;
+  time: string;
+};
+
+/** Two hours of the day, already written out, the earlier one first. */
+type HourRangeParams = {
+  from: string;
+  to: string;
+};
+
 /** The time of day a live session started at, already localized. */
 type SessionStartedAtParams = {
   time: string;
@@ -340,6 +362,7 @@ export type {
   BreakdownTileSubtitleParams,
   CommonFriendsLabelParams,
   ConfirmWithProviderPromptParams,
+  DayStartHourParams,
   DiscardSessionParams,
   DrinkAtTimeParams,
   DrinkCountParams,
@@ -349,6 +372,7 @@ export type {
   DrinkWithServingParams,
   ServingDetailsParams,
   EntryCountParams,
+  HourRangeParams,
   HoursAgoParams,
   MinutesAgoParams,
   ServingFieldParams,
@@ -368,7 +392,9 @@ export type {
   SessionMembersLabelParams,
   FriendCountParams,
   LastSessionSummaryParams,
+  LatestMovedSessionParams,
   MaxUnitsParams,
+  MovedSessionsParams,
   OnboardingStepCounterParams,
   QuickAddDrinkParams,
   RelativeTimeAgoParams,

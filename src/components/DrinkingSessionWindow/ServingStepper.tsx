@@ -1,39 +1,11 @@
 import React from 'react';
 import {View} from 'react-native';
-import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import {PressableWithFeedback} from '@components/Pressable';
+import StepButton from '@components/StepButton';
 import Text from '@components/Text';
-import useHoldToRepeat from '@hooks/useHoldToRepeat';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import variables from '@styles/variables';
-import CONST from '@src/CONST';
-import type IconAsset from '@src/types/utils/IconAsset';
 import ServingField from './ServingField';
 import type {ServingFieldProps} from './ServingField';
-
-const STEP_ICON_SIZE = 18;
-const STEP_BUTTON_SIZE = {
-  width: variables.touchTargetSize,
-  height: variables.touchTargetSize,
-};
-const NARROW_STEP_BUTTON_SIZE = {
-  ...STEP_BUTTON_SIZE,
-  width: variables.servingStepperButtonNarrowWidth,
-};
-
-type StepButtonProps = {
-  icon: IconAsset;
-  accessibilityLabel: string;
-
-  /** Move one step. Left out when there is none further this way. */
-  onStep?: () => void;
-
-  isNarrow: boolean;
-
-  testID: string;
-};
 
 type ServingStepperProps = Pick<
   ServingFieldProps,
@@ -66,44 +38,6 @@ type ServingStepperProps = Pick<
   /** Prefix of the test ids of the value and the two buttons */
   testID: string;
 };
-
-/** Minus or plus: one step on a press, and more while it is held. */
-function StepButton({
-  icon,
-  accessibilityLabel,
-  onStep,
-  isNarrow,
-  testID,
-}: StepButtonProps) {
-  const styles = useThemeStyles();
-  const theme = useTheme();
-  const {isDisabled, pressableProps} = useHoldToRepeat(
-    onStep,
-    isNarrow ? NARROW_STEP_BUTTON_SIZE : STEP_BUTTON_SIZE,
-  );
-
-  return (
-    <PressableWithFeedback
-      // eslint-disable-next-line react/jsx-props-no-spreading -- the hook's handlers belong together
-      {...pressableProps}
-      accessibilityLabel={accessibilityLabel}
-      accessibilityRole={CONST.ROLE.BUTTON}
-      disabled={isDisabled}
-      style={[
-        styles.servingStepperButton,
-        isNarrow && styles.servingStepperButtonNarrow,
-        !onStep && styles.servingStepperButtonDisabled,
-      ]}
-      testID={testID}>
-      <Icon
-        src={icon}
-        width={STEP_ICON_SIZE}
-        height={STEP_ICON_SIZE}
-        fill={theme.text}
-      />
-    </PressableWithFeedback>
-  );
-}
 
 /**
  * One of a serving's two dimensions as a value between a minus and a plus.
@@ -167,7 +101,6 @@ function ServingStepper({
   );
 }
 
-StepButton.displayName = 'StepButton';
 ServingStepper.displayName = 'ServingStepper';
 
 export default ServingStepper;
