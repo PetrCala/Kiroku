@@ -32,7 +32,7 @@ jest.mock('@context/global/FirebaseContext', () => ({
 }));
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
-  default: {connect: jest.fn()},
+  default: {connect: jest.fn(), connectWithoutView: jest.fn()},
   useOnyx: () => [undefined],
 }));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
