@@ -26,7 +26,8 @@ type JoinedSessionScreenProps = StackScreenProps<
 
 /**
  * The page behind a joint entry in the feed (docs/joined-sessions.md, 8.2),
- * titled with the day, which is the one of the first session, as on the card.
+ * titled with a day: the user's own session's if they were in it, otherwise that
+ * of whoever started first.
  */
 function JoinedSessionScreen({route}: JoinedSessionScreenProps) {
   const {translate, preferredLocale} = useLocalize();

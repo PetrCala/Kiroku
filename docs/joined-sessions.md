@@ -255,7 +255,7 @@ Captions aren't on the card: with several people it isn't clear whose words they
 
 ### 8.2 The page
 
-The standard header with the back button, titled with the day of the first row, as on the card. Under it one card, the feed's own opened up:
+The standard header with the back button, titled with a day: your own session's if you were in it, otherwise that of whoever started first, each by its owner's hour. The card names the same one, except while your own is still running, which the card leaves out. Under it one card, the feed's own opened up:
 
 1. **Photos**, everybody's in one row, as in §8.1.
 2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and their caption between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session.
