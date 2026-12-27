@@ -157,7 +157,7 @@ It comes up when all of this holds (`isDayBoundaryIntroDue`):
 
 1. `DAY_BOUNDARY` is on, app open has answered, and the account has no hour stored.
 2. Home is in front with at least one session on it. A new account meets it only after its first session, when the calendar has something to show.
-3. No session is running and no other popup is up or due. It also keeps a day's distance from the feed's one-time screen.
+3. No session is running, no photo is up full screen and no other popup is up or due. It also keeps a day's distance from the feed's one-time screen.
 4. It wasn't closed on this device in the last three days, nor three times before.
 
 It waits a second on Home first, so it doesn't jump under a finger on its way to the plus button. Once per launch at most: if the server refuses the choice, the alert says so and the popup doesn't open again until the next launch.
@@ -174,7 +174,7 @@ The line under the picker goes over the sessions on the device. It gives a numbe
 
 ### Settings
 
-Preferences, "Start of the day": the same picture and picker, three short paragraphs on what the hour does, and Save. The line compares with the hour in force, so it also says when sessions go back to the day after.
+Preferences, "Start of the day": the same picture and picker, three short paragraphs on what the hour does, and Save. Save on 00:00 with nothing stored is an answer too and stores 0, unless app open hasn't answered yet: then another device's choice may not be here, and an hour nobody touched mustn't write over it. The line compares with the hour in force, so it also says when sessions go back to the day after.
 
 ### Popup and morning recap
 
