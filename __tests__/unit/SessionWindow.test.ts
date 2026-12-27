@@ -16,7 +16,6 @@ import * as TimezoneUtils from '@libs/TimezoneUtils';
 import {getStartOfDay} from '@libs/ZonedTime';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import type Request from '@src/types/onyx/Request';
 import type Response from '@src/types/onyx/Response';
@@ -89,7 +88,7 @@ describe('SessionWindow floors', () => {
       .mockReturnValue('Europe/Prague');
     await Onyx.multiSet({
       [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
-      [ONYXKEYS.PREFERENCES]: {day_start_hour: 6} as Preferences,
+      [ONYXKEYS.PREFERENCES]: {day_start_hour: 6},
     });
     const from = (now: string) =>
       new Date(getWindowFrom(1, new Date(now))).toISOString().slice(0, 10);

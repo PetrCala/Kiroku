@@ -10,4 +10,5 @@ function setDayStartHour(hour: DayStartHour): Promise<void> {
   return updatePreferences({day_start_hour: hour});
 }
 
+// eslint-disable-next-line import/prefer-default-export
 export {setDayStartHour};

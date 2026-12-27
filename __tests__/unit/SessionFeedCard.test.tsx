@@ -293,6 +293,7 @@ function renderCard(
       now={NOW}
       onOpen={onOpen}
       onOpenMenu={onOpenMenu}
+      // eslint-disable-next-line react/jsx-props-no-spreading -- what a test is about
       {...props}
     />,
   );
@@ -328,7 +329,7 @@ describe('SessionFeedCard', () => {
     await act(() =>
       Onyx.multiSet({
         [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
-        [ONYXKEYS.PREFERENCES]: {day_start_hour: 6} as Preferences,
+        [ONYXKEYS.PREFERENCES]: {day_start_hour: 6},
       }),
     );
     // 05:00 on a Tuesday two weeks ago in Prague, whenever this runs

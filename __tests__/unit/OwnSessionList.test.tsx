@@ -345,7 +345,7 @@ describe('OwnSessionList', () => {
       act(async () => {
         await Onyx.multiSet({
           [ONYXKEYS.CONFIG]: {feature_flags: {DAY_BOUNDARY: true}},
-          [ONYXKEYS.PREFERENCES]: {day_start_hour: hour} as Preferences,
+          [ONYXKEYS.PREFERENCES]: {day_start_hour: hour},
         });
       });
     await hold(sessions);
