@@ -48,8 +48,14 @@ type JoinedPageRowProps = {
   /** Whether the strip is the card's bottom edge, and follows its corners */
   isAtBottom: boolean;
 
-  /** Open that person's session */
-  onOpen: (item: SessionFeedItem) => void;
+  /**
+   * Whether it's about the numbers alone, on the live screen's tab: without the
+   * name of the session, the caption, and room for "..."
+   */
+  isPlain?: boolean;
+
+  /** Open that person's session. Without it the row is no button. */
+  onOpen?: (item: SessionFeedItem) => void;
 
   /** Open what's behind "...", which a row without it leaves out */
   onOpenMenu?: (item: SessionFeedItem) => void;
@@ -58,7 +64,8 @@ type JoinedPageRowProps = {
 /**
  * One person on the page behind a joint card (docs/joined-sessions.md, 8.2):
  * their row on that card (`JoinedFeedRow`) with where they stand, the name they
- * gave their session and what they wrote, and "..." lying over it.
+ * gave their session and what they wrote, and "..." lying over it. The live
+ * screen's "Together" tab has the same row without the last three.
  */
 function JoinedPageRow({
   part: {person, isLive, endedAt},
@@ -67,6 +74,7 @@ function JoinedPageRow({
   statedAsOf,
   isRunning,
   isAtBottom,
+  isPlain = false,
   onOpen,
   onOpenMenu,
 }: JoinedPageRowProps) {
@@ -76,7 +84,9 @@ function JoinedPageRow({
   const {item, profile, preferences} = person;
   const palette = useResolvedPalette(preferences);
   const {ownerID, sessionId, session, isOwn} = item;
-  const {name: title, caption} = session;
+  const {name: title, caption}: Partial<typeof session> = isPlain
+    ? {}
+    : session;
 
   // The user's own session is this device's, and always as it is now.
   const isOld = !isOwn && isLive && asOf !== undefined;
@@ -112,107 +122,122 @@ function JoinedPageRow({
   // Only "Live" stands beside the name. The longer ones would push it out, so
   // they start the second line, where nothing before them cuts them off.
   const longState = isLive && !isAgeStated ? '' : state;
-  // Beside "..." there's room for one more after the state or the title.
+  // Beside "..." there's room for one more after the state or the title. After
+  // "as of", "so far" would only say it twice.
   const duration =
-    numbers && !longState && !title
-      ? formatKnownDuration(numbers, translate)
+    numbers && (isPlain || (!longState && !title))
+      ? formatKnownDuration(
+          {...numbers, isLive: isLive && !isAgeStated},
+          translate,
+        )
       : undefined;
   const details = [longState, title, duration].filter(Boolean).join(' · ');
   const drinkCounts = numbers?.drinkCounts ?? [];
 
-  return (
-    <View testID={`joined-page-part-${ownerID}`}>
-      <PressableWithFeedback
-        accessibilityLabel={
-          numbers
-            ? getFeedCardLabel(
-                {
-                  ownerName,
-                  sessionName: title,
-                  isPrivate,
-                  state,
-                  caption,
-                  numbers,
-                },
-                translate,
-              )
-            : [ownerName, title, state, caption].filter(Boolean).join(', ')
-        }
-        accessibilityRole={CONST.ROLE.BUTTON}
-        onPress={() => onOpen(item)}
-        style={styles.joinedFeedRow}
-        testID={`joined-page-open-${ownerID}`}>
-        <View
-          style={[styles.joinedFeedRowContent, styles.joinedPageRowContent]}>
-          <ProfileImage
-            photoUrl={profile?.photo_url}
-            style={styles.avatarSmallNormal}
-          />
-          <View style={styles.flex1}>
-            <View
-              style={[styles.flexRow, styles.alignItemsBaseline, styles.gap3]}>
-              <View style={styles.flex1}>
-                <SessionFeedOwner
-                  name={ownerName}
-                  isLive={isLive ? !isAgeStated : false}
-                  isPrivate={isPrivate}
-                />
-              </View>
-              {!!numbers && (
-                <View
-                  style={[
-                    styles.flexRow,
-                    styles.alignItemsBaseline,
-                    styles.gap1,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.joinedFeedUnits,
-                      isOld && styles.joinedOldUnits,
-                    ]}
-                    testID="session-number-units">
-                    {numbers.units}
-                  </Text>
-                  <Text style={styles.mutedTextLabel} numberOfLines={1}>
-                    {translate('sessionNumbers.units', {
-                      unitCount: numbers.units,
-                    })}
-                  </Text>
-                </View>
-              )}
+  const label = numbers
+    ? getFeedCardLabel(
+        {ownerName, sessionName: title, isPrivate, state, caption, numbers},
+        translate,
+      )
+    : [ownerName, title, state, caption].filter(Boolean).join(', ');
+
+  const content = (
+    <>
+      <View
+        style={[
+          styles.joinedFeedRowContent,
+          !isPlain && styles.joinedPageRowContent,
+        ]}>
+        <ProfileImage
+          photoUrl={profile?.photo_url}
+          style={styles.avatarSmallNormal}
+        />
+        <View style={styles.flex1}>
+          <View
+            style={[styles.flexRow, styles.alignItemsBaseline, styles.gap3]}>
+            <View style={styles.flex1}>
+              <SessionFeedOwner
+                name={ownerName}
+                isLive={isLive ? !isAgeStated : false}
+                isPrivate={isPrivate}
+              />
             </View>
-            {(details !== '' || drinkCounts.length > 0) && (
-              <View style={styles.flexRow}>
+            {!!numbers && (
+              <View
+                style={[
+                  styles.flexRow,
+                  styles.alignItemsBaseline,
+                  styles.gap1,
+                ]}>
                 <Text
-                  style={[styles.mutedTextLabel, styles.flex1]}
-                  numberOfLines={1}
-                  testID="joined-page-details">
-                  {details}
+                  style={[
+                    styles.joinedFeedUnits,
+                    isOld && styles.joinedOldUnits,
+                  ]}
+                  testID="session-number-units">
+                  {numbers.units}
                 </Text>
-                <SessionNumberDrinks
-                  drinkCounts={drinkCounts}
-                  style={styles.joinedPageDrinks}
-                />
+                <Text style={styles.mutedTextLabel} numberOfLines={1}>
+                  {translate('sessionNumbers.units', {
+                    unitCount: numbers.units,
+                  })}
+                </Text>
               </View>
             )}
           </View>
+          {(details !== '' || drinkCounts.length > 0) && (
+            <View style={styles.flexRow}>
+              <Text
+                style={[styles.mutedTextLabel, styles.flex1]}
+                numberOfLines={1}
+                testID="joined-page-details">
+                {details}
+              </Text>
+              <SessionNumberDrinks
+                drinkCounts={drinkCounts}
+                style={styles.joinedPageDrinks}
+              />
+            </View>
+          )}
         </View>
-        {!!caption && (
-          <SessionFeedCaption
-            caption={caption}
-            style={[styles.ph3, styles.pt2]}
-          />
-        )}
-        {!!numbers && (
-          <SessionNumberScale
-            numbers={numbers}
-            style={[styles.mt2, isOld && styles.joinedOldScale]}
-            cardRadius={
-              isAtBottom ? styles.sessionFeedCard.borderRadius : undefined
-            }
-          />
-        )}
-      </PressableWithFeedback>
+      </View>
+      {!!caption && (
+        <SessionFeedCaption
+          caption={caption}
+          style={[styles.ph3, styles.pt2]}
+        />
+      )}
+      {!!numbers && (
+        <SessionNumberScale
+          numbers={numbers}
+          style={[styles.mt2, isOld && styles.joinedOldScale]}
+          cardRadius={
+            isAtBottom ? styles.sessionFeedCard.borderRadius : undefined
+          }
+        />
+      )}
+    </>
+  );
+
+  return (
+    <View testID={`joined-page-part-${ownerID}`}>
+      {onOpen ? (
+        <PressableWithFeedback
+          accessibilityLabel={label}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={() => onOpen(item)}
+          style={styles.joinedFeedRow}
+          testID={`joined-page-open-${ownerID}`}>
+          {content}
+        </PressableWithFeedback>
+      ) : (
+        <View
+          accessible
+          accessibilityLabel={label}
+          style={styles.joinedFeedRow}>
+          {content}
+        </View>
+      )}
       {!!onOpenMenu && (
         <PressableWithoutFeedback
           accessibilityLabel={

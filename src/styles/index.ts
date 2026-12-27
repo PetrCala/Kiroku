@@ -1243,39 +1243,26 @@ const staticStyles = (theme: ThemeColors) =>
     joinedPageOther: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
       gap: 12,
       minHeight: variables.touchTargetSize,
       paddingHorizontal: 12,
     },
 
-    // Somebody else's running number in one line (`LivePersonRow`).
-    livePeopleLine: {
-      height: variables.livePeopleLineHeight,
-    },
-
-    livePeopleLineContent: {
-      flex: 1,
+    joinedPageOtherPerson: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 10,
-      paddingTop: 4,
-      paddingHorizontal: 12,
+      flexShrink: 1,
+      gap: 12,
     },
 
-    livePersonDrink: {
+    // Where they stand goes under a name that needs the room.
+    joinedPageOtherWords: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
-      gap: 2,
-    },
-
-    livePersonUnits: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      minWidth: 24,
-      fontSize: variables.livePersonUnitsFontSize,
-      lineHeight: variables.livePersonUnitsLineHeight,
-      color: theme.text,
-      textAlign: 'right',
-      fontVariant: ['tabular-nums'],
+      flexShrink: 1,
+      columnGap: 12,
     },
 
     // Between the line under the calendar and the first card.
