@@ -7,9 +7,14 @@ final class SessionNameTests: XCTestCase {
     private func name(
         _ iso: String,
         _ language: WatchLanguage = .en,
-        timezone: String = "Europe/Prague"
+        timezone: String = "Europe/Prague",
+        dayStartHour: Int = 0
     ) -> String {
-        SessionName.shown(for: makeSession(start: millis(iso), timezone: timezone), language: language)
+        SessionName.shown(
+            for: makeSession(start: millis(iso), timezone: timezone),
+            language: language,
+            dayStartHour: dayStartHour
+        )
     }
 
     func testPartsOfTheDayInBothLanguages() {
@@ -40,6 +45,41 @@ final class SessionNameTests: XCTestCase {
         // Across the start of the week, where the index wraps.
         XCTAssertEqual(name("2026-12-27T03:00:00+01:00"), "Saturday night")
         XCTAssertEqual(name("2026-12-28T03:00:00+01:00", .cs), "Nedělní noc")
+    }
+
+    func testWithAnotherHourTheNameGoesByTheSessionsDay() {
+        // 26 December 2026 is a Saturday.
+        let expected: [(time: String, hour: Int, en: String, cs: String)] = [
+            ("03:59:59", 4, "Friday night", "Páteční noc"),
+            ("04:00:00", 4, "Saturday morning", "Sobotní ráno"),
+            ("05:30:00", 4, "Saturday morning", "Sobotní ráno"),
+            ("11:00:00", 4, "Saturday lunchtime", "Sobotní poledne"),
+            ("23:00:00", 4, "Saturday night", "Sobotní noc"),
+            ("05:59:59", 6, "Friday night", "Páteční noc"),
+            ("06:00:00", 6, "Saturday morning", "Sobotní ráno"),
+            ("07:30:00", 8, "Friday night", "Páteční noc"),
+            ("08:00:00", 8, "Saturday morning", "Sobotní ráno"),
+            ("11:59:59", 12, "Friday night", "Páteční noc"),
+            ("12:00:00", 12, "Saturday lunchtime", "Sobotní poledne"),
+        ]
+        for row in expected {
+            let iso = "2026-12-26T\(row.time)+01:00"
+            let label = "\(row.time), day from \(row.hour)"
+            XCTAssertEqual(name(iso, dayStartHour: row.hour), row.en, label)
+            XCTAssertEqual(name(iso, .cs, dayStartHour: row.hour), row.cs, label)
+        }
+        // Across the start of the week, where the index wraps.
+        XCTAssertEqual(name("2026-12-27T01:00:00+01:00", dayStartHour: 4), "Saturday night")
+    }
+
+    func testTheHourLeavesASessionEnteredAfterwardsOnItsDate() {
+        var session = makeSession(start: millis("2026-12-25T01:00:00+01:00"))
+        session.type = .edit
+        session.ongoing = false
+        session.endTime = session.startTime
+        XCTAssertEqual(SessionName.shown(for: session, language: .en, dayStartHour: 6), "Friday")
+        session.endTime = session.startTime + 1
+        XCTAssertEqual(SessionName.shown(for: session, language: .en, dayStartHour: 6), "Friday night")
     }
 
     func testEveryWeekday() {

@@ -2,6 +2,7 @@ import type {TimeBucket} from '@libs/DrinkRanking/types';
 import type {DrinkKey, SessionVisibility} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {
+  DayStartHour,
   DrinksToUnits,
   SessionColorPalette,
   UnitsToColors,
@@ -48,6 +49,12 @@ type WatchProfile = {
    * Left out when it doesn't
    */
   autoCloseHours?: number;
+
+  /**
+   * The hour the user's day starts at, which a session's default name goes by
+   * (docs/day-boundary.md, 6). Left out at midnight
+   */
+  dayStartHour?: DayStartHour;
 };
 
 /**

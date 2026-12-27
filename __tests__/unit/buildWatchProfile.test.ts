@@ -96,6 +96,7 @@ const build = (sources: Partial<WatchProfileSources> = {}) =>
     ongoingSessionId: undefined,
     locale: CONST.LOCALES.EN,
     autoCloseDefaultHours: undefined,
+    dayStartHour: 0,
     ...sources,
   });
 
@@ -274,6 +275,14 @@ describe('buildWatchProfile', () => {
     },
   );
 
+  it('says when the day starts, unless that is at midnight', () => {
+    expect(build({dayStartHour: 6}).dayStartHour).toBe(6);
+    expect(build({dayStartHour: 0})).not.toHaveProperty('dayStartHour');
+    // Nothing else about the message changes with it.
+    const {dayStartHour, ...rest} = build({dayStartHour: 6});
+    expect(JSON.stringify(rest)).toBe(JSON.stringify(build()));
+  });
+
   // PhonePayloadTests.swift checks that the watch reads the same file right.
   it('sends what the watch is tested against', () => {
     const {profile} = JSON.parse(
@@ -315,6 +324,7 @@ describe('buildWatchProfile', () => {
         after: night(at(4, 2), [{key: 'beer', volume_ml: 400, abv: 0.07}]),
       },
       locale: CONST.LOCALES.CS_CZ,
+      dayStartHour: 5,
     });
 
     expect(JSON.parse(JSON.stringify(sent))).toEqual(profile);

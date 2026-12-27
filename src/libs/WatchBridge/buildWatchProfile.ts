@@ -12,6 +12,7 @@ import type {
 } from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {DayStartHour} from '@src/types/onyx/Preferences';
 import type {WatchProfile} from './types';
 
 type WatchProfileSources = {
@@ -30,6 +31,9 @@ type WatchProfileSources = {
 
   /** What holds for a user who has no hours of their own */
   autoCloseDefaultHours: Config['auto_close_default_hours'];
+
+  /** The hour that counts for the user, midnight while the feature is off */
+  dayStartHour: DayStartHour;
 };
 
 /**
@@ -45,6 +49,7 @@ function buildWatchProfile({
   ongoingSessionId,
   locale,
   autoCloseDefaultHours,
+  dayStartHour,
 }: WatchProfileSources): WatchProfile {
   const {by_bucket: byBucket} = buildDrinkProfile(sessions);
   const latestServings = getLatestServings(sessions, userID, ongoingSessionId);
@@ -82,6 +87,7 @@ function buildWatchProfile({
       visibility: getDefaultSessionVisibility(preferences),
     }),
     ...(autoCloseHours !== undefined && {autoCloseHours}),
+    ...(dayStartHour !== CONST.DAY_BOUNDARY.MIDNIGHT && {dayStartHour}),
   };
 }
 

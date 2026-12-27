@@ -153,9 +153,12 @@ public struct WatchProfile: Codable, Equatable, Sendable {
     /// How many hours after its last drink the server closes a session by
     /// itself, `nil` when it doesn't.
     public var autoCloseHours: Double?
+    /// The hour the user's day starts at, 0 (midnight) to 12. A session without
+    /// a name is called after its day (`SessionName`).
+    public var dayStartHour: Int
 
     private enum CodingKeys: String, CodingKey {
-        case units, orders, servings, palette, unitsToColors, locale, visibility, autoCloseHours
+        case units, orders, servings, palette, unitsToColors, locale, visibility, autoCloseHours, dayStartHour
     }
 
     public init(
@@ -166,7 +169,8 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         unitsToColors: UnitsToColors = .default,
         locale: String? = nil,
         visibility: String? = nil,
-        autoCloseHours: Double? = nil
+        autoCloseHours: Double? = nil,
+        dayStartHour: Int = 0
     ) {
         self.units = units
         self.orders = orders
@@ -176,6 +180,7 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         self.locale = locale
         self.visibility = visibility
         self.autoCloseHours = autoCloseHours
+        self.dayStartHour = dayStartHour
     }
 
     public init(from decoder: Decoder) throws {
@@ -188,6 +193,7 @@ public struct WatchProfile: Codable, Equatable, Sendable {
         let servings: LossyMap<DrinkServing>? = field(.servings)
         let visibility: String? = field(.visibility)
         let autoCloseHours: Double? = field(.autoCloseHours)
+        let dayStartHour: Int? = field(.dayStartHour)
         self.init(
             // An empty map is a phone that hasn't loaded the preferences, not
             // a user for whom nothing counts.
@@ -201,7 +207,9 @@ public struct WatchProfile: Codable, Equatable, Sendable {
             // the start the whole night.
             visibility: visibility.flatMap { ["friends", "private"].contains($0) ? $0 : nil },
             // With none at all, a session would be over as soon as it began.
-            autoCloseHours: autoCloseHours.flatMap { $0 > 0 ? $0 : nil }
+            autoCloseHours: autoCloseHours.flatMap { $0 > 0 ? $0 : nil },
+            // The phone leaves it out at midnight.
+            dayStartHour: dayStartHour.flatMap { (0 ... 12).contains($0) ? $0 : nil } ?? 0
         )
     }
 

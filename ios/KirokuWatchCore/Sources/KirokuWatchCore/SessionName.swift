@@ -9,7 +9,15 @@ public enum SessionName {
     /// Saturday at 01:00 is "Friday night". A session entered afterwards with a
     /// day and no time is named after the day alone, because the hour in its
     /// stamp means nothing.
-    public static func shown(for session: DrinkingSession, language: WatchLanguage) -> String {
+    ///
+    /// That is for a user whose day starts at midnight. With another
+    /// `dayStartHour` the weekday is the session's day, the hours before it are
+    /// the night, and the morning begins with it (docs/day-boundary.md, 6).
+    public static func shown(
+        for session: DrinkingSession,
+        language: WatchLanguage,
+        dayStartHour: Int = 0
+    ) -> String {
         if let name = session.name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
             return name
         }
@@ -26,8 +34,18 @@ public enum SessionName {
         }
         // Stepped back by index, not by reading an earlier instant, which names
         // the wrong day around a daylight saving change.
-        let night = hour < 6 ? (weekday + 6) % 7 : weekday
-        return "\(words.weekdaysBeforePart[night]) \(words.part(hour: hour))"
+        let dayBefore = (weekday + 6) % 7
+        guard dayStartHour > 0 else {
+            let night = hour < 6 ? dayBefore : weekday
+            return "\(words.weekdaysBeforePart[night]) \(words.part(hour: hour))"
+        }
+        guard hour < dayStartHour else {
+            // The morning can begin before 06:00.
+            return "\(words.weekdaysBeforePart[weekday]) \(words.part(hour: max(hour, 6)))"
+        }
+        // A session entered afterwards keeps its date, whatever its hour.
+        let day = session.ongoing || session.type == .live ? dayBefore : weekday
+        return "\(words.weekdaysBeforePart[day]) \(words.night)"
     }
 
     private struct Words {

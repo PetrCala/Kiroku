@@ -24,7 +24,8 @@ final class WatchProfileTests: XCTestCase {
           "unitsToColors": {"yellow": 3, "orange": 6},
           "locale": "cs_cz",
           "visibility": "private",
-          "autoCloseHours": 12
+          "autoCloseHours": 12,
+          "dayStartHour": 6
         }
         """)
         XCTAssertEqual(profile.units, ["beer": 1.2, "wine": 0, "small_beer": 0.5])
@@ -35,6 +36,7 @@ final class WatchProfileTests: XCTestCase {
         XCTAssertEqual(profile.locale, "cs_cz")
         XCTAssertEqual(profile.visibility, "private")
         XCTAssertEqual(profile.autoCloseHours, 12)
+        XCTAssertEqual(profile.dayStartHour, 6)
     }
 
     func testMissingFieldsTakeTheirDefaults() throws {
@@ -45,10 +47,14 @@ final class WatchProfileTests: XCTestCase {
         XCTAssertNil(WatchProfile.default.locale)
         XCTAssertNil(WatchProfile.default.visibility)
         XCTAssertNil(WatchProfile.default.autoCloseHours)
+        XCTAssertEqual(WatchProfile.default.dayStartHour, 0)
     }
 
     func testAMalformedFieldTakesOnlyItsOwnDefault() throws {
-        let fields = ["units", "orders", "servings", "palette", "unitsToColors", "locale", "visibility", "autoCloseHours"]
+        let fields = [
+            "units", "orders", "servings", "palette", "unitsToColors", "locale", "visibility",
+            "autoCloseHours", "dayStartHour",
+        ]
         for broken in fields {
             for value in ["null", "17", "[]"] {
                 var parts = [
@@ -60,6 +66,7 @@ final class WatchProfileTests: XCTestCase {
                     "locale": #""cs_cz""#,
                     "visibility": #""private""#,
                     "autoCloseHours": "12",
+                    "dayStartHour": "4",
                 ]
                 parts[broken] = value
                 let json = "{" + parts.map { "\"\($0.key)\": \($0.value)" }.joined(separator: ",") + "}"
@@ -74,6 +81,7 @@ final class WatchProfileTests: XCTestCase {
                 XCTAssertEqual(profile.visibility, broken == "visibility" ? nil : "private", label)
                 let hours: Double? = broken == "autoCloseHours" ? (value == "17" ? 17 : nil) : 12
                 XCTAssertEqual(profile.autoCloseHours, hours, label)
+                XCTAssertEqual(profile.dayStartHour, broken == "dayStartHour" ? 0 : 4, label)
             }
         }
     }
@@ -119,6 +127,15 @@ final class WatchProfileTests: XCTestCase {
         XCTAssertEqual(try decode(#"{"autoCloseHours": 1.5}"#).autoCloseHours, 1.5)
     }
 
+    func testADayStartsAtAWholeHourUntilNoonOrAtMidnight() throws {
+        for hour in 0 ... 12 {
+            XCTAssertEqual(try decode("{\"dayStartHour\": \(hour)}").dayStartHour, hour)
+        }
+        for invalid in ["-1", "13", "5.5", "\"6\"", "true"] {
+            XCTAssertEqual(try decode("{\"dayStartHour\": \(invalid)}").dayStartHour, 0, invalid)
+        }
+    }
+
     func testTheOldClassicColoursAreClassic() throws {
         let old = ##"{"green": "#008000", "yellow": "#FFFF00", "orange": "#FFA500", "red": "#FF0000", "black": "#000000"}"##
         XCTAssertEqual(try decode("{\"palette\": \(old)}").palette, .classic)
@@ -136,6 +153,7 @@ final class WatchProfileTests: XCTestCase {
         profile.locale = "en"
         profile.visibility = "friends"
         profile.autoCloseHours = 6
+        profile.dayStartHour = 4
         let data = try JSONEncoder().encode(profile)
         XCTAssertEqual(try JSONDecoder().decode(WatchProfile.self, from: data), profile)
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
