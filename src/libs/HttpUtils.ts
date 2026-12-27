@@ -12,9 +12,7 @@ import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from './API/types';
 import {getKirokuRoute} from './API/kirokuRoutes';
 import type {KirokuRoute} from './API/kirokuRoutes';
 import * as ApiUtils from './ApiUtils';
-import {getClientHeader} from './ClientFacts';
-import {getEnvironment} from './Environment/Environment';
-import type Environment from './Environment/getEnvironment/types';
+import getCurrentClientHeader from './currentClientHeader';
 import HttpsError from './Errors/HttpsError';
 import type {HttpsErrorData} from './Errors/HttpsError';
 import {getFirebaseAuth} from './Firebase/FirebaseApp';
@@ -30,13 +28,6 @@ Onyx.connect({
     }
     shouldForceOffline = !!network.shouldForceOffline;
   },
-});
-
-// Kept here so that no request waits for it: on Android it takes a request to
-// GitHub, and until that's answered the requests go without `X-Kiroku-Client`.
-let environment: Environment | undefined;
-getEnvironment().then(name => {
-  environment = name;
 });
 
 // We use the AbortController API to terminate pending request in `cancelPendingRequests`.
@@ -435,7 +426,7 @@ async function kirokuXhr(
 
   // Public routes (`requiresAuth: false`) still get a Bearer header when a user
   // happens to be signed in, but do not require one.
-  const headers: Record<string, string> = getClientHeader(environment);
+  const headers: Record<string, string> = getCurrentClientHeader();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }

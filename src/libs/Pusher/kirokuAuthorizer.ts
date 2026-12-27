@@ -4,6 +4,7 @@ import type {
 } from 'pusher-js/with-encryption';
 import {KIROKU_DIRECT_PATHS} from '@libs/API/kirokuRoutes';
 import * as ApiUtils from '@libs/ApiUtils';
+import getCurrentClientHeader from '@libs/currentClientHeader';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 
 /** The auth-data shape Pusher's authorization callback accepts (`{auth, ...}`). */
@@ -39,6 +40,7 @@ const kirokuPusherAuthorizer: ChannelAuthorizerGenerator = channel => ({
               Authorization: `Bearer ${token}`,
               // eslint-disable-next-line @typescript-eslint/naming-convention -- HTTP header name
               'Content-Type': 'application/x-www-form-urlencoded',
+              ...getCurrentClientHeader(),
             },
             body,
           },
