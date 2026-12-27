@@ -182,6 +182,29 @@ function getInstant(wallClock: number, timezone: string): number {
 }
 
 /**
+ * The first instant of `day` in `timezone`. That's 01:00 where the clocks go
+ * forward at midnight. A day that starts at another hour starts when the clock
+ * first shows it, or at the first instant after it when it's skipped.
+ */
+function getStartOfDay(
+  day: DateString,
+  timezone: string,
+  dayStartHour = 0,
+): number {
+  const wallClock = Date.parse(day) + dayStartHour * HOUR_MS;
+  let start = getInstant(wallClock, timezone);
+  if (dayStartHour > 0 && getWallClock(start, timezone) !== wallClock) {
+    // It's skipped, and `getInstant` went past it by the whole gap. The day is on
+    // from the change itself: at 03:00, when 02:00 falls into 01:00 to 03:00.
+    const offset = getUtcOffset(start, timezone);
+    while (getUtcOffset(start - MINUTE_MS, timezone) === offset) {
+      start -= MINUTE_MS;
+    }
+  }
+  return start;
+}
+
+/**
  * The day it is in `timezone` at `ts`, `yyyy-MM-dd`. A day that starts at
  * another hour than midnight takes in the hours before it on the next date: at
  * 01:30 on the 26th it's still the 25th for somebody whose day starts at 6.
@@ -194,38 +217,28 @@ function getDay(ts: number, timezone: string, dayStartHour = 0): DateString {
   if (Number.isNaN(sinceDayStart)) {
     return '' as DateString;
   }
-  const day = getWallMidnight(sinceDayStart);
+  const midnight = getWallMidnight(sinceDayStart);
+  const day = toDateString(midnight);
   // Where the clocks go back over that hour they show it twice, and the day
-  // starts at the first one (`getStartOfDay`).
-  const nextDay = day + DAY_MS;
-  const hasNextDayBegun =
+  // starts at the first one.
+  if (
     dayStartHour > 0 &&
-    nextDay - sinceDayStart <= MAX_CLOCK_CHANGE_MS &&
-    ts >= getInstant(nextDay + dayStartHour * HOUR_MS, timezone);
-  return toDateString(hasNextDayBegun ? nextDay : day);
-}
-
-function getTimeOfDay(ts: number, timezone: string): TimeOfDay {
-  const wallClock = new Date(getWallClock(ts, timezone));
-  return {hours: wallClock.getUTCHours(), minutes: wallClock.getUTCMinutes()};
-}
-
-/**
- * The first instant of `day` in `timezone`. That's 01:00 where the clocks go
- * forward at midnight. A day that starts at another hour starts when the clock
- * first shows it, or at the first instant after it when it's skipped.
- */
-function getStartOfDay(
-  day: DateString,
-  timezone: string,
-  dayStartHour = 0,
-): number {
-  return getInstant(Date.parse(day) + dayStartHour * HOUR_MS, timezone);
+    midnight + DAY_MS - sinceDayStart <= MAX_CLOCK_CHANGE_MS
+  ) {
+    const nextDay = shiftDay(day, 1);
+    return ts < getStartOfDay(nextDay, timezone, dayStartHour) ? day : nextDay;
+  }
+  return day;
 }
 
 /** The day `count` days after `day`, or before it. */
 function shiftDay(day: DateString, count: number): DateString {
   return toDateString(Date.parse(day) + count * DAY_MS);
+}
+
+function getTimeOfDay(ts: number, timezone: string): TimeOfDay {
+  const wallClock = new Date(getWallClock(ts, timezone));
+  return {hours: wallClock.getUTCHours(), minutes: wallClock.getUTCMinutes()};
 }
 
 /** The same day in `timezone` at another clock time, with the seconds cleared. */
