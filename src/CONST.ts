@@ -1381,7 +1381,7 @@ const CONST = {
     SCREEN_TABS: {
       ADD: 'add',
       DETAILS: 'details',
-      TOGETHER: 'together',
+      EVERYONE: 'everyone',
     },
     // Sessions v2 (docs/sessions-v2.md §4). A session carrying this
     // `schema_version` stores its drinks as `entries`; a session without it is

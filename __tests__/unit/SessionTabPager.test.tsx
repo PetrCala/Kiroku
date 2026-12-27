@@ -16,7 +16,7 @@ import {getTabPosition} from '@components/DrinkingSessionWindow/sessionTabPositi
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 
-const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
+const {ADD, DETAILS, EVERYONE} = CONST.SESSION.SCREEN_TABS;
 
 // Worklets' native part can't start in a test.
 jest.mock('react-native-worklets', () =>
@@ -98,7 +98,7 @@ function Pager({
       isSwipeEnabled={isSwipeEnabled}
       addPanel={<View testID="drinks" />}
       detailsPanel={<View testID="details" />}
-      togetherPanel={isTogether ? <View testID="together" /> : undefined}
+      everyonePanel={isTogether ? <View testID="everyone" /> : undefined}
     />
   );
 }
@@ -245,7 +245,7 @@ describe('SessionTabPager', () => {
   describe('with a third tab', () => {
     it('keeps all of them mounted, and only one for screen readers', () => {
       const {rerender} = render(<Pager isTogether />);
-      const all = ['drinks', 'details', 'together'];
+      const all = ['drinks', 'details', 'everyone'];
       const front = () => all.filter(testID => !!screen.queryByTestId(testID));
       all.forEach(testID => {
         expect(
@@ -258,8 +258,8 @@ describe('SessionTabPager', () => {
       expect(front()).toEqual(['drinks']);
       rerender(<Pager isTogether activeTab={DETAILS} />);
       expect(front()).toEqual(['details']);
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
-      expect(front()).toEqual(['together']);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
+      expect(front()).toEqual(['everyone']);
     });
 
     it('starts a swipe towards a tab only, from the middle both ways', async () => {
@@ -285,7 +285,7 @@ describe('SessionTabPager', () => {
         active: [-20, 20],
         fail: [undefined, undefined],
       });
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       expect(await getWays()).toEqual(onlyBack);
       // With two tabs the second is the last.
       rerender(<Pager activeTab={DETAILS} />);
@@ -296,9 +296,9 @@ describe('SessionTabPager', () => {
 
     it.each([
       ['on from the first', ADD, -1, DETAILS],
-      ['on from the middle', DETAILS, -1, TOGETHER],
+      ['on from the middle', DETAILS, -1, EVERYONE],
       ['back from the middle', DETAILS, 1, ADD],
-      ['back from the last', TOGETHER, 1, DETAILS],
+      ['back from the last', EVERYONE, 1, DETAILS],
     ])('goes one tab %s', (_, from, way, to) => {
       render(<Pager isTogether activeTab={from} />);
       layOut();
@@ -316,7 +316,7 @@ describe('SessionTabPager', () => {
       expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
       rerender(<Pager isTogether activeTab={DETAILS} />);
       expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
       startSwipe();
       letGo();
@@ -329,11 +329,11 @@ describe('SessionTabPager', () => {
       const {rerender} = render(<Pager isTogether />);
       layOut();
       mockSlidTo = 1.2;
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       expect(getPosition()).toBe(1.2);
       expect(isInSight('drinks')).toBe(true);
-      expect(isInSight('together')).toBe(true);
+      expect(isInSight('everyone')).toBe(true);
       expect(isInSight('details')).toBe(false);
     });
 
@@ -341,7 +341,7 @@ describe('SessionTabPager', () => {
       const {rerender} = render(<Pager isTogether />);
       layOut();
       mockSlidTo = 1.2;
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       mockSlidTo = undefined;
       startSwipe();
       // A width of the screen is all of the way from the first to the last.
@@ -360,7 +360,7 @@ describe('SessionTabPager', () => {
       mockSlidTo = 0.4;
       rerender(<Pager isTogether activeTab={DETAILS} />);
       mockSlidTo = 0.8;
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       startSwipe();
       drag(0);
       expect(getPosition()).toBeCloseTo(0.8);
@@ -376,16 +376,16 @@ describe('SessionTabPager', () => {
     });
 
     it.each([
-      // How far it is from Add to Together, and which of them stays in place.
+      // How far it is from Add to Everyone, and which of them stays in place.
       [0.4, 'drinks', 0.4],
-      [0.75, 'together', 1.75],
+      [0.75, 'everyone', 1.75],
     ])(
       'lets the middle one in at %d of the way past it, and keeps %s in place',
       (progress, _, position) => {
         const {rerender} = render(<Pager isTogether />);
         layOut();
         mockSlidTo = 2 * progress;
-        rerender(<Pager isTogether activeTab={TOGETHER} />);
+        rerender(<Pager isTogether activeTab={EVERYONE} />);
         mockSlidTo = undefined;
         rerender(<Pager isTogether activeTab={DETAILS} />);
         expect(mockSlidFrom).toBeCloseTo(position);
@@ -417,7 +417,7 @@ describe('SessionTabPager', () => {
       drag(-150);
       expect(getPosition()).toBeCloseTo(1.5);
       letGo();
-      expect(onTabChange).toHaveBeenLastCalledWith(TOGETHER);
+      expect(onTabChange).toHaveBeenLastCalledWith(EVERYONE);
       // From now on a swipe starts both ways.
       expect(buildPan).toHaveBeenCalled();
       await reachHandler();
@@ -438,7 +438,7 @@ describe('SessionTabPager', () => {
 
   describe('when the third tab goes', () => {
     it('is on the first at once, with the way back home', () => {
-      const {rerender} = render(<Pager isTogether activeTab={TOGETHER} />);
+      const {rerender} = render(<Pager isTogether activeTab={EVERYONE} />);
       layOut();
       // A slide would leave it at this.
       mockSlidTo = 1.5;
@@ -447,7 +447,7 @@ describe('SessionTabPager', () => {
       expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
       rerender(<Pager />);
       expect(isInSight('drinks')).toBe(true);
-      expect(screen.queryByTestId('session-together-tab')).toBeNull();
+      expect(screen.queryByTestId('session-everyone-tab')).toBeNull();
     });
 
     it('moves nothing on the others', () => {
@@ -477,7 +477,7 @@ describe('SessionTabPager', () => {
       const {rerender} = render(<Pager isTogether />);
       layOut();
       mockSlidTo = 1.2;
-      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={EVERYONE} />);
       rerender(<Pager isTogether />);
       expect(getPosition()).toBe(1.2);
       rerender(<Pager />);

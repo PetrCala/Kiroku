@@ -44,7 +44,7 @@ import type {PagePair} from './sessionTabPosition';
 import SessionTabPanel from './SessionTabPanel';
 import type {SessionTab} from './SessionTabs';
 
-const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
+const {ADD, DETAILS, EVERYONE} = CONST.SESSION.SCREEN_TABS;
 
 /**
  * A drag counts as a swipe between the tabs once it has moved this far
@@ -87,10 +87,10 @@ type SessionTabPagerProps = {
   detailsPanel: ReactNode;
 
   /**
-   * What the Together tab holds. That tab is there for as long as this is, which
+   * What the "Everyone" tab holds. That tab is there for as long as this is, which
    * can change at any moment.
    */
-  togetherPanel?: ReactNode;
+  everyonePanel?: ReactNode;
 };
 
 /**
@@ -183,7 +183,7 @@ function SessionTabPager({
   isSwipeEnabled = true,
   addPanel,
   detailsPanel,
-  togetherPanel,
+  everyonePanel,
 }: SessionTabPagerProps) {
   const styles = useThemeStyles();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
@@ -191,7 +191,7 @@ function SessionTabPager({
   const swipeBackRef = useContext(RightModalSwipeBackContext);
   const isAddTab = activeTab === ADD;
   const activePosition = getTabPosition(activeTab);
-  const lastPosition = getSessionTabs(!!togetherPanel).length - 1;
+  const lastPosition = getSessionTabs(!!everyonePanel).length - 1;
   const [isSwiping, setIsSwiping] = useState(false);
   const width = useSharedValue(0);
   const startPosition = useSharedValue(0);
@@ -221,8 +221,8 @@ function SessionTabPager({
   const deferredDetailsPanel = useDeferredValue(
     areOthersMounted ? detailsPanel : null,
   );
-  const deferredTogetherPanel = useDeferredValue(
-    areOthersMounted ? togetherPanel : null,
+  const deferredEveryonePanel = useDeferredValue(
+    areOthersMounted ? everyonePanel : null,
   );
 
   // Which ways a swipe can start. It stays as it is during one: a pan that is
@@ -458,15 +458,15 @@ function SessionTabPager({
             ? detailsPanel
             : deferredDetailsPanel}
         </SessionTabPanel>
-        {!!togetherPanel && (
+        {!!everyonePanel && (
           <SessionTabPanel
-            page={getTabPosition(TOGETHER)}
-            isInFront={activeTab === TOGETHER}
+            page={getTabPosition(EVERYONE)}
+            isInFront={activeTab === EVERYONE}
             place={place}
-            testID="session-together-tab">
-            {isSwiping || activeTab === TOGETHER
-              ? togetherPanel
-              : deferredTogetherPanel}
+            testID="session-everyone-tab">
+            {isSwiping || activeTab === EVERYONE
+              ? everyonePanel
+              : deferredEveryonePanel}
           </SessionTabPanel>
         )}
       </View>

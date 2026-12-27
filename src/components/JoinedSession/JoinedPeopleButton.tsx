@@ -47,7 +47,7 @@ type JoinedPeopleButtonProps = {
   isTogether: boolean;
 
   /** Show who they are */
-  onTogetherPress: () => void;
+  onEveryonePress: () => void;
 };
 
 /**
@@ -55,14 +55,14 @@ type JoinedPeopleButtonProps = {
  * has a session of their own. It looks like a shared session's
  * (`SessionPeopleButton`), without a host: with nobody there it invites, and
  * then it shows the first few faces and how many people there are, and goes to
- * the "Together" tab.
+ * the "Everyone" tab.
  */
 function JoinedPeopleButton({
   sessionId,
   joinedID,
   canShare,
   isTogether,
-  onTogetherPress,
+  onEveryonePress,
 }: JoinedPeopleButtonProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -117,13 +117,13 @@ function JoinedPeopleButton({
   const maxFaces = getMaxFaces(windowWidth);
   const faces = people.slice(0, maxFaces);
   return (
-    <Tooltip text={translate('liveSessionScreen.tabTogether')}>
+    <Tooltip text={translate('liveSessionScreen.tabEveryone')}>
       <PressableWithFeedback
         accessibilityLabel={translate('joinedSession.people.count', {
           count: people.length,
         })}
         accessibilityRole={CONST.ROLE.BUTTON}
-        onPress={onTogetherPress}
+        onPress={onEveryonePress}
         style={[styles.sessionPeopleButton, styles.sessionPeopleButtonShared]}
         testID="session-members-button">
         <View style={[styles.flexRow, styles.alignItemsCenter]}>

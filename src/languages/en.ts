@@ -1653,6 +1653,8 @@ export default {
       // In place of "Live" while the device can't get newer numbers.
       asOf: ({time}: SessionStartedAtParams) => `as of ${time}`,
       showEverybody: "See everybody's entries",
+      // Opens the same page from the tab that has everybody's numbers already.
+      seePhotosAndCaptions: 'See photos and captions',
       takeBack: 'Take back',
       takeBackLabel: ({displayName}: InviteDisplayNameParams) =>
         `Take back the invite to ${displayName}`,
@@ -2415,7 +2417,7 @@ export default {
     // user is out with somebody.
     tabAdd: 'Add',
     tabDetails: 'Details',
-    tabTogether: 'Together',
+    tabEveryone: 'Everyone',
     startedAt: ({time}: SessionStartedAtParams) => `from ${time}`,
     // Live sessions persist every drink as it's logged, so "End session" only
     // stamps the end time. This line pre-empts "do I need to save?".

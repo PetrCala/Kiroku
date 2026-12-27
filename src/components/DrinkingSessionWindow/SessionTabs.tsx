@@ -34,7 +34,7 @@ type SessionTabsProps = {
 const LABELS: Record<SessionTab, TranslationPaths> = {
   [CONST.SESSION.SCREEN_TABS.ADD]: 'liveSessionScreen.tabAdd',
   [CONST.SESSION.SCREEN_TABS.DETAILS]: 'liveSessionScreen.tabDetails',
-  [CONST.SESSION.SCREEN_TABS.TOGETHER]: 'liveSessionScreen.tabTogether',
+  [CONST.SESSION.SCREEN_TABS.EVERYONE]: 'liveSessionScreen.tabEveryone',
 };
 
 /** Three names share the room of two, and the longest gets smaller before it's cut. */

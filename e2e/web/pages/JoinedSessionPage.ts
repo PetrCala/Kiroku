@@ -24,7 +24,7 @@ export class JoinedSessionPage {
     return this.id('session-invite-button');
   }
 
-  /** The header's button once somebody is. It opens the "Together" tab. */
+  /** The header's button once somebody is. It opens the "Everyone" tab. */
   peopleButton(): Locator {
     return this.id('session-members-button');
   }
@@ -118,30 +118,30 @@ export class JoinedSessionPage {
     return this.evening('new');
   }
 
-  // --- The "Together" tab --------------------------------------------------
+  // --- The "Everyone" tab --------------------------------------------------
 
   /** Its name in the row of tabs, which is there only while somebody else is */
-  togetherTab(): Locator {
-    return this.id('session-tab-together');
+  everyoneTab(): Locator {
+    return this.id('session-tab-everyone');
   }
 
   /** What's on it. The other tabs hide it without taking it away. */
-  together(): Locator {
-    return this.id('session-together-tab');
+  everyone(): Locator {
+    return this.id('session-everyone-tab');
   }
 
   /** Everybody whose numbers it has, the user first */
-  togetherRows(): Locator {
-    return this.together().getByTestId(/^joined-page-part-/);
+  everyoneRows(): Locator {
+    return this.everyone().getByTestId(/^joined-page-part-/);
   }
 
-  togetherRow(userID: string): Locator {
-    return this.together().getByTestId(`joined-page-part-${userID}`);
+  everyoneRow(userID: string): Locator {
+    return this.everyone().getByTestId(`joined-page-part-${userID}`);
   }
 
   /** Somebody whose session the user can't see */
-  togetherOther(userID: string): Locator {
-    return this.together().getByTestId(`joined-page-other-${userID}`);
+  everyoneOther(userID: string): Locator {
+    return this.everyone().getByTestId(`joined-page-other-${userID}`);
   }
 
   /** The number in somebody's row, or in all of them */
@@ -150,8 +150,8 @@ export class JoinedSessionPage {
   }
 
   /** Open somebody's session from their row. */
-  async openTogetherRow(userID: string): Promise<void> {
-    await this.together().getByTestId(`joined-page-open-${userID}`).click();
+  async openEveryoneRow(userID: string): Promise<void> {
+    await this.everyone().getByTestId(`joined-page-open-${userID}`).click();
   }
 
   /** Take the user's session out, from wherever that's offered. */

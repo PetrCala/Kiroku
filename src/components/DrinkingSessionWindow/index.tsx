@@ -65,7 +65,7 @@ import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
 import SessionTabPager from './SessionTabPager';
-import TogetherTab from './TogetherTab';
+import EveryoneTab from './EveryoneTab';
 import {getTabPosition} from './sessionTabPosition';
 import LivePeopleButton from './LivePeopleButton';
 import PouredDrinkNote from './PouredDrinkNote';
@@ -152,7 +152,7 @@ function DrinkingSessionWindow({
   const isTogether = useIsTogether(isLiveScreen ? session : undefined);
   // It can go at any moment, and somebody who comes later doesn't bring the user
   // back to it.
-  if (!isTogether && activeTab === CONST.SESSION.SCREEN_TABS.TOGETHER) {
+  if (!isTogether && activeTab === CONST.SESSION.SCREEN_TABS.EVERYONE) {
     setActiveTab(CONST.SESSION.SCREEN_TABS.ADD);
   }
   if (!isTogether && isLeaveJoinedVisible) {
@@ -467,8 +467,8 @@ function DrinkingSessionWindow({
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
                 canInvite={canInvite}
                 isTogether={isTogether}
-                onTogetherPress={() =>
-                  setActiveTab(CONST.SESSION.SCREEN_TABS.TOGETHER)
+                onEveryonePress={() =>
+                  setActiveTab(CONST.SESSION.SCREEN_TABS.EVERYONE)
                 }
               />
             ) : null
@@ -588,13 +588,13 @@ function DrinkingSessionWindow({
               onDiscardPress={handleDiscardSession}
             />
           }
-          togetherPanel={
+          everyonePanel={
             isTogether && session.joined_id ? (
-              <TogetherTab
+              <EveryoneTab
                 sessionId={sessionId}
                 session={session}
                 joinedID={session.joined_id}
-                isInFront={shownTab === CONST.SESSION.SCREEN_TABS.TOGETHER}
+                isInFront={shownTab === CONST.SESSION.SCREEN_TABS.EVERYONE}
                 onLeavePress={() => setIsLeaveJoinedVisible(true)}
               />
             ) : undefined

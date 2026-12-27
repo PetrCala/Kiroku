@@ -24,7 +24,7 @@ type JoinedPersonRowProps = {
   /** A button at the end of the row, in place of "Add friend" */
   action?: ReactNode;
 
-  /** As on the live screen's "Together" tab, in line with the rows there */
+  /** As on the live screen's "Everyone" tab, in line with the rows there */
   isCompact?: boolean;
 };
 

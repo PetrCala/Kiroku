@@ -6,7 +6,7 @@ import useJoinedSession from './useJoinedSession';
 
 /**
  * Whether somebody else's session is joined with the user's, still running or
- * over. That's when the live screen has the "Together" tab, and its people button
+ * over. That's when the live screen has the "Everyone" tab, and its people button
  * opens that instead of inviting. Somebody who was only asked doesn't count, and
  * nobody does until the link is on this device.
  *

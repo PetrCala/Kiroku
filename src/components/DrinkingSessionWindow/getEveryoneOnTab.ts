@@ -10,32 +10,32 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import type {JoinedSession, Preferences, UserDataList} from '@src/types/onyx';
 
 /** Somebody on the card. Without a part their numbers aren't here yet. */
-type TogetherPerson = {row: JoinedRow; part?: JoinedPart};
+type PersonOnTab = {row: JoinedRow; part?: JoinedPart};
 
-type TogetherPeople = {
+type EveryoneOnTab = {
   own: JoinedPart | undefined;
 
   /** Whoever is still out first, then who has ended */
-  people: TogetherPerson[];
+  people: PersonOnTab[];
 
   /** Whose session the user can't see */
   others: JoinedOther[];
 };
 
 /**
- * Who is on the "Together" tab and where: a row each, as on the page of the same
+ * Who is on the "Everyone" tab and where: a row each, as on the page of the same
  * sessions, and under them the people without one.
  *
  * @param ownItem - the user's own session as it is on the screen
  */
-function getTogetherPeople(
+function getEveryoneOnTab(
   ownItem: SessionFeedItem,
   rows: JoinedRow[],
   joined: JoinedSession,
   userDataList: UserDataList | undefined,
   ownPreferences: Preferences | undefined,
   now: number,
-): TogetherPeople {
+): EveryoneOnTab {
   // Without the owner's factors their drinks add up to nothing.
   const items = rows.flatMap(({item, userID}) =>
     item && userDataList?.[userID]?.preferences?.drinks_to_units ? [item] : [],
@@ -54,7 +54,7 @@ function getTogetherPeople(
       part: parts.find(({person}) => person.item.ownerID === row.userID),
     }));
   // An end can get here with the session before it does with the link.
-  const isOut = ({row, part}: TogetherPerson) => part?.isLive ?? row.isLive;
+  const isOut = ({row, part}: PersonOnTab) => part?.isLive ?? row.isLive;
   const strangers = rows
     .filter(row => row.isHidden)
     .map(({userID, name, photoURL}) => ({
@@ -69,5 +69,5 @@ function getTogetherPeople(
   };
 }
 
-export default getTogetherPeople;
-export type {TogetherPeople, TogetherPerson};
+export default getEveryoneOnTab;
+export type {EveryoneOnTab, PersonOnTab};

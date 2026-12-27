@@ -109,7 +109,7 @@ jest.mock('@hooks/useOpenJoinedSession', () => ({
   __esModule: true,
   default: jest.fn(),
 }));
-jest.mock('@components/DrinkingSessionWindow/TogetherTab', () => ({
+jest.mock('@components/DrinkingSessionWindow/EveryoneTab', () => ({
   __esModule: true,
   default: () => null,
 }));

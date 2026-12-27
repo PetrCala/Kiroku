@@ -65,7 +65,7 @@ type JoinedPageRowProps = {
  * One person on the page behind a joint card (docs/joined-sessions.md, 8.2):
  * their row on that card (`JoinedFeedRow`) with where they stand, the name they
  * gave their session and what they wrote, and "..." lying over it. The live
- * screen's "Together" tab has the same row without the last three.
+ * screen's "Everyone" tab has the same row without the last three.
  */
 function JoinedPageRow({
   part: {person, isLive, endedAt},
