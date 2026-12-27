@@ -284,11 +284,6 @@ type PeopleNamesParams = {
   names: string[];
 };
 
-type PeopleParams = {
-  /** Several names, put together already */
-  people: string;
-};
-
 type SessionDurationParams = {
   duration: string;
 };
@@ -404,7 +399,6 @@ export type {
   SearchQueryParams,
   NewFeedItemsParams,
   PeopleNamesParams,
-  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,

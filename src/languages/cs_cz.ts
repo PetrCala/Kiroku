@@ -47,7 +47,6 @@ import type {
   SearchQueryParams,
   NewFeedItemsParams,
   PeopleNamesParams,
-  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1612,7 +1611,7 @@ export default {
   },
   joinedSessionPage: {
     title: 'Propojené relace',
-    alsoThere: ({people}: PeopleParams) => `Také u toho: ${people}`,
+    alsoThere: 'Také u toho',
     alone: 'S vaší relací teď není propojená žádná jiná.',
     gone: 'Tyto relace už se neukazují společně.',
     offline: 'Jste offline. Relace se tu ukážou, až budete zase online.',

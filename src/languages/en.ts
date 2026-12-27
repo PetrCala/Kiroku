@@ -46,7 +46,6 @@ import type {
   SearchQueryParams,
   NewFeedItemsParams,
   PeopleNamesParams,
-  PeopleParams,
   SessionConfirmTimezoneChangeParams,
   SessionDefaultNameParams,
   SessionPhotoCountParams,
@@ -1561,8 +1560,8 @@ export default {
   // Sessions people had together, each with their own (docs/joined-sessions.md).
   joinedSessionPage: {
     title: 'Joined sessions',
-    // The people who were there and whose session isn't shown.
-    alsoThere: ({people}: PeopleParams) => `Also there: ${people}`,
+    // Over the people who were there and whose session isn't shown.
+    alsoThere: 'Also there',
     alone: "Nobody else's session is joined with yours.",
     gone: "These sessions aren't shown together any more.",
     offline: "You're offline. The sessions show up here once you're back.",

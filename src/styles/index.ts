@@ -1211,6 +1211,43 @@ const staticStyles = (theme: ThemeColors) =>
       opacity: 0.45,
     },
 
+    // Everybody's sessions on one card (docs/joined-sessions.md, 8.2): the rows
+    // of a joint card, with room for "..." on their right.
+    joinedPageRowContent: {
+      paddingRight: variables.touchTargetSize,
+    },
+
+    joinedPageMenuButton: {
+      top: 6,
+    },
+
+    // As wide as they have to be, so the text before them gives way first.
+    joinedPageDrinks: {
+      flexGrow: 0,
+      flexShrink: 0,
+      flexBasis: 'auto',
+      maxWidth: '60%',
+    },
+
+    // Who was there without a session to show.
+    joinedPageOthers: {
+      paddingTop: 12,
+      paddingBottom: 6,
+    },
+
+    joinedPageOthersTitle: {
+      paddingBottom: 2,
+      paddingHorizontal: 12,
+    },
+
+    joinedPageOther: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: variables.touchTargetSize,
+      paddingHorizontal: 12,
+    },
+
     // The live screen's totals with other people in it (docs/joined-sessions.md,
     // 8.3): the user's own number, and a line for each of the others.
     livePeopleCard: {
