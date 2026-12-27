@@ -12,7 +12,7 @@ import type {
 } from '@src/types/onyx';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
-import {getRecapNight, isRecapNightRunning} from './night';
+import {getRecapNight, getRecapStart, isRecapNightRunning} from './night';
 import {getRecapGroups, planRecap} from './plan';
 import type {RecapNight, RecapNow, RecapSessions} from './types';
 
@@ -43,19 +43,14 @@ function getNextMorning(ts: Timestamp, timezone: SelectedTimezone): Timestamp {
  * record lacks a start can't be placed and is passed over.
  */
 function getLatestSessionId(
-  {stored, live}: RecapSessions,
+  sessions: RecapSessions,
   now: Timestamp,
 ): DrinkingSessionId | undefined {
-  const starts = Object.entries(stored ?? {}).map(
-    ([id, session]) => [id, session?.start_time] as const,
-  );
-  if (live?.id && !stored?.[live.id]) {
-    starts.push([live.id, live.start_time]);
-  }
   let latest: {id: DrinkingSessionId; start: Timestamp} | undefined;
-  starts.forEach(([id, start]) => {
+  Object.keys(sessions.stored ?? {}).forEach(id => {
+    const start = getRecapStart(sessions, id);
     if (
-      Number.isFinite(start) &&
+      start !== undefined &&
       start <= now &&
       (!latest || start > latest.start)
     ) {
@@ -113,9 +108,9 @@ function isLastNight(night: RecapNight, now: RecapNow): boolean {
 /**
  * The night the recap is for, or `undefined` (docs/morning-recap.md, 2).
  *
- * A recap the user was in the middle of comes first: as long as its session is
- * running, it goes on where it was, whatever the rule says about the last drink
- * by now.
+ * A recap the user had added a drink in comes first: as long as its session is
+ * running, it goes on where it was, whatever the rule says by now. One that was
+ * only opened has nothing to lose, and the rule decides.
  *
  * It doesn't know whether what the device holds is current. That, the flag and
  * everything the recap gives way to are the caller's to check.
@@ -138,7 +133,9 @@ function getRecapCandidate(
     return night && isRecapKind(night) ? night : undefined;
   };
 
-  const unfinished = getOpenNight(draft?.sessionId);
+  const unfinished = draft?.added.length
+    ? getOpenNight(draft.sessionId)
+    : undefined;
   if (unfinished && planRecap(unfinished, draft)) {
     return unfinished;
   }
@@ -147,3 +144,4 @@ function getRecapCandidate(
 }
 
 export default getRecapCandidate;
+export {isRecapKind};

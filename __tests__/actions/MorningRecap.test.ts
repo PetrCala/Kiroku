@@ -386,6 +386,35 @@ describe('save and end', () => {
     expect(await readEnded()).toBeUndefined();
   });
 
+  it('keeps a start that was moved on this device', async () => {
+    // The stored copy hears of it only with the server's answer.
+    const night = getNight(FIVE_DRINKS);
+    const start = night.night.start_time - 60 * 60 * 1000;
+    await seed(night, {live: {...night.night, start_time: start}});
+    const draft = await openAndTap(0, 0);
+    await MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+    await settle();
+    const [setTimes] = getSentOps();
+    expect(setTimes).toMatchObject({
+      type: SET_TIMES,
+      payload: {start_time: start},
+    });
+    expect(await readStored()).toMatchObject({start_time: start});
+  });
+
+  it('saves a drink that was tapped after the draft was drawn', async () => {
+    const drawn = await openAndTap(0, 1);
+    const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
+    MorningRecap.addRecapDrink(last, {key: 'beer'});
+    await MorningRecap.finishRecap(drawn, {shouldEnd: true, now});
+    expect(await describeSent()).toEqual([
+      'add wine 00:35',
+      'add beer 01:20',
+      `${SET_TIMES} 01:20`,
+      `${END} 01:20`,
+    ]);
+  });
+
   it('sends the size and the strength', async () => {
     await openAndTap(0, 0);
     const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
@@ -594,15 +623,35 @@ describe('what another device did', () => {
     expect(await readStored()).toBeUndefined();
   });
 
-  it('emptied the live copy in that moment: the save still goes through', async () => {
+  it('emptied the live copy in that moment: the drinks and the end are the same', async () => {
     const draft = await openAndTap(0, 1);
     changeAfterAdding(() => {
       Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
     });
     expect(
       await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
-    ).toMatchObject({status: 'ended'});
-    expect((await describeSent()).at(-1)).toMatch(new RegExp(`^${END}`));
+    ).toMatchObject({status: 'ended', end: {isAbout: true}});
+    expect(await describeSent()).toEqual([
+      'add wine 00:35',
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
+    ]);
+    expect(getSessionEntries(await readStored())).toHaveLength(6);
+    expect(
+      await read<DrinkingSession>(ONYXKEYS.ONGOING_SESSION_DATA),
+    ).toBeUndefined();
+  });
+
+  it('shared it: it is its host who ends it, and nothing is written', async () => {
+    const draft = await openAndTap(0, 1);
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: {shared: true}},
+    });
+    await settle();
+    expect(
+      await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+    ).toEqual({status: 'not-running', canOpen: true});
+    expect(await describeSent()).toEqual([]);
   });
 });
 
@@ -693,44 +742,65 @@ describe('a save that runs twice', () => {
     ]);
   });
 
-  it('after a restart adds only what is missing, and counts nothing twice', async () => {
-    const draft = await openAndTap(1, 2);
-    // The app was closed after the first drink got into the session.
-    const [beer] = draft.added;
-    const placed = placeAdded(
-      planRecap(sample.night, draft) ?? (undefined as never),
-      draft.added,
-      now,
-    );
-    DS.addSessionEntry(sessionId, {
-      entryId: beer.id,
-      ts: placed[0].ts,
-      drinkKey: 'beer',
-      drinksToUnits: DRINKS_TO_UNITS,
-    });
-    await settle();
-    await restart();
-    // Reaching the limit exactly: a second count of the beer would pass it.
-    await Onyx.merge(ONYXKEYS.PREFERENCES, {
-      drinks_to_units: {wine: (99 - 4) / 4, beer: 1, strong_shot: 1},
-    });
-    await settle();
-
-    const result = await MorningRecap.finishRecap(
-      (await readDraft()) ?? draft,
-      {shouldEnd: true, now},
-    );
-    expect(result).toMatchObject({status: 'ended'});
+  it('ends a session whose recap was left before', async () => {
+    const draft = await openAndTap(0, 1);
+    await MorningRecap.finishRecap(draft, {shouldEnd: false, now});
+    expect(
+      await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+    ).toMatchObject({status: 'ended'});
     expect(await describeSent()).toEqual([
-      'add beer 22:00',
       'add wine 00:35',
-      'add wine 01:20',
-      `${SET_TIMES} 01:20`,
-      `${END} 01:20`,
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
     ]);
-    expect(getSentIds()).toEqual(draft.added.map(({id}) => id));
-    expect(getSessionEntries(await readStored())).toHaveLength(8);
   });
+
+  it.each<[string, number]>([
+    ['the first drink', 1],
+    ['every drink', 3],
+  ])(
+    'closed after %s got in: only the rest is added, and nothing counts twice',
+    async (_name, count) => {
+      const draft = await openAndTap(1, 2);
+      placeAdded(
+        planRecap(sample.night, draft) ?? (undefined as never),
+        draft.added,
+        now,
+      )
+        .slice(0, count)
+        .forEach(({id, ts, key}) =>
+          DS.addSessionEntry(sessionId, {
+            entryId: id,
+            ts,
+            drinkKey: key,
+            drinksToUnits: DRINKS_TO_UNITS,
+          }),
+        );
+      await settle();
+      await restart();
+      // All of them together reach the limit exactly: one counted a second time
+      // would pass it.
+      await Onyx.merge(ONYXKEYS.PREFERENCES, {
+        drinks_to_units: {wine: (99 - 4) / 4, beer: 1, strong_shot: 1},
+      });
+      await settle();
+
+      const result = await MorningRecap.finishRecap(
+        (await readDraft()) ?? draft,
+        {shouldEnd: true, now},
+      );
+      expect(result).toMatchObject({status: 'ended'});
+      expect(await describeSent()).toEqual([
+        'add beer 22:00',
+        'add wine 00:35',
+        'add wine 01:20',
+        `${SET_TIMES} 01:20`,
+        `${END} 01:20`,
+      ]);
+      expect(getSentIds()).toEqual(draft.added.map(({id}) => id));
+      expect(getSessionEntries(await readStored())).toHaveLength(8);
+    },
+  );
 
   it('removes a drink that got in and was then taken back', async () => {
     const draft = await openAndTap(0, 1);

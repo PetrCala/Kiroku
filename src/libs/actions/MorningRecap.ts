@@ -9,6 +9,7 @@ import {
   checkRecapDrink,
   createDraft,
   getRecapNight,
+  isRecapKind,
   isRecapNightRunning,
   placeAdded,
   planRecap,
@@ -292,11 +293,14 @@ function waitForStoredDrinks(
 }
 
 async function writeRecap(
-  draft: RecapDraft,
+  shownDraft: RecapDraft,
   {shouldEnd, now}: {shouldEnd: boolean; now: RecapNow},
 ): Promise<RecapResult> {
   await hasLoaded;
-  const {sessionId} = draft;
+  const {sessionId} = shownDraft;
+  // A tap right before this one may not be in the draft the screen has drawn.
+  const draft =
+    currentDraft?.sessionId === sessionId ? currentDraft : shownDraft;
   const userID = getUserID();
   // Without ops the save writes the session whole, and could put back a name
   // or lose a drink changed on another device.
@@ -304,8 +308,14 @@ async function writeRecap(
     return {status: 'refused', reason: 'unavailable'};
   }
   const sessions = getSessions(userID);
-  if (!isRecapNightRunning(sessions, sessionId)) {
-    return {status: 'not-running', canOpen: !!sessions.stored?.[sessionId]};
+  const stored = sessions.stored?.[sessionId];
+  // One that was shared meanwhile is its host's to end.
+  if (
+    !stored ||
+    !isRecapKind(stored) ||
+    !isRecapNightRunning(sessions, sessionId)
+  ) {
+    return {status: 'not-running', canOpen: !!stored};
   }
   const night = getRecapNight(sessions, sessionId);
   const plan = night && planRecap(night, draft);
@@ -314,7 +324,8 @@ async function writeRecap(
   }
 
   // An earlier try may have got some of them into the session already. The
-  // phone would count one added again towards the units twice.
+  // phone would count one added again a second time, and refuse it near the
+  // limit.
   const missing = placeAdded(plan, draft.added, now).filter(
     ({id}) => !night.entries?.[id],
   );
@@ -345,14 +356,23 @@ async function writeRecap(
     return {status: 'left'};
   }
 
+  const {live: liveWithDrinks} = getSessions(userID);
   await waitForStoredDrinks(sessionId, [
     ...toRemove,
     ...missing.map(({id}) => id),
   ]);
   // Read again, with the drinks that were just added. The live copy alone
   // could lack one from another device, and what is saved replaces the stored
-  // copy.
-  const complete = getRecapNight(getSessions(userID), sessionId);
+  // copy. Should the live copy be gone by now, the one from before the wait
+  // still has the drinks.
+  const latest = getSessions(userID);
+  const complete = getRecapNight(
+    {
+      stored: latest.stored,
+      live: latest.live?.id === sessionId ? latest.live : liveWithDrinks,
+    },
+    sessionId,
+  );
   if (!complete) {
     // Deleted elsewhere within that moment. Saving would bring it back.
     return {status: 'not-running', canOpen: false};
@@ -384,9 +404,8 @@ async function writeRecap(
   return {status: 'ended', end};
 }
 
-/** The save that is under way, or the last one that went through. */
-let latestWrite:
-  {sessionId: DrinkingSessionId; result: Promise<RecapResult>} | undefined;
+/** The saves that are under way, and those that ended their session. */
+const writes = new Map<DrinkingSessionId, Promise<RecapResult>>();
 
 /**
  * The only thing in the recap that writes to the session
@@ -404,22 +423,20 @@ function finishRecap(
   options: {shouldEnd: boolean; now: RecapNow},
 ): Promise<RecapResult> {
   const {sessionId} = draft;
-  if (latestWrite?.sessionId === sessionId) {
-    return latestWrite.result;
+  const earlier = writes.get(sessionId);
+  if (earlier) {
+    return earlier;
   }
   const result = writeRecap(draft, options);
-  const write = {sessionId, result};
-  latestWrite = write;
-  const allowRetry = () => {
-    if (latestWrite === write) {
-      latestWrite = undefined;
-    }
-  };
-  result.then(({status}) => {
-    if (status === 'refused' || status === 'not-running') {
-      allowRetry();
-    }
-  }, allowRetry);
+  writes.set(sessionId, result);
+  result.then(
+    ({status}) => {
+      if (status !== 'ended') {
+        writes.delete(sessionId);
+      }
+    },
+    () => writes.delete(sessionId),
+  );
   return result;
 }
 

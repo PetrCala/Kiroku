@@ -4,7 +4,7 @@
  * `getRecapNow` and `isMorningRecapEnabled` are pure and are handed the time.
  * What is stored and sent is in `actions/MorningRecap`.
  */
-export {default as getRecapCandidate} from './candidate';
+export {default as getRecapCandidate, isRecapKind} from './candidate';
 export {
   checkRecapDrink,
   createDraft,
