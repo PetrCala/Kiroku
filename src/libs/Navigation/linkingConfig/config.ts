@@ -29,6 +29,8 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
     // A group's link (`g/<code>`), in both stacks too, and an invite to it.
     [SCREENS.GROUP_JOIN]: ROUTES.GROUP_JOIN.route,
     [SCREENS.GROUP_INVITED]: ROUTES.GROUP_INVITED.route,
+    [SCREENS.RECAP]: ROUTES.RECAP,
+    [SCREENS.RECAP_PREVIEW]: ROUTES.RECAP_PREVIEW.route,
 
     // Sidebar
     [NAVIGATORS.BOTTOM_TAB_NAVIGATOR]: {

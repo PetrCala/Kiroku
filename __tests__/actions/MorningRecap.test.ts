@@ -9,7 +9,14 @@ import Onyx from 'react-native-onyx';
 import type {OnyxKey} from 'react-native-onyx';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
-import {createDraft, planRecap, recapEnd, placeAdded} from '@libs/MorningRecap';
+import {
+  createDraft,
+  placeAdded,
+  planRecap,
+  recapEnd,
+  withDrink,
+  withoutDrink,
+} from '@libs/MorningRecap';
 import type {RecapNow} from '@libs/MorningRecap';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getDayOfSession} from '@libs/SessionDay';
@@ -300,6 +307,35 @@ describe('the draft', () => {
     MorningRecap.openRecapDraft('another');
     await settle();
     expect(await readDraft()).toEqual(createDraft('another'));
+  });
+
+  it('goes on with what another tab added', async () => {
+    const draft = await openAndTap(0, 2);
+    const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
+    const theirs = withDrink(draft, {
+      id: 'their-beer',
+      key: 'beer',
+      question: last,
+    });
+    await Onyx.set(ONYXKEYS.MORNING_RECAP_DRAFT, theirs);
+    await settle();
+    expect(MorningRecap.addRecapDrink(last, {key: 'cocktail'})).toBe('ok');
+    await settle();
+    expect((await readDraft())?.added.map(({key}) => key)).toEqual([
+      'wine',
+      'wine',
+      'beer',
+      'cocktail',
+    ]);
+    // And with what it took back.
+    await Onyx.set(
+      ONYXKEYS.MORNING_RECAP_DRAFT,
+      withoutDrink(theirs, 'their-beer'),
+    );
+    await settle();
+    MorningRecap.setRecapStep(2);
+    await settle();
+    expect((await readDraft())?.added).toHaveLength(2);
   });
 
   it('stops at 99 units, however fast the taps come', async () => {

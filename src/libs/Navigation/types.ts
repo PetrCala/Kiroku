@@ -325,6 +325,10 @@ type AuthScreensParamList = SharedScreensParamList & {
   [SCREENS.GROUP_INVITED]: {
     groupID: GroupID;
   };
+  [SCREENS.RECAP]: undefined;
+  [SCREENS.RECAP_PREVIEW]: {
+    sessionId: DrinkingSessionId;
+  };
   [NAVIGATORS.RIGHT_MODAL_NAVIGATOR]: NavigatorScreenParams<RightModalNavigatorParamList>;
   [NAVIGATORS.SESSIONS_CALENDAR_NAVIGATOR]: NavigatorScreenParams<SessionsCalendarNavigatorParamList>;
   [NAVIGATORS.DAY_OVERVIEW_NAVIGATOR]: NavigatorScreenParams<DayOverviewNavigatorParamList>;

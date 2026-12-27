@@ -26,6 +26,10 @@ const SCREENS = {
   // stacks, and for an invite to it, signed in only.
   GROUP_JOIN: 'GroupJoin',
   GROUP_INVITED: 'GroupInvited',
+  // The morning recap, over whatever the user was looking at, and the same on
+  // any session, saving nothing.
+  RECAP: 'Recap',
+  RECAP_PREVIEW: 'RecapPreview',
 
   ONBOARDING: {
     TERMS: 'Onboarding_Terms',

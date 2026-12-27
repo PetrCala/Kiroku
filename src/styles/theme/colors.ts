@@ -28,6 +28,12 @@ const colors = {
   googleButtonBorder: '#DADCE0',
   googleButtonText: '#1F1F1F',
 
+  // The sky behind the morning recap: the night, then the morning over it
+  nightSkyDark: '#141C2C',
+  morningSkyDark: '#4F6FA3',
+  nightSkyLight: '#DCE4F1',
+  morningSkyLight: '#8FB6EA',
+
   // Dark Mode Theme Colors
   productDark100: '#0D1117', // appBG
   productDark150: '#11161D', // soft card (between appBG and card)

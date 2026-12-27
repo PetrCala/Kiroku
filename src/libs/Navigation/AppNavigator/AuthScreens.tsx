@@ -79,7 +79,22 @@ const acceptJoinedInviteScreen = () =>
 const joinGroupScreen = () =>
   require<ReactComponentModule>('@screens/Groups/JoinGroupScreen').default;
 
+const morningRecapScreen = () =>
+  require<ReactComponentModule>('@screens/MorningRecap/MorningRecapScreen')
+    .default;
+
+const morningRecapPreviewScreen = () =>
+  require<ReactComponentModule>('@screens/MorningRecap/MorningRecapPreviewScreen')
+    .default;
+
 const RootStack = createStackNavigator<AuthScreensParamList>();
+
+// The navigators that close by themselves when Escape is pressed must not do
+// it under a screen that has its own way out.
+const ownEscapeListeners = {
+  focus: () => Modal.setDisableDismissOnEscape(true),
+  beforeRemove: () => Modal.setDisableDismissOnEscape(false),
+};
 
 // We want to delay the re-rendering for components
 // that depends on modal visibility until Modal is completely closed and its focused
@@ -276,6 +291,20 @@ function AuthScreensContent() {
           options={screenOptions.fullScreen}
           getComponent={joinGroupScreen}
         />
+        {/* The morning recap (MORNING_RECAP). Always here, like onboarding:
+            each screen decides for itself whether it may be opened. */}
+        <RootStack.Screen
+          name={SCREENS.RECAP}
+          options={screenOptions.morningRecap}
+          getComponent={morningRecapScreen}
+          listeners={ownEscapeListeners}
+        />
+        <RootStack.Screen
+          name={SCREENS.RECAP_PREVIEW}
+          options={screenOptions.morningRecap}
+          getComponent={morningRecapPreviewScreen}
+          listeners={ownEscapeListeners}
+        />
         <RootStack.Screen
           name={SCREENS.NEARBY_MATCH}
           options={screenOptions.fullScreen}
@@ -310,12 +339,7 @@ function AuthScreensContent() {
           name={NAVIGATORS.ONBOARDING_MODAL_NAVIGATOR}
           options={onboardingModalScreenOptions}
           component={OnboardingModalNavigator}
-          listeners={{
-            focus: () => {
-              Modal.setDisableDismissOnEscape(true);
-            },
-            beforeRemove: () => Modal.setDisableDismissOnEscape(false),
-          }}
+          listeners={ownEscapeListeners}
         />
       </RootStack.Navigator>
       <FloatingDeletedSessionBar />

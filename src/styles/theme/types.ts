@@ -100,6 +100,14 @@ type ThemeColors = {
   /** What the edge of a session's strip is moved toward to show on `photoScrim`. */
   photoScaleEdge: Color;
 
+  // The morning recap
+  /** The top of the night sky, which fades down into `appBG`. */
+  recapNight: Color;
+  /** The morning sky over it, which fades out on its way down. */
+  recapDawn: Color;
+  /** The accent as a line, a ring or text. Where it fills something, use `appColor`. */
+  recapAccent: Color;
+
   PAGE_THEMES: Record<
     string,
     {backgroundColor: Color; statusBarStyle: StatusBarStyle}

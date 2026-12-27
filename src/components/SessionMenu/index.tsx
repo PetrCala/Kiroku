@@ -2,9 +2,14 @@ import type {ReactNode} from 'react';
 import React, {useRef, useState} from 'react';
 import type {View} from 'react-native';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import {
+  canPreviewRecap,
+  isPreviewBuild,
+} from '@components/MorningRecap/recapPreview';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import DeleteSessionCopyModal from '@components/SharedSession/DeleteSessionCopyModal';
+import useEnvironment from '@hooks/useEnvironment';
 import useLocalize from '@hooks/useLocalize';
 import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useTheme from '@hooks/useTheme';
@@ -72,6 +77,7 @@ function SessionMenu({
   // is their own copy, and that takes the server's side of shared sessions.
   const isShared = isSharedSession(session);
   const canDelete = useSharedSessionsEnabled() || !isShared;
+  const {environment} = useEnvironment();
   const [isDeleteConfirmVisible, setIsDeleteConfirmVisible] = useState(false);
 
   const addPhotosItem: PopoverMenuItem = {
@@ -113,6 +119,15 @@ function SessionMenu({
     },
     ...extraItems,
   ];
+  if (isPreviewBuild(environment) && canPreviewRecap(session)) {
+    menuItems.push({
+      text: translate('morningRecap.test'),
+      icon: KirokuIcons.RotateLeft,
+      iconFill: theme.icon,
+      onSelected: () =>
+        Navigation.navigate(ROUTES.RECAP_PREVIEW.getRoute(sessionId)),
+    });
+  }
   if (canDelete) {
     menuItems.push({
       text: translate('sessionMenu.delete'),

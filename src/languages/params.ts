@@ -1,3 +1,5 @@
+import type {DrinkKey} from '@src/types/onyx';
+
 type CommonFriendsLabelParams = {
   hasCommonFriends: boolean;
 };
@@ -451,6 +453,112 @@ type StatsLiveSessionsParams = {sessions: string; count: number};
 
 type StatsHourParams = {units: string; sessions: string};
 
+/** Drinks of one type, for the texts of the morning recap. */
+type RecapDrinkCount = {
+  key: DrinkKey;
+  count: number;
+};
+
+/** A drink type whose words the sentence has to agree with. */
+type RecapDrinkParams = {
+  drinkKey: DrinkKey;
+};
+
+/** At least one drink, each type once. */
+type RecapDrinksParams = {
+  drinks: RecapDrinkCount[];
+};
+
+type RecapCountParams = {
+  count: number;
+};
+
+/** A drink type and how many of it were added. */
+type RecapDrinkWithCountParams = {
+  drinkKey: DrinkKey;
+  count: number;
+};
+
+/** A time of day, already localized. */
+type RecapTimeParams = {
+  time: string;
+};
+
+/** The day of the night and when it started, both already localized. */
+type RecapStartParams = {
+  day: string;
+  time: string;
+};
+
+/** When the night ends. A rough time is said as "about". */
+type RecapEndParams = {
+  time: string;
+  isAbout: boolean;
+};
+
+/** Two logged drinks with nothing between them. */
+type RecapGapParams = {
+  from: string;
+  to: string;
+};
+
+/** How many drinks were logged that night, and how many the recap added. */
+type RecapLoggedParams = {
+  drinkCount: number;
+  addedCount: number;
+};
+
+/** Which of the logged drinks are on screen: the first and the last one. */
+type RecapPositionParams = {
+  from: number;
+  to: number;
+  drinkCount: number;
+};
+
+type RecapNightTotalParams = {
+  drinkCount: number;
+  unitCount: number;
+};
+
+/** What was added in one stretch of the night, and at what rough times. */
+type RecapAddedParams = {
+  drinks: RecapDrinkCount[];
+
+  /** By time, one for every drink */
+  times: string[];
+};
+
+/** What a screen reader hears after a drink was added or taken back. */
+type RecapAnnouncementParams = {
+  drinkKey: DrinkKey;
+
+  /** The rough time of an added drink */
+  time?: string;
+
+  /** How many are now added in this stretch */
+  count: number;
+
+  /** The night's new end, where the change moved it */
+  end?: RecapEndParams;
+};
+
+/** A mark on the line of the evening, for a screen reader. */
+type RecapLineMarkParams = {
+  time: string;
+  drinks: RecapDrinkCount[];
+};
+
+/** A mark the night hasn't got to yet, so it isn't told what it is. */
+type RecapLineLaterParams = {
+  time: string;
+  drinkCount: number;
+};
+
+type RecapLineLabelParams = {
+  marks: string[];
+  end?: RecapEndParams;
+};
+
 export type {
   BreakdownCenterUnitsParams,
   BreakdownDrinkLabelParams,
@@ -493,6 +601,23 @@ export type {
   PouredDrinkCountParams,
   PouredDrinkParams,
   QuickAddDrinkParams,
+  RecapDrinkCount,
+  RecapAddedParams,
+  RecapAnnouncementParams,
+  RecapDrinkParams,
+  RecapCountParams,
+  RecapDrinksParams,
+  RecapDrinkWithCountParams,
+  RecapEndParams,
+  RecapGapParams,
+  RecapLineLabelParams,
+  RecapLineLaterParams,
+  RecapLineMarkParams,
+  RecapLoggedParams,
+  RecapNightTotalParams,
+  RecapPositionParams,
+  RecapStartParams,
+  RecapTimeParams,
   RelativeTimeAgoParams,
   SearchQueryParams,
   NewFeedItemsParams,

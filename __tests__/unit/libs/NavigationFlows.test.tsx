@@ -280,6 +280,8 @@ const LINKS: Array<[path: string, expected: string[]]> = [
   ['g/abcd234567', [HOME, `${SCREENS.GROUP_JOIN}:abcd234567`]],
   [`groups/${GROUP}/invited`, [HOME, `${SCREENS.GROUP_INVITED}:${GROUP}`]],
   [`groups/${GROUP}`, [HOME, modal(inGroup(SCREENS.GROUP.ROOT))]],
+  ['recap', [HOME, SCREENS.RECAP]],
+  [`recap/preview/${SESSION}`, [HOME, `${SCREENS.RECAP_PREVIEW}:${SESSION}`]],
   [`day-overview/${FRIEND}/${DAY}`, [HOME, DAY_OVERVIEW]],
   [
     `sessions-calendar/${FRIEND}?monthYear=2024-01`,
@@ -530,6 +532,56 @@ describe('navigate from a root screen', () => {
       HOME,
       modal(inProfile(`${SCREENS.PROFILE.ROOT}:${FRIEND}`)),
       DAY_OVERVIEW,
+    ]);
+  });
+});
+
+describe('leaving the morning recap', () => {
+  const live = inSession(`${SCREENS.DRINKING_SESSION.LIVE}:${SESSION}`);
+
+  it('leads back to where the user was', async () => {
+    await open('social');
+    await navigate(ROUTES.RECAP);
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([FRIENDS]);
+  });
+
+  it('leads back to the live session it opened over', async () => {
+    await open(`drinking-session/${SESSION}/live`);
+    await navigate(ROUTES.RECAP);
+    expect(shown()).toEqual([HOME, modal(live), SCREENS.RECAP]);
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME, modal(live)]);
+  });
+
+  it('leads Home when the app was opened on it', async () => {
+    await open('recap');
+    await go(() => Navigation.goBack(ROUTES.HOME));
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it.each<[string, string]>([
+    ['another tab', 'social'],
+    ['the live session', `drinking-session/${SESSION}/live`],
+    ['a page of the settings', 'settings/account'],
+    ['another root screen', `groups/${GROUP}/invited`],
+  ])('leads Home from over %s once the night is saved', async (_, path) => {
+    await open(path);
+    await navigate(ROUTES.RECAP);
+    await go(() => Navigation.resetToHome());
+    expect(shown()).toEqual([HOME]);
+  });
+
+  it('opens the ended session over Home', async () => {
+    await open(`drinking-session/${SESSION}/live`);
+    await navigate(ROUTES.RECAP);
+    await go(() => {
+      Navigation.resetToHome();
+      Navigation.navigate(ROUTES.DRINKING_SESSION_SUMMARY.getRoute(SESSION));
+    });
+    expect(shown()).toEqual([
+      HOME,
+      modal(inSession(`${SCREENS.DRINKING_SESSION.SUMMARY}:${SESSION}`)),
     ]);
   });
 });

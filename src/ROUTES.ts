@@ -153,6 +153,15 @@ const ROUTES = {
       `drinking-session/${sessionId}/claim` as const,
   },
 
+  // The morning recap (docs/morning-recap.md), behind MORNING_RECAP. The second
+  // one tries it out on any session and saves nothing: test builds only.
+  RECAP: 'recap',
+  RECAP_PREVIEW: {
+    route: 'recap/preview/:sessionId',
+    getRoute: (sessionId: DrinkingSessionId) =>
+      `recap/preview/${sessionId}` as const,
+  },
+
   ONBOARDING_TERMS: 'onboarding/terms',
   ONBOARDING_DISPLAY_NAME: 'onboarding/display-name',
   ONBOARDING_USUAL_DRINKS: 'onboarding/usual-drinks',

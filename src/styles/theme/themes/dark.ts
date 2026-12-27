@@ -78,6 +78,9 @@ const darkTheme = {
   googleButtonText: colors.googleButtonText,
   photoScrim: colors.productDark100,
   photoScaleEdge: colors.productDark900,
+  recapNight: colors.nightSkyDark,
+  recapDawn: colors.morningSkyDark,
+  recapAccent: colors.yellowStrong,
 
   // Adding a color here will animate the status bar to the right color when the screen is opened.
   // Note that it needs to be a screen name, not a route url.

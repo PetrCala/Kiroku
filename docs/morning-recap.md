@@ -6,7 +6,7 @@ Asked for on 2026-12-26. §12 says which decisions are Petr's and which wait for
 
 Flag: `MORNING_RECAP`, off in every build, internal ones included, until the recap can open by itself. It counts only together with `SESSION_OPS` (`useMorningRecapEnabled`, `isMorningRecapEnabled`). It needs nothing new from kiroku-api.
 
-The rules and the save come first (§2 to §8, all but what §2 leaves to the code that opens it). The screen (§9), the bar on Home and the opening itself each build on them.
+The rules and the save come first (§2 to §8, all but what §2 leaves to the code that opens it). The screen (§9) builds on them. The bar on Home and opening by itself come next.
 
 ## 1. What the user gets
 
@@ -119,7 +119,7 @@ For the first night above, with 45 minutes between drinks:
 **A drink logged meanwhile.** Each added drink remembers the stretch it was added in. The night may have changed by the time the recap is opened again (a drink logged on another device, or on Home):
 
 - What was added after the last drink stays right after it, by the same rule, and before the new one. After 23:50 with a drink at 09:10 since, two added ones are still at 00:20 and 00:50, not spread over the morning.
-- What was added in a gap goes by the gap that starts at the same drink. When that one is no longer asked about, the drink keeps to its own stretch.
+- What was added in a gap goes by the gap that starts at the same drink. When that one is no longer asked about, the drink keeps to its own stretch. It's listed under the last question then, which is always asked, so it can still be taken back.
 
 ## 6. When the session ends
 
@@ -136,6 +136,8 @@ At its last drink, logged or added (`recapEnd`). A drink added after the last lo
 5. It marks the session as done, clears the draft and leaves a note for the bar on Home.
 
 The cross does the same without step 4, and leaves no note.
+
+**When it's refused**, by Save or by the cross, the recap says which of the added drinks don't fit and why: the night filled up on another device, or their type was set to 0 units meanwhile. "Take it back" removes just those and goes back to where the user was. "Leave without adding anything" always works, whatever the reason: the session stays as it was, and the recap counts as seen. The cross works there too, and keeps the draft for later. When no drink is in the way there's "Try again" instead.
 
 It goes by the newest draft, so a drink tapped right before "Save" is in it. Taps after that count for nothing. If a drink from another device arrives in that moment, the end moves with it, so the bar and the screen say the end that `finishRecap` answers.
 
@@ -161,11 +163,21 @@ All three stay on the device and go when the user signs out.
 
 ## 9. The screen
 
-- **Opening:** 1.9 seconds, a tap skips it, reduced motion gets it without movement. It lands on the first drink: its icon, its time, "Your first beer".
-- **First screen:** the first drink whole, the later ones as dots with no type, and a line that says how many are logged. Seeing the full list can make the missing ones harder to recall. The dots still show how long the night was and where it goes quiet.
-- **The walk:** each dot grows into its drink as the night reaches it. Drinks after the current question are still dots. The replay never takes more than four seconds, and groups too close to draw apart are one mark with a number.
-- **Chips:** six drink types in the order of the live card, and "Something else" for `other`. Nothing is preselected. An added drink gets the size and strength last used for its type.
-- **The line:** the last added drink sits at its own time, right before the end. Others that don't fit one by one become one mark with their number.
+`/recap` shows the night §2 picks. With the flag off it's "not found", and with no night to show it goes Home. It fills a phone's screen and is a card over the dimmed app in a wide window, like the onboarding.
+
+- **Opening:** 1.9 seconds, a tap skips it, reduced motion gets a cross-fade without movement. It lands on the first drink: its icon, its time, "Your first beer". A recap that was left halfway fades in where it was, without the opening.
+- **First screen:** the first drink whole, the later ones as dots with no type, and a line that says how many are logged. Seeing the full list can make the missing ones harder to recall. The dots still show how long the night was and where it goes quiet. "Nothing's missing" goes straight to the end.
+- **The walk:** each dot grows into its drink as the night reaches it. Drinks after the current question are still dots. The replay never takes more than four seconds, a tap ends it, and what has played once doesn't play again. With reduced motion there is none.
+- **Groups on the line:** groups too close to draw apart are one mark with a number, and are named together under the clock.
+- **Chips:** six drink types in the order of the live card, and "Something else" for `other`. Nothing is preselected. An added drink gets the size and strength last used for its type, or else the user's usual ones, as on the session screen. The order is set when the recap opens, and nothing on the screen moves when a drink is added, taken back or refused.
+- **The line:** the last added drink sits at its own time, right before the end. Others that don't fit one by one become one mark with their number ("+4").
+- **The summary:** what was logged, what was added, and when the session will end. The end and the sentence about saving are always in sight; on a short phone only the lists above them scroll. A window lower than 540 points (a phone on its side, a browser zoomed in) scrolls as a whole instead.
+- **Buttons:** the way forward and Save ignore a tap for 600 ms after a screen appears, and the second click of a double click, so nobody taps through to the end by accident.
+- **Going back:** the arrow and Android's back button go one step back. On the first screen Android's leaves, like the cross.
+- **While it saves** nothing takes a tap. If the session was ended, deleted, shared or joined with others meanwhile, or lost its last drink, the recap says which as soon as the device knows, so nobody goes on adding drinks for nothing. What was added isn't kept then, and it says that too, unless another browser tab saved it. A shared or a joined one goes on running, and "Open the session" leads to its live screen. The message stays when the app empties the live session, as it does for one that was ended on another device.
+- **Two browser tabs** share the added drinks. The cross in one closes the recap in the other.
+
+**Recap (test)** in a session's menu shows the recap of any past session of at least one drink and at most 16 hours. It's for builds that don't come from a store, needs no flag, and saves nothing. Unless the night really was last night, it pretends to be 09:12 the morning after. The same check guards its address, `/recap/preview/<session>`.
 
 Times are read in the session's timezone, like everywhere else ([timezones.md](timezones.md)).
 
@@ -175,6 +187,8 @@ Times are read in the session's timezone, like everywhere else ([timezones.md](t
 | ------------------------------------------------------------------- | ------------------------------------------------------ |
 | When it opens, the plan, the times, the end, the changes to a draft | `src/libs/MorningRecap`. Pure, and always handed "now" |
 | What's stored and sent                                              | `src/libs/actions/MorningRecap.ts`                     |
+| The screen, its walk, line, opening and texts                       | `src/components/MorningRecap`. Reads no session itself |
+| Where the night comes from, saving, leaving, and the test preview   | `src/screens/MorningRecap`                             |
 | The limits                                                          | `CONST.MORNING_RECAP`                                  |
 | Nights to try it on                                                 | `__tests__/utils/morningRecapNights.ts`                |
 
@@ -182,13 +196,14 @@ It calls the session functions everybody else uses (`addSessionEntry`, `removeSe
 
 ## 11. Not in it, and known holes
 
-Not in the first version: nights with nothing logged, sessions the server has closed, shared and joined nights, sessions in the old format, opening it by hand, setting exact times.
+Not in the first version: nights with nothing logged, sessions the server has closed, shared and joined nights, sessions in the old format, opening it by hand (but for the test preview), setting exact times.
 
 - Somebody who has sessions closed after less than four hours never sees it: theirs is closed before it could open.
 - A watch that still holds the session can end it again, at its own "now".
 - A drink tapped on Home's live card before the recap opens has the morning's time, and puts the recap off by four hours or more.
 - If the server refuses one drink, the others and the end still go through, and the user isn't told. Rare: the session would have to be deleted or shared at that moment.
 - A night that is joined with others while its recap is open can't be saved from it. The session goes on, without the drinks added in the recap.
+- A save goes by what the phone holds. If the session was ended on another device and the phone hasn't heard yet, the recap's end replaces that one. Whatever opens the recap by itself has to wait for the server first.
 - "Done" is known to one device. Another one can still offer a recap that was left with the cross.
 
 ## 12. Decisions
@@ -209,3 +224,6 @@ Not in the first version: nights with nothing logged, sessions the server has cl
 | 8   | A recap with something added goes on for as long as the session runs   | forgetting it with the night                                          |
 | 9   | Edit after saving                                                      | Undo, which would mean holding the save back for a while              |
 | 10  | A joined night is left out                                             | asking there too, once it can tell the others' drinks from the user's |
+| 11  | "Yesterday" for a night that started between 06:00 and 17:00           | "Last night" for all of them                                          |
+| 12  | A recap left halfway goes on without the opening                       | the opening every time                                                |
+| 13  | "Something else" is a low row under the six types                      | a seventh chip like the others                                        |
