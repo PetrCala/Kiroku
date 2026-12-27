@@ -1,13 +1,9 @@
 package com.alcohol_tracker.bootsplash;
 
-import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.Context;
 import android.content.DialogInterface;
-import android.content.res.Resources;
 import android.os.Build;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.window.SplashScreen;
@@ -16,17 +12,17 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.alcohol_tracker.R;
 import com.facebook.common.logging.FLog;
+import com.facebook.react.bridge.Arguments;
 import com.facebook.react.bridge.Promise;
 import com.facebook.react.bridge.ReactApplicationContext;
 import com.facebook.react.bridge.ReactContextBaseJavaModule;
 import com.facebook.react.bridge.ReactMethod;
 import com.facebook.react.bridge.UiThreadUtil;
+import com.facebook.react.bridge.WritableMap;
 import com.facebook.react.common.ReactConstants;
 import com.facebook.react.module.annotations.ReactModule;
 import com.facebook.react.uimanager.PixelUtil;
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -34,6 +30,12 @@ import java.util.TimerTask;
 public class BootSplashModule extends ReactContextBaseJavaModule {
 
   public static final String NAME = "BootSplash";
+
+  // The canvas of bootsplash_logo.png, in dp. One UI 4 gets it at half the size, see
+  // bootsplash_samsung_oneui_4.xml.
+  private static final int LOGO_SIZE = 288;
+  private static final int LOGO_SIZE_ONE_UI_4 = 144;
+
   private static final BootSplashQueue<Promise> mPromiseQueue = new BootSplashQueue<>();
   private static boolean mShouldKeepOnScreen = true;
 
@@ -60,27 +62,6 @@ public class BootSplashModule extends ReactContextBaseJavaModule {
     } catch (Exception ignored) {
       return false;
     }
-  }
-
-  @Override
-  public Map<String, Object> getConstants() {
-    final HashMap<String, Object> constants = new HashMap<>();
-    final Context context = getReactApplicationContext();
-    final Resources resources = context.getResources();
-
-    @SuppressLint({"DiscouragedApi", "InternalInsetResource"}) final int heightResId =
-        resources.getIdentifier("navigation_bar_height", "dimen", "android");
-
-    final float height =
-        heightResId > 0 && !ViewConfiguration.get(context).hasPermanentMenuKey()
-            ? Math.round(PixelUtil.toDIPFromPixel(resources.getDimensionPixelSize(heightResId)))
-            : 0;
-
-    constants.put("logoSizeRatio", isSamsungOneUI4() ? 0.5 : 1);
-    constants.put("logoWidth", 100);
-    constants.put("logoHeight", 100);
-    constants.put("navigationBarHeight", height);
-    return constants;
   }
 
   protected static void init(@Nullable final Activity activity) {
@@ -125,6 +106,7 @@ public class BootSplashModule extends ReactContextBaseJavaModule {
     }
 
     mDialog = new BootSplashDialog(activity, R.style.BootTheme);
+    mDialog.setOwnerActivity(activity);
 
     mDialog.setOnShowListener(new DialogInterface.OnShowListener() {
       @Override
@@ -214,6 +196,50 @@ public class BootSplashModule extends ReactContextBaseJavaModule {
             })
             .start();
         }
+      }
+    });
+  }
+
+  private static float[] getCenterOnScreen(final View view) {
+    final int[] location = new int[2];
+    view.getLocationOnScreen(location);
+    return new float[] {
+      location[0] + view.getWidth() / 2f,
+      location[1] + view.getHeight() / 2f,
+    };
+  }
+
+  /**
+   * Where the splash draws its logo, so that the JS overlay can draw the same one in the same
+   * place: its size, and how far its center is from the center of the view React fills, all in dp.
+   * The two centers differ where the activity keeps clear of the navigation bar (below Android 15),
+   * because the splash's own window doesn't.
+   */
+  @ReactMethod
+  public void getLogoLayout(final Promise promise) {
+    UiThreadUtil.runOnUiThread(new Runnable() {
+      @Override
+      public void run() {
+        float offsetX = 0;
+        float offsetY = 0;
+
+        final Activity activity = mDialog == null ? null : mDialog.getOwnerActivity();
+        final Window window = mDialog == null ? null : mDialog.getWindow();
+        final View content = activity == null ? null : activity.findViewById(android.R.id.content);
+
+        if (content != null && window != null
+            && content.isLaidOut() && window.getDecorView().isLaidOut()) {
+          final float[] splashCenter = getCenterOnScreen(window.getDecorView());
+          final float[] contentCenter = getCenterOnScreen(content);
+          offsetX = PixelUtil.toDIPFromPixel(splashCenter[0] - contentCenter[0]);
+          offsetY = PixelUtil.toDIPFromPixel(splashCenter[1] - contentCenter[1]);
+        }
+
+        final WritableMap layout = Arguments.createMap();
+        layout.putInt("size", isSamsungOneUI4() ? LOGO_SIZE_ONE_UI_4 : LOGO_SIZE);
+        layout.putDouble("offsetX", offsetX);
+        layout.putDouble("offsetY", offsetY);
+        promise.resolve(layout);
       }
     });
   }

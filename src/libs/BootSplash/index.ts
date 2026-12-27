@@ -1,4 +1,5 @@
 import Log from '@libs/Log';
+import type {LogoLayout} from './types';
 
 function resolveAfter(delay: number): Promise<void> {
   return new Promise<void>(resolve => {
@@ -24,4 +25,9 @@ function hide(): Promise<void> {
   });
 }
 
-export default {hide};
+/** Web has no overlay that has to match the splash. */
+function getLogoLayout(): Promise<LogoLayout | undefined> {
+  return Promise.resolve(undefined);
+}
+
+export default {hide, getLogoLayout};

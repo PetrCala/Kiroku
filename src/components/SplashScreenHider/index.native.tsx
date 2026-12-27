@@ -1,10 +1,9 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Animated, Easing, Image, Platform, StyleSheet} from 'react-native';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import ImageSVG from '@components/ImageSVG';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
 import BootSplash from '@libs/BootSplash';
+import type {LogoLayout} from '@libs/BootSplash/types';
 import StartupMetrics from '@libs/StartupMetrics';
 import type {
   SplashScreenHiderProps,
@@ -15,6 +14,9 @@ import type {
 // whatever is underneath.
 const SHRINK_SCALE_MS = 200;
 const SHRINK_FADE_MS = 250;
+
+// How long the release waits for a logo that hasn't been displayed yet.
+const LOGO_WAIT_MS = 500;
 
 /**
  * Plays the boot splash out in two steps. First the native splash dissolves
@@ -60,28 +62,29 @@ function SplashScreenHider({
     return dissolve;
   }, []);
 
+  // Android draws its splash in a window of its own, which can be larger than
+  // the view React fills. So the native side says where the logo is, and the
+  // overlay's logo isn't rendered until that is known.
+  const [logoLayout, setLogoLayout] = useState<LogoLayout>();
+  useEffect(() => {
+    BootSplash.getLogoLayout().then(setLogoLayout);
+  }, []);
+
   // The overlay's logo is in its native view. Until then the native splash must
   // stay: dissolving onto an overlay whose logo isn't there yet shows bare
   // yellow and then the logo popping in (the gap 2c4c91348 fixed).
   //
-  // Both platforms report this from the UI thread, right where the image is
-  // assigned: on iOS RN's Image emits `onLoad` in the call that sets the
-  // UIImage (RCTImageComponentView didReceiveImage), on Android expo-image
-  // emits `onDisplay` after it sets the drawable (its `onLoad` comes one
-  // message earlier, when Glide has only decoded the image, so it isn't used).
-  // BootSplash.hide() runs on that same thread, later, so the dissolve can't
-  // start before the logo is in the hierarchy. The logo and the overlay's
-  // yellow come from one commit, so they are mounted together.
-  //
-  // If the logo never reports, the dissolve waits for the release, which is
-  // the old order.
+  // Both platforms emit `onLoad` from the UI thread, right where the image is
+  // put into its view: on iOS in the call that sets the UIImage
+  // (RCTImageComponentView didReceiveImage), on Android after Fresco has set the
+  // drawable. BootSplash.hide() runs on that same thread, later, so the dissolve
+  // can't start before the logo is in the hierarchy.
   const [isLogoDisplayed, setIsLogoDisplayed] = useState(false);
   const markLogoDisplayed = useCallback(() => setIsLogoDisplayed(true), []);
 
-  // The early dissolve. The native splash and this overlay match pixel for
-  // pixel (same BootSplashLogo UIImage on iOS, same splash art on Android), so
-  // the 250ms native dissolve is invisible; running it here rather than at the
-  // release takes it off the cold start.
+  // The early dissolve. The native splash and this overlay show the same image
+  // in the same place, so the 250ms native dissolve is invisible; running it
+  // here rather than at the release takes it off the cold start.
   //
   // `requestAnimationFrame` is a zero-delay timer on the New Architecture, run
   // on the next display tick, so this is at most one frame of margin for the
@@ -103,12 +106,10 @@ function SplashScreenHider({
     }
 
     hideHasBeenCalled.current = true;
-    // The gate is open: everything after this point is the hide itself, so this
-    // is the boundary between "waiting for data" and "playing an animation".
-    StartupMetrics.mark('splashHideStart');
 
     // BootSplash.hide() runs a 250ms cross-dissolve on the native side
-    // (fade=1 in RCTBootSplash.mm; the Android dialog fades its window alpha).
+    // (fade=1 in RCTBootSplash.mm; the Android dialog fades its content over a
+    // translucent window).
     // On iOS the dissolve forces the React tree underneath the storyboard view
     // to render for its AFTER state, which masks Fabric's incremental mounting
     // cascade (proxy → GestureHandlerRootView → SplashScreenHider). The AFTER
@@ -116,8 +117,7 @@ function SplashScreenHider({
     //
     // Usually the dissolve started early (see the effect above) and has
     // already finished by now, so this is a resolved promise. If the gate
-    // opened first, or the logo never reported, it starts here, which is the
-    // old order.
+    // opened first, or the logo never reported, it starts here.
     //
     // The JS animation deliberately starts only once the dissolve resolves.
     // Running it in parallel would shrink the overlay logo while the
@@ -151,8 +151,24 @@ function SplashScreenHider({
     if (!shouldHideSplash) {
       return;
     }
-    hide();
-  }, [shouldHideSplash, hide]);
+    // The gate is open: everything after this point is the hide itself, so this
+    // is the boundary between "waiting for data" and "playing an animation".
+    StartupMetrics.mark('splashHideStart');
+  }, [shouldHideSplash]);
+
+  // A signed-out boot opens the gate about 20ms after mount, often before the
+  // logo is in place. A logo that never comes must not hold the splash.
+  useEffect(() => {
+    if (!shouldHideSplash) {
+      return undefined;
+    }
+    if (isLogoDisplayed) {
+      hide();
+      return undefined;
+    }
+    const timer = setTimeout(hide, LOGO_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [shouldHideSplash, isLogoDisplayed, hide]);
 
   return (
     <Animated.View
@@ -161,32 +177,36 @@ function SplashScreenHider({
         styles.splashScreenHider,
         StyleUtils.getOpacityStyle(opacity),
       ]}>
-      <Animated.View style={StyleUtils.getTransformScaleStyle(scale)}>
-        {Platform.OS === 'ios' ? (
-          // iOS: load BootSplashLogo from the asset catalog via
-          // [UIImage imageNamed:]. The string-uri form falls through to
-          // exactly the same UIImage instance the BootSplash storyboard's
-          // own UIImageView renders: same anti-aliasing, same edge alpha,
-          // same color profile. Critical: any other source (Metro PNG, SVG
-          // via react-native-svg, etc.) produces pixel-level differences
-          // from the storyboard render that show as a logo "blink" at the
-          // cross-dissolve boundary, even though positions and sizes match.
+      <Animated.View
+        style={[
+          StyleUtils.getTransformScaleStyle(scale),
+          StyleUtils.getLeft(logoLayout?.offsetX ?? 0),
+          StyleUtils.getTop(logoLayout?.offsetY ?? 0),
+        ]}>
+        {/*
+          Both platforms load the very image the native splash draws, by the name
+          of the native asset. Any other source (Metro PNG, SVG) has different
+          pixels, which shows as a logo "blink" at the dissolve even when position
+          and size match.
+        */}
+        {Platform.OS === 'ios' && (
+          // The string-uri form falls through to [UIImage imageNamed:], the same
+          // UIImage instance the BootSplash storyboard's UIImageView renders.
           <Image
             source={{uri: 'BootSplashLogo'}}
             style={styles.splashScreenLogo}
             resizeMode="contain"
             onLoad={markLogoDisplayed}
           />
-        ) : (
-          // The chip splash master (mascot on a white rounded card), rendered
-          // untinted so the overlay matches the native bootsplash_logo.png
-          // pixel for pixel; the bare mascot's yellow body would vanish on
-          // the yellow splash backdrop.
-          <ImageSVG
-            contentFit="fill"
-            style={styles.splashScreenLogo}
-            src={KirokuIcons.LogoSplash}
-            onDisplay={markLogoDisplayed}
+        )}
+        {Platform.OS === 'android' && !!logoLayout && (
+          // The drawable has a transparent margin around the logo, and a badge
+          // on it in every build but production.
+          <Image
+            source={{uri: 'bootsplash_logo'}}
+            style={StyleUtils.getWidthAndHeightStyle(logoLayout.size)}
+            resizeMode="contain"
+            onLoad={markLogoDisplayed}
           />
         )}
       </Animated.View>
