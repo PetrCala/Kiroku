@@ -6,8 +6,9 @@ import type {DayNumber, LedgerSession} from './types';
  * The day a session counts on: the one it started on, in its own time zone,
  * whole. `undefined` when it has no usable start.
  *
- * This is the only place that decides it, so the later 06:00 boundary
- * (Kiroku#1924) changes this function and nothing else. That change must not
+ * This is the only place that decides it. The hour a person's day starts at
+ * (docs/day-boundary.md) isn't followed yet: with `DAY_BOUNDARY` on, this
+ * function has to change, and "today" in `useLedger`. That change must not
  * be made by taking six hours off the start: a session entered afterwards
  * carries a placeholder time, usually near midnight, and its date is the one
  * the person picked. Only live sessions may move to the day before.

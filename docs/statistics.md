@@ -117,7 +117,7 @@ The session that's running now counts, with every drink as it's added.
 
 ## 3. Rules behind the numbers
 
-- **Day.** A session counts on the day it started, in its own time zone, whole. That is the calendar's rule, read through one function (`sessionDay`), so the later 06:00 boundary (Kiroku#1924) changes one place. A day entry keeps the date the person picked, so it must never be moved by shifting its placeholder time.
+- **Day.** A session counts on the day it started, in its own time zone, whole. That is the calendar's rule, read through one function (`sessionDay`), so there is one place to change. It doesn't follow the hour a person's day starts at yet (`docs/day-boundary.md`, `DAY_BOUNDARY`, off): with that flag on, the calendar would put a session from after midnight on the day before, and this screen wouldn't. A day entry keeps the date the person picked, so it must never be moved by shifting its placeholder time.
 - **Day colour.** The calendar's steps: 0 is the first, up to the first limit the second, up to the second limit the third, above it the fourth, a blackout its own. Limits and palette are the person's.
 - **Alcohol-free day.** 0 units and no blackout, from the first logged day to today.
 - **Units.** The person's own conversion, through `entryUnits`.
@@ -209,7 +209,7 @@ listPeriods(ledger, kind, …): PeriodTotals[];
 
 - Removing the old tabs, Victory and Skia once the flag is on for everyone. That takes the 6.8 MB CanvasKit download off the web app and both libraries out of the native builds.
 - Comparing with friends or a group (built on §4).
-- The 06:00 day boundary (Kiroku#1924).
+- The hour a person's day starts at (Kiroku#1924). It has to come before `DAY_BOUNDARY` is turned on together with this screen.
 - An own weekly limit (P6), a yearly recap.
 - Opening a session from the lists in the sheets.
 

@@ -1,9 +1,9 @@
 import {useRef} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
-import useCurrentUserData from '@hooks/useCurrentUserData';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
+import DateUtils from '@libs/DateUtils';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
@@ -19,7 +19,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
 function useStartSession(): () => Promise<void> {
   const {auth} = useFirebase();
   const {translate} = useLocalize();
-  const timezone = useCurrentUserData()?.timezone?.selected;
   const [liveSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
   const isLeavingLiveSession = useIsLeavingLiveSession();
   const hasRunningSession = !!liveSession?.ongoing && !isLeavingLiveSession;
@@ -33,11 +32,16 @@ function useStartSession(): () => Promise<void> {
     try {
       await App.setLoadingText(translate('liveSessionScreen.loading'));
       if (!hasRunningSession) {
-        await DS.startLiveDrinkingSession(auth.currentUser, timezone);
+        await DS.startLiveDrinkingSession(
+          auth.currentUser,
+          DateUtils.getCurrentTimezone(),
+        );
       }
       DS.navigateToOngoingSessionScreen();
     } catch (error) {
       ErrorUtils.raiseAppError(ERRORS.SESSION.START_FAILED, error);
+      // The live screen clears it otherwise, and there is none.
+      await App.setLoadingText(null);
     }
     isStartingRef.current = false;
   };

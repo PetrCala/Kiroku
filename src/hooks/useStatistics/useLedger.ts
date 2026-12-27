@@ -3,6 +3,7 @@ import {useCallback, useMemo, useSyncExternalStore} from 'react';
 import {AppState} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import {useFirebase} from '@context/global/FirebaseContext';
+import useAccountTimezone from '@hooks/useAccountTimezone';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -215,8 +216,7 @@ function useLedger(): UseLedgerResult {
   const [isLoadingApp] = useOnyx(ONYXKEYS.IS_LOADING_APP);
   const [hasAppOpenAnswered] = useOnyx(ONYXKEYS.USER_DATA_HYDRATED);
 
-  const timezone =
-    userData?.timezone?.selected ?? CONST.DEFAULT_TIME_ZONE.selected;
+  const timezone = useAccountTimezone();
   const localDay = useLocalDay(timezone);
   const drinksToUnits = preferences?.drinks_to_units;
   // Every drink of a running session changes both, and is added on another
@@ -238,9 +238,9 @@ function useLedger(): UseLedgerResult {
       buildLedger(withLiveSession(sessions, liveSession), {
         personId: userID ?? '',
         drinksToUnits,
-        // Not the user's own zone but the one the calendar falls back to for a
-        // session without any, so that both put it on the same day.
-        timezone: CONST.DEFAULT_TIME_ZONE.selected,
+        // For a session without a zone of its own. The calendar falls back to
+        // the same one, so that both put it on the same day.
+        timezone,
         // With the whole history here the sessions say it better: the stored
         // date can be that of a session deleted since.
         firstSessionMs: isHistoryComplete ? undefined : firstSessionMs,
@@ -250,6 +250,7 @@ function useLedger(): UseLedgerResult {
       liveSession,
       userID,
       drinksToUnits,
+      timezone,
       isHistoryComplete,
       firstSessionMs,
     ],
