@@ -21,6 +21,11 @@ flows the web surface can exercise:
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
+- **Day boundary** (`day-boundary.spec.ts`): choosing the hour the day starts at
+  moves the sessions of the Home calendar and "today", a refused choice is taken
+  back, a friend's profile goes by the friend's hour, and nothing changes with
+  the flag off. The browser is put in a timezone where it's night. Each case
+  makes up its sessions in the browser and answers every write there.
 - **Timezones** (`timezone.spec.ts`): a timezone picked by hand stays on the
   account and starts a session on its clock, a finished session moves to another
   timezone and day, and an automatic one follows the browser. Puts the account
