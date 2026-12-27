@@ -312,6 +312,14 @@ function AddDrinkPanel({
           </ServingDetailsBar>
         )}
         <View style={styles.addDrinkRow}>
+          {!!canLogRounds && (
+            <RoundButton
+              count={targetIDs.length}
+              drinkLabel={`${drinkName}, ${servingLabel}`}
+              isDisabled={isAddDisabled}
+              onPress={addRoundOfDrinks}
+            />
+          )}
           <PressableWithFeedback
             accessibilityLabel={translate(
               'liveSessionScreen.addDrinkWithServing',
@@ -345,14 +353,6 @@ function AddDrinkPanel({
               })}
             </Text>
           </PressableWithFeedback>
-          {!!canLogRounds && (
-            <RoundButton
-              count={targetIDs.length}
-              drinkLabel={`${drinkName}, ${servingLabel}`}
-              isDisabled={isAddDisabled}
-              onPress={addRoundOfDrinks}
-            />
-          )}
         </View>
       </View>
       {/* Beside the panel and not in it, so that all of it is inside the tab

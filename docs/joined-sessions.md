@@ -148,7 +148,7 @@ An invite says how things were when it was sent, and nobody tells it when the ev
 
 ### 5.1 Logging one
 
-The Round button sits beside Add as soon as two people in the link have a session running. One tap logs the drink on the wheel for everybody there, you included. A round needs no connection to be logged, and is delivered when there is one.
+The Round button sits to the left of Add as soon as two people in the link have a session running. One tap logs the drink on the wheel for everybody there, you included. A round needs no connection to be logged, and is delivered when there is one.
 
 The drink lands in somebody's session if
 

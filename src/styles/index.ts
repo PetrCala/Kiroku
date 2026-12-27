@@ -2041,7 +2041,7 @@ const staticStyles = (theme: ThemeColors) =>
       opacity: 0.4,
     },
 
-    // The add button, and in a shared session Round beside it.
+    // The add button, and while others are out with the user Round before it.
     // The gap is wide enough that a thumb on one doesn't reach the other.
     addDrinkRow: {
       flexDirection: 'row',
