@@ -27,8 +27,8 @@ type LivePersonRowProps = {
   /** Whether the number may be an old one */
   isOld: boolean;
 
-  /** From when it is, once that has to be said */
-  statedAsOf: Timestamp | undefined;
+  /** From when it is, once that has to be said. `null` if nobody knows. */
+  statedAsOf: Timestamp | null | undefined;
 
   /** Whether the strip is the card's bottom edge, and follows its corners */
   isAtBottom: boolean;

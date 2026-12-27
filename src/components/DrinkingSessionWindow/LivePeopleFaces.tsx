@@ -54,8 +54,8 @@ type LivePeopleFacesProps = {
   /** Whether the numbers may be old ones */
   isOld: boolean;
 
-  /** From when they are, once that has to be said */
-  statedAsOf: Timestamp | undefined;
+  /** From when they are, once that has to be said. `null` if nobody knows. */
+  statedAsOf: Timestamp | null | undefined;
 
   /**
    * Whether nobody has a line of their own over this one. It then has first names
@@ -77,7 +77,7 @@ function LivePeopleFaces({
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {windowWidth} = useWindowDimensions();
-  const hasAge = isAlone && statedAsOf !== undefined;
+  const hasAge = isAlone && typeof statedAsOf === 'number';
   const areNamed = isAlone && !hasAge && people.length <= MAX_NAMED;
   const room = windowWidth - TAKEN_WIDTH - (hasAge ? AGE_WIDTH : 0);
   const shown = areNamed ? people : people.slice(0, countFitting(people, room));

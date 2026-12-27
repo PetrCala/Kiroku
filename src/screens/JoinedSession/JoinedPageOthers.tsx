@@ -15,8 +15,11 @@ type JoinedPageOthersProps = {
   /** Whether somebody is still out, so that it matters who is */
   isRunning: boolean;
 
-  /** From when what's known of them is, once that has to be said */
-  statedAsOf: Timestamp | undefined;
+  /**
+   * From when what's known of them is, once that has to be said. `null` if nobody
+   * knows.
+   */
+  statedAsOf: Timestamp | null | undefined;
 };
 
 /**

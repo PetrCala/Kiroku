@@ -33,11 +33,14 @@ type JoinedPageRowProps = {
 
   now: number;
 
-  /** Set when the others' numbers may be old ones: when they were current */
-  asOf: Timestamp | undefined;
+  /**
+   * Set when the others' numbers may be old ones: when they were current, or
+   * `null` if nobody knows
+   */
+  asOf: Timestamp | null | undefined;
 
   /** The same once it has to be said */
-  statedAsOf: Timestamp | undefined;
+  statedAsOf: Timestamp | null | undefined;
 
   /** Whether somebody is still out, so that it matters who is */
   isRunning: boolean;
@@ -79,7 +82,8 @@ function JoinedPageRow({
   const isOld = !isOwn && isLive && asOf !== undefined;
   const isAgeStated = isOld && statedAsOf !== undefined;
   // For how long somebody has been out: until they ended it, or were last seen.
-  const seenAt = isOld ? asOf : now;
+  const isTimeUnknown = isOld && asOf === null;
+  const seenAt = (isOld ? asOf : undefined) ?? now;
   const until = isLive ? seenAt : (endedAt ?? now);
   // Without its owner's factors a session adds up to 0, which it didn't.
   const numbers = preferences?.drinks_to_units
@@ -91,6 +95,7 @@ function JoinedPageRow({
           now: until,
         }),
         isLive,
+        ...(isTimeUnknown && {durationMs: undefined}),
       }
     : undefined;
 
