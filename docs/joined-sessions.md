@@ -220,8 +220,8 @@ The live screen has the others' numbers from the same place. It reads them when 
 - For a session its receiver can't see any more, the owner's name comes in its place. What's logged in it after that is told to nobody else.
 - Numbers count as current only from a read on, and until the device goes offline or the app to the background, since pushes may be missed there. Otherwise they're the last known ones: muted at once, and with the time they're from (`as_of`) when offline, or when a read failed or takes longer than two seconds. A quick read after unlocking the phone therefore doesn't flash the words.
 - A push to a device that isn't current has everything read again. It says nothing about the others, so it doesn't make their numbers newer.
-- On the page, a running session that nobody has confirmed, because only the feed's copy is here, is muted and without "Live". There's no time to give for it.
-- Somebody who wasn't in it gets no pushes. The page reads for them whenever they open it or come back to it, like a running session's card in the feed.
+- On the page, a running session that nobody has confirmed, because only the feed's copy is here, is muted and without "Live". There's no time to give for it. The live screen shows no number for somebody until the first read is in.
+- Somebody who wasn't in it gets no pushes. The page reads for them whenever they open it or come back to it, and what they read isn't current any more once they look away, like a running session's card in the feed.
 - A session of more than about 90 drinks is too large for a push, and changes at the next read.
 - A push that comes before the first read brings one person's part alone. The page then still takes the rest from the feed.
 
@@ -268,7 +268,7 @@ Two others were built. A summary with everybody's feed card under it shows every
 Your own number and the others' are one card at the top of the Add tab, in place of the block with your number alone:
 
 1. **Your number**, as large as without anybody else, with "units" and your drinks by type beside it, and your strip under it.
-2. **Others, a row each**, 44 high: face 24, first name (with an initial where two people share one), "Live" or "Ended", their drinks by type (three kinds at most), their number at 20/24, and their strip as the row's edge. People still out come first, then those who have ended, never by units.
+2. **Others, a row each**, 44 high: face 24, first name (with as much of the surname as it takes where two people share one), "Live" or "Ended", their drinks by type (three kinds at most, fewer when the name needs the room), their number at 20/24, and their strip as the row's edge. People still out come first, then those who have ended, never by units.
 3. **The rest in one line**, faces with a number each, a dot on whoever is still out, and "+3" for those who don't fit. Somebody whose session you can't see is a face without a number.
 
 The others' part is one button and opens the page. Nothing there needs a tap to be read, and your own number is no button and is read out as without them.
