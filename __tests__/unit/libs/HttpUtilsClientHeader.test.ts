@@ -138,6 +138,34 @@ describe('the X-Kiroku-Client header', () => {
     expect(sentHeaders().Authorization).toBe('Bearer valid-token');
   });
 
+  it('goes with the first request after the environment arrives', async () => {
+    let answer: (environment: string) => void = () => {};
+    mockGetEnvironment.mockReturnValue(
+      new Promise(resolve => {
+        answer = resolve;
+      }),
+    );
+    launch();
+
+    await HttpUtils.xhr(WRITE_COMMANDS.OPEN_APP, {});
+    expect(sentHeaders()).not.toHaveProperty('X-Kiroku-Client');
+
+    answer('production');
+    mockFetch.mockClear();
+    await HttpUtils.xhr(WRITE_COMMANDS.OPEN_APP, {});
+
+    expect(sentHeaders()['X-Kiroku-Client']).toBe(`${pkg.version} ios store`);
+  });
+
+  it('is left out, with no error, when the environment cannot be had', async () => {
+    mockGetEnvironment.mockRejectedValue(new Error('no answer'));
+    launch();
+
+    await HttpUtils.xhr(WRITE_COMMANDS.OPEN_APP, {});
+
+    expect(sentHeaders()).not.toHaveProperty('X-Kiroku-Client');
+  });
+
   it('holds no request up while the environment is on its way', async () => {
     mockGetEnvironment.mockReturnValue(new Promise(() => {}));
     launch();
