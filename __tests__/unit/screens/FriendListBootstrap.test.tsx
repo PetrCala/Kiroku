@@ -24,7 +24,11 @@ let mockUserData: Partial<UserData>;
 
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
-  default: {connect: jest.fn(), disconnect: jest.fn()},
+  default: {
+    connect: jest.fn(),
+    connectWithoutView: jest.fn(),
+    disconnect: jest.fn(),
+  },
   useOnyx: jest.fn(() => [mockIsLoadingApp, {status: 'loaded'}]),
 }));
 

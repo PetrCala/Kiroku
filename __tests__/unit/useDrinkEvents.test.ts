@@ -13,7 +13,7 @@ import type {UserDrinkingSessionsList} from '@src/types/onyx/DrinkingSession';
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   useOnyx: jest.fn(),
-  default: {},
+  default: {connectWithoutView: jest.fn()},
 }));
 
 jest.mock('@context/global/FirebaseContext', () => ({

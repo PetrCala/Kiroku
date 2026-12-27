@@ -28,7 +28,11 @@ const mockUser = {
 jest.mock('react-native-onyx', () => ({
   __esModule: true,
   useOnyx: jest.fn(),
-  default: {connect: jest.fn(), set: jest.fn(() => Promise.resolve())},
+  default: {
+    connect: jest.fn(),
+    connectWithoutView: jest.fn(),
+    set: jest.fn(() => Promise.resolve()),
+  },
 }));
 
 jest.mock('@context/global/FirebaseContext', () => ({
