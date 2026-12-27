@@ -335,11 +335,13 @@ How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready lis
 11. **Four more events, and the rules for adding one** (§10.3, §10.5), among them a limit of twelve events.
 12. **Asking once with a card** (§10.6): after the third saved session, with a no that is final, the texts of its two buttons, and the switch's description with notifications in it.
 
+Items 9 to 12 were confirmed on 2026-12-27. Items 1 to 8 are still open.
+
 ---
 
 ## 10. Proposed next: what else to record, and where
 
-Not built. The list that the app, the server and the scripts hold is still §3.1. Nothing below is on it until its decision in §9 is confirmed and a PR adds it in every place `contributingGuides/FEATURE_FLAGS.md` lists.
+Confirmed on 2026-12-27 (items 9 to 12 of §9), and not built yet. The list that the app, the server and the scripts hold is still §3.1. Nothing below is on it until a PR adds it in every place `contributingGuides/FEATURE_FLAGS.md` lists.
 
 The question behind this section: large social apps record a great deal of what people do in them. How much of that should Kiroku do, without measuring screens that are about to change?
 
