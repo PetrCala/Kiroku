@@ -318,6 +318,49 @@ describe("somebody's line", () => {
   });
 });
 
+describe('the name, before the drinks', () => {
+  const DRINKS = {beer: 3, wine: 2, strong_shot: 1, small_beer: 4};
+  /** What somebody had, in the row's order: "432". */
+  const drinksOf = (name: string) =>
+    within(row(name))
+      .getAllByTestId('joined-live-drink')
+      .map(drink => within(drink).getByText(/\d/).props.children as number);
+  const heightOf = (name: string) => styleOf(row(name)).height;
+
+  it('gets the room of a kind when the age is said, in a row as high', () => {
+    open([person('Jana', DRINKS)]);
+    const all = drinksOf('Jana');
+    const height = heightOf('Jana');
+    expect(all).toHaveLength(3);
+    screen.unmount();
+    // Muted alone changes nothing in the row.
+    open([person('Jana', DRINKS)], {asOf: SEEN_AT});
+    expect(drinksOf('Jana')).toEqual(all);
+    screen.unmount();
+    open([person('Jana', DRINKS)], AS_OF);
+    expect(drinksOf('Jana')).toEqual(all.slice(0, 2));
+    expect(heightOf('Jana')).toBe(height);
+    screen.unmount();
+    open([person('Jana', DRINKS)], {...AS_OF, width: 320, locale: 'cs_cz'});
+    expect(drinksOf('Jana')).toEqual(all.slice(0, 1));
+    expect(heightOf('Jana')).toBe(height);
+    // A screen reader has room for all of them.
+    expect(label()).toContain('Malé pivo x4');
+  });
+
+  it('keeps the end that tells two people apart', () => {
+    open([
+      person('Magdaléna Nováková', DRINKS),
+      person('Kuba', DRINKS),
+      {...person('Magdaléna Novotná', DRINKS), userID: 'other'},
+    ]);
+    expect(row('Magdaléna')).toHaveTextContent(/^Magdaléna Nová\.Live/);
+    expect(drinksOf('Magdaléna').length).toBeLessThan(3);
+    // Only where it's needed.
+    expect(drinksOf('Kuba')).toHaveLength(3);
+  });
+});
+
 describe('numbers that may be old', () => {
   const jana = person('Jana', {beer: 3});
   const ended = person('Kuba', {beer: 2}, {isLive: false, endedAt: SEEN_AT});
@@ -348,6 +391,17 @@ describe('numbers that may be old', () => {
     screen.unmount();
     open(everybody(4), AS_OF);
     expect(faces()).toHaveTextContent('34');
+  });
+
+  it('say nothing when nobody knows from when they are', () => {
+    const unknown = {asOf: null, statedAsOf: null};
+    open([person('Jana'), ended], unknown);
+    expect(row('Jana')).toHaveTextContent('Jana');
+    expect(row('Kuba')).toHaveTextContent(`KubaEnded at ${at(SEEN_AT)}22`);
+    expect(label()).toContain('; Jana; Kuba');
+    screen.unmount();
+    open([person('Jana'), person('Petra')], {...unknown, height: 667});
+    expect(faces()).toHaveTextContent('JanaPetra');
   });
 
   it("leave the user's own as it is", () => {

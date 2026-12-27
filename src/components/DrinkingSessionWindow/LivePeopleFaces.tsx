@@ -8,11 +8,8 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import variables from '@styles/variables';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
-import {getShortNames} from './livePeople';
+import {getShortNames, LINE_INSETS} from './livePeople';
 import type {LivePerson} from './livePeople';
-
-/** What of the screen's width isn't theirs: the card's margins and insets. */
-const TAKEN_WIDTH = 48;
 
 // How wide things in the line are, about. It's worked out and not measured, so
 // that the line is right the first time it's drawn.
@@ -79,7 +76,7 @@ function LivePeopleFaces({
   const {windowWidth} = useWindowDimensions();
   const hasAge = isAlone && typeof statedAsOf === 'number';
   const areNamed = isAlone && !hasAge && people.length <= MAX_NAMED;
-  const room = windowWidth - TAKEN_WIDTH - (hasAge ? AGE_WIDTH : 0);
+  const room = windowWidth - LINE_INSETS - (hasAge ? AGE_WIDTH : 0);
   const shown = areNamed ? people : people.slice(0, countFitting(people, room));
   const moreCount = people.length - shown.length;
   const names = getShortNames(people.map(({row}) => row.name));
