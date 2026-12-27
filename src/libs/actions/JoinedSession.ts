@@ -8,6 +8,7 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import generatePushID from '@libs/generatePushID';
+import {readOnce} from '@libs/JoinedEntriesReads';
 import {
   getOtherJoinedPeople,
   isJoinedSessionsEnabled,
@@ -676,16 +677,20 @@ function openJoinedSession(
 
 /**
  * Read the sessions in the link the user may see into
- * `joinedEntries_<joinedID>`, for the page behind a joint entry. For somebody
- * who isn't in it, `not_found` with fewer than two to see.
+ * `joinedEntries_<joinedID>`, for the page behind a joint entry and for the
+ * others' numbers on the live screen. For somebody who is in it, the update
+ * stream keeps them current from then on. For somebody who isn't, `not_found`
+ * with fewer than two to see.
  */
 function openJoinedEntries(
   joinedID: JoinedSessionId,
 ): Promise<JoinedSessionResult> {
-  return readIntoOnyx(
-    READ_COMMANDS.OPEN_JOINED_ENTRIES,
-    ONYXKEYS.COLLECTION.JOINED_ENTRIES,
-    joinedID,
+  return readOnce(joinedID, () =>
+    readIntoOnyx(
+      READ_COMMANDS.OPEN_JOINED_ENTRIES,
+      ONYXKEYS.COLLECTION.JOINED_ENTRIES,
+      joinedID,
+    ),
   );
 }
 

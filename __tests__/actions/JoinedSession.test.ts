@@ -16,6 +16,7 @@ import {
 } from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
+import * as JoinedEntriesReads from '@libs/JoinedEntriesReads';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as DS from '@userActions/DrinkingSession';
 import {fetchGroupFeedPage} from '@userActions/Group';
@@ -796,6 +797,90 @@ describe('reading a link', () => {
     await JoinedSessionActions.openJoinedSession(LINK_ID);
     await settle();
     expect((await readOnyx<JoinedSession>(LINK_KEY))?.members.kim).toEqual(kim);
+  });
+});
+
+describe("reading the others' sessions in a link", () => {
+  const anns = {owner_uid: 'ann', session_id: '-Nann', joined_id: LINK_ID};
+  const entries = (name: string): JoinedEntries => ({
+    as_of: START,
+    items: {'ann_-Nann': {...anns, session: {start_time: START, name}}},
+  });
+  const read = (value: JoinedEntries) => ({
+    jsonCode: 200,
+    onyxData: [{onyxMethod: Onyx.METHOD.SET, key: ENTRIES_KEY, value}],
+  });
+  const open = () => JoinedSessionActions.openJoinedEntries(LINK_ID);
+  const isCurrent = () => JoinedEntriesReads.isCurrent(LINK_ID);
+
+  it('asks once, however many places want them at the same moment', async () => {
+    answer({[OPEN_JOINED_ENTRIES]: read(entries('Pub'))});
+    expect(await Promise.all([open(), open()])).toEqual([
+      {kind: 'ok'},
+      {kind: 'ok'},
+    ]);
+    expect(sent()).toEqual([OPEN_JOINED_ENTRIES]);
+    await open();
+    expect(sent()).toEqual([OPEN_JOINED_ENTRIES, OPEN_JOINED_ENTRIES]);
+  });
+
+  it("doesn't bring back what a push took away while it was reading", async () => {
+    await Onyx.set(ENTRIES_KEY, entries('Pub'));
+    const isPrivateNow: JoinedEntries = {
+      as_of: START + 2,
+      items: {},
+      others: {ann: {display_name: 'Ann', photo_url: ''}},
+    };
+    let reads = 0;
+    mockXhr.mockImplementation(async (command: string) => {
+      if (command !== OPEN_JOINED_ENTRIES) {
+        // What the push would bring, the way anything gets here.
+        return {
+          jsonCode: 200,
+          lastUpdateID: 8,
+          previousUpdateID: 7,
+          onyxData: [
+            {
+              onyxMethod: Onyx.METHOD.MERGE,
+              key: ENTRIES_KEY,
+              value: {...isPrivateNow, items: {'ann_-Nann': null}},
+            },
+          ],
+        };
+      }
+      reads += 1;
+      if (reads > 1) {
+        return read(isPrivateNow);
+      }
+      await JoinedSessionActions.getJoinedSessionCode(LIVE);
+      return read(entries('Pub'));
+    });
+    expect(await open()).toEqual({kind: 'ok'});
+    await settle();
+    expect(reads).toBe(2);
+    expect(await readOnyx(ENTRIES_KEY)).toEqual(isPrivateNow);
+  });
+
+  it('knows them to be current from a read until the device is offline', async () => {
+    await setOffline(true);
+    await setOffline(false);
+    expect(isCurrent()).toBe(false);
+    answer({[OPEN_JOINED_ENTRIES]: read(entries('Pub'))});
+    await open();
+    expect(isCurrent()).toBe(true);
+    expect(JoinedEntriesReads.isCurrent('-Nother')).toBe(false);
+
+    await setOffline(true);
+    expect(isCurrent()).toBe(false);
+    await setOffline(false);
+    expect(isCurrent()).toBe(false);
+    await open();
+    expect(isCurrent()).toBe(true);
+
+    // Whatever this device missed, it still hasn't got it.
+    answer({[OPEN_JOINED_ENTRIES]: refusal(500)});
+    await open();
+    expect(isCurrent()).toBe(false);
   });
 });
 

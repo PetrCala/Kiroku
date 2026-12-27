@@ -7,7 +7,11 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import * as Request from '@libs/Request';
 import * as SessionHistory from '@libs/SessionHistory';
 import ONYXKEYS from '@src/ONYXKEYS';
-import type {JoinedSession, SharedSession} from '@src/types/onyx';
+import type {
+  JoinedEntries,
+  JoinedSession,
+  SharedSession,
+} from '@src/types/onyx';
 import type OnyxRequest from '@src/types/onyx/Request';
 import type Middleware from './types';
 
@@ -35,8 +39,26 @@ Onyx.connectWithoutView({
   },
 });
 
-/** Whether the device has the session, and not only a change pushed for it. */
+let joinedEntries: OnyxCollection<JoinedEntries>;
+Onyx.connectWithoutView({
+  key: ONYXKEYS.COLLECTION.JOINED_ENTRIES,
+  waitForCollectionCallback: true,
+  callback: value => {
+    joinedEntries = value;
+  },
+});
+
+/**
+ * Whether the device has the session, and not only a change pushed for it. Of
+ * the sessions in a link such a change is one of them whole, which an older
+ * answer would take back.
+ */
 function isSessionHeld({command, data}: OnyxRequest): boolean {
+  if (command === READ_COMMANDS.OPEN_JOINED_ENTRIES) {
+    const entriesKey =
+      `${ONYXKEYS.COLLECTION.JOINED_ENTRIES}${String(data?.joinedId)}` as const;
+    return !!joinedEntries?.[entriesKey];
+  }
   if (command === READ_COMMANDS.OPEN_JOINED_SESSION) {
     const joinedKey =
       `${ONYXKEYS.COLLECTION.JOINED_SESSION}${String(data?.joinedId)}` as const;
@@ -48,8 +70,10 @@ function isSessionHeld({command, data}: OnyxRequest): boolean {
 }
 
 /**
- * Reads a shared session again when an update overtook the first read, and the
- * link between joined ones, whose members come and go the same way.
+ * Reads a shared session again when an update overtook the first read. So with
+ * the link between joined ones, whose members come and go the same way, and with
+ * the sessions in it, where an older answer would also bring back one that was
+ * just made private.
  *
  * The answer is the whole session as the server had it when it read it, and it
  * is merged over what the device holds. On a slow connection the session can
@@ -72,7 +96,8 @@ const RepeatOvertakenRead: Middleware = (
 ) => {
   if (
     request.command !== READ_COMMANDS.OPEN_SHARED_SESSION &&
-    request.command !== READ_COMMANDS.OPEN_JOINED_SESSION
+    request.command !== READ_COMMANDS.OPEN_JOINED_SESSION &&
+    request.command !== READ_COMMANDS.OPEN_JOINED_ENTRIES
   ) {
     return response;
   }

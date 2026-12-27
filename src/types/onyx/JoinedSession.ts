@@ -137,9 +137,22 @@ type JoinedSessionStart = {
   type?: DrinkingSessionType;
 };
 
-/** The sessions behind a link that the reader may see. */
+/**
+ * The sessions behind a link that the reader may see. For somebody in it, a push
+ * brings every change to one of the others', the whole session each time, but for
+ * its photos. One can come before the first read, and is all there is until then.
+ */
 type JoinedEntries = {
-  /** Each of them as the feed carries it, the reader's own included */
+  /**
+   * The server's time (ms) of the read, or of the last push since. Missing in
+   * what was read before the server sent it.
+   */
+  as_of?: Timestamp;
+
+  /**
+   * Each of them as the feed carries it. The reader's own is among them once
+   * they were read, and is never pushed.
+   */
   items?: Record<FeedItemId, FeedItem>;
 
   /** Members whose session the reader can't see. Only sent to a member. */
