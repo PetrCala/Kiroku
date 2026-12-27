@@ -129,6 +129,10 @@ export default {
   sessionSummaryUnitsLineHeight: 48,
   joinedFeedUnitsFontSize: 24,
   joinedFeedUnitsLineHeight: 28,
+  // One of the others on the live screen: their line, and their number in it.
+  livePeopleLineHeight: 44,
+  livePersonUnitsFontSize: 20,
+  livePersonUnitsLineHeight: 24,
   // The title is 17 and grows with the phone's text size, so its line does too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
   // The session screen's tab bar: the space around its tabs and between them.

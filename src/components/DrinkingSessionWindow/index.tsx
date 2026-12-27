@@ -40,6 +40,7 @@ import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
+import useJoinedSession from '@hooks/useJoinedSession';
 import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
 import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
 import useOpenSharedSession from '@hooks/useOpenSharedSession';
@@ -47,6 +48,7 @@ import useRoundProfiles from '@hooks/useRoundProfiles';
 import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import LeaveSessionModal from '@components/SharedSession/LeaveSessionModal';
 import getFormerMemberNotice from '@libs/getFormerMemberNotice';
+import {getOtherJoinedPeople} from '@libs/JoinedSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
 import ROUTES from '@src/ROUTES';
@@ -59,6 +61,7 @@ import AddDrinkPanel from './AddDrinkPanel';
 import SessionHeader from './SessionHeader';
 import SessionOpRejectionToast from './SessionOpRejectionToast';
 import SessionDetailsTab from './SessionDetailsTab';
+import LivePeopleCard from './LivePeopleCard';
 import SessionSummaryRow from './SessionSummaryRow';
 import SessionDrinkList from './SessionDrinkList';
 import SessionTabs from './SessionTabs';
@@ -141,8 +144,11 @@ function DrinkingSessionWindow({
   useOpenSharedSession(sessionId, isShared && !membershipEnd);
   // Rounds go to the people this device knows are out, so it asks who that is.
   useOpenJoinedSession(session.joined_id);
-  // While it's running, the screen has the others' numbers.
-  useOpenJoinedEntries(session.ongoing ? session.joined_id : undefined);
+  // While it's running, the screen has the others' numbers under the user's own.
+  const joinedID = session.ongoing ? session.joined_id : undefined;
+  useOpenJoinedEntries(joinedID);
+  const isWithOthers =
+    getOtherJoinedPeople(useJoinedSession(joinedID), user?.uid).length > 0;
   const roundProfiles = useRoundProfiles(session);
   const onLeavePress =
     canLeave && !isHeldCopy ? () => setIsLeaveConfirmVisible(true) : undefined;
@@ -486,15 +492,23 @@ function DrinkingSessionWindow({
               {/* The offer to undo a removal floats over the totals: clear of
                 the drinks it is about and of the controls that add one. */}
               <View>
-                <SessionSummaryRow
-                  session={session}
-                  totalUnits={totalUnits}
-                  unitsColor={sessionColor}
-                  unitsStep={getUnitsScaleStep(
-                    totalUnits,
-                    preferences?.units_to_colors,
-                  )}
-                />
+                {!!joinedID && isWithOthers ? (
+                  <LivePeopleCard
+                    session={session}
+                    joinedID={joinedID}
+                    totalUnits={totalUnits}
+                  />
+                ) : (
+                  <SessionSummaryRow
+                    session={session}
+                    totalUnits={totalUnits}
+                    unitsColor={sessionColor}
+                    unitsStep={getUnitsScaleStep(
+                      totalUnits,
+                      preferences?.units_to_colors,
+                    )}
+                  />
+                )}
                 <SessionUndoToast
                   offer={isAllDrinksVisible ? null : undoOffer}
                   onUndo={undo}
@@ -535,6 +549,7 @@ function DrinkingSessionWindow({
                 sharedSession={hasSharedDocument ? sharedSession : undefined}
                 userID={user?.uid}
                 roundProfiles={roundProfiles}
+                isOneRow={isWithOthers}
               />
               {/* The rest of the screen is for adding a drink. */}
               <AddDrinkPanel

@@ -74,6 +74,12 @@ type SessionDrinkListProps = {
   /** The people behind the rounds of a joined session. Absent when joined
    *  sessions are off: a round's drink is then a drink like any other. */
   roundProfiles?: RoundProfiles;
+
+  /**
+   * Whether the strip is the last drink's row alone, with "All" at its end and
+   * no heading: it makes room for other people's numbers.
+   */
+  isOneRow?: boolean;
 };
 
 /**
@@ -102,6 +108,7 @@ function SessionDrinkList({
   sharedSession,
   userID,
   roundProfiles,
+  isOneRow = false,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -238,72 +245,84 @@ function SessionDrinkList({
     setPendingItemId(null);
   };
 
+  const door = !!hasMore && (
+    <PressableWithFeedback
+      accessibilityLabel={translate('liveSessionScreen.showAllDrinksLabel', {
+        count: drinkCount,
+      })}
+      accessibilityRole={CONST.ROLE.BUTTON}
+      onPress={() => onAllDrinksVisibilityChange(true)}
+      style={
+        isOneRow
+          ? styles.sessionDrinkStripOneRowDoor
+          : styles.sessionDrinkStripDoor
+      }
+      testID="session-drinks-door">
+      <Text style={styles.sessionDrinkStripDoorText}>
+        {translate('liveSessionScreen.showAllDrinks', {
+          count: drinkCount,
+        })}
+      </Text>
+      <Icon
+        src={KirokuIcons.ArrowRight}
+        fill={theme.icon}
+        width={CHEVRON_SIZE}
+        height={CHEVRON_SIZE}
+      />
+    </PressableWithFeedback>
+  );
+
   return (
     <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
-      <View style={styles.sessionDrinkStripHeader}>
-        <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
-          {translate('liveSessionScreen.lastDrink')}
-        </Text>
-        {/* In the header's own room, so claiming takes none from logging. */}
-        {!!isLive && (
-          <ClaimDrinksDoor
-            sessionId={session.id}
-            sharedSession={sharedSession}
-            userID={userID}
-          />
-        )}
-        {!!hasMore && (
-          <PressableWithFeedback
-            accessibilityLabel={translate(
-              'liveSessionScreen.showAllDrinksLabel',
-              {count: drinkCount},
-            )}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={() => onAllDrinksVisibilityChange(true)}
-            style={styles.sessionDrinkStripDoor}
-            testID="session-drinks-door">
-            <Text style={styles.sessionDrinkStripDoorText}>
-              {translate('liveSessionScreen.showAllDrinks', {
-                count: drinkCount,
-              })}
-            </Text>
-            <Icon
-              src={KirokuIcons.ArrowRight}
-              fill={theme.icon}
-              width={CHEVRON_SIZE}
-              height={CHEVRON_SIZE}
+      {!isOneRow && (
+        <View style={styles.sessionDrinkStripHeader}>
+          <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
+            {translate('liveSessionScreen.lastDrink')}
+          </Text>
+          {/* In the header's own room, so claiming takes none from logging. */}
+          {!!isLive && (
+            <ClaimDrinksDoor
+              sessionId={session.id}
+              sharedSession={sharedSession}
+              userID={userID}
             />
-          </PressableWithFeedback>
-        )}
-      </View>
+          )}
+          {door}
+        </View>
+      )}
       {/* One row high with a drink or without, so the first one moves nothing
           below it. */}
-      <View
-        style={styles.sessionDrinkStripRow}
-        testID="session-drink-strip-row">
-        {lastItem ? (
-          <SessionListRow
-            // Another drink is another row: a swipe or a highlight does not
-            // carry over to the drink that takes its place.
-            key={lastItem.id}
-            item={lastItem}
-            timezone={timezone}
-            onItemPress={() => setSheet({itemId: lastItem.id, isVisible: true})}
-            onItemRemove={removeItem}
-            highlightedEntryId={highlightedEntryId}
-            sharedSession={sharedSession}
-            userID={userID}
-            isLive={isLive}
-            roundProfiles={roundProfiles}
-            testIDPrefix="timeline-entry"
-          />
-        ) : (
-          <Text
-            testID="session-timeline-empty"
-            style={styles.sessionDrinkStripHint}>
-            {translate('liveSessionScreen.drinksShowUpHere')}
-          </Text>
-        )}
+      <View style={isOneRow ? styles.sessionDrinkStripOneRow : undefined}>
+        <View
+          style={[styles.sessionDrinkStripRow, isOneRow && styles.flex1]}
+          testID="session-drink-strip-row">
+          {lastItem ? (
+            <SessionListRow
+              // Another drink is another row: a swipe or a highlight does not
+              // carry over to the drink that takes its place.
+              key={lastItem.id}
+              item={lastItem}
+              timezone={timezone}
+              onItemPress={() =>
+                setSheet({itemId: lastItem.id, isVisible: true})
+              }
+              onItemRemove={removeItem}
+              highlightedEntryId={highlightedEntryId}
+              sharedSession={sharedSession}
+              userID={userID}
+              isLive={isLive}
+              roundProfiles={roundProfiles}
+              testIDPrefix="timeline-entry"
+            />
+          ) : (
+            <Text
+              testID="session-timeline-empty"
+              style={styles.sessionDrinkStripHint}>
+              {translate('liveSessionScreen.drinksShowUpHere')}
+            </Text>
+          )}
+        </View>
+        {!!isOneRow && door}
       </View>
       <SessionDrinksSheet
         isVisible={isAllDrinksVisible}
