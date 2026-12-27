@@ -55,10 +55,6 @@ type ReactNativeMock = typeof ReactNative & {
     BootSplash: {
       getVisibilityStatus: typeof BootSplash.getVisibilityStatus;
       hide: typeof BootSplash.hide;
-      logoSizeRatio: number;
-      logoWidth: number;
-      logoHeight: number;
-      navigationBarHeight: number;
     };
   };
   Linking: typeof ReactNative.Linking & {
@@ -76,10 +72,6 @@ const reactNativeMock = Object.setPrototypeOf(
       BootSplash: {
         getVisibilityStatus: jest.fn(),
         hide: jest.fn(),
-        logoSizeRatio: 1,
-        logoWidth: 100,
-        logoHeight: 100,
-        navigationBarHeight: 0,
       },
     },
     Linking: {

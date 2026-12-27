@@ -2895,8 +2895,9 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.splashBG,
     },
 
-    // The storyboard asset is 108pt (108/216/324 at 1x/2x/3x). The logo of the JS
-    // overlay is as large, so the native to JS handoff doesn't show.
+    // iOS only: the storyboard asset is 108pt (108/216/324 at 1x/2x/3x). The logo
+    // of the JS overlay is as large, so the native to JS handoff doesn't show.
+    // Android's native module says how large its own is.
     splashScreenLogo: {
       width: 108,
       height: 108,

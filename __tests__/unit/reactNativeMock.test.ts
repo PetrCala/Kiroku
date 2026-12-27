@@ -37,8 +37,8 @@ describe('react-native manual mock', () => {
     expect(first.Dimensions.get('window')).toEqual(
       expect.objectContaining({width: 300, height: 700}),
     );
-    expect(first.NativeModules.BootSplash).toEqual(
-      expect.objectContaining({logoWidth: 100}),
-    );
+    expect(
+      jest.isMockFunction(Reflect.get(first.NativeModules.BootSplash, 'hide')),
+    ).toBe(true);
   });
 });
