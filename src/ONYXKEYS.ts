@@ -167,6 +167,19 @@ const ONYXKEYS = {
    */
   REFUSED_LIVE_SESSION: 'refusedLiveSession',
 
+  /**
+   * The morning recap the user is in the middle of (docs/morning-recap.md, 8).
+   * Stored, so that what they remembered survives the app being closed. Never
+   * leaves the device.
+   */
+  MORNING_RECAP_DRAFT: 'morningRecapDraft',
+
+  /** The sessions whose recap was saved or left on this device */
+  MORNING_RECAP_DONE: 'morningRecapDone',
+
+  /** The night the recap has just ended, for the bar on Home */
+  MORNING_RECAP_ENDED: 'morningRecapEnded',
+
   /** Edit session data */
   EDIT_SESSION_DATA: 'editSessionData',
 
@@ -533,6 +546,9 @@ type OnyxValuesMapping = {
   [ONYXKEYS.HELD_DRINK_REMOVAL]: OnyxTypes.HeldDrinkRemoval;
   [ONYXKEYS.SESSION_OP_REJECTIONS]: OnyxTypes.SessionOpRejectionList;
   [ONYXKEYS.REFUSED_LIVE_SESSION]: OnyxTypes.DrinkingSessionId;
+  [ONYXKEYS.MORNING_RECAP_DRAFT]: OnyxTypes.RecapDraft;
+  [ONYXKEYS.MORNING_RECAP_DONE]: OnyxTypes.RecapDoneList;
+  [ONYXKEYS.MORNING_RECAP_ENDED]: OnyxTypes.RecapEndedNight;
   [ONYXKEYS.EDIT_SESSION_DATA]: OnyxTypes.DrinkingSession;
   [ONYXKEYS.IS_CREATING_NEW_SESSION]: boolean;
   [ONYXKEYS.SESSIONS_CALENDAR_MONTHS_LOADED]: number;
