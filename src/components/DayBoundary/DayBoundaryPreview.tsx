@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
 import {View} from 'react-native';
 import Animated, {
@@ -247,7 +247,8 @@ function DayBoundaryPreview({
     );
   }, [position, target, isReducedMotion]);
 
-  const night = getNight(sessions);
+  // Over the whole history, so not again on every step of the picker.
+  const night = useMemo(() => getNight(sessions), [sessions]);
   const {left, right, bars} = getNightPreview(night, shownHour, {
     ...preferences,
     session_color_palette: palette,

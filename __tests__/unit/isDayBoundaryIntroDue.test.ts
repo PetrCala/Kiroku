@@ -37,6 +37,7 @@ const isDue = (change: Partial<DayBoundaryIntroConditions> = {}) =>
     isSessionOngoing: false,
     isFeedIntroDue: false,
     modal: {isVisible: false, willAlertModalBecomeVisible: false},
+    isPhotoOpen: false,
     closed: undefined,
     now: NOW,
     ...change,
@@ -63,6 +64,7 @@ it.each<[string, Partial<DayBoundaryIntroConditions>]>([
     'when an alert is about to come up',
     {modal: {willAlertModalBecomeVisible: true}},
   ],
+  ['over a photo that is up full screen', {isPhotoOpen: true}],
 ])('stays away %s', (_, change) => {
   expect(isDue(change)).toBe(false);
 });

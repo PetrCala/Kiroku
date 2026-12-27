@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -35,7 +35,12 @@ function DayBoundaryEffect({
   const {translate, preferredLocale} = useLocalize();
   const today = useToday();
   const [loadedFromByUser] = useOnyx(ONYXKEYS.SESSIONS_LOADED_FROM);
-  const movableSessions = getMovableSessions(sessions);
+  // Said out loud, because the compiler puts this together with what depends on
+  // the hour, and then a held button goes over the whole history on every step.
+  const movableSessions = useMemo(
+    () => getMovableSessions(sessions),
+    [sessions],
+  );
   const {change, detail} = getDayBoundaryEffect({
     sessions: movableSessions,
     isHistoryComplete: loadedFromByUser?.[userID] === 0,

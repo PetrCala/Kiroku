@@ -2474,7 +2474,7 @@ export default {
       },
       stays: {
         title: 'Co zůstává',
-        text: 'Drinky si nechají své časy a relace přidaná podle data své datum. Přátelé vidí vaše relace ve stejných dnech jako vy.',
+        text: 'Drinky si nechají své časy a relace přidaná podle data své datum. Přátelé s aktuální verzí aplikace vidí vaše relace ve stejných dnech jako vy.',
       },
     },
   },

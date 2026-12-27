@@ -19,6 +19,7 @@ import type {DayStartHour} from '@src/types/onyx/Preferences';
 let mockIsEnabled = true;
 let mockOwnHour: DayStartHour = 0;
 let mockOngoingSession: DrinkingSession | undefined;
+let mockHasAccountLoaded = true;
 
 function mockChildren() {
   return {
@@ -66,6 +67,8 @@ jest.mock('react-native-onyx', () => ({
     const values: Record<string, unknown> = {
       sessionsLoadedFrom: {me: 0},
       ongoingSessionData: mockOngoingSession,
+      isLoadingApp: false,
+      userDataHydrated: mockHasAccountLoaded,
     };
     return [values[key], {status: 'loaded'}];
   },
@@ -203,6 +206,7 @@ beforeEach(() => {
   mockOwnHour = CONST.DAY_BOUNDARY.MIDNIGHT;
   delete mockPreferences.day_start_hour;
   mockOngoingSession = undefined;
+  mockHasAccountLoaded = true;
 });
 
 describe('the screen', () => {
@@ -271,6 +275,23 @@ describe('the screen', () => {
     press(SAVE);
     expect(setHour.mock.calls).toEqual([[0]]);
     expect(goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves midnight alone while another device may have chosen', () => {
+    mockHasAccountLoaded = false;
+    render(<DayStartScreen />);
+    press(SAVE);
+    expect(setHour).not.toHaveBeenCalled();
+    expect(goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores an hour somebody picked, whatever has loaded', () => {
+    mockHasAccountLoaded = false;
+    render(<DayStartScreen />);
+    press('day-boundary-picker-more');
+    press('day-boundary-picker-less');
+    press(SAVE);
+    expect(setHour.mock.calls).toEqual([[0]]);
   });
 
   it('stores nothing without a change', () => {

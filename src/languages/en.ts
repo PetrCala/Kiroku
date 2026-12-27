@@ -2509,7 +2509,7 @@ export default {
       },
       stays: {
         title: 'What stays',
-        text: 'Drinks keep their times, and a session you added by date keeps its date. Friends see your sessions on the same days as you do.',
+        text: 'Drinks keep their times, and a session you added by date keeps its date. Friends on the latest version of the app see your sessions on the same days as you do.',
       },
     },
   },

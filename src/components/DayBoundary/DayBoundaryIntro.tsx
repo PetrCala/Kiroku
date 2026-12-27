@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import {Modal} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
+import {useIsSessionPhotoViewerOpen} from '@components/SessionPhotoViewer/openViewers';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import {getChosenDayStartHour} from '@libs/DayBoundary';
 import * as DayBoundaryActions from '@userActions/DayBoundary';
@@ -57,6 +58,7 @@ function DayBoundaryIntro({
   const [isLoadingApp] = useOnyx(ONYXKEYS.IS_LOADING_APP);
   const [isUserDataHydrated] = useOnyx(ONYXKEYS.USER_DATA_HYDRATED);
   const [modal] = useOnyx(ONYXKEYS.MODAL);
+  const isPhotoOpen = useIsSessionPhotoViewerOpen();
   const [closed, closedResult] = useOnyx(ONYXKEYS.DAY_BOUNDARY_INTRO_CLOSED);
   const isClosedLoaded = closedResult.status === 'loaded';
   // A cancelled or failed `app/open` ends the loading too, and only a successful
@@ -90,6 +92,7 @@ function DayBoundaryIntro({
         isSessionOngoing,
         isFeedIntroDue,
         modal,
+        isPhotoOpen,
         closed,
         now: Date.now(),
       })
@@ -113,6 +116,7 @@ function DayBoundaryIntro({
     isSessionOngoing,
     isFeedIntroDue,
     modal,
+    isPhotoOpen,
     closed,
   ]);
 

@@ -12,6 +12,9 @@ import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import DayBoundaryIntro from '@components/DayBoundary/DayBoundaryIntro';
+import {markSessionPhotoViewerOpen} from '@components/SessionPhotoViewer/openViewers';
+import type * as DayBoundaryPreviewLib from '@libs/DayBoundaryPreview';
+import {getMovedSessions} from '@libs/DayBoundaryPreview';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import * as PreferencesActions from '@userActions/Preferences';
@@ -115,6 +118,15 @@ jest.mock('@components/Button', () => {
         <Text>{text}</Text>
       </Pressable>
     ),
+  };
+});
+jest.mock('@libs/DayBoundaryPreview', () => {
+  const actual = jest.requireActual<typeof DayBoundaryPreviewLib>(
+    '@libs/DayBoundaryPreview',
+  );
+  return {
+    ...actual,
+    getMovedSessions: jest.fn(actual.getMovedSessions),
   };
 });
 jest.mock('@userActions/Preferences', () => ({
@@ -329,6 +341,23 @@ describe('coming up', () => {
     expect(isOpen()).toBe(true);
   });
 
+  it('starts the wait again after a photo was up full screen', async () => {
+    await mount();
+    await wait(OPEN_DELAY - 100);
+    let close = () => {};
+    act(() => {
+      close = markSessionPhotoViewerOpen();
+    });
+    await wait(10 * OPEN_DELAY);
+    expect(isOpen()).toBe(false);
+
+    act(() => close());
+    await wait(OPEN_DELAY - 1);
+    expect(isOpen()).toBe(false);
+    await wait(1);
+    expect(isOpen()).toBe(true);
+  });
+
   it('stays away when a session starts during the wait', async () => {
     const {change} = await mount();
     await wait(OPEN_DELAY - 100);
@@ -467,6 +496,23 @@ describe('what it shows', () => {
     expect(screen.getByTestId(EFFECT)).toHaveTextContent(
       '1 of your sessions moves to the day before. Latest: Saturday 12 December, 01:30.',
     );
+  });
+
+  it('goes over the whole history once, and not on every step', async () => {
+    await open();
+    await wait(1000);
+    const countWholeHistory = () =>
+      jest
+        .mocked(getMovedSessions)
+        .mock.calls.filter(([sessions]) => sessions === SESSIONS).length;
+    const before = countWholeHistory();
+    expect(before).toBeGreaterThan(0);
+
+    await press(MORE);
+    await press(MORE);
+    await press(LESS);
+    expect(screen.getByTestId(VALUE)).toHaveTextContent('07:00');
+    expect(countWholeHistory()).toBe(before);
   });
 
   it('gives no number until the whole history is there', async () => {

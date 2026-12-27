@@ -16,6 +16,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react-native';
@@ -27,6 +28,7 @@ import {
 } from 'react-native-gesture-handler/jest-utils';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer';
+import {useIsSessionPhotoViewerOpen} from '@components/SessionPhotoViewer/openViewers';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
@@ -313,6 +315,17 @@ describe('opening', () => {
     fireEvent.press(screen.getByTestId('session-photo-viewer-close'));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('what opens by itself', () => {
+  it('can tell that a photo is up, until the viewer is gone', () => {
+    const {result} = renderHook(() => useIsSessionPhotoViewerOpen());
+    expect(result.current).toBe(false);
+    const {unmount} = renderViewer();
+    expect(result.current).toBe(true);
+    unmount();
+    expect(result.current).toBe(false);
   });
 });
 

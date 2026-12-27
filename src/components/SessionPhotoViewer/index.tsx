@@ -28,6 +28,7 @@ import ROUTES from '@src/ROUTES';
 import type {AnchorPosition} from '@src/styles';
 import type {SessionPhotoId} from '@src/types/onyx';
 import SessionPhotoViewerStage from './SessionPhotoViewerStage';
+import {markSessionPhotoViewerOpen} from './openViewers';
 import type {SessionPhotoViewerProps} from './types';
 
 const CLOSE_ICON_SIZE = 18;
@@ -96,6 +97,9 @@ function SessionPhotoViewer({
     width: windowWidth,
     height: windowHeight,
   });
+
+  // For what opens by itself, which should wait until the photo is closed.
+  useEffect(markSessionPhotoViewerOpen, []);
 
   // Nothing left to show, after the last photo was removed.
   useEffect(() => {

@@ -38,6 +38,8 @@ function DayStartSettings() {
   const preferences = useCurrentUserPreferences();
   const storedSessions = useCurrentUserDrinkingSessions();
   const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const [isLoadingApp] = useOnyx(ONYXKEYS.IS_LOADING_APP);
+  const [isUserDataHydrated] = useOnyx(ONYXKEYS.USER_DATA_HYDRATED);
   const ownHour = useOwnDayStartHour();
   const [chosenHour, setChosenHour] = useState<DayStartHour | null>(null);
   // Kept from the moment of saving, or the text would change to "Nothing
@@ -55,8 +57,13 @@ function DayStartSettings() {
 
   const onSave = () => {
     // Midnight is saved too when nothing was chosen yet: it's an answer, and the
-    // popup on Home has nothing left to ask.
-    if (hour !== getChosenDayStartHour(preferences)) {
+    // popup on Home has nothing left to ask. Left as it was, it's one only after
+    // this launch's `app/open`. Before that, the hour another device chose may not
+    // be here yet, and this would write over it.
+    const isAnswer =
+      chosenHour !== null ||
+      (isLoadingApp === false && isUserDataHydrated === true);
+    if (isAnswer && hour !== getChosenDayStartHour(preferences)) {
       setHourBeforeSaving(ownHour);
       DayBoundaryActions.setDayStartHour(hour);
     }

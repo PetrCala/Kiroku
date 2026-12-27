@@ -100,6 +100,7 @@ jest.mock('@userActions/User', () => ({syncUserStatus: () => undefined}));
 let mockFlags: Record<string, boolean> = {};
 let mockPreferences: Record<string, unknown> | undefined;
 let mockSessions: Record<string, unknown> | undefined;
+let mockUserData: {profile?: {display_name: string}} = {};
 jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
   default: (flag: string) => !!mockFlags[flag],
@@ -111,7 +112,7 @@ jest.mock('@hooks/useBottomTabBarHeight', () => ({
 }));
 jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
-  default: () => ({profile: {display_name: 'Me'}}),
+  default: () => mockUserData,
 }));
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
@@ -145,11 +146,17 @@ jest.mock('@hooks/useThemeStyles', () => ({
 }));
 
 /** What the popup was last told, or undefined when it isn't there. */
-async function renderHome(liveSession?: Partial<DrinkingSession>) {
+async function renderHome(
+  liveSession?: Partial<DrinkingSession>,
+  loadingText?: string,
+) {
   cleanup();
   await Onyx.clear();
   if (liveSession) {
     await Onyx.merge(ONYXKEYS.ONGOING_SESSION_DATA, liveSession);
+  }
+  if (loadingText) {
+    await Onyx.set(ONYXKEYS.APP_LOADING_TEXT, loadingText);
   }
   const props = {
     route: {params: undefined},
@@ -171,6 +178,7 @@ beforeEach(() => {
   mockPreferences = {feed_intro_seen_at: 1000};
   mockSessions = {s1: {start_time: 1000}};
   mockIsFocused = true;
+  mockUserData = {profile: {display_name: 'Me'}};
 });
 
 it('has nothing of it with the flag off', async () => {
@@ -195,6 +203,12 @@ it('is not ready before the first session or without data', async () => {
   mockSessions = {};
   expect((await renderHome())?.isHomeReady).toBe(false);
   mockSessions = undefined;
+  expect((await renderHome())?.isHomeReady).toBe(false);
+});
+
+it('is not ready under the loading overlay or without a profile', async () => {
+  expect((await renderHome(undefined, 'Saving'))?.isHomeReady).toBe(false);
+  mockUserData = {};
   expect((await renderHome())?.isHomeReady).toBe(false);
 });
 

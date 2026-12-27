@@ -30,6 +30,9 @@ type DayBoundaryIntroConditions = {
   /** What is up over the app, the start menu included */
   modal: Modal | undefined;
 
+  /** Whether a photo is up full screen, which `modal` doesn't say */
+  isPhotoOpen: boolean;
+
   /** When and how often it was closed on this device without a choice */
   closed: DayBoundaryIntroClosed | undefined;
 
@@ -62,6 +65,7 @@ function isDayBoundaryIntroDue({
   isSessionOngoing,
   isFeedIntroDue,
   modal,
+  isPhotoOpen,
   closed,
   now,
 }: DayBoundaryIntroConditions): boolean {
@@ -79,7 +83,8 @@ function isDayBoundaryIntroDue({
     !isSessionOngoing &&
     !isFeedIntroDue &&
     !modal?.isVisible &&
-    !modal?.willAlertModalBecomeVisible;
+    !modal?.willAlertModalBecomeVisible &&
+    !isPhotoOpen;
   const isResting =
     isWithin(preferences?.feed_intro_seen_at, REST_AFTER_FEED_INTRO, now) ||
     isWithin(closed?.at, REST_AFTER_CLOSE, now) ||
