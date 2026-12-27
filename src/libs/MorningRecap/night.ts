@@ -1,6 +1,7 @@
 import type {DrinkingSessionId} from '@src/types/onyx';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
+import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 import type {RecapNight, RecapSessions} from './types';
 
 function getStamp(entry: SessionEntry): number {
@@ -33,23 +34,47 @@ function combineEntries(
 }
 
 /**
- * One session with the drinks of both copies, and everything else as it's
- * stored. `undefined` when it isn't stored (deleted, or never answered by the
- * server) or only a piece of it is, without a start.
+ * When a stored session started, or `undefined` for one that isn't stored or
+ * only in pieces, without a start.
+ *
+ * The live copy's start wins. One moved on this device reaches the stored copy
+ * only with the server's answer, and the save sends the start along with the
+ * end, so an older one would undo the change.
+ */
+function getRecapStart(
+  {stored, live}: RecapSessions,
+  sessionId: DrinkingSessionId,
+): Timestamp | undefined {
+  const start = stored?.[sessionId]?.start_time;
+  if (!Number.isFinite(start)) {
+    return undefined;
+  }
+  return live?.id === sessionId && Number.isFinite(live.start_time)
+    ? live.start_time
+    : start;
+}
+
+/**
+ * One session with the drinks of both copies and the start of the live one.
+ * Everything else is as stored. `undefined` when it isn't stored (deleted, or
+ * never answered by the server) or only a piece of it is, without a start.
  *
  * Whatever the recap shows, asks or saves goes by this, never by one copy.
  */
 function getRecapNight(
-  {stored, live}: RecapSessions,
+  sessions: RecapSessions,
   sessionId: DrinkingSessionId,
 ): RecapNight | undefined {
+  const {stored, live} = sessions;
   const session = stored?.[sessionId];
-  if (!session || !Number.isFinite(session.start_time)) {
+  const start = getRecapStart(sessions, sessionId);
+  if (!session || start === undefined) {
     return undefined;
   }
   return {
     ...session,
     id: sessionId,
+    start_time: start,
     entries: combineEntries(
       session.entries,
       live?.id === sessionId ? live.entries : undefined,
@@ -69,4 +94,4 @@ function isRecapNightRunning(
   );
 }
 
-export {getRecapNight, isRecapNightRunning};
+export {getRecapNight, getRecapStart, isRecapNightRunning};

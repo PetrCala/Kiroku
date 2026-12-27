@@ -85,11 +85,15 @@ function placeAdded(
   return [...byStretch.values()]
     .flatMap(drinks => {
       // The night may have changed since: a drink logged on another device, or
-      // on Home before the recap was opened again. The plan knows better, and
+      // on Home before the recap was opened again. What was added after the
+      // last drink stays right after it. For a gap the plan knows better, and
       // where it no longer asks, the question the drink was added under holds.
       const [{question: asked}] = drinks;
       const question =
-        plan.questions.find(other => isSameQuestion(other, asked)) ?? asked;
+        asked.type === 'gap'
+          ? (plan.questions.find(other => isSameQuestion(other, asked)) ??
+            asked)
+          : asked;
       const times =
         question.type === 'gap'
           ? placeInGap(question.from, question.to, drinks.length)

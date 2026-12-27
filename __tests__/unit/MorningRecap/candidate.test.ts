@@ -1,4 +1,5 @@
 import {getRecapCandidate} from '@libs/MorningRecap';
+import {getSessionEntries} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import type {DrinkingSession, RecapDraft} from '@src/types/onyx';
 import {
@@ -221,11 +222,29 @@ describe('sessions it leaves alone', () => {
     ['one that was ended', {ongoing: false}],
     ['one the server closed', {ongoing: false, auto_closed: true}],
     ['one entered afterwards', {type: CONST.SESSION.TYPES.EDIT}],
-    ['one in the old format', {schema_version: undefined}],
     ['a shared one', {shared: true}],
     ['one with nothing logged', {entries: undefined}],
   ])('%s', (_name, session) => {
     expect(opensFor({drinks, session})).toBe(false);
+  });
+
+  it('one in the old format', () => {
+    const night = buildNight({drinks});
+    const session: DrinkingSession = {
+      ...night.night,
+      entries: undefined,
+      schema_version: undefined,
+      drinks: Object.fromEntries(
+        Object.values(night.night.entries ?? {}).map(({ts}) => [ts, {beer: 1}]),
+      ),
+    };
+    expect(getSessionEntries(session)).toHaveLength(2);
+    expect(
+      opens({
+        ...night,
+        sessions: {stored: {[night.sessionId]: session}, live: session},
+      }),
+    ).toBe(false);
   });
 
   it('one with every drink removed', () => {
@@ -287,8 +306,19 @@ describe('the most recent session', () => {
     expect(withOther({start_time: undefined, ongoing: true})).toBe(sessionId);
   });
 
-  it('may be known to the live copy alone, and then nothing opens', () => {
+  it('that is running opens nothing while only the live copy knows it', () => {
     const live = {...night, id: 'new', start_time: now.time - MINUTE};
+    expect(
+      getRecapCandidate({...sessions, live}, now, undefined, undefined),
+    ).toBeUndefined();
+  });
+
+  it('goes by a start that was moved on this device', () => {
+    // Moved to 07:00 this morning, so the next 06:00 is almost a day away. The
+    // stored copy still has the old start: the server hasn't answered yet.
+    const start = readTime('07:00', '2026-12-25', 'Europe/Prague');
+    expect(start).toBeLessThan(now.time);
+    const live = {...night, start_time: start};
     expect(
       getRecapCandidate({...sessions, live}, now, undefined, undefined),
     ).toBeUndefined();
@@ -363,7 +393,7 @@ describe('nights the clocks change', () => {
   });
 
   it('count hours that passed, not hours on the clock', () => {
-    // Four hours after 01:30 the clock says 06:30 in March and 04:30 in October.
+    // Four hours after 01:30 the clock says 06:30 in March.
     const drinks = ['23:00 beer', '01:30 beer'];
     expect(opensFor({day: '2026-03-28', drinks, now: '2026-03-29 06:29'})).toBe(
       false,
@@ -371,9 +401,13 @@ describe('nights the clocks change', () => {
     expect(opensFor({day: '2026-03-28', drinks, now: '2026-03-29 06:30'})).toBe(
       true,
     );
-    expect(opensFor({day: '2026-10-24', drinks, now: '2026-10-25 06:00'})).toBe(
-      true,
-    );
+    // 30 hours after 01:00 it says 06:00 in October, not 07:00.
+    const twoNightsAgo = {
+      day: '2026-10-23',
+      drinks: ['22:00 beer', '01:00 beer'],
+    };
+    expect(opensFor({...twoNightsAgo, now: '2026-10-25 06:00'})).toBe(true);
+    expect(opensFor({...twoNightsAgo, now: '2026-10-25 06:01'})).toBe(false);
   });
 
   it('a day that starts at 01:00', () => {
@@ -401,7 +435,7 @@ describe('a recap the user was in the middle of', () => {
         old.sessions,
         old.now,
         undefined,
-        getDraft(old.sessionId),
+        getDraft(old.sessionId, ['added']),
       )?.id,
     ).toBe(old.sessionId);
   });
@@ -417,9 +451,31 @@ describe('a recap the user was in the middle of', () => {
         night.sessions,
         night.now,
         undefined,
-        getDraft(night.sessionId),
+        getDraft(night.sessionId, ['added']),
       ),
     ).toBeDefined();
+  });
+
+  it('that was only opened leaves it to the rule', () => {
+    // Opened on Saturday morning and left there. In the evening the same
+    // session goes on, and the last drink is ten minutes old.
+    const evening = buildNight({
+      drinks: ['20:00 beer', '2026-12-26 21:00 beer'],
+      now: '2026-12-26 21:10',
+    });
+    expect(
+      getRecapCandidate(
+        evening.sessions,
+        evening.now,
+        undefined,
+        getDraft(evening.sessionId),
+      ),
+    ).toBeUndefined();
+
+    const {sessions, now, sessionId} = SAMPLE_NIGHTS.fiveDrinks;
+    expect(
+      getRecapCandidate(sessions, now, undefined, getDraft(sessionId))?.id,
+    ).toBe(sessionId);
   });
 
   it('comes before a newer session', () => {
@@ -430,13 +486,13 @@ describe('a recap the user was in the middle of', () => {
         {...old.sessions, stored},
         old.now,
         undefined,
-        getDraft(old.sessionId),
+        getDraft(old.sessionId, ['added']),
       )?.id,
     ).toBe(old.sessionId);
   });
 
   it('is over with its session, and once it is done', () => {
-    const draft = getDraft(old.sessionId);
+    const draft = getDraft(old.sessionId, ['added']);
     const stored = {[old.sessionId]: {...old.night, ongoing: false}};
     expect(
       getRecapCandidate({...old.sessions, stored}, old.now, undefined, draft),
@@ -461,7 +517,12 @@ describe('a recap the user was in the middle of', () => {
   it('leaves the rule to other sessions alone', () => {
     const {sessions, now, sessionId} = SAMPLE_NIGHTS.fiveDrinks;
     expect(
-      getRecapCandidate(sessions, now, undefined, getDraft('another'))?.id,
+      getRecapCandidate(
+        sessions,
+        now,
+        undefined,
+        getDraft('another', ['added']),
+      )?.id,
     ).toBe(sessionId);
   });
 });

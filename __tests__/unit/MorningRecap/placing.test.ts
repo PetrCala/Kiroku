@@ -198,7 +198,7 @@ describe('a drink logged since the question was asked', () => {
   const before = buildNight({drinks: ['20:00 beer', '23:50 beer']});
   const [askedGap, askedAfter] = planOf(before).questions;
 
-  it('this morning: what was added after the last drink is in a gap now', () => {
+  it('this morning: what was added after the last drink stays right after it', () => {
     const plan = planOf(
       buildNight({drinks: ['20:00 beer', '23:50 beer', '09:10 beer']}),
     );
@@ -207,10 +207,20 @@ describe('a drink logged since the question was asked', () => {
       'gap',
       'after',
     ]);
-    // 23:50 to 09:10 is 560 minutes.
-    expect(describeAdded(plan, tap(askedAfter, 1), before.now)).toEqual({
-      times: ['04:30'],
+    // Half an hour apart, not spread over the nine hours to 09:10.
+    expect(describeAdded(plan, tap(askedAfter, 2), before.now)).toEqual({
+      times: ['00:20', '00:50'],
       end: '09:10',
+    });
+  });
+
+  it('a gap that ends sooner now holds the drinks added in it', () => {
+    const plan = planOf(
+      buildNight({drinks: ['20:00 beer', '22:00 beer', '23:50 beer']}),
+    );
+    expect(describeAdded(plan, tap(askedGap, 1), before.now)).toEqual({
+      times: ['21:00'],
+      end: '23:50',
     });
   });
 
