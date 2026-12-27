@@ -9,6 +9,7 @@ import {
   readPersistedOnyxValue,
 } from '../fixtures/featureFlags';
 import {DayBoundaryPage} from '../pages/DayBoundaryPage';
+import {DayOverviewPage} from '../pages/DayOverviewPage';
 import {HomePage} from '../pages/HomePage';
 import {TabNav} from '../pages/TabNav';
 
@@ -75,6 +76,8 @@ const WEDNESDAY = FRIDAY - 2;
 /** A week after `SATURDAY`, for the entry added by date. */
 const ENTRY_SATURDAY = FRIDAY + 8;
 
+const DAYS_IN_MONTH = new Date(Date.UTC(YEAR, MONTH + 1, 0)).getUTCDate();
+
 const dateString = (day: number) =>
   `${YEAR}-${String(MONTH + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 
@@ -118,6 +121,19 @@ const SESSIONS = {
   ),
 };
 
+/**
+ * An entry for the date the 01:30 session started on. By their starts it's the
+ * older of the two, by their days the newer once that session is Friday's.
+ */
+const SAME_DATE_ENTRY = {
+  'day-spec-same-date': makeSession(
+    at(SATURDAY, 0),
+    at(SATURDAY, 0),
+    1,
+    'edit',
+  ),
+};
+
 type World = {
   /** The hour the stand-in server holds, `undefined` while none is chosen. */
   storedHour: number | undefined;
@@ -125,16 +141,19 @@ type World = {
   runningSince: number | undefined;
   /** Whether that one is still going. */
   isSessionRunning: boolean;
+  /** Sessions only this case has. */
+  extraSessions: Record<string, unknown>;
 };
 
 /** The sessions above, and for the case about it one more, running or ended. */
 function sessionsOf(world: World): Record<string, unknown> {
   const start = world.runningSince;
+  const sessions = {...SESSIONS, ...world.extraSessions};
   if (start === undefined) {
-    return SESSIONS;
+    return sessions;
   }
   return {
-    ...SESSIONS,
+    ...sessions,
     'day-spec-running': world.isSessionRunning
       ? {...makeSession(start, start, 1), ongoing: true}
       : makeSession(start, start + HOUR / 2, 1),
@@ -250,16 +269,23 @@ const FORGOTTEN_KEYS = [
 type OpenOptions = {
   storedHour?: number;
   isSessionRunning?: boolean;
+  extraSessions?: Record<string, unknown>;
   flags?: Record<string, boolean>;
 };
 
 async function openHome(
   page: Page,
-  {storedHour, isSessionRunning = false, flags = FLAGS}: OpenOptions = {},
+  {
+    storedHour,
+    isSessionRunning = false,
+    extraSessions = {},
+    flags = FLAGS,
+  }: OpenOptions = {},
 ) {
   const world: World = {
     storedHour,
     isSessionRunning,
+    extraSessions,
     runningSince: isSessionRunning ? Date.now() - HOUR : undefined,
   };
   /** The hour of every write that carried one, in order. */
@@ -383,7 +409,81 @@ const LATEST = new RegExp(
   `Latest: Saturday ${SATURDAY} ${MONTH_NAME}( ${YEAR})?, 01:30\\.`,
 );
 
-test.describe('day boundary', () => {
+/**
+ * What a day opens and what's on the cards there: the sessions from the top of
+ * the screen down, then those a search for each of the two dates finds.
+ */
+async function expectList(
+  page: Page,
+  {
+    order,
+    nightDay,
+    onFriday,
+    onSaturday,
+  }: {
+    order: string[];
+    /** The day on the card of the 01:30 session. */
+    nightDay: number;
+    onFriday: string[];
+    onSaturday: string[];
+  },
+) {
+  const overview = new DayOverviewPage(page);
+  const month = MONTH_NAME.slice(0, 3);
+  const cardIDs = async () => {
+    const cards = await overview
+      .screen()
+      .getByTestId(/^session-feed-card-/)
+      .evaluateAll(elements =>
+        elements.map(element => ({
+          id: element.getAttribute('data-testid') ?? '',
+          top: element.getBoundingClientRect().top,
+        })),
+      );
+    return cards
+      .sort((a, b) => a.top - b.top)
+      .map(({id}) => id.replace('session-feed-card-day-spec-', ''));
+  };
+
+  await overview.openDay(dateString(SATURDAY));
+  // The name is Friday's at both hours. The date is what moves.
+  await expect(overview.sessionTile('day-spec-night')).toHaveAccessibleName(
+    new RegExp(`Friday night, ${month} ${nightDay},`),
+  );
+  await expect.poll(cardIDs).toEqual(expect.arrayContaining(order));
+  expect((await cardIDs()).filter(id => order.includes(id))).toEqual(order);
+
+  await overview.searchField().fill(`${FRIDAY} ${MONTH_NAME}`);
+  await expect.poll(cardIDs).toEqual(onFriday);
+  await overview.searchField().fill(`${SATURDAY} ${MONTH_NAME}`);
+  await expect.poll(cardIDs).toEqual(onSaturday);
+
+  await page.goBack();
+  await expect(overview.screen()).toBeHidden();
+}
+
+/** Last month in Statistics, which stays there while other tabs are open. */
+async function expectStatistics(
+  page: Page,
+  {heaviestDay, dryDays}: {heaviestDay: number; dryDays: number},
+) {
+  const tabs = new TabNav(page);
+  const screen = tabs.tabScreen('Statistics');
+  await tabs.open('Statistics');
+  await expect(screen.getByLabel('Sessions', {exact: true})).toBeVisible();
+  if (!(await screen.getByText(MONTH_NAME).first().isVisible())) {
+    await screen.getByRole('button', {name: 'Previous period'}).click();
+  }
+  await expect(screen.getByLabel('Heaviest day')).toContainText(
+    new RegExp(`${heaviestDay}\\s*units`),
+  );
+  await expect(screen.getByLabel('Alcohol-free days')).toContainText(
+    new RegExp(`${dryDays}\\s*/${DAYS_IN_MONTH}`),
+  );
+  await tabs.open('Home');
+}
+
+test.describe('day boundary popup', () => {
   test('asks once, and moves the night to the day before', async ({
     authedPage: page,
   }) => {
@@ -457,6 +557,57 @@ test.describe('day boundary', () => {
     await expectNoPopup(page, app);
     await expectMidnightCalendar(dayPage);
     expect(hourWrites).toEqual([0]);
+    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
+      [],
+    );
+  });
+
+  test('is followed by the list, its search and the statistics', async ({
+    authedPage: page,
+  }) => {
+    const errors = trackErrors(page);
+    const {dayPage, hourWrites} = await openHome(page, {
+      extraSessions: SAME_DATE_ENTRY,
+      flags: {...FLAGS, SESSION_FEED: true},
+    });
+
+    await dayPage.introConfirm().click();
+    await expect(dayPage.intro()).toBeHidden();
+    await expectDay(dayPage, FRIDAY, 7);
+    await expectDay(dayPage, SATURDAY, 1);
+    await expectList(page, {
+      order: ['same-date', 'night', 'friday', 'wednesday'],
+      nightDay: FRIDAY,
+      onFriday: ['night', 'friday'],
+      onSaturday: ['same-date'],
+    });
+    // Wednesday, Friday, the Saturday of the entry and the one a week later.
+    await expectStatistics(page, {
+      heaviestDay: 7,
+      dryDays: DAYS_IN_MONTH - 4,
+    });
+
+    // Everything is up and stays up while the hour goes back to midnight.
+    await dayPage.openPreferences();
+    await dayPage.settingsRow().click();
+    for (let hour = 5; hour >= 0; hour -= 1) {
+      await dayPage.earlierButton().click();
+    }
+    await dayPage.settingsSave().click();
+    await expect.poll(() => hourWrites).toEqual([6, 0]);
+    await page.goBack();
+    await expectStatistics(page, {
+      heaviestDay: 5,
+      dryDays: DAYS_IN_MONTH - 4,
+    });
+    await expectDay(dayPage, FRIDAY, 5);
+    await expectDay(dayPage, SATURDAY, 3);
+    await expectList(page, {
+      order: ['night', 'same-date', 'friday', 'wednesday'],
+      nightDay: SATURDAY,
+      onFriday: ['friday'],
+      onSaturday: ['night', 'same-date'],
+    });
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
     );

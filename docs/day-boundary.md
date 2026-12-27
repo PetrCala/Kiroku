@@ -128,7 +128,7 @@ A group's running session is named by its host's hour when the host is the user 
 - **Same as before:** the calendar's months, the statistics, the names, the last session, the list of all own sessions and the starts of moved ones for a made-up history, recorded from the version before this one, compared with the flag off, with nothing chosen and with midnight chosen.
 - Today at the boundary, a change of hour while the app is open, the last day the calendar shows, a friend with another hour than the reader.
 - When the popup comes up and when it doesn't, what each way out of it stores, whose night the picture shows, and what the line under the picker says, in both languages.
-- `e2e/web/tests/day-boundary-intro.spec.ts`: the popup asks once and the calendar follows it, the settings row takes it back, the cross chooses nothing, and the popup waits for a running session.
+- `e2e/web/tests/day-boundary-intro.spec.ts`: the popup asks once and the calendar follows it, the settings row takes it back, the cross chooses nothing, and the popup waits for a running session. The list of all own sessions, its search and the statistics follow both choices without a reload.
 
 ---
 
@@ -145,6 +145,8 @@ The morning recap, a planned feature with a spec of its own, opens in the mornin
 ## 10. What the person sees
 
 A session counts whole on the day it started, so a night that began at 20:30 and ran to 02:00 was always in one day (section 1). Only a session started between midnight and the chosen hour changes day. Every text and picture here keeps to that: it says "a session you started at 01:30", never "drinks after midnight".
+
+![The popup at 06:00, at midnight and in Czech, and the screen in Preferences](images/day-boundary-popup.webp)
 
 ### The popup
 
@@ -196,3 +198,7 @@ The recap opens for a session that's still running, and the popup never does, so
 | Asked once, and the cross is a way out           | A popup that opens when somebody came to log must be passable without reading. The day stays at midnight until they say otherwise          |
 | New accounts are asked after their first session | Before that there's no calendar to show the hour on                                                                                        |
 | The popup counts the person's own sessions       | The past re-sorts, so it says by how much before anybody taps                                                                              |
+
+Three looks were drawn for the popup. The night was picked because the reason and the effect are in one picture, and the picker moves both. The week before and after says what changes and not why, and most weeks have no session that moves. The sheet is the lightest and explains in words only.
+
+![The night, the week before and after, and the sheet](images/day-boundary-looks.webp)

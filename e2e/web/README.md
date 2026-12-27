@@ -72,7 +72,8 @@ flows the web surface can exercise:
   and no hour chosen, the popup "When does your day start?" comes up over Home,
   confirming it moves a session started at 01:30 to the day before in the
   calendar, its cross changes nothing, and the settings row changes the hour
-  back. Nothing with a session running or with the flag off. Each case makes up
+  back. The list of all own sessions, its search and the statistics follow both.
+  Nothing with a session running or with the flag off. Each case makes up
   its sessions in the browser and answers every write there, the chosen hour
   included. Every other spec closes the popup if it shows
   (`fixtures/devGates.ts`).
