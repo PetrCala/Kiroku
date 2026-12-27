@@ -7,11 +7,14 @@
  * With the real Onyx, because what a merge leaves behind is half of it.
  */
 import {act, renderHook} from '@testing-library/react-native';
+import {AppState} from 'react-native';
+import type {AppStateStatus} from 'react-native';
 import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
 import useJoinedRows from '@hooks/useJoinedRows';
 import type {JoinedRow} from '@hooks/useJoinedRows';
 import useOpenJoinedEntries from '@hooks/useOpenJoinedEntries';
-import {readOnce} from '@libs/JoinedEntriesReads';
+import * as JoinedEntriesReads from '@libs/JoinedEntriesReads';
 import {getFeedItemId} from '@libs/SessionFeed';
 import {openJoinedEntries} from '@userActions/JoinedSession';
 import CONST from '@src/CONST';
@@ -140,14 +143,18 @@ function link(...people: string[]): JoinedSession {
   };
 }
 
-const push = (entries: Record<string, unknown>) =>
-  Onyx.update([
+/** What `OnyxUpdates` does with a push. */
+async function push(entries: Record<string, unknown>) {
+  const updates = [
     {
       onyxMethod: Onyx.METHOD.MERGE,
       key: ENTRIES_KEY,
       value: {as_of: serverTime, ...entries},
     },
-  ]);
+  ] as unknown as OnyxUpdate[];
+  await Onyx.update(JoinedEntriesReads.withoutPushedAge(updates));
+  JoinedEntriesReads.notePush(updates);
+}
 
 const end = (userID: string, at: number) =>
   Onyx.merge(LINK_KEY, {members: {[userID]: {ended_at: at}}});
@@ -156,6 +163,39 @@ const end = (userID: string, at: number) =>
 async function setOffline(isOffline: boolean) {
   mockIsOffline = isOffline;
   await Onyx.merge(ONYXKEYS.NETWORK, {isOffline});
+}
+
+const {emitCurrentTestState} = AppState as typeof AppState & {
+  emitCurrentTestState: (state: AppStateStatus) => void;
+};
+/** The phone is locked, or the user goes to another app. */
+function setInBackground(isInBackground: boolean) {
+  mockIsOnScreen = !isInBackground;
+  act(() =>
+    (isInBackground ? ['inactive', 'background'] : ['active']).forEach(state =>
+      emitCurrentTestState(state as AppStateStatus),
+    ),
+  );
+}
+
+/** Make the next reads wait. Each call of what it returns answers one. */
+function holdReads() {
+  const waiting: Array<(kind: 'ok' | 'unknown') => void> = [];
+  jest.mocked(openJoinedEntries).mockImplementation(joinedID =>
+    JoinedEntriesReads.readOnce(joinedID, async () => {
+      const kind = await new Promise<'ok' | 'unknown'>(resolve => {
+        waiting.push(resolve);
+      });
+      if (kind === 'ok') {
+        await Onyx.set(ENTRIES_KEY, {as_of: serverTime, ...onServer} as never);
+      }
+      return {kind};
+    }),
+  );
+  return async (kind: 'ok' | 'unknown' = 'ok') => {
+    waiting.shift()?.(kind);
+    await settle();
+  };
 }
 
 /** The live screen: it asks, and the rows are somewhere on it. */
@@ -169,6 +209,7 @@ async function open(joinedID: string | undefined = LINK) {
     ...view,
     rows: () => view.result.current.rows,
     asOf: () => view.result.current.asOf,
+    statedAsOf: () => view.result.current.statedAsOf,
     row: (userID: string): JoinedRow | undefined =>
       view.result.current.rows.find(row => row.userID === userID),
     again: async () => {
@@ -205,7 +246,7 @@ beforeEach(async () => {
   await setOffline(false);
   await settle();
   jest.mocked(openJoinedEntries).mockImplementation(joinedID =>
-    readOnce(joinedID, async () => {
+    JoinedEntriesReads.readOnce(joinedID, async () => {
       await Onyx.set(ENTRIES_KEY, {as_of: serverTime, ...onServer} as never);
       return {kind: 'ok'};
     }),
@@ -373,23 +414,12 @@ describe('what a push does', () => {
     expect(drinksOf(view, ANN)).toEqual(['a']);
   });
 
-  it('is enough for one person before anything was read', async () => {
+  it('is no number yet before anything was read', async () => {
     await Onyx.set(LINK_KEY, link(ANN, BOB));
-    let answer = () => {};
-    jest.mocked(openJoinedEntries).mockImplementation(joinedID =>
-      readOnce(joinedID, async () => {
-        await new Promise<void>(resolve => {
-          answer = resolve;
-        });
-        await Onyx.set(ENTRIES_KEY, {as_of: NOW, ...onServer} as never);
-        return {kind: 'ok'};
-      }),
-    );
+    const answer = holdReads();
     const view = await open();
     expect(order(view)).toEqual(['ann', 'bob']);
-    expect(view.asOf()).toBeUndefined();
 
-    serverTime = NOW - MINUTE;
     await push({
       items: wire(BOB, START, {
         ...ABSENT,
@@ -398,16 +428,15 @@ describe('what a push does', () => {
       others: {[BOB]: null},
     });
     await settle();
-    expect(order(view)).toEqual(['bob*', 'ann']);
-    expect(view.asOf()).toBe(NOW - MINUTE);
-    // No field that isn't there is left behind as null.
-    expect(JSON.stringify(view.rows())).not.toContain('null');
+    // Nobody could say how old it is once the read has failed.
+    expect(order(view)).toEqual(['ann', 'bob']);
+    expect(view.asOf()).toBeNull();
 
     onServer = {items: {...wire(ANN, START), ...wire(BOB, START + MINUTE)}};
-    answer();
-    await settle();
+    await answer();
     expect(order(view)).toEqual(['ann*', 'bob*']);
     expect(view.asOf()).toBeUndefined();
+    expect(askedTimes()).toBe(1);
   });
 });
 
@@ -430,7 +459,9 @@ describe('how old the numbers are', () => {
     jest
       .mocked(openJoinedEntries)
       .mockImplementationOnce(joinedID =>
-        readOnce(joinedID, () => Promise.resolve({kind: 'unknown' as const})),
+        JoinedEntriesReads.readOnce(joinedID, () =>
+          Promise.resolve({kind: 'unknown' as const}),
+        ),
       );
     await setOffline(false);
     await view.again();
@@ -463,7 +494,7 @@ describe('how old the numbers are', () => {
     await Onyx.set(ENTRIES_KEY, onServer as never);
     const view = await open();
     expect(order(view)).toEqual(['ann']);
-    expect(view.asOf()).toBeUndefined();
+    expect(view.asOf()).toBeNull();
     await setOffline(false);
     await view.again();
     expect(order(view)).toEqual(['ann*']);
@@ -472,7 +503,7 @@ describe('how old the numbers are', () => {
   it("doesn't count a read that was out when the connection went", async () => {
     let answer = () => {};
     jest.mocked(openJoinedEntries).mockImplementationOnce(joinedID =>
-      readOnce(joinedID, async () => {
+      JoinedEntriesReads.readOnce(joinedID, async () => {
         await new Promise<void>(resolve => {
           answer = resolve;
         });
@@ -490,6 +521,125 @@ describe('how old the numbers are', () => {
     await view.again();
     expect(askedTimes()).toBe(2);
     expect(view.asOf()).toBeUndefined();
+  });
+
+  it('ends with the app in the background, for every link', async () => {
+    const view = await open();
+    renderHook(() => useOpenJoinedEntries('-Another'));
+    await settle();
+    expect(view.asOf()).toBeUndefined();
+    expect(JoinedEntriesReads.isCurrent('-Another')).toBe(true);
+
+    const answer = holdReads();
+    const asked = askedTimes();
+    setInBackground(true);
+    await view.again();
+    // Before the user is back, so not one frame of them passes for new.
+    expect(view.asOf()).toBe(NOW);
+    expect(JoinedEntriesReads.isCurrent('-Another')).toBe(false);
+
+    setInBackground(false);
+    await view.again();
+    expect(askedTimes()).toBe(asked + 1);
+    expect([view.asOf(), view.statedAsOf()]).toEqual([NOW, undefined]);
+    serverTime = NOW + 5 * MINUTE;
+    await answer();
+    expect(view.asOf()).toBeUndefined();
+  });
+
+  it('stays through what only covers the app for a moment', async () => {
+    const view = await open();
+    act(() => emitCurrentTestState('inactive'));
+    act(() => emitCurrentTestState('active'));
+    expect(view.asOf()).toBeUndefined();
+  });
+
+  it("doesn't count a read that was out when the app left", async () => {
+    const answer = holdReads();
+    const view = await open();
+    setInBackground(true);
+    await view.again();
+    serverTime = START;
+    await answer();
+    expect(view.asOf()).toBe(START);
+    setInBackground(false);
+    await view.again();
+    expect(askedTimes()).toBe(2);
+    expect(view.asOf()).toBe(START);
+    await answer();
+    expect(view.asOf()).toBeUndefined();
+  });
+});
+
+describe('a push while the numbers are old', () => {
+  const news = (userID: string, entries: string[]) => ({
+    items: wire(userID, START, {
+      ...ABSENT,
+      entries: Object.fromEntries(entries.map(id => [id, drink(START)])),
+    }),
+    others: {[userID]: null},
+  });
+
+  /** The live screen after a read that failed, with the next ones held. */
+  async function openAfterFailure() {
+    await Onyx.set(LINK_KEY, link(ANN, BOB));
+    await Onyx.set(ENTRIES_KEY, {
+      as_of: NOW,
+      items: {...wire(ANN, START), ...wire(BOB, START + MINUTE)},
+    } as never);
+    const answer = holdReads();
+    const view = await open();
+    await answer('unknown');
+    expect(view.statedAsOf()).toBe(NOW);
+    serverTime = NOW + 30 * MINUTE;
+    return {view, answer};
+  }
+
+  it("doesn't make the others' look newer, and asks for them", async () => {
+    const {view, answer} = await openAfterFailure();
+    await push(news(BOB, ['b']));
+    await settle();
+    expect(drinksOf(view, BOB)).toEqual(['b']);
+    // It says nothing of Ann.
+    expect([view.asOf(), view.statedAsOf()]).toEqual([NOW, NOW]);
+    expect(askedTimes()).toBe(2);
+
+    onServer = {
+      items: {...wire(ANN, START, {name: 'Pub'}), ...wire(BOB, START)},
+    };
+    await answer();
+    expect(view.asOf()).toBeUndefined();
+    expect(view.row(ANN)?.item?.session.name).toBe('Pub');
+    await push(news(BOB, ['b', 'c']));
+    await settle();
+    expect(askedTimes()).toBe(2);
+  });
+
+  it('asks once at a time, and not again by itself when that fails', async () => {
+    const {view, answer} = await openAfterFailure();
+    await push(news(BOB, ['b']));
+    await push(news(BOB, ['b', 'c']));
+    await push(news(ANN, ['a']));
+    await settle();
+    expect(askedTimes()).toBe(2);
+    await answer('unknown');
+    expect(askedTimes()).toBe(2);
+    expect(view.statedAsOf()).toBe(NOW);
+    await push(news(ANN, ['a', 'd']));
+    await settle();
+    expect(askedTimes()).toBe(3);
+  });
+
+  it('asks for nothing while nobody is looking', async () => {
+    const {view} = await openAfterFailure();
+    mockIsOnScreen = false;
+    await view.again();
+    await push(news(BOB, ['b']));
+    await settle();
+    expect(askedTimes()).toBe(1);
+    view.unmount();
+    await push(news(BOB, ['b', 'c']));
+    expect(askedTimes()).toBe(1);
   });
 });
 

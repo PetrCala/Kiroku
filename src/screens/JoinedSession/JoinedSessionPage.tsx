@@ -90,7 +90,7 @@ function JoinedSessionPage({joinedID, state}: JoinedSessionPageProps) {
   // Only the link says where somebody without a session here stands.
   useOpenJoinedSession(others.length > 0 ? joinedID : undefined);
 
-  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
+  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID, hasLoaded);
   const parts = getJoinedPageParts(
     items,
     joined,

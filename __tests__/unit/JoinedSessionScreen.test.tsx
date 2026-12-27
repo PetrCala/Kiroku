@@ -360,7 +360,7 @@ const linkOf = (
 });
 const setLink = (link: JoinedSession | undefined) =>
   mockOf('@hooks/useJoinedSession').mockReturnValue(link);
-const setAge = (asOf?: number, statedAsOf?: number) =>
+const setAge = (asOf?: number | null, statedAsOf?: number | null) =>
   mockOf('@hooks/useJoinedEntriesAge').mockReturnValue({
     isCurrent: asOf === undefined,
     asOf,
@@ -614,6 +614,59 @@ describe('while somebody is still out', () => {
       HIDDEN,
     ).props as {style: StyleProp<TextStyle>};
     expect(StyleSheet.flatten(style).opacity).toBeLessThan(1);
+  });
+
+  describe('and nobody knows from when their number is', () => {
+    // Only the feed has them: offline, or after a first read that failed.
+    beforeEach(() =>
+      setEntries({
+        ...TOGETHER,
+        hasLoaded: false,
+        parts: [
+          running('me', {entries: beers(4)}),
+          running('kuba', {entries: beers(3)}),
+          part('jana', {
+            start_time: NOW - 3 * HOUR,
+            end_time: ENDED_AT,
+            entries: beers(2),
+          }),
+        ],
+      }),
+    );
+    const styleOf = (who: string, testID: string) => {
+      const {style} = within(row(who)).getByTestId(testID, HIDDEN).props as {
+        style: StyleProp<TextStyle>;
+      };
+      return StyleSheet.flatten(style);
+    };
+
+    it('mutes it, and says neither "Live" nor any time', async () => {
+      setAge(null, null);
+      await open();
+      expect(mockOf('@hooks/useJoinedEntriesAge')).toHaveBeenLastCalledWith(
+        'j1',
+        false,
+      );
+      expect(row('kuba')).toHaveTextContent('Kuba3units3');
+      expect(labelOf('kuba')).toBe('Kuba, 3 units, Beer x3');
+      expect(styleOf('kuba', 'session-number-units').color).toBe(theme.icon);
+      expect(styleOf('kuba', 'session-number-scale').opacity).toBeLessThan(1);
+      // Yours is known, and an end stays one.
+      expect(row('me')).toHaveTextContent('YouLive4units2h 0m so far4');
+      expect(row('jana')).toHaveTextContent(
+        `Jana2unitsEnded at ${at(ENDED_AT)}2`,
+      );
+      expect(styleOf('jana', 'session-number-units').color).toBe(theme.text);
+      expect(getRows()).toEqual(['me', 'kuba', 'jana']);
+    });
+
+    it('mutes it at once, and claims no time while a read is out', async () => {
+      setAge(null);
+      await open();
+      expect(row('kuba')).toHaveTextContent('KubaLive3units3');
+      expect(labelOf('kuba')).toBe('Kuba, Live, 3 units, Beer x3');
+      expect(styleOf('kuba', 'session-number-units').color).toBe(theme.icon);
+    });
   });
 
   it('is in Czech too', async () => {

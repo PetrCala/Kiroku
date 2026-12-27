@@ -37,11 +37,14 @@ type JoinedRows = {
    */
   rows: JoinedRow[];
 
-  /** Set when the numbers aren't known to be current: when they were */
-  asOf?: Timestamp;
+  /**
+   * Set when the numbers aren't known to be current: when they were, or `null`
+   * when nobody knows, and then there are none.
+   */
+  asOf?: Timestamp | null;
 
   /** The same once it has to be said, see `useJoinedEntriesAge` */
-  statedAsOf?: Timestamp;
+  statedAsOf?: Timestamp | null;
 };
 
 const NOBODY: JoinedRows = {rows: []};
@@ -53,9 +56,9 @@ const NOBODY: JoinedRows = {rows: []};
  * from `joinedEntries_`, which `useOpenJoinedEntries` or the page reads and
  * pushes then keep current.
  *
- * Offline, and until the first read after that, the numbers are the last known
- * ones and `asOf` says how old they are. Those that don't say are left out, or
- * they'd look current.
+ * Offline or after the app was in the background, and until the first read after
+ * that, the numbers are the last known ones and `asOf` says how old they are.
+ * Those that don't say are left out.
  */
 function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
   const {translate} = useLocalize();
@@ -67,18 +70,17 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
   const [read] = useOnyx(
     `${ONYXKEYS.COLLECTION.JOINED_ENTRIES}${joinedID ?? 'none'}`,
   );
-  const {isCurrent, asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
+  const {asOf, statedAsOf} = useJoinedEntriesAge(joinedID);
 
   return useMemo(() => {
     if (!joinedID || !joined) {
       return NOBODY;
     }
     const friendIDs = filterBlockedUsers(Object.keys(friends ?? {}), blocked);
-    const isAgeKnown = isCurrent || asOf !== undefined;
     const items = getJoinedParts(
       joinedID,
       undefined,
-      getFriendFeedItems(isAgeKnown ? read : undefined, friendIDs).map(
+      getFriendFeedItems(asOf === null ? undefined : read, friendIDs).map(
         item => ({...item, joinedID}),
       ),
     );
@@ -117,7 +119,6 @@ function useJoinedRows(joinedID: JoinedSessionId | undefined): JoinedRows {
     joinedID,
     joined,
     read,
-    isCurrent,
     asOf,
     statedAsOf,
     friends,

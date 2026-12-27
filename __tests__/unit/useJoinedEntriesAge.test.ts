@@ -22,6 +22,11 @@ jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
   default: () => ({isOffline: mockIsOffline}),
 }));
+let mockIsOnScreen = true;
+jest.mock('@hooks/useIsOnScreen', () => ({
+  __esModule: true,
+  default: () => mockIsOnScreen,
+}));
 let mockIsCurrent = false;
 let mockHasFailed = false;
 const mockListeners = new Set<() => void>();
@@ -46,9 +51,9 @@ const wait = (ms: number) =>
     jest.advanceTimersByTime(ms);
   });
 
-const open = () => {
+const open = (hasLoaded?: boolean) => {
   const {result, rerender, unmount} = renderHook(() =>
-    useJoinedEntriesAge('j1'),
+    useJoinedEntriesAge('j1', hasLoaded),
   );
   return {
     age: () => result.current,
@@ -59,6 +64,10 @@ const open = () => {
         mockIsCurrent = false;
         mockHasFailed = false;
       }
+      rerender({});
+    },
+    setOnScreen: (isOnScreen: boolean) => {
+      mockIsOnScreen = isOnScreen;
       rerender({});
     },
     unmount,
@@ -73,6 +82,7 @@ beforeEach(() => {
   jest.useFakeTimers();
   mockReadAt = READ_AT;
   mockIsOffline = false;
+  mockIsOnScreen = true;
   mockIsCurrent = false;
   mockHasFailed = false;
 });
@@ -129,9 +139,60 @@ it('waits anew the next time', () => {
   expect(age()).toEqual(UNSAID);
 });
 
-it('has nothing to say of what was never read, or without its time', () => {
-  mockReadAt = undefined;
-  const {age} = open();
+it('waits from when the user looks again, not from when they looked away', () => {
+  mockIsCurrent = true;
+  const {age, setOnScreen} = open();
+  // The phone is locked, and everything has stopped being current.
+  act(() => {
+    mockIsCurrent = false;
+    mockListeners.forEach(listener => listener());
+  });
+  setOnScreen(false);
+  expect(age()).toEqual(UNSAID);
+  wait(10 * PATIENCE_MS);
+  expect(age()).toEqual(UNSAID);
+
+  setOnScreen(true);
+  expect(age()).toEqual(UNSAID);
+  wait(PATIENCE_MS - 1);
+  expect(age()).toEqual(UNSAID);
+  wait(1);
+  expect(age()).toEqual(SAID);
+});
+
+describe('what has no age', () => {
+  const NO_TIME = {isCurrent: false, asOf: null};
+
+  it('is no more current for it, and that is said as soon as any other', () => {
+    mockReadAt = undefined;
+    const {age, setOffline} = open();
+    expect(age()).toEqual({...NO_TIME, statedAsOf: undefined});
+    wait(PATIENCE_MS);
+    expect(age()).toEqual({...NO_TIME, statedAsOf: null});
+    mockReadAt = READ_AT;
+    answer('ok');
+    expect(age()).toEqual(CURRENT);
+    setOffline(true);
+    expect(age()).toEqual(SAID);
+  });
+
+  it('is what the feed had, whatever was read of the link before', () => {
+    mockIsCurrent = true;
+    const {age} = open(false);
+    expect(age()).toEqual({...NO_TIME, statedAsOf: undefined});
+    answer('failed');
+    expect(age()).toEqual({...NO_TIME, statedAsOf: null});
+  });
+
+  it('is what the device no longer has, since the user left the link', () => {
+    mockIsCurrent = true;
+    mockReadAt = undefined;
+    expect(open().age()).toEqual({...NO_TIME, statedAsOf: undefined});
+  });
+});
+
+it('is nothing to say without a link', () => {
+  const {result} = renderHook(() => useJoinedEntriesAge(undefined));
   wait(PATIENCE_MS);
-  expect(age()).toEqual({...UNSAID, asOf: undefined});
+  expect(result.current).toEqual({...CURRENT, isCurrent: false});
 });
