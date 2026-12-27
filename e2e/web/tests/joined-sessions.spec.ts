@@ -134,32 +134,25 @@ test.describe('joined sessions', () => {
         await expect(people.person(other)).toContainText('Still out');
         await people.backFrom(people.peopleScreen()).click();
         await expect(people.peopleScreen()).toBeHidden();
-        await expect(people.liveRow(other)).toContainText('Live');
-        await expect(people.liveUnits(other)).toHaveText('1');
       }
     });
 
-    await test.step("the other's number changes as they log, and Add stays put", async () => {
-      const before = await kuba.session.addDrinkButton().boundingBox();
-      await jana.session.addDrinkButton().click();
-      await expect(jana.session.totalUnits()).toHaveText('2');
-      await expect.poll(() => world.drinks(JANA, janasID).length).toBe(2);
-      await joined.deliver(KUBA);
-      await expect(kuba.joined.liveUnits(JANA)).toHaveText('2');
-      await expect(kuba.session.totalUnits()).toHaveText('1');
-      expect(await kuba.session.addDrinkButton().boundingBox()).toEqual(before);
+    await test.step("neither has the other's number beside the wheel", async () => {
+      for (const {joined: people, session} of [kuba, jana]) {
+        await expect(session.addDrinkButton()).toBeVisible();
+        await expect(people.id(/^joined-live/)).toHaveCount(0);
+      }
     });
 
     await test.step("a round reaches the other, who says it isn't theirs", async () => {
       await jana.joined.roundButton().click();
-      await expect(jana.session.totalUnits()).toHaveText('3');
+      await expect(jana.session.totalUnits()).toHaveText('2');
       await expect.poll(() => world.drinks(KUBA, kubasID).length).toBe(2);
       await joined.deliver(KUBA);
       await expect(kuba.joined.pouredNote()).toContainText(
         `${NAMES[JANA]} logged a beer for you`,
       );
       await expect(kuba.session.totalUnits()).toHaveText('2');
-      await expect(kuba.joined.liveUnits(JANA)).toHaveText('3');
 
       await kuba.joined.pouredNoteAction().click();
       await expect(kuba.session.totalUnits()).toHaveText('1');
@@ -185,19 +178,21 @@ test.describe('joined sessions', () => {
 
       // It came to the other, and went again.
       await joined.deliverNext(JANA);
-      await expect(jana.session.totalUnits()).toHaveText('4');
-      await joined.deliver(JANA);
       await expect(jana.session.totalUnits()).toHaveText('3');
-      await expect(jana.joined.liveUnits(KUBA)).toHaveText('1');
+      await joined.deliver(JANA);
+      await expect(jana.session.totalUnits()).toHaveText('2');
       // "Not mine" was about the other session only.
-      expect(world.drinks(JANA, janasID)).toHaveLength(3);
+      expect(world.drinks(JANA, janasID)).toHaveLength(2);
     });
 
     await test.step('each ends their own', async () => {
+      // Until now they only had the live screen, which shows no such numbers.
+      expect(
+        world.callsTo('GET', /^\/v1\/joined-sessions\/[^/]+\/entries/),
+      ).toEqual([]);
       await kuba.session.save();
       await joined.deliver(JANA);
       await expect(jana.joined.roundButton()).toBeHidden();
-      await expect(jana.joined.liveRow(KUBA)).toContainText('Ended at');
       await jana.joined.peopleButton().click();
       await expect(jana.joined.person(KUBA)).toContainText('Ended at');
       await jana.joined.backFrom(jana.joined.peopleScreen()).click();
@@ -222,7 +217,7 @@ test.describe('joined sessions', () => {
       await kuba.joined.openJointPage(joinedID);
       await expect(kuba.joined.jointPageParts()).toHaveCount(2);
       await expect(kuba.joined.jointPagePart(JANA)).toContainText(NAMES[JANA]);
-      await expect(kuba.joined.jointPagePart(JANA)).toContainText(/3\s*units/);
+      await expect(kuba.joined.jointPagePart(JANA)).toContainText(/2\s*units/);
 
       await jana.joined.jointRow(kubasID).click();
       await janasPage.waitForURL(new RegExp(`/${kubasID}/summary`));
@@ -253,17 +248,12 @@ test.describe('joined sessions', () => {
       await kuba.home.liveSessionCard().click();
       await expect(kuba.joined.roundCount()).toHaveText('2');
       await expect(kuba.session.totalUnits()).toHaveText('2');
-      await expect(kuba.joined.liveUnits(JANA)).toHaveText('1');
-      await kuba.joined.liveOthers().click();
-      await expect(kuba.joined.jointPageParts()).toHaveCount(2);
-      await kubasPage.goBack();
       await kuba.joined.peopleButton().click();
       await kuba.joined.leave();
 
       await expect(kuba.joined.peopleScreen()).toBeHidden();
       await expect(kuba.joined.inviteButton()).toBeVisible();
       await expect(kuba.joined.roundButton()).toBeHidden();
-      await expect(kuba.joined.liveOthers()).toBeHidden();
       await expect(kuba.session.totalUnits()).toHaveText('2');
       expect(world.drinks(KUBA, kubas.id)).toHaveLength(2);
       expect(world.membersOf(joinedID)).toEqual([JANA]);
@@ -274,71 +264,6 @@ test.describe('joined sessions', () => {
       await expect(terka.home.feedCard(kubas.id)).toBeVisible();
       await expect(terka.home.feedCard(janas.id)).toBeVisible();
       await expect(terka.joined.jointCardHeads()).toHaveCount(0);
-    });
-  });
-
-  test.describe('on a wide window', () => {
-    // Only the end of the name tells these two apart.
-    test.use({
-      joinedOptions: {
-        people: {
-          [KUBA]: NAMES[KUBA],
-          [JANA]: 'Maximiliana Procházková-Nová',
-          [TERKA]: 'Maximiliana Procházková-Malá',
-        },
-      },
-    });
-
-    test('names on the live screen go by the width of the app', async ({
-      joined,
-    }) => {
-      const {world} = joined;
-      const kubas = addLiveNight(joined, KUBA, 1);
-      const [janas, terkas] = [JANA, TERKA].map(person => {
-        const start = Date.now() - HOUR;
-        const drinks = {beer: 12, wine: 10, strong_shot: 11};
-        return world.addSession(person, {
-          ongoing: true,
-          start_time: start,
-          end_time: start,
-          entries: Object.fromEntries(
-            Object.entries(drinks).map(([key, count], index) => [
-              `${person}-${key}`,
-              {
-                ts: start + index,
-                key,
-                count,
-                author_uid: person,
-                target_uid: person,
-                created_at: start + index,
-              } as Entry,
-            ]),
-          ),
-        });
-      });
-      world.addLink([
-        [KUBA, kubas.id],
-        [JANA, janas.id],
-        [TERKA, terkas.id],
-      ]);
-      const {page} = await joined.signIn(KUBA);
-      const kuba = pagesOf(page);
-      await page.setViewportSize({width: 1400, height: 900});
-      await kuba.home.liveSessionCard().click();
-
-      for (const [person, name] of [
-        [JANA, 'Maximiliana Procházková-N.'],
-        [TERKA, 'Maximiliana Procházková-M.'],
-      ]) {
-        // Three kinds would fit the window. The app is a column in the middle.
-        await expect(kuba.joined.liveDrinks(person)).toHaveCount(2);
-        const text = kuba.joined.liveRow(person).getByText(name, {exact: true});
-        await expect
-          .poll(() =>
-            text.evaluate(element => element.scrollWidth - element.clientWidth),
-          )
-          .toBeLessThanOrEqual(0);
-      }
     });
   });
 
