@@ -1,0 +1,79 @@
+import Onyx from 'react-native-onyx';
+import ONYXKEYS from '@src/ONYXKEYS';
+
+/**
+ * Whether the app has heard from the server since it came to the front: since
+ * it was launched, since it returned from the background, and on web since the
+ * page was loaded or its tab got focus (`addCameToFrontListener`). What is
+ * stored on the device can be hours old at that moment, and nothing about the
+ * data itself says so.
+ *
+ * `true` promises one thing: the device has everything the server had at some
+ * moment after the app came to the front, and the writes that were waiting to be
+ * sent before that went out first.
+ *
+ * It doesn't promise more:
+ *
+ * - It says nothing about what happened since. Later changes come as realtime
+ *   pushes, which can fail to arrive.
+ * - It is about the stored data. What the app works out from it can be a moment
+ *   behind: the live session goes a tick after the stored copy says it was ended
+ *   (`DrinkingSession.clearLiveBufferOfEndedSession`), or stays while it holds
+ *   a drink the server doesn't have. Look at both copies.
+ *
+ * `false` means "not that we know". It stays that way with no connection, when
+ * the request fails, and while the answer waits. It waits when an answer shows
+ * a gap in the updates: nothing is applied then until what is missing has been
+ * fetched, and the stamp comes in with the data. The answer to a request made
+ * before the app came to the front never counts, although it may be newer. So
+ * don't wait for `true` without a limit.
+ *
+ * To act on a return, follow this (`subscribe`,
+ * `useHasSyncedSinceCameToFront`): it turns `false` on the return, and `true`
+ * after it. A listener of your own for the return can run before the one here,
+ * and would still read the `true` from before.
+ */
+
+// The launch is the first time. `actions/Reconnect` loads this file, so it has the
+// time before the first `app/open` is asked for.
+let cameToFrontAt = Date.now();
+
+let syncedAsOf: number | undefined;
+
+const listeners = new Set<() => void>();
+
+function notify(): void {
+  listeners.forEach(listener => listener());
+}
+
+Onyx.connectWithoutView({
+  key: ONYXKEYS.SYNCED_AS_OF,
+  callback: value => {
+    syncedAsOf = value ?? undefined;
+    notify();
+  },
+});
+
+/**
+ * The app has just come back to the front. Call it before asking the server for
+ * what was missed: only a request made from here on counts.
+ */
+function markCameToFront(): void {
+  cameToFrontAt = Date.now();
+  // Comparing the two isn't enough if the clock was set back meanwhile.
+  syncedAsOf = undefined;
+  notify();
+}
+
+function hasSyncedSinceCameToFront(): boolean {
+  return syncedAsOf !== undefined && syncedAsOf >= cameToFrontAt;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export {hasSyncedSinceCameToFront, markCameToFront, subscribe};

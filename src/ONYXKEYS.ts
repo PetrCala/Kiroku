@@ -275,6 +275,14 @@ const ONYXKEYS = {
    */
   USER_DATA_HYDRATED: 'userDataHydrated',
 
+  /**
+   * The device has everything the server had at this time (ms, the device's
+   * clock): when the last `app/open` or `ReconnectApp` that succeeded was asked
+   * for. Written together with the data of the answer, and started over by every
+   * launch. Read it through `ForegroundSync`.
+   */
+  SYNCED_AS_OF: 'syncedAsOf',
+
   /** Text to show when the app is loading */
   APP_LOADING_TEXT: 'appLoadingText',
 
@@ -531,6 +539,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.APP_LOADING_TEXT]: string;
   [ONYXKEYS.IS_LOADING_APP]: boolean;
   [ONYXKEYS.USER_DATA_HYDRATED]: boolean;
+  [ONYXKEYS.SYNCED_AS_OF]: number;
   [ONYXKEYS.IS_TEST_TOOLS_MODAL_OPEN]: boolean;
   [ONYXKEYS.FEATURE_ACCESS_OVERRIDES]: OnyxTypes.FeatureAccessOverrides;
   [ONYXKEYS.APP_UPDATE_DISMISSED]: Timestamp;

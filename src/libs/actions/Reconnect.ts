@@ -1,6 +1,7 @@
 import type {OnyxEntry} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
-import AppStateMonitor from '@libs/AppStateMonitor';
+import addCameToFrontListener from '@libs/addCameToFrontListener';
+import * as ForegroundSync from '@libs/ForegroundSync';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
@@ -19,10 +20,18 @@ Onyx.connectWithoutView({
 });
 
 let isLoadingApp: OnyxEntry<boolean>;
+// Whether the app came to the front while OpenApp was loading, and still has to
+// catch up for that.
+let isCatchUpDue = false;
 Onyx.connectWithoutView({
   key: ONYXKEYS.IS_LOADING_APP,
   callback: value => {
     isLoadingApp = value;
+    // `undefined` is a sign-out.
+    if (value === false && isCatchUpDue) {
+      // Not from inside the update that brings the answer in.
+      setTimeout(catchUpIfDue, 0);
+    }
   },
 });
 
@@ -54,10 +63,29 @@ function catchUp(reason: string, trailReason: Trail.CatchUpReason) {
 }
 
 /**
+ * Catch up on what was missed before the app came to the front. An OpenApp that
+ * is still loading was asked for before that, and the server may have answered
+ * it before too. So this one is only put off until the OpenApp is done.
+ */
+function catchUpOnReturn() {
+  isCatchUpDue = !!isLoadingApp;
+  catchUp('app returned to the foreground', 'foreground');
+}
+
+function catchUpIfDue() {
+  if (!isCatchUpDue) {
+    return;
+  }
+  catchUpOnReturn();
+}
+
+/**
  * Catch up whenever the client may have missed updates: connectivity resumed,
  * the realtime connection or auth came back, or the app returned to the
- * foreground (Pusher doesn't deliver while backgrounded). Call it once the
- * user is signed in; the returned function stops it (on sign-out).
+ * foreground (Pusher doesn't deliver while backgrounded). On web the last is
+ * the tab getting focus: its socket usually stays connected, but a browser can
+ * freeze a tab in the background. Call it once the user is signed in; the
+ * returned function stops it (on sign-out).
  */
 function subscribeToReconnect(): () => void {
   const unsubscribers = [
@@ -67,11 +95,13 @@ function subscribeToReconnect(): () => void {
     NetworkConnection.onReconnect(() =>
       catchUp('realtime or auth reconnected', 'realtime_or_auth_reconnected'),
     ),
-    AppStateMonitor.addBecameActiveListener(() =>
-      catchUp('app returned to the foreground', 'foreground'),
-    ),
+    addCameToFrontListener(() => {
+      ForegroundSync.markCameToFront();
+      catchUpOnReturn();
+    }),
   ];
   return () => {
+    isCatchUpDue = false;
     unsubscribers.forEach(unsubscribe => unsubscribe());
   };
 }
