@@ -1,8 +1,8 @@
-import {act, render, screen} from '@testing-library/react-native';
-import React from 'react';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import React, {useEffect} from 'react';
 import {Platform, StyleSheet, View} from 'react-native';
 import type {ViewStyle} from 'react-native';
-import {State} from 'react-native-gesture-handler';
+import {Gesture, State} from 'react-native-gesture-handler';
 import type {PanGesture} from 'react-native-gesture-handler';
 import {
   fireGestureHandler,
@@ -12,10 +12,11 @@ import {useSharedValue} from 'react-native-reanimated';
 import type * as Reanimated from 'react-native-reanimated';
 import SessionTabPager from '@components/DrinkingSessionWindow/SessionTabPager';
 import type {SessionTabPagerProps} from '@components/DrinkingSessionWindow/SessionTabPager';
+import {getTabPosition} from '@components/DrinkingSessionWindow/sessionTabPosition';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 
-const {ADD, DETAILS} = CONST.SESSION.SCREEN_TABS;
+const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
 
 // Worklets' native part can't start in a test.
 jest.mock('react-native-worklets', () =>
@@ -24,6 +25,8 @@ jest.mock('react-native-worklets', () =>
   ),
 );
 
+/** Where a slide is when a test looks, if not at its end. */
+let mockSlidTo: number | undefined;
 // The library's mock hands out a new shared value on every render.
 jest.mock('react-native-reanimated', () => {
   const {useRef} = jest.requireActual<typeof React>('react');
@@ -34,6 +37,7 @@ jest.mock('react-native-reanimated', () => {
     ...reanimated,
     useSharedValue: (initial: unknown) =>
       useRef(reanimated.useSharedValue(initial)).current,
+    withSpring: (end: number) => mockSlidTo ?? end,
   };
 });
 
@@ -69,10 +73,18 @@ const onTabChange = jest.fn();
 
 type PagerProps = Partial<
   Pick<SessionTabPagerProps, 'activeTab' | 'isSwipeEnabled'>
->;
+> & {isTogether?: boolean};
 
-function Pager({activeTab = ADD, isSwipeEnabled}: PagerProps) {
-  const position = useSharedValue(0);
+const reportPosition = jest.fn<void, [Reanimated.SharedValue<number>]>();
+const getPosition = () => reportPosition.mock.lastCall?.[0].get();
+
+function Pager({
+  activeTab = ADD,
+  isSwipeEnabled,
+  isTogether = false,
+}: PagerProps) {
+  const position = useSharedValue(getTabPosition(activeTab));
+  useEffect(() => reportPosition(position), [position]);
   return (
     <SessionTabPager
       activeTab={activeTab}
@@ -81,6 +93,7 @@ function Pager({activeTab = ADD, isSwipeEnabled}: PagerProps) {
       isSwipeEnabled={isSwipeEnabled}
       addPanel={<View testID="drinks" />}
       detailsPanel={<View testID="details" />}
+      togetherPanel={isTogether ? <View testID="together" /> : undefined}
     />
   );
 }
@@ -123,7 +136,30 @@ function swipe(event: {translationX: number; velocityX: number}) {
   );
 }
 
-beforeEach(() => jest.clearAllMocks());
+const WIDTH = 300;
+const layOut = () =>
+  fireEvent(screen.getByTestId('session-tab-pager'), 'layout', {
+    nativeEvent: {layout: {width: WIDTH}},
+  });
+
+const getPan = () => getByGestureTestId('session-tab-swipe') as PanGesture;
+const startSwipe = () => act(() => getPan().handlers.onStart?.({} as never));
+const drag = (translationX: number) =>
+  act(() => getPan().handlers.onUpdate?.({translationX} as never));
+const letGo = (velocityX = 0) =>
+  act(() => getPan().handlers.onEnd?.({velocityX} as never, true));
+
+/** Gesture-handler passes a changed gesture on a moment later. */
+const reachHandler = () => act(async () => {});
+
+/** Whether a panel shows, or lies out of sight. */
+const isInSight = (testID: string) =>
+  getStylesAround(testID).every(({opacity}) => opacity !== 0);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSlidTo = undefined;
+});
 
 describe('SessionTabPager', () => {
   it('keeps both tabs mounted and hides the other one from screen readers', () => {
@@ -199,5 +235,207 @@ describe('SessionTabPager', () => {
     render(<Pager activeTab={DETAILS} isSwipeEnabled={false} />);
     const pan = getByGestureTestId('session-tab-swipe') as PanGesture;
     expect(pan.config.enabled).toBe(false);
+  });
+
+  describe('with a third tab', () => {
+    it('keeps all of them mounted, and only one for screen readers', () => {
+      const {rerender} = render(<Pager isTogether />);
+      const all = ['drinks', 'details', 'together'];
+      const front = () => all.filter(testID => !!screen.queryByTestId(testID));
+      all.forEach(testID => {
+        expect(
+          screen.getByTestId(testID, {includeHiddenElements: true}),
+        ).toBeTruthy();
+        getStylesAround(testID).forEach(style =>
+          expect(style.display).not.toBe('none'),
+        );
+      });
+      expect(front()).toEqual(['drinks']);
+      rerender(<Pager isTogether activeTab={DETAILS} />);
+      expect(front()).toEqual(['details']);
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      expect(front()).toEqual(['together']);
+    });
+
+    it('starts a swipe towards a tab only, from the middle both ways', async () => {
+      const {rerender} = render(<Pager isTogether />);
+      const getWays = async () => {
+        await reachHandler();
+        const {
+          activeOffsetXStart,
+          activeOffsetXEnd,
+          failOffsetXStart,
+          failOffsetXEnd,
+        } = getPan().config;
+        return {
+          active: [activeOffsetXStart, activeOffsetXEnd],
+          fail: [failOffsetXStart, failOffsetXEnd],
+        };
+      };
+      const onlyOn = {active: [-20, undefined], fail: [undefined, 20]};
+      const onlyBack = {active: [undefined, 20], fail: [-20, undefined]};
+      expect(await getWays()).toEqual(onlyOn);
+      rerender(<Pager isTogether activeTab={DETAILS} />);
+      expect(await getWays()).toEqual({
+        active: [-20, 20],
+        fail: [undefined, undefined],
+      });
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      expect(await getWays()).toEqual(onlyBack);
+      // With two tabs the second is the last.
+      rerender(<Pager activeTab={DETAILS} />);
+      expect(await getWays()).toEqual(onlyBack);
+      rerender(<Pager />);
+      expect(await getWays()).toEqual(onlyOn);
+    });
+
+    it.each([
+      ['on from the first', ADD, -1, DETAILS],
+      ['on from the middle', DETAILS, -1, TOGETHER],
+      ['back from the middle', DETAILS, 1, ADD],
+      ['back from the last', TOGETHER, 1, DETAILS],
+    ])('goes one tab %s', (_, from, way, to) => {
+      render(<Pager isTogether activeTab={from} />);
+      layOut();
+      startSwipe();
+      // Further than the screen is wide
+      drag(way * 2 * WIDTH);
+      expect(getPosition()).toBe(getTabPosition(to));
+      letGo(way * 3000);
+      expect(getPosition()).toBe(getTabPosition(to));
+      expect(onTabChange).toHaveBeenLastCalledWith(to);
+    });
+
+    it('has the way back home on the first tab alone', () => {
+      const {rerender} = render(<Pager isTogether />);
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
+      rerender(<Pager isTogether activeTab={DETAILS} />);
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
+      startSwipe();
+      letGo();
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_OFF);
+      rerender(<Pager isTogether />);
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
+    });
+
+    it('slides past the middle one without showing it', () => {
+      const {rerender} = render(<Pager isTogether />);
+      layOut();
+      mockSlidTo = 1.2;
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      expect(getPosition()).toBe(1.2);
+      expect(isInSight('drinks')).toBe(true);
+      expect(isInSight('together')).toBe(true);
+      expect(isInSight('details')).toBe(false);
+    });
+
+    it('can be caught on the way past the middle one, and taken back', () => {
+      const {rerender} = render(<Pager isTogether />);
+      layOut();
+      mockSlidTo = 1.2;
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      mockSlidTo = undefined;
+      startSwipe();
+      // A width of the screen is all of the way from the first to the last.
+      drag(WIDTH / 2);
+      expect(getPosition()).toBeCloseTo(0.2);
+      letGo();
+      expect(getPosition()).toBe(0);
+      expect(onTabChange).toHaveBeenLastCalledWith(ADD);
+    });
+  });
+
+  describe('when the third tab comes', () => {
+    it('moves nothing, and leaves the swipe from the first tab alone', () => {
+      const {rerender} = render(<Pager />);
+      const buildPan = jest.spyOn(Gesture, 'Pan');
+      rerender(<Pager isTogether />);
+      expect(getPosition()).toBe(0);
+      expect(buildPan).not.toHaveBeenCalled();
+      expect(onTabChange).not.toHaveBeenCalled();
+      buildPan.mockRestore();
+    });
+
+    it("doesn't change the swipe that is on, which can then go there", async () => {
+      const {rerender} = render(<Pager activeTab={DETAILS} />);
+      layOut();
+      startSwipe();
+      drag(30);
+      const buildPan = jest.spyOn(Gesture, 'Pan');
+      rerender(<Pager isTogether activeTab={DETAILS} />);
+      expect(buildPan).not.toHaveBeenCalled();
+      expect(getPosition()).toBeCloseTo(0.9);
+      drag(-150);
+      expect(getPosition()).toBeCloseTo(1.5);
+      letGo();
+      expect(onTabChange).toHaveBeenLastCalledWith(TOGETHER);
+      // From now on a swipe starts both ways.
+      expect(buildPan).toHaveBeenCalled();
+      await reachHandler();
+      expect(getPan().config.activeOffsetXStart).toBe(-20);
+      buildPan.mockRestore();
+    });
+
+    it('stays where a swipe has just gone, before its tab is the active one', () => {
+      const {rerender} = render(<Pager />);
+      layOut();
+      startSwipe();
+      drag(-200);
+      letGo();
+      rerender(<Pager isTogether />);
+      expect(getPosition()).toBe(1);
+    });
+  });
+
+  describe('when the third tab goes', () => {
+    it('is on the first at once, with the way back home', () => {
+      const {rerender} = render(<Pager isTogether activeTab={TOGETHER} />);
+      layOut();
+      // A slide would leave it at this.
+      mockSlidTo = 1.5;
+      rerender(<Pager />);
+      expect(getPosition()).toBe(0);
+      expect(getCardSwipe()).toEqual(CARD_SWIPE_ON);
+      rerender(<Pager />);
+      expect(isInSight('drinks')).toBe(true);
+      expect(screen.queryByTestId('session-together-tab')).toBeNull();
+    });
+
+    it('moves nothing on the others', () => {
+      const {rerender} = render(<Pager isTogether activeTab={DETAILS} />);
+      rerender(<Pager activeTab={DETAILS} />);
+      expect(getPosition()).toBe(1);
+      expect(onTabChange).not.toHaveBeenCalled();
+    });
+
+    it('takes a swipe to it back', () => {
+      const {rerender} = render(<Pager isTogether activeTab={DETAILS} />);
+      layOut();
+      startSwipe();
+      drag(-150);
+      expect(getPosition()).toBeCloseTo(1.5);
+      rerender(<Pager activeTab={DETAILS} />);
+      expect(getPosition()).toBe(1);
+      // The finger is still down, and moves nothing any more.
+      drag(-200);
+      expect(getPosition()).toBe(1);
+      letGo(-3000);
+      expect(getPosition()).toBe(1);
+      expect(onTabChange).not.toHaveBeenCalled();
+    });
+
+    it('ends a slide on its way there or from there', () => {
+      const {rerender} = render(<Pager isTogether />);
+      layOut();
+      mockSlidTo = 1.2;
+      rerender(<Pager isTogether activeTab={TOGETHER} />);
+      rerender(<Pager isTogether />);
+      expect(getPosition()).toBe(1.2);
+      rerender(<Pager />);
+      expect(getPosition()).toBe(0);
+    });
   });
 });

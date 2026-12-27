@@ -13,6 +13,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
+import {getSessionTabs} from './sessionTabPosition';
 
 type SessionTab = ValueOf<typeof CONST.SESSION.SCREEN_TABS>;
 
@@ -23,64 +24,91 @@ type SessionTabsProps = {
   /** Called with the tab that was pressed */
   onTabPress: (tab: SessionTab) => void;
 
-  /** How far the screen below is from the first tab (0) to the second (1) */
+  /** Where the screen below is, counted in tabs from the first one (0) */
   position: SharedValue<number>;
+
+  /** Whether there's a tab for the people the user is out with */
+  isTogether?: boolean;
 };
 
-const TABS: Array<{key: SessionTab; translationKey: TranslationPaths}> = [
-  {
-    key: CONST.SESSION.SCREEN_TABS.ADD,
-    translationKey: 'liveSessionScreen.tabAdd',
-  },
-  {
-    key: CONST.SESSION.SCREEN_TABS.DETAILS,
-    translationKey: 'liveSessionScreen.tabDetails',
-  },
-];
+const LABELS: Record<SessionTab, TranslationPaths> = {
+  [CONST.SESSION.SCREEN_TABS.ADD]: 'liveSessionScreen.tabAdd',
+  [CONST.SESSION.SCREEN_TABS.DETAILS]: 'liveSessionScreen.tabDetails',
+  [CONST.SESSION.SCREEN_TABS.TOGETHER]: 'liveSessionScreen.tabTogether',
+};
+
+/** Three names share the room of two, and the longest gets smaller before it's cut. */
+const MIN_LABEL_SCALE = 0.7;
 
 /**
  * The tabs under the session screen's header: one for logging drinks, one for
- * everything else about the session.
+ * everything else about the session, and one for the people the user is out
+ * with, for as long as there are any.
  *
  * They switch on a press, and on a sideways swipe over the screen below
  * (SessionTabPager), which leaves a left swipe on a drink row to the row. The
  * mark behind the tab on screen moves along with that screen.
  */
-function SessionTabs({activeTab, onTabPress, position}: SessionTabsProps) {
+function SessionTabs({
+  activeTab,
+  onTabPress,
+  position,
+  isTogether = false,
+}: SessionTabsProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const markWidth = useSharedValue(0);
-  const markStyle = useAnimatedStyle(() => ({
-    transform: [
-      {
-        translateX:
-          position.get() * (markWidth.get() + variables.sessionTabsGap),
-      },
-    ],
-  }));
+  const tabs = getSessionTabs(isTogether);
+  const tabCount = tabs.length;
+  // The bar's width, which stays the same when a tab comes or goes. The mark's
+  // own would only be known once it has been laid out again.
+  const barWidth = useSharedValue(0);
+  const markStyle = useAnimatedStyle(() => {
+    const tabsWidth =
+      barWidth.get() -
+      2 * variables.sessionTabsPadding +
+      variables.sessionTabsGap;
+    return {
+      transform: [
+        {
+          translateX:
+            Math.min(position.get(), tabCount - 1) *
+            (Math.max(0, tabsWidth) / tabCount),
+        },
+      ],
+    };
+  });
 
   return (
-    <View style={styles.sessionTabs} role={CONST.ROLE.TABLIST}>
+    <View
+      style={styles.sessionTabs}
+      role={CONST.ROLE.TABLIST}
+      onLayout={event => barWidth.set(event.nativeEvent.layout.width)}>
       <Animated.View
-        style={[styles.sessionTabMark, styles.pointerEventsNone, markStyle]}
-        onLayout={event => markWidth.set(event.nativeEvent.layout.width)}
+        style={[
+          styles.sessionTabMark(tabCount),
+          styles.pointerEventsNone,
+          markStyle,
+        ]}
+        testID="session-tab-mark"
       />
-      {TABS.map(tab => {
-        const isActive = tab.key === activeTab;
+      {tabs.map(tab => {
+        const isActive = tab === activeTab;
         return (
           <PressableWithFeedback
-            key={tab.key}
-            accessibilityLabel={translate(tab.translationKey)}
+            key={tab}
+            accessibilityLabel={translate(LABELS[tab])}
             role={CONST.ROLE.TAB}
             aria-selected={isActive}
-            onPress={() => onTabPress(tab.key)}
+            onPress={() => onTabPress(tab)}
             wrapperStyle={styles.flex1}
             style={styles.sessionTab}
-            testID={`session-tab-${tab.key}`}>
+            testID={`session-tab-${tab}`}>
             <Text
               style={[styles.sessionTabText, isActive && styles.textPlainColor]}
-              numberOfLines={1}>
-              {translate(tab.translationKey)}
+              numberOfLines={1}
+              adjustsFontSizeToFit={isTogether}
+              minimumFontScale={MIN_LABEL_SCALE}>
+              {translate(LABELS[tab])}
             </Text>
           </PressableWithFeedback>
         );

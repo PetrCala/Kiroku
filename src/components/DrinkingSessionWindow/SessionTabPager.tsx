@@ -2,18 +2,17 @@ import React, {
   useCallback,
   useContext,
   useDeferredValue,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react';
 import type {ReactNode} from 'react';
 import {Platform, View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
-import Animated, {
+import {
   cancelAnimation,
   runOnJS,
   runOnUI,
-  useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from 'react-native-reanimated';
@@ -35,12 +34,17 @@ import swallowClickAfterDrag from '@libs/swallowClickAfterDrag';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
 import {
-  ADD_POSITION,
-  DETAILS_POSITION,
+  getSessionTabs,
   getSettledPosition,
+  getSwipeReach,
+  getTabAt,
   getTabPosition,
 } from './sessionTabPosition';
+import type {PagePair} from './sessionTabPosition';
+import SessionTabPanel from './SessionTabPanel';
 import type {SessionTab} from './SessionTabs';
+
+const {ADD, DETAILS, TOGETHER} = CONST.SESSION.SCREEN_TABS;
 
 /**
  * A drag counts as a swipe between the tabs once it has moved this far
@@ -58,8 +62,6 @@ const SETTLE_SPRING = {
   overshootClamping: true,
 };
 
-const IS_WEB = Platform.OS === 'web';
-
 type NestedState = Parameters<typeof hasPoppableInnerStack>[0];
 
 type SessionTabPagerProps = {
@@ -70,8 +72,8 @@ type SessionTabPagerProps = {
   onTabChange: (tab: SessionTab) => void;
 
   /**
-   * How far the pager is from the first tab (0) to the second (1). It follows
-   * the finger, and the tab bar follows it.
+   * Where the pager is, counted in tabs from the first one (0). It follows the
+   * finger, and the tab bar follows it.
    */
   position: SharedValue<number>;
 
@@ -83,6 +85,12 @@ type SessionTabPagerProps = {
 
   /** What the Details tab holds */
   detailsPanel: ReactNode;
+
+  /**
+   * What the Together tab holds. That tab is there for as long as this is, which
+   * can change at any moment.
+   */
+  togetherPanel?: ReactNode;
 };
 
 /**
@@ -146,23 +154,27 @@ function slideTo(
 }
 
 /**
- * The session screen's two tabs side by side. A sideways swipe moves them with
- * the finger, and a press on the tab bar slides them.
+ * The session screen's tabs side by side. A sideways swipe moves them with the
+ * finger, one tab at a time, and a press on the tab bar slides them.
  *
- * Both stay mounted, so the drink list keeps its place and a swipe has the
- * other tab to show from its first pixel. The one that isn't on screen is
- * moved out of the way and never gets `display: none`: on iOS that kills the
- * drag gestures of the wheel and the drink rows for good.
+ * All stay mounted, so the drink list keeps its place and a swipe has the next
+ * tab to show from its first pixel. The ones that aren't on screen are moved
+ * out of the way and never get `display: none`: on iOS that kills the drag
+ * gestures of the wheel and the drink rows for good.
  *
  * On iOS a right swipe anywhere on the modal's card goes back home, and it
  * arms after a few points, before anything inside the screen can claim the
- * drag. That is what the Add tab wants. On the Details tab a right swipe goes
- * back to Add instead, so the card's swipe is switched off while Details is
+ * drag. That is what the Add tab wants. On the others a right swipe goes back
+ * one tab instead, so the card's swipe is switched off while one of them is
  * up, and back on, by the same rule the navigator uses, when Add returns.
- * It is off during a swipe to Details too: the card counts the speed of the
+ * It is off during a swipe away from Add too: the card counts the speed of the
  * release more than the distance, so flicking that swipe back would close the
  * whole screen. While the screen is covered (a sub-screen pushed on it) the
  * card swipe stays off, as it would be with an inner card to pop.
+ *
+ * The last tab can go while it's on screen, when the user is out with nobody
+ * any more. The pager is then on the active tab at once: there's nothing left to
+ * slide out.
  */
 function SessionTabPager({
   activeTab,
@@ -171,12 +183,15 @@ function SessionTabPager({
   isSwipeEnabled = true,
   addPanel,
   detailsPanel,
+  togetherPanel,
 }: SessionTabPagerProps) {
   const styles = useThemeStyles();
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const {didScreenTransitionEnd} = useContext(ScreenWrapperStatusContext);
   const swipeBackRef = useContext(RightModalSwipeBackContext);
-  const isAddTab = activeTab === CONST.SESSION.SCREEN_TABS.ADD;
+  const isAddTab = activeTab === ADD;
+  const activePosition = getTabPosition(activeTab);
+  const lastPosition = getSessionTabs(!!togetherPanel).length - 1;
   const [isSwiping, setIsSwiping] = useState(false);
   const width = useSharedValue(0);
   const startPosition = useSharedValue(0);
@@ -185,21 +200,42 @@ function SessionTabPager({
   const isFollowingFinger = useSharedValue(false);
   // Where the pager rests, or is heading: the swipe's own answer until the tab
   // it switched to comes back as `activeTab`.
-  const restingPosition = useSharedValue(getTabPosition(activeTab));
+  const restingPosition = useSharedValue(activePosition);
+  // The pages it's sliding between when it goes past another one.
+  const crossing = useSharedValue<PagePair | null>(null);
+  // How far it can go, for a swipe that is on while the last tab comes.
+  const lastPositionNow = useSharedValue(lastPosition);
+  // The active tab it last heard of. A tab that comes or goes is no reason to
+  // go to it again: a swipe may just have left it.
+  const knownActivePosition = useSharedValue(activePosition);
 
-  // The second tab is built once the screen has slid in, or when it is needed
-  // sooner, and then stays.
-  const isDetailsNeeded = didScreenTransitionEnd || isSwiping || !isAddTab;
-  const [isDetailsMounted, setIsDetailsMounted] = useState(isDetailsNeeded);
-  if (isDetailsNeeded && !isDetailsMounted) {
-    setIsDetailsMounted(true);
+  // The tabs after the first are built once the screen has slid in, or when one
+  // is needed sooner, and then stay.
+  const areOthersNeeded = didScreenTransitionEnd || isSwiping || !isAddTab;
+  const [areOthersMounted, setAreOthersMounted] = useState(areOthersNeeded);
+  if (areOthersNeeded && !areOthersMounted) {
+    setAreOthersMounted(true);
   }
-  // Out of sight its rows render after everything else, so that adding a drink
+  // Out of sight their rows render after everything else, so that adding a drink
   // doesn't wait for them.
   const deferredDetailsPanel = useDeferredValue(
-    isDetailsMounted ? detailsPanel : null,
+    areOthersMounted ? detailsPanel : null,
   );
-  const isDetailsInSight = isSwiping || !isAddTab;
+  const deferredTogetherPanel = useDeferredValue(
+    areOthersMounted ? togetherPanel : null,
+  );
+
+  // Which ways a swipe can start. It stays as it is during one: a pan that is
+  // changed under the finger could drop it.
+  const canGoBack = activePosition > 0;
+  const canGoOn = activePosition < lastPosition;
+  const [swipeWays, setSwipeWays] = useState({canGoBack, canGoOn});
+  if (
+    !isSwiping &&
+    (swipeWays.canGoBack !== canGoBack || swipeWays.canGoOn !== canGoOn)
+  ) {
+    setSwipeWays({canGoBack, canGoOn});
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -223,19 +259,60 @@ function SessionTabPager({
 
   // A tab switched by anything but a swipe slides over. A swipe is already on
   // its way there.
-  useEffect(() => {
-    const nextPosition = getTabPosition(activeTab);
+  useLayoutEffect(() => {
     runOnUI(() => {
       'worklet';
 
-      if (restingPosition.get() === nextPosition) {
+      const hasSwitched = knownActivePosition.get() !== activePosition;
+      knownActivePosition.set(activePosition);
+      lastPositionNow.set(lastPosition);
+      const resting = restingPosition.get();
+      const pair = crossing.get();
+      if (
+        resting > lastPosition ||
+        position.get() > lastPosition ||
+        (pair && pair.high > lastPosition)
+      ) {
+        cancelAnimation(position);
+        isFollowingFinger.set(false);
+        crossing.set(null);
+        restingPosition.set(activePosition);
+        position.set(activePosition);
         return;
       }
+      if (!hasSwitched || resting === activePosition) {
+        return;
+      }
+      if (position.get() === resting) {
+        crossing.set(
+          Math.abs(activePosition - resting) > 1
+            ? {
+                low: Math.min(activePosition, resting),
+                high: Math.max(activePosition, resting),
+              }
+            : null,
+        );
+      } else if (
+        pair &&
+        activePosition !== pair.low &&
+        activePosition !== pair.high
+      ) {
+        crossing.set(null);
+      }
       isFollowingFinger.set(false);
-      restingPosition.set(nextPosition);
-      slideTo(position, nextPosition, 0);
+      restingPosition.set(activePosition);
+      slideTo(position, activePosition, 0);
     })();
-  }, [activeTab, isFollowingFinger, position, restingPosition]);
+  }, [
+    activePosition,
+    crossing,
+    isFollowingFinger,
+    knownActivePosition,
+    lastPosition,
+    lastPositionNow,
+    position,
+    restingPosition,
+  ]);
 
   /** @param settledPosition Where the swipe left the pager, if it had a say */
   const endSwipe = useCallback(
@@ -245,11 +322,7 @@ function SessionTabPager({
       if (settledPosition === undefined) {
         return;
       }
-      onTabChange(
-        settledPosition === DETAILS_POSITION
-          ? CONST.SESSION.SCREEN_TABS.DETAILS
-          : CONST.SESSION.SCREEN_TABS.ADD,
-      );
+      onTabChange(getTabAt(settledPosition));
     },
     [onTabChange],
   );
@@ -257,19 +330,28 @@ function SessionTabPager({
   // The card's pan has no direction of its own: the stack asks for a
   // rightward one, but the gesture handler drops those settings, so the card
   // claims any drag after a few points, left ones too, and would cancel this
-  // one. The two run together instead. This one starts only towards the other
+  // one. The two run together instead. This one starts only towards another
   // tab, so a right drag on Add moves the card and nothing else.
   const swipe = useMemo(() => {
-    const pan = Gesture.Pan()
-      .enabled(isSwipeEnabled)
-      .activeOffsetX(isAddTab ? -SWIPE_START_DISTANCE : SWIPE_START_DISTANCE)
-      .failOffsetX(isAddTab ? SWIPE_START_DISTANCE : -SWIPE_START_DISTANCE)
+    const pan = Gesture.Pan().enabled(isSwipeEnabled);
+    if (swipeWays.canGoBack && swipeWays.canGoOn) {
+      pan.activeOffsetX([-SWIPE_START_DISTANCE, SWIPE_START_DISTANCE]);
+    } else {
+      const way = swipeWays.canGoOn ? -1 : 1;
+      pan
+        .activeOffsetX(way * SWIPE_START_DISTANCE)
+        .failOffsetX(-way * SWIPE_START_DISTANCE);
+    }
+    pan
       .failOffsetY([-SCROLL_START_DISTANCE, SCROLL_START_DISTANCE])
       .withTestId('session-tab-swipe')
       .onStart(() => {
         'worklet';
 
         isFollowingFinger.set(true);
+        if (position.get() === restingPosition.get()) {
+          crossing.set(null);
+        }
         startPosition.set(position.get());
         runOnJS(setIsSwiping)(true);
       })
@@ -279,10 +361,16 @@ function SessionTabPager({
         if (!isFollowingFinger.get() || width.get() <= 0) {
           return;
         }
-        const dragged = startPosition.get() - event.translationX / width.get();
-        position.set(
-          Math.min(DETAILS_POSITION, Math.max(ADD_POSITION, dragged)),
+        const {low, high} = getSwipeReach(
+          restingPosition.get(),
+          lastPositionNow.get(),
+          crossing.get(),
         );
+        // One width is one page, also where that's the page after the next.
+        const step = crossing.get() ? high - low : 1;
+        const dragged =
+          startPosition.get() - (event.translationX / width.get()) * step;
+        position.set(Math.min(high, Math.max(low, dragged)));
       })
       .onEnd((event, didSucceed) => {
         'worklet';
@@ -292,19 +380,26 @@ function SessionTabPager({
           return;
         }
         isFollowingFinger.set(false);
+        const reach = getSwipeReach(
+          restingPosition.get(),
+          lastPositionNow.get(),
+          crossing.get(),
+        );
+        const step = crossing.get() ? reach.high - reach.low : 1;
         if (didSucceed) {
           restingPosition.set(
             getSettledPosition(
               position.get(),
               restingPosition.get(),
               event.velocityX,
+              reach,
             ),
           );
         }
         slideTo(
           position,
           restingPosition.get(),
-          width.get() > 0 ? -event.velocityX / width.get() : 0,
+          width.get() > 0 ? (-event.velocityX / width.get()) * step : 0,
         );
         runOnJS(endSwipe)(restingPosition.get());
       });
@@ -315,55 +410,53 @@ function SessionTabPager({
     }
     return pan;
   }, [
+    crossing,
     endSwipe,
-    isAddTab,
     isFollowingFinger,
     isSwipeEnabled,
+    lastPositionNow,
     position,
     restingPosition,
     startPosition,
     swipeBackRef,
+    swipeWays.canGoBack,
+    swipeWays.canGoOn,
     width,
   ]);
 
-  // On web a panel out of sight could still be reached with the Tab key, and
-  // the browser would scroll it into view. `visibility` takes it out of reach.
-  const addPanelStyle = useAnimatedStyle(() => {
-    const isInSight = position.get() < DETAILS_POSITION;
-    return {
-      opacity: isInSight ? 1 : 0,
-      transform: [{translateX: -position.get() * width.get()}],
-      ...(IS_WEB && {visibility: isInSight ? 'visible' : 'hidden'}),
-    };
-  });
-  const detailsPanelStyle = useAnimatedStyle(() => {
-    const isInSight = position.get() > ADD_POSITION;
-    return {
-      opacity: isInSight ? 1 : 0,
-      transform: [
-        {translateX: (DETAILS_POSITION - position.get()) * width.get()},
-      ],
-      ...(IS_WEB && {visibility: isInSight ? 'visible' : 'hidden'}),
-    };
-  });
-
+  const place = {position, crossing, width};
   return (
     <GestureDetector gesture={swipe} touchAction="pan-y">
       <View
         style={[styles.flex1, styles.overflowHidden]}
         onLayout={event => width.set(event.nativeEvent.layout.width)}
         testID="session-tab-pager">
-        <Animated.View
-          aria-hidden={!isAddTab}
-          style={[styles.sessionTabPanel, addPanelStyle]}
+        <SessionTabPanel
+          page={getTabPosition(ADD)}
+          isInFront={isAddTab}
+          place={place}
           testID="session-add-tab">
           {addPanel}
-        </Animated.View>
-        <Animated.View
-          aria-hidden={isAddTab}
-          style={[styles.sessionTabPanel, detailsPanelStyle]}>
-          {isDetailsInSight ? detailsPanel : deferredDetailsPanel}
-        </Animated.View>
+        </SessionTabPanel>
+        <SessionTabPanel
+          page={getTabPosition(DETAILS)}
+          isInFront={activeTab === DETAILS}
+          place={place}>
+          {isSwiping || activeTab === DETAILS
+            ? detailsPanel
+            : deferredDetailsPanel}
+        </SessionTabPanel>
+        {!!togetherPanel && (
+          <SessionTabPanel
+            page={getTabPosition(TOGETHER)}
+            isInFront={activeTab === TOGETHER}
+            place={place}
+            testID="session-together-tab">
+            {isSwiping || activeTab === TOGETHER
+              ? togetherPanel
+              : deferredTogetherPanel}
+          </SessionTabPanel>
+        )}
       </View>
     </GestureDetector>
   );

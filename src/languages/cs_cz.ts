@@ -2405,6 +2405,7 @@ export default {
     keepGoing: 'Pokračovat',
     tabAdd: 'Přidat',
     tabDetails: 'Podrobnosti',
+    tabTogether: 'Spolu',
     startedAt: ({time}: SessionStartedAtParams) => `od ${time}`,
     drinksAutoSaved: 'Drinky se ukládají průběžně, jak je přidáváte.',
     discardingSession: ({discardWord}: DiscardSessionParams) =>
