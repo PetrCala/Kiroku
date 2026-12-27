@@ -45,7 +45,7 @@ Petr asked for the first three, and later for J14 to J16. The rest are proposals
 | J12 | Totals                           | **No total for the group and no order by units**, in line with "a diary, not a contest" (feed decision F8).                                                          |
 | J13 | Both flags on                    | **Inviting asks which kind you want.** That's for comparing the two, and goes when one of them does (§9).                                                            |
 | J14 | Look                             | **A row each** (look A in §8), in the feed and on the page.                                                                                                          |
-| J15 | Others' numbers while you're out | **A tab of their own, "Together"**, next to Add and Details, there only while you're joined. The Add tab stays as it is for a session on your own (§8.3).               |
+| J15 | Others' numbers while you're out | **A tab of their own, "Together"**, next to Add and Details, there only while you're joined. The Add tab stays as it is for a session on your own (§8.3).            |
 | J16 | The Round button                 | **To the left of Add**, in shared sessions too, because it's the same button.                                                                                        |
 
 ## 3. Data
@@ -214,7 +214,7 @@ It's the feed's card opened up: everybody's photos, then a row each in the order
 
 ### 7.1 Keeping it current
 
-What shows the others' sessions reads them when it comes into view, when the app comes back to the front, when the device is back online, and when somebody joins. In between nothing is asked for: whenever a part changes in a way others can see, everybody else in the link is sent a push.
+What shows the others' sessions reads them when it comes into view, when the app comes back to the front, when the device is back online, and when somebody joins, or on the tab becomes your friend. In between nothing is asked for: whenever a part changes in a way others can see, everybody else in the link is sent a push.
 
 - A push carries the whole session as its receiver may see it, without the photos, and `null` for what isn't there any more. So a device that missed something never holds half a session.
 - For a session its receiver can't see any more, the owner's name comes in its place. What's logged in it after that is told to nobody else.
@@ -273,7 +273,7 @@ Two others were built. A summary with everybody's feed card under it shows every
 
 **The "Together" tab** comes after Add and Details while somebody else is in the link, whether they're still out or not. Somebody who was asked and hasn't answered doesn't bring it; the invite screen lists them. It goes when you leave or the last of the others does, and if you were on it you're back on Add. A session on your own and a shared one have two tabs, as before. From the top:
 
-1. **A row per person** in one card, as on the page (§8.2): you first, then who's still out, then who has ended. Without the photos, the names of the sessions, the captions and "...", which are a tap away. Your own number is this device's, so it's always the one on the Add tab. A tap on somebody else's row opens their session.
+1. **A row per person** in one card, as on the page (§8.2): you first, then who's still out, then who has ended, both in the order they joined. Until the first read a friend has a row without a number, which stays where it is when the number comes. Without the photos, the names of the sessions, the captions and "...", which are a tap away. Your own number is this device's, so it's always the one on the Add tab. A tap on somebody else's row opens their session.
 2. **"Also there"** in the same card, for people whose entry you can't see: a face, a name, where they stand, and "Add friend" for those who aren't friends.
 3. **Who was asked** and hasn't answered, with "Take back" on the invites you sent.
 4. **"Invite people", "See everybody's entries"** (the page) **and "Leave"**. They're plain rows: a large button at the bottom would be where Add is on the first tab.
