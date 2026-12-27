@@ -29,7 +29,7 @@ jest.mock('@components/OnyxProvider', () => {
   return {__esModule: true, useUserData: () => users};
 });
 jest.mock('@react-navigation/native', () => ({
-  __esModule: true,
+  ...jest.requireActual<Record<string, unknown>>('@react-navigation/native'),
   useIsFocused: () => true,
 }));
 jest.mock('@userActions/SessionFeed', () => ({
@@ -100,6 +100,7 @@ it('moves days for somebody who chose an hour', async () => {
     'home',
     'list',
     'months',
+    'moved',
     'overview',
     'sessions',
   ]);
