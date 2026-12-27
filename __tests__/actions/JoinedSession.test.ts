@@ -18,9 +18,11 @@ import * as DSUtils from '@libs/DrinkingSessionUtils';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as JoinedEntriesReads from '@libs/JoinedEntriesReads';
 import * as SequentialQueue from '@libs/Network/SequentialQueue';
+import PusherUtils from '@libs/PusherUtils';
 import * as DS from '@userActions/DrinkingSession';
 import {fetchGroupFeedPage} from '@userActions/Group';
 import * as JoinedSessionActions from '@userActions/JoinedSession';
+import * as OnyxUpdates from '@userActions/OnyxUpdates';
 import {fetchFeedPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -881,6 +883,104 @@ describe("reading the others' sessions in a link", () => {
     answer({[OPEN_JOINED_ENTRIES]: refusal(500)});
     await open();
     expect(isCurrent()).toBe(false);
+  });
+});
+
+describe("a push about the others' sessions", () => {
+  const PUSH_EVENT = 'onyxApiUpdate';
+  // As `User.subscribeToUserEvents` does it.
+  beforeAll(() =>
+    PusherUtils.subscribeToMultiEvent(PUSH_EVENT, updates =>
+      Onyx.update(updates),
+    ),
+  );
+
+  const item = (owner: string, name: string) => ({
+    [`${owner}_-N${owner}`]: {
+      owner_uid: owner,
+      session_id: `-N${owner}`,
+      joined_id: LINK_ID,
+      session: {start_time: START, name},
+    },
+  });
+  const push = async (asOf: number, items: Record<string, unknown>) => {
+    await OnyxUpdates.apply({
+      type: CONST.ONYX_UPDATE_TYPES.PUSHER,
+      lastUpdateID: 0,
+      updates: [
+        {
+          eventType: PUSH_EVENT,
+          data: [
+            {
+              onyxMethod: Onyx.METHOD.MERGE,
+              key: ENTRIES_KEY,
+              value: {as_of: asOf, items},
+            },
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof OnyxUpdates.apply>[0]);
+    await settle();
+  };
+  const answerRead = () =>
+    answer({
+      [OPEN_JOINED_ENTRIES]: {
+        jsonCode: 200,
+        onyxData: [
+          {
+            onyxMethod: Onyx.METHOD.SET,
+            key: ENTRIES_KEY,
+            value: {
+              as_of: START,
+              items: {...item('ann', 'Pub'), ...item('bob', 'Bar')},
+            },
+          },
+        ],
+      },
+    });
+  const read = () => JoinedSessionActions.openJoinedEntries(LINK_ID);
+
+  it('says from when all of them are only while they are current', async () => {
+    answerRead();
+    await read();
+    await push(START + 1, item('ann', 'Park'));
+    expect(await readOnyx(ENTRIES_KEY)).toMatchObject({as_of: START + 1});
+
+    answer({[OPEN_JOINED_ENTRIES]: refusal(500)});
+    await read();
+    await push(START + 9, item('ann', 'Home'));
+    // Of Bob nobody has heard anything since.
+    expect(await readOnyx(ENTRIES_KEY)).toEqual({
+      as_of: START + 1,
+      items: {...item('ann', 'Home'), ...item('bob', 'Bar')},
+    });
+
+    answerRead();
+    await read();
+    await push(START + 12, item('ann', 'Park'));
+    expect(await readOnyx(ENTRIES_KEY)).toMatchObject({as_of: START + 12});
+  });
+
+  it('tells whoever shows them that they have to be read, once it is in', async () => {
+    const onBehind = jest.fn();
+    const stop = JoinedEntriesReads.onBehind(LINK_ID, () => {
+      readOnyx(ENTRIES_KEY).then(onBehind);
+    });
+    answerRead();
+    await read();
+    await push(START + 1, item('ann', 'Park'));
+    expect(onBehind).not.toHaveBeenCalled();
+
+    answer({[OPEN_JOINED_ENTRIES]: refusal(500)});
+    await read();
+    await push(START + 9, item('ann', 'Home'));
+    expect(onBehind).toHaveBeenCalledTimes(1);
+    expect(onBehind.mock.lastCall).toMatchObject([
+      {items: item('ann', 'Home')},
+    ]);
+    stop();
+    await push(START + 10, item('ann', 'Park'));
+    expect(onBehind).toHaveBeenCalledTimes(1);
   });
 });
 

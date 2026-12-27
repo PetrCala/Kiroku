@@ -13,6 +13,7 @@ import {
   withSessionsLeftOut,
 } from '@libs/SessionRebase';
 import {bringsSession, withoutSessionPieces} from '@libs/SessionPieces';
+import * as JoinedEntriesReads from '@libs/JoinedEntriesReads';
 import * as Trail from '@libs/Trail';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -343,13 +344,16 @@ function withReplacedUserStatuses(onyxData: OnyxUpdate[]): OnyxUpdate[] {
  * `updates` without what others' changes to the user's sessions would leave
  * behind on this device (`SessionPieces`). An answer that brings a session can
  * still be waiting for the request queue to drain, and what changes in it
- * meanwhile stays.
+ * meanwhile stays. Nor do they make others' sessions look newer than they are
+ * (`JoinedEntriesReads`).
  */
 function withoutUnheldSessionPieces(updates: OnyxUpdate[]): OnyxUpdate[] {
-  return withoutSessionPieces(updates, (userID, sessionId) =>
-    QueuedOnyxUpdates.hasQueuedUpdate(update =>
-      bringsSession([update], userID, sessionId),
-    ),
+  return withoutSessionPieces(
+    JoinedEntriesReads.withoutPushedAge(updates),
+    (userID, sessionId) =>
+      QueuedOnyxUpdates.hasQueuedUpdate(update =>
+        bringsSession([update], userID, sessionId),
+      ),
   );
 }
 
@@ -582,6 +586,7 @@ function applyPusherOnyxUpdates(
     // push's update is on the device goes in only now.
     .then(() => storeIfAny(after()))
     .then(() => {
+      JoinedEntriesReads.notePush(events.flatMap(({data}) => data));
       console.debug('[OnyxUpdateManager] Done applying Pusher update');
     });
 
