@@ -26,7 +26,7 @@ jest.mock('@components/OnyxProvider', () => {
   return {__esModule: true, useUserData: () => users};
 });
 jest.mock('@react-navigation/native', () => ({
-  __esModule: true,
+  ...jest.requireActual<Record<string, unknown>>('@react-navigation/native'),
   useIsFocused: () => true,
 }));
 jest.mock('@userActions/SessionFeed', () => ({

@@ -36,10 +36,12 @@ import type {DrinkEvent} from '@libs/Statistics';
 import {buildOverviewModel} from '@libs/Statistics/overview';
 import type {PeriodSummary, SubPeriodPoint} from '@libs/Statistics/overview';
 import buildAfRateSeries from '@libs/Statistics/trends/afRate';
+import * as DS from '@userActions/DrinkingSession';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {
   ACCOUNT_TIMEZONE,
   FIRST_SESSIONS,
@@ -58,6 +60,78 @@ const ME = 'me';
 /** The first day the history reaches to, and the last one. */
 const FIRST = dateStringToDate('2025-09-18' as DateString);
 const LAST = dateStringToDate(TODAY);
+
+const MOVED_ID = 'moved';
+
+/** Its offset on 10 June, and the days around its clock changes in 2026. */
+const MOVES: Array<{
+  timezone: SelectedTimezone;
+  offset: string;
+  days: string[];
+}> = [
+  {
+    timezone: 'Europe/Prague',
+    offset: '+02:00',
+    days: [
+      '2026-03-28',
+      '2026-03-29',
+      '2026-03-30',
+      '2026-10-24',
+      '2026-10-25',
+      '2026-10-26',
+    ],
+  },
+  {
+    timezone: 'America/New_York',
+    offset: '-04:00',
+    days: [
+      '2026-03-07',
+      '2026-03-08',
+      '2026-03-09',
+      '2026-10-31',
+      '2026-11-01',
+      '2026-11-02',
+    ],
+  },
+  // Its clocks jump over the last hour of a Saturday.
+  {
+    timezone: 'America/Nuuk',
+    offset: '-01:00',
+    days: [
+      '2026-03-27',
+      '2026-03-28',
+      '2026-03-29',
+      '2026-10-23',
+      '2026-10-24',
+      '2026-10-25',
+    ],
+  },
+  // And here over the first one of a Sunday.
+  {
+    timezone: 'America/Santiago',
+    offset: '-04:00',
+    days: [
+      '2026-04-03',
+      '2026-04-04',
+      '2026-04-05',
+      '2026-09-05',
+      '2026-09-06',
+      '2026-09-07',
+    ],
+  },
+  {
+    timezone: 'Pacific/Auckland',
+    offset: '+12:00',
+    days: [
+      '2026-04-04',
+      '2026-04-05',
+      '2026-04-06',
+      '2026-09-26',
+      '2026-09-27',
+      '2026-09-28',
+    ],
+  },
+];
 
 type DayRecording = {
   /** Another history can't be compared with the recording at all. */
@@ -94,6 +168,12 @@ type DayRecording = {
 
   /** By the account's first session: the day tracking started. */
   trackingStartDay: Record<string, string>;
+
+  /**
+   * Sessions moved to days on which the clocks change and the ones next to them.
+   * By timezone, clock time and type: `day=start`, the start in UTC.
+   */
+  moved: Record<string, string>;
 };
 
 /**
@@ -361,6 +441,38 @@ async function recordHooks(
 }
 
 /**
+ * Where a session starts once it's moved to another day, through the action the
+ * date screen calls, so that it's what the app does in either version.
+ */
+function recordMoves(): DayRecording['moved'] {
+  const moved: DayRecording['moved'] = {};
+  const move = (session: DrinkingSession, day: string) => {
+    // Not awaited: the action has the session ready at once, and what it waits
+    // for is the storage, which stands still with the clock.
+    DS.updateSessionDate(MOVED_ID, session, day as DateString);
+    const start = DSUtils.getDrinkingSessionData(MOVED_ID)?.start_time;
+    return new Date(start ?? 0).toISOString().slice(0, 16);
+  };
+  MOVES.forEach(({timezone, offset, days}) =>
+    ['00:00', '00:30', '01:30', '02:30', '12:00', '23:30'].forEach(time =>
+      [CONST.SESSION.TYPES.LIVE, CONST.SESSION.TYPES.EDIT].forEach(type => {
+        const startTime = Date.parse(`2026-06-10T${time}:00${offset}`);
+        const session = {
+          start_time: startTime,
+          end_time: startTime + 60_000,
+          timezone,
+          type,
+        };
+        moved[`${timezone} ${time} ${type}`] = days
+          .map(day => `${day}=${move(session, day)}`)
+          .join(' ');
+      }),
+    ),
+  );
+  return moved;
+}
+
+/**
  * The recording. The caller sets the clock to `NOW` with fake timers, signs `ME`
  * in, and has the history, the running session and the preferences in Onyx.
  *
@@ -372,9 +484,12 @@ async function recordDays(
   dayStartHour: number,
 ): Promise<DayRecording> {
   const events = buildEvents(dayStartHour);
-  const last = DSUtils.getLastSession(HISTORY);
+  const last = (DSUtils.getLastSession as WithHour)(HISTORY, dayStartHour) as
+    {sessionId: string} | undefined;
   const bounds = recordBounds(dayStartHour);
   const hooks = await recordHooks(preferences);
+  const moved = recordMoves();
+  await settle();
   return {
     history: {
       sessions: Object.keys(HISTORY).length,
@@ -389,6 +504,7 @@ async function recordDays(
     calendar: hooks.calendar,
     list: hooks.list,
     sessions: recordSessions(events, dayStartHour),
+    moved,
   };
 }
 
