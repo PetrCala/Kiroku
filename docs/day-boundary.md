@@ -128,7 +128,7 @@ A group's running session is named by its host's hour when the host is the user 
 - **Same as before:** the calendar's months, the statistics, the names, the last session, the list of all own sessions and the starts of moved ones for a made-up history, recorded from the version before this one, compared with the flag off, with nothing chosen and with midnight chosen.
 - Today at the boundary, a change of hour while the app is open, the last day the calendar shows, a friend with another hour than the reader.
 - When the popup comes up and when it doesn't, what each way out of it stores, whose night the picture shows, and what the line under the picker says, in both languages.
-- `e2e/web/tests/day-boundary.spec.ts`: the popup asks once and the calendar follows it, the settings row takes it back, the cross chooses nothing, and the popup waits for a running session.
+- `e2e/web/tests/day-boundary-intro.spec.ts`: the popup asks once and the calendar follows it, the settings row takes it back, the cross chooses nothing, and the popup waits for a running session.
 
 ---
 

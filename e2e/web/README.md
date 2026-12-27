@@ -68,13 +68,14 @@ flows the web surface can exercise:
   `FRIEND_SUGGESTIONS` flag, makes up its people and sessions in the browser and
   answers every write there. A write it has no answer for is stopped and fails
   the case.
-- **Day boundary popup** (`day-boundary-intro.spec.ts`): with `DAY_BOUNDARY` on and no hour
-  chosen, the popup "When does your day start?" comes up over Home, confirming it
-  moves a session started at 01:30 to the day before in the calendar, its cross
-  changes nothing, and the settings row changes the hour back. Nothing with a
-  session running or with the flag off. Each case makes up its sessions in the
-  browser and answers every write there, the chosen hour included. Every other
-  spec closes the popup if it shows (`fixtures/devGates.ts`).
+- **Day boundary popup** (`day-boundary-intro.spec.ts`): with `DAY_BOUNDARY` on
+  and no hour chosen, the popup "When does your day start?" comes up over Home,
+  confirming it moves a session started at 01:30 to the day before in the
+  calendar, its cross changes nothing, and the settings row changes the hour
+  back. Nothing with a session running or with the flag off. Each case makes up
+  its sessions in the browser and answers every write there, the chosen hour
+  included. Every other spec closes the popup if it shows
+  (`fixtures/devGates.ts`).
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A
