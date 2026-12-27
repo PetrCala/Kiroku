@@ -61,6 +61,9 @@
 
     <style name="BootTheme" parent="Theme.SplashScreen">
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <!-- Dark icons, as Android 12+ gives its own splash on this yellow. Without it the icons
+             turn light while our splash is up, and dark again when a light app takes over. -->
+        <item name="android:windowLightStatusBar">true</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/bootsplash_logo</item>
         <item name="windowSplashScreenBackground">@color/bootsplash_background</item>
     </style>
