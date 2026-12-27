@@ -158,7 +158,7 @@ const SAMPLE_NIGHTS = {
       '22:01 beer',
     ],
   }),
-  /** Fifteen hours with all seven drink types and three long gaps. */
+  /** Fifteen hours with all seven drink types and four long gaps. */
   longNight: buildNight({
     id: 'long-night',
     drinks: [

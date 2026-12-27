@@ -92,7 +92,7 @@ type PlacedRecapDrink = RecapDrink & {ts: Timestamp};
 type RecapEnd = {
   ts: Timestamp;
 
-  /** Whether it comes from an added drink, and so is said as "about" */
+  /** Whether an added drink is the last one, so it's said as "about" */
   isAbout: boolean;
 };
 

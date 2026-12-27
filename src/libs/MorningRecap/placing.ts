@@ -108,11 +108,14 @@ function placeAdded(
  * When the session ends: at its last drink, logged or added. Never before it
  * started, which the server would refuse.
  */
-function recapEnd(plan: RecapPlan, placed: PlacedRecapDrink[]): RecapEnd {
+function recapEnd(
+  plan: RecapPlan,
+  placed: ReadonlyArray<Pick<PlacedRecapDrink, 'ts'>>,
+): RecapEnd {
   const lastPlaced = Math.max(...placed.map(({ts}) => ts));
   return {
     ts: Math.max(plan.startTime, plan.lastDrinkTime, lastPlaced),
-    isAbout: lastPlaced >= plan.lastDrinkTime,
+    isAbout: lastPlaced > plan.lastDrinkTime,
   };
 }
 

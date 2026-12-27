@@ -1,15 +1,127 @@
+import Onyx from 'react-native-onyx';
+import type {OnyxUpdate} from 'react-native-onyx';
+import * as FeatureFlags from '@libs/FeatureFlags';
+import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import generatePushID from '@libs/generatePushID';
+import * as LiveSessionCache from '@libs/LiveSessionCache';
+import Log from '@libs/Log';
+import {
+  checkRecapDrink,
+  createDraft,
+  getRecapNight,
+  isRecapNightRunning,
+  placeAdded,
+  planRecap,
+  recapEnd,
+  withDrink,
+  withoutDrink,
+  withStep,
+} from '@libs/MorningRecap';
 import type {
+  PlacedRecapDrink,
+  RecapDrinkCheck,
+  RecapNight,
+  RecapNow,
+  RecapResult,
+  RecapSessions,
+} from '@libs/MorningRecap';
+import {getSessionEntries} from '@libs/SessionEntries';
+import CONST from '@src/CONST';
+import ONYXKEYS from '@src/ONYXKEYS';
+import type {
+  DrinkingSession,
   DrinkingSessionId,
+  DrinksToUnits,
+  RecapDoneList,
   RecapDraft,
   RecapDrink,
+  RecapEndedNight,
   RecapQuestion,
+  UserDrinkingSessionsList,
 } from '@src/types/onyx';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
-import type {RecapDrinkCheck, RecapNow, RecapResult} from '@libs/MorningRecap';
+import * as DS from './DrinkingSession';
 
-/** Stub: the signatures below are the contract, the bodies come next. */
-function notBuilt(...args: unknown[]): never {
-  throw new Error(`Morning recap: not built yet (${args.length})`);
+/**
+ * What the morning recap stores and sends (docs/morning-recap.md, 7 and 8).
+ * The rules are in `@libs/MorningRecap`.
+ */
+
+/** Why a recap can't be saved right now. */
+type RefusalReason = Extract<RecapResult, {status: 'refused'}>['reason'];
+
+let sessionsByUser: UserDrinkingSessionsList | undefined;
+let drinksToUnits: DrinksToUnits | undefined;
+let doneList: RecapDoneList | undefined;
+
+/**
+ * The draft as the next tap has to see it. Onyx passes a write around a moment
+ * after it's made, and a quick second tap that built on the old value would
+ * drop the first one.
+ */
+let currentDraft: RecapDraft | undefined;
+
+/**
+ * Settles once the stored values have been read. This module may be loaded only
+ * when the recap opens, and a draft that isn't read yet looks like none at all.
+ */
+const hasLoaded = Promise.all([
+  new Promise<void>(resolve => {
+    Onyx.connectWithoutView({
+      key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+      callback: value => {
+        sessionsByUser = value ?? undefined;
+        resolve();
+      },
+    });
+  }),
+  new Promise<void>(resolve => {
+    Onyx.connectWithoutView({
+      key: ONYXKEYS.PREFERENCES,
+      callback: value => {
+        drinksToUnits = value?.drinks_to_units;
+        resolve();
+      },
+    });
+  }),
+  new Promise<void>(resolve => {
+    Onyx.connectWithoutView({
+      key: ONYXKEYS.MORNING_RECAP_DONE,
+      callback: value => {
+        doneList = value ?? undefined;
+        resolve();
+      },
+    });
+  }),
+  new Promise<void>(resolve => {
+    Onyx.connectWithoutView({
+      key: ONYXKEYS.MORNING_RECAP_DRAFT,
+      callback: value => {
+        // Of the draft it already has, the copy here is never the older one.
+        if (!value || value.sessionId !== currentDraft?.sessionId) {
+          currentDraft = value ?? undefined;
+        }
+        resolve();
+      },
+    });
+  }),
+]);
+
+function getUserID(): UserID | undefined {
+  return getFirebaseAuth().currentUser?.uid;
+}
+
+function getSessions(userID: UserID): RecapSessions {
+  return {stored: sessionsByUser?.[userID], live: LiveSessionCache.get()};
+}
+
+function storeDraft(draft: RecapDraft): void {
+  if (draft === currentDraft) {
+    return;
+  }
+  currentDraft = draft;
+  Onyx.set(ONYXKEYS.MORNING_RECAP_DRAFT, draft);
 }
 
 /**
@@ -17,28 +129,54 @@ function notBuilt(...args: unknown[]): never {
  * recap opens.
  */
 function openRecapDraft(sessionId: DrinkingSessionId): void {
-  notBuilt(sessionId);
+  hasLoaded.then(() => {
+    if (currentDraft?.sessionId === sessionId) {
+      return;
+    }
+    storeDraft(createDraft(sessionId));
+  });
 }
 
 /**
  * One tap on a chip. The drink gets its final id here. Nothing is added unless
- * the answer is `ok`, however fast the taps come.
+ * the answer is `ok`, however fast the taps come. `unavailable`: there's no
+ * recap to add it to.
  */
 function addRecapDrink(
   question: RecapQuestion,
   drink: Pick<RecapDrink, 'key' | 'volume_ml' | 'abv'>,
-): RecapDrinkCheck {
-  return notBuilt(question, drink);
+): RecapDrinkCheck | 'unavailable' {
+  const userID = getUserID();
+  const night =
+    userID && currentDraft
+      ? getRecapNight(getSessions(userID), currentDraft.sessionId)
+      : undefined;
+  if (!night || !currentDraft) {
+    return 'unavailable';
+  }
+  const check = checkRecapDrink(night, currentDraft, drink.key, drinksToUnits);
+  if (check === 'ok') {
+    storeDraft(
+      withDrink(currentDraft, {...drink, id: generatePushID(), question}),
+    );
+  }
+  return check;
 }
 
 /** Take an added drink back. */
 function takeBackRecapDrink(id: SessionEntryId): void {
-  notBuilt(id);
+  if (!currentDraft) {
+    return;
+  }
+  storeDraft(withoutDrink(currentDraft, id));
 }
 
 /** Remember where the user is. */
 function setRecapStep(step: number): void {
-  notBuilt(step);
+  if (!currentDraft || currentDraft.step === step) {
+    return;
+  }
+  storeDraft(withStep(currentDraft, step));
 }
 
 /**
@@ -46,8 +184,209 @@ function setRecapStep(step: number): void {
  * to be running, once the user has read that.
  */
 function discardRecapDraft(): void {
-  notBuilt();
+  currentDraft = undefined;
+  Onyx.set(ONYXKEYS.MORNING_RECAP_DRAFT, null);
 }
+
+/** The bar on Home has been seen, tapped or timed out. */
+function clearRecapEndedNight(): void {
+  Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, null);
+}
+
+/**
+ * Why the app wouldn't take these drinks, or `undefined` when it would. Asked
+ * for all of them before the first is added, so that a refusal leaves the
+ * session as it was.
+ */
+function getRefusal(
+  night: RecapNight,
+  draft: RecapDraft,
+  drinks: PlacedRecapDrink[],
+): RefusalReason | undefined {
+  if (drinks.length === 0) {
+    return undefined;
+  }
+  if (!drinksToUnits) {
+    return 'unavailable';
+  }
+  const toAdd = new Set(drinks.map(({id}) => id));
+  const counted = {
+    added: draft.added.filter(({id}) => !toAdd.has(id)),
+    takenBack: draft.takenBack,
+  };
+  for (const drink of drinks) {
+    const check = checkRecapDrink(night, counted, drink.key, drinksToUnits);
+    if (check !== 'ok') {
+      return check;
+    }
+    counted.added.push(drink);
+  }
+  return undefined;
+}
+
+/** Mark the session as done, forget the draft, and leave a note for Home. */
+function settleRecap(
+  sessionId: DrinkingSessionId,
+  now: Timestamp,
+  ended?: RecapEndedNight,
+): Promise<void> {
+  const outdated = Object.entries(doneList ?? {})
+    .filter(([, doneAt]) => now - doneAt > CONST.MORNING_RECAP.KEEP_DONE)
+    .map(([id]) => [id, null] as const);
+  const updates: OnyxUpdate[] = [
+    {
+      onyxMethod: Onyx.METHOD.MERGE,
+      key: ONYXKEYS.MORNING_RECAP_DONE,
+      value: {...Object.fromEntries(outdated), [sessionId]: now},
+    },
+  ];
+  if (currentDraft?.sessionId === sessionId) {
+    currentDraft = undefined;
+    updates.push({
+      onyxMethod: Onyx.METHOD.SET,
+      key: ONYXKEYS.MORNING_RECAP_DRAFT,
+      value: null,
+    });
+  }
+  if (ended) {
+    updates.push({
+      onyxMethod: Onyx.METHOD.SET,
+      key: ONYXKEYS.MORNING_RECAP_ENDED,
+      value: ended,
+    });
+  }
+  return Onyx.update(updates);
+}
+
+/**
+ * Settles once the stored live session has these changes to its drinks, or
+ * holds another session or none.
+ *
+ * A drink is merged into it a moment after it's added, while the save empties
+ * it at once. Without the wait the merge came second, and left a live session
+ * of nothing but these drinks behind.
+ */
+function waitForStoredDrinks(
+  sessionId: DrinkingSessionId,
+  entryIds: SessionEntryId[],
+): Promise<void> {
+  const expected = LiveSessionCache.get()?.entries;
+  return new Promise(resolve => {
+    const connection = Onyx.connectWithoutView({
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      callback: value => {
+        const isWaiting =
+          value?.id === sessionId &&
+          entryIds.some(id => {
+            const entry = value.entries?.[id];
+            return !entry || !!entry.deleted !== !!expected?.[id]?.deleted;
+          });
+        if (isWaiting) {
+          return;
+        }
+        Onyx.disconnect(connection);
+        resolve();
+      },
+    });
+  });
+}
+
+async function writeRecap(
+  draft: RecapDraft,
+  {shouldEnd, now}: {shouldEnd: boolean; now: RecapNow},
+): Promise<RecapResult> {
+  await hasLoaded;
+  const {sessionId} = draft;
+  const userID = getUserID();
+  // Without ops the save writes the session whole, and could put back a name
+  // or lose a drink changed on another device.
+  if (!userID || !FeatureFlags.isEnabled('SESSION_OPS')) {
+    return {status: 'refused', reason: 'unavailable'};
+  }
+  const sessions = getSessions(userID);
+  if (!isRecapNightRunning(sessions, sessionId)) {
+    return {status: 'not-running', canOpen: !!sessions.stored?.[sessionId]};
+  }
+  const night = getRecapNight(sessions, sessionId);
+  const plan = night && planRecap(night, draft);
+  if (!plan) {
+    return {status: 'refused', reason: 'unavailable'};
+  }
+
+  // An earlier try may have got some of them into the session already. The
+  // phone would count one added again towards the units twice.
+  const missing = placeAdded(plan, draft.added, now).filter(
+    ({id}) => !night.entries?.[id],
+  );
+  const refusal = getRefusal(night, draft, missing);
+  if (refusal) {
+    return {status: 'refused', reason: refusal};
+  }
+  const toRemove = draft.takenBack.filter(id => !!sessions.live?.entries?.[id]);
+  toRemove.forEach(id => DS.removeSessionEntry(sessionId, id));
+  for (const {id, ts, key, volume_ml: volumeMl, abv} of missing) {
+    const added = DS.addSessionEntry(sessionId, {
+      entryId: id,
+      ts,
+      drinkKey: key,
+      volume_ml: volumeMl,
+      abv,
+      drinksToUnits,
+    });
+    if (!added) {
+      Log.warn('[MorningRecap] A drink was refused, the session goes on', {
+        sessionId,
+      });
+      return {status: 'refused', reason: 'unavailable'};
+    }
+  }
+  if (!shouldEnd) {
+    await settleRecap(sessionId, now.time);
+    return {status: 'left'};
+  }
+
+  await waitForStoredDrinks(sessionId, [
+    ...toRemove,
+    ...missing.map(({id}) => id),
+  ]);
+  // Read again, with the drinks that were just added. The live copy alone
+  // could lack one from another device, and what is saved replaces the stored
+  // copy.
+  const complete = getRecapNight(getSessions(userID), sessionId);
+  if (!complete) {
+    // Deleted elsewhere within that moment. Saving would bring it back.
+    return {status: 'not-running', canOpen: false};
+  }
+  const fromRecap = new Set(draft.added.map(({id}) => id));
+  const end = recapEnd(
+    plan,
+    getSessionEntries(complete).filter(({id}) => fromRecap.has(id)),
+  );
+  const session: DrinkingSession = {
+    ...complete,
+    ongoing: false,
+    end_time: end.ts,
+  };
+  delete session.id;
+  await DS.saveDrinkingSessionData(
+    userID,
+    session,
+    sessionId,
+    ONYXKEYS.ONGOING_SESSION_DATA,
+    true,
+  );
+  await settleRecap(sessionId, now.time, {
+    sessionId,
+    end_time: end.ts,
+    isAbout: end.isAbout,
+    saved_at: now.time,
+  });
+  return {status: 'ended', end};
+}
+
+/** The save that is under way, or the last one that went through. */
+let latestWrite:
+  {sessionId: DrinkingSessionId; result: Promise<RecapResult>} | undefined;
 
 /**
  * The only thing in the recap that writes to the session
@@ -57,18 +396,31 @@ function discardRecapDraft(): void {
  * `now` is the one the times on screen were worked out with, so that what is
  * saved is what was shown.
  *
- * Safe to call twice, also after the app was closed halfway through.
+ * Safe to call twice, also after the app was closed halfway through. A second
+ * tap gets the answer of the first.
  */
 function finishRecap(
   draft: RecapDraft,
   options: {shouldEnd: boolean; now: RecapNow},
 ): Promise<RecapResult> {
-  return notBuilt(draft, options);
-}
-
-/** The bar on Home has been seen, tapped or timed out. */
-function clearRecapEndedNight(): void {
-  notBuilt();
+  const {sessionId} = draft;
+  if (latestWrite?.sessionId === sessionId) {
+    return latestWrite.result;
+  }
+  const result = writeRecap(draft, options);
+  const write = {sessionId, result};
+  latestWrite = write;
+  const allowRetry = () => {
+    if (latestWrite === write) {
+      latestWrite = undefined;
+    }
+  };
+  result.then(({status}) => {
+    if (status === 'refused' || status === 'not-running') {
+      allowRetry();
+    }
+  }, allowRetry);
+  return result;
 }
 
 export {

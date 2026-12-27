@@ -34,8 +34,8 @@ function combineEntries(
 
 /**
  * One session with the drinks of both copies, and everything else as it's
- * stored. `undefined` when it isn't stored: deleted, or never answered by the
- * server.
+ * stored. `undefined` when it isn't stored (deleted, or never answered by the
+ * server) or only a piece of it is, without a start.
  *
  * Whatever the recap shows, asks or saves goes by this, never by one copy.
  */
@@ -44,7 +44,7 @@ function getRecapNight(
   sessionId: DrinkingSessionId,
 ): RecapNight | undefined {
   const session = stored?.[sessionId];
-  if (!session) {
+  if (!session || !Number.isFinite(session.start_time)) {
     return undefined;
   }
   return {
