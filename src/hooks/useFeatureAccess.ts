@@ -1,10 +1,13 @@
 import {useOnyx} from 'react-native-onyx';
 import {getFeatureAccess} from '@libs/Entitlements';
 import type {FeatureAccess, PremiumFeatureKey} from '@libs/Entitlements';
+import {isSettled} from '@libs/Plus/entitlement';
 import SupporterUtils from '@libs/SupporterUtils';
 import {getCurrentUserSupporterStatus} from '@libs/UserUtils';
 import CONFIG from '@src/CONFIG';
 import ONYXKEYS from '@src/ONYXKEYS';
+import useNetwork from './useNetwork';
+import usePlus from './usePlus';
 
 /**
  * Resolves a premium feature's access for the current user. Supplies the pure
@@ -15,8 +18,13 @@ import ONYXKEYS from '@src/ONYXKEYS';
  *   feature never flashes locked while private data hydrates on cold boot.
  * - `devOverride` from `FEATURE_ACCESS_OVERRIDES`, but ONLY outside production
  *   (the action layer also refuses to write it in prod — two layers).
+ *
+ * While Kiroku Plus is on, the plan's own table decides instead, in every
+ * build. The registry has one feature, and the plan has a row for it.
  */
 function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
+  const {isPlanOn, canUse, plan, state} = usePlus();
+  const {isOffline} = useNetwork();
   const [privateData, privateDataMetadata] = useOnyx(
     ONYXKEYS.USER_PRIVATE_DATA,
     {canBeMissing: true},
@@ -34,6 +42,20 @@ function useFeatureAccess(feature: PremiumFeatureKey): FeatureAccess {
   const devOverride = overridesActive
     ? overrides?.features?.[feature]
     : undefined;
+
+  if (isPlanOn) {
+    const isOpen = canUse('CUSTOM_PALETTE');
+    const isFree = plan.features.CUSTOM_PALETTE.treatment === 'free';
+    const isDecided = isSettled(state, isOffline);
+    return {
+      isAvailable: true,
+      // Nobody is turned away while the answer to who they are may still come.
+      isLocked: !isOpen && isDecided,
+      requiresPlus: !isFree,
+      tier: isFree ? 'free' : 'plus',
+      isResolving: !isOpen && !isDecided,
+    };
+  }
 
   return getFeatureAccess(feature, {
     isSupporter,

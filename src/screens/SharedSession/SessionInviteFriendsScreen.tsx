@@ -9,6 +9,8 @@ import FlatList from '@components/FlatList';
 import getGroupChips from '@components/Groups/getGroupChips';
 import GroupChips from '@components/Groups/GroupChips';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';
+import usePlusLimitSheet from '@components/PlusLimitSheet/usePlusLimitSheet';
 import ScreenWrapper from '@components/ScreenWrapper';
 import FriendPickerRow from '@components/Social/FriendPickerRow';
 import NoFriendInfo from '@components/Social/NoFriendInfo';
@@ -35,6 +37,7 @@ import {filterBlockedUsers} from '@libs/BlockUtils';
 import {objKeys} from '@libs/DataHandling';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
+import getPlusLimitRefusal from '@libs/Plus/refusal';
 import {getNicknameMapping, searchArrayByText} from '@libs/Search';
 import {
   getFriendInviteRowStatus,
@@ -210,6 +213,7 @@ function SessionInviteFriendsPicker({
     );
   };
 
+  const {show, sheet} = usePlusLimitSheet('SHARED_SESSION_PEOPLE');
   const send = () => {
     if (isSending || sendable.length === 0) {
       return;
@@ -231,6 +235,10 @@ function SessionInviteFriendsPicker({
         if (currentSessionId && currentSessionId !== leaveSessionId) {
           // The line over the button says so now, and the next tap agrees.
           setNamedSessionId(currentSessionId);
+          return;
+        }
+        const refusal = getPlusLimitRefusal(error);
+        if (refusal && show(undefined, refusal.limit)) {
           return;
         }
         setErrorKind(getJoinErrorKind(error));
@@ -395,6 +403,7 @@ function SessionInviteFriendsPicker({
           />
         </FixedFooter>
       ) : null}
+      <PlusLimitGate sheet={sheet} onGoOn={send} />
     </>
   );
 }

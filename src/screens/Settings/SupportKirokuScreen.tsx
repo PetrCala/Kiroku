@@ -14,6 +14,7 @@ import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import Text from '@components/Text';
 import TipJar from '@screens/Settings/SupportKiroku/TipJar';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -75,7 +76,10 @@ function SupportKirokuScreen() {
   // The screen itself is visible in every build (it carries the tip jar); only
   // the supporter-subscription paywall below stays hidden in production until
   // the v1.1 launch (see `SupporterUtils.isSupporterTierVisible`).
-  const isPaywallVisible = SupporterUtils.isSupporterTierVisible();
+  // While Kiroku Plus is on it's gone for good, and only the tip jar is left.
+  const isPlusPlanOn = useIsPlusPlanOn();
+  const isPaywallVisible =
+    SupporterUtils.isSupporterTierVisible() && !isPlusPlanOn;
 
   // Already-supporter UIs don't load offerings; there's nothing to sell.
   const shouldLoadOfferings = isPaywallVisible && !supporter.is_supporter;
@@ -491,7 +495,11 @@ function SupportKirokuScreen() {
   return (
     <ScreenWrapper testID={SupportKirokuScreen.displayName}>
       <HeaderWithBackButton
-        title={translate('supporter.paywallScreen.title')}
+        title={translate(
+          isPlusPlanOn
+            ? 'supporter.tipJar.title'
+            : 'supporter.paywallScreen.title',
+        )}
         onBackButtonPress={() => Navigation.goBack()}
       />
       <ScrollView contentContainerStyle={[styles.pt3, styles.pb5]}>

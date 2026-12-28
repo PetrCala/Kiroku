@@ -78,6 +78,7 @@ function JoinedFeedRow({
             style={[styles.flexRow, styles.alignItemsBaseline, styles.gap3]}>
             <View style={styles.flex1}>
               <SessionFeedOwner
+                ownerID={ownerID}
                 name={ownerName}
                 isLive={isLive}
                 isPrivate={isPrivate}

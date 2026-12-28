@@ -1,4 +1,5 @@
-import React, {useState} from 'react';
+import React, {useImperativeHandle, useState} from 'react';
+import type {Ref} from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
 import FixedFooter from '@components/FixedFooter';
@@ -26,7 +27,14 @@ type GroupFormValues = {
   pickedIcon: GroupIconKey | undefined;
 };
 
+type GroupFormHandle = {
+  /** Press the button for them */
+  submit: () => void;
+};
+
 type GroupFormProps = {
+  ref?: Ref<GroupFormHandle>;
+
   /** The name it opens with */
   initialName: string;
 
@@ -48,6 +56,7 @@ type GroupFormProps = {
  * of one that's there. The tile on top is what everybody will see.
  */
 function GroupForm({
+  ref,
   initialName,
   initialIcon,
   submitText,
@@ -102,6 +111,7 @@ function GroupForm({
       .catch((error: unknown) => setErrorKind(getGroupErrorKind(error)))
       .finally(() => setIsSending(false));
   };
+  useImperativeHandle(ref, () => ({submit}));
 
   return (
     <>
@@ -168,4 +178,4 @@ function GroupForm({
 GroupForm.displayName = 'GroupForm';
 
 export default GroupForm;
-export type {GroupFormValues};
+export type {GroupFormHandle, GroupFormValues};

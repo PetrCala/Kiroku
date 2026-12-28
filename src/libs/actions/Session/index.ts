@@ -10,6 +10,7 @@ import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as PushNotification from '@userActions/PushNotification';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import * as SessionDelete from '@userActions/SessionDelete';
+import * as PlusActions from '@userActions/Plus';
 import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
@@ -102,6 +103,9 @@ function cleanupSession() {
   DrinkRemoval.forgetHeldDrinkRemoval();
   // Who might be nearby is kept in memory, out of reach of the clear below.
   Nearby.forgetNearby();
+  // When they last finished a session and that they don't have Plus, in a key
+  // that outlives the sign-out.
+  PlusActions.forgetPerson();
   resetHomeRouteParams();
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of

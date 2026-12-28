@@ -163,6 +163,14 @@ const CONST = {
     // stores the choice on production. Read it through `useDayStartHour` or
     // `DayBoundary`.
     DAY_BOUNDARY: false,
+    // Kiroku Plus (docs/premium.md): the plan's page, the gates, the ads and
+    // the coin. With it off every gate is open and every limit is what it was
+    // before. Off in every build, internal ones included, until the store
+    // products and kiroku-api's side are in place. Read it through `usePlus`.
+    KIROKU_PLUS: false,
+    // Which of Plus's two balances: with it on, `variant_b` in
+    // `config/plus_plan` counts too. Does nothing by itself.
+    KIROKU_PLUS_B: false,
     // The Statistics tab as one screen about one period (docs/statistics.md),
     // in place of the four tabs with their Skia charts. Off in store builds
     // until testers have used it for a while; the old tabs go once it's on for
@@ -195,7 +203,12 @@ const CONST = {
   // swapped at any moment belongs here, so never one that decides how data is
   // written. `FeatureFlags` checks the names against `FEATURES` at compile
   // time. See docs/experiments.md.
-  EXPERIMENT_READY_FLAGS: ['SESSION_FEED', 'AA_CHECK'],
+  EXPERIMENT_READY_FLAGS: [
+    'SESSION_FEED',
+    'AA_CHECK',
+    'KIROKU_PLUS',
+    'KIROKU_PLUS_B',
+  ],
   // Defaults that replace `FEATURES` on internal test installs: TestFlight and
   // the Play internal track, which `getEnvironment()` reports as staging. The
   // store install of the same binary keeps `FEATURES`, and a remote override
@@ -1211,6 +1224,8 @@ const CONST = {
     // The app's version, platform and kind of install, on every request. See
     // `libs/ClientFacts`.
     CLIENT_HEADER: 'X-Kiroku-Client',
+    // This app's version, on every request to kiroku-api.
+    APP_VERSION_HEADER: 'X-Kiroku-App-Version',
     NETWORK_STATUS: {
       ONLINE: 'online',
       OFFLINE: 'offline',

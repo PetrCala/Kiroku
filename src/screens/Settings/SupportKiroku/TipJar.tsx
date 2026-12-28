@@ -6,6 +6,7 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PressableWithFeedback from '@components/Pressable/PressableWithFeedback';
 import Text from '@components/Text';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -120,6 +121,7 @@ function TipJar() {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
+  const isPlusPlanOn = useIsPlusPlanOn();
   const tipJar = useTipJar();
   const [selectedId, setSelectedId] = useState<TipProductId>(DEFAULT_TIER);
   const isWeb = getPlatform() === CONST.PLATFORM.WEB;
@@ -163,7 +165,11 @@ function TipJar() {
       <Text style={[styles.tipJarSubtitle, styles.mt2]}>
         {tipJar.justTipped
           ? translate('supporter.tipJar.thanks')
-          : translate('supporter.tipJar.subtitle')}
+          : translate(
+              isPlusPlanOn
+                ? 'plus.settings.tipJar'
+                : 'supporter.tipJar.subtitle',
+            )}
       </Text>
     </>
   );

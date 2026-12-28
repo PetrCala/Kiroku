@@ -81,6 +81,13 @@ flows the web surface can exercise:
   `FRIEND_SUGGESTIONS` flag, makes up its people and sessions in the browser and
   answers every write there. A write it has no answer for is stopped and fails
   the case.
+- **Kiroku Plus** (`plus.spec.ts`): the plan's page and its purchase in the lab's
+  pretend store, a palette tried on and kept, our own ads (when each comes, how it
+  closes, when it stays away), the limit on crews, and a member's view. The last
+  group matters most: it logs a session with every ad due and compares it with the
+  same steps without the plan, so an ad, a sheet or a wait on the way to a drink
+  fails it. The server, the plan and the clock are faked (`fixtures/plus.ts`), so
+  nothing is written to the shared account.
 - **Joined sessions** (`joined-sessions.spec.ts`): two people in a browser each,
   from a code to a round, "Not mine", the undo and one entry for both on Home;
   leaving, a private part, an invite after the evening, and no request about any

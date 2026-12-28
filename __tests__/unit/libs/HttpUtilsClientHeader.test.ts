@@ -120,6 +120,7 @@ describe('the X-Kiroku-Client header', () => {
     );
 
     expect(sentHeaders()).toEqual({
+      'X-Kiroku-App-Version': pkg.version,
       'X-Kiroku-Client': `${pkg.version} ios store`,
     });
   });

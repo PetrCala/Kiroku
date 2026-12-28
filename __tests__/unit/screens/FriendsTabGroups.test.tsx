@@ -13,11 +13,14 @@ import FriendsTabGroups from '@components/Groups/FriendsTabGroups';
 import Navigation from '@libs/Navigation/Navigation';
 import {respondToGroupInvite} from '@userActions/GroupMembership';
 import * as Profile from '@userActions/Profile';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {GroupList, GroupListInvite} from '@src/types/onyx';
 import {buildGroupListItem, GROUP_ID, KUBA} from '../../utils/groupFixtures';
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
+import {buildPlus} from '../../utils/plusFixtures';
+import type {PlusFixtures} from '../../utils/plusFixtures';
 
 let mockStore: Record<string, unknown> = {};
 let mockStorageStatus = 'loaded';
@@ -25,6 +28,7 @@ let mockIsFocused = true;
 let mockIsOffline = false;
 let mockAreGroupsEnabled = true;
 let mockAreSessionsEnabled = true;
+let mockPlus = buildPlus({isPlanOn: false});
 
 jest.mock('react-native-onyx', () => ({
   ...jest.requireActual<Record<string, unknown>>('react-native-onyx'),
@@ -34,6 +38,15 @@ jest.mock('react-native-onyx', () => ({
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsFocused,
 }));
+jest.mock('@hooks/usePlus', () => ({
+  __esModule: true,
+  default: () => mockPlus,
+}));
+jest.mock(
+  '@components/PlusLimitSheet',
+  () =>
+    jest.requireActual<PlusFixtures>('../../utils/plusFixtures').limitSheetMock,
+);
 jest.mock('@hooks/useGroupsEnabled', () => ({
   __esModule: true,
   default: () => mockAreGroupsEnabled,
@@ -115,6 +128,7 @@ beforeEach(() => {
   mockIsOffline = false;
   mockAreGroupsEnabled = true;
   mockAreSessionsEnabled = true;
+  mockPlus = buildPlus({isPlanOn: false});
   mockedRespond.mockResolvedValue(undefined);
   hold({groups: {}, invites: {}});
 });
@@ -157,6 +171,37 @@ describe('the strip of groups', () => {
     hold({groups: {b: buildGroupListItem({has_session: true})}});
     render(buildTree());
     expect(screen.queryByTestId('group-strip-session-b')).toBeNull();
+  });
+});
+
+describe('with Kiroku Plus on', () => {
+  const press = (testID: string) => fireEvent.press(screen.getByTestId(testID));
+
+  it('says at the limit that another group takes Plus', () => {
+    mockPlus = buildPlus();
+    hold({groups: {a: buildGroupListItem({role: CONST.GROUP.ROLE.OWNER})}});
+    render(buildTree());
+    press('group-strip-new');
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent('OWN_CREWS 1');
+    expect(mockedNavigate).not.toHaveBeenCalled();
+  });
+
+  it("does not count somebody else's groups", () => {
+    mockPlus = buildPlus();
+    hold({groups: {a: buildGroupListItem({role: CONST.GROUP.ROLE.MEMBER})}});
+    render(buildTree());
+    press('group-strip-new');
+    expect(mockedNavigate).toHaveBeenLastCalledWith(ROUTES.GROUP_CREATE);
+  });
+
+  it('says it before the first one too, when groups are all Plus', () => {
+    mockPlus = buildPlus({
+      override: {features: {OWN_CREWS: {treatment: 'locked'}}},
+    });
+    render(buildTree());
+    press('groups-start-first');
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent('OWN_CREWS 0');
+    expect(mockedNavigate).not.toHaveBeenCalled();
   });
 });
 

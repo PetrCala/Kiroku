@@ -1,7 +1,7 @@
-import {getFeedEntryKey} from '@libs/SessionFeed';
 import type {FeedEntry} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
-import {getFeedEntryType} from './feedList';
+import {getFeedRowKey, getFeedRowType, isFeedAd} from './feedAds';
+import type {FeedRow} from './feedAds';
 
 /**
  * The row of friend suggestions among Home's sessions
@@ -11,31 +11,37 @@ import {getFeedEntryType} from './feedList';
  */
 const SUGGESTIONS_ROW = {isSuggestionsRow: true} as const;
 
-type HomeFeedRow = FeedEntry | typeof SUGGESTIONS_ROW;
+type HomeFeedRow = FeedRow | typeof SUGGESTIONS_ROW;
+
+function isSuggestionsRow(row: HomeFeedRow): row is typeof SUGGESTIONS_ROW {
+  return 'isSuggestionsRow' in row;
+}
 
 /** Whether it's a card: one session, or several that were had together. */
 function isSessionRow(row: HomeFeedRow): row is FeedEntry {
-  return !('isSuggestionsRow' in row);
+  return !isSuggestionsRow(row) && !isFeedAd(row);
 }
 
 /**
- * Where the suggestions go among so many cards: after the first few. Sessions
- * had together are one card, however many people were there.
+/**
+ * Where the suggestions go in the feed: after its first few cards. Sessions had
+ * together are one card, however many people were there. An ad of our own
+ * among those isn't one of them.
  */
-function getSuggestionsIndex(cardCount: number): number {
-  return Math.min(cardCount, CONST.FRIEND_SUGGESTIONS.AFTER_SESSION);
+function getSuggestionsIndex(rows: FeedRow[]): number {
+  const lastBefore = rows
+    .filter(isSessionRow)
+    .at(CONST.FRIEND_SUGGESTIONS.AFTER_SESSION - 1);
+  return lastBefore ? rows.indexOf(lastBefore) + 1 : rows.length;
 }
 
-/** Home's rows: the feed's cards, with the suggestions in their place. */
-function withSuggestionsRow(
-  entries: FeedEntry[],
-  isShown: boolean,
-): HomeFeedRow[] {
+/** Home's rows: the feed's, with the suggestions in their place. */
+function withSuggestionsRow(rows: FeedRow[], isShown: boolean): HomeFeedRow[] {
   if (!isShown) {
-    return entries;
+    return rows;
   }
-  const index = getSuggestionsIndex(entries.length);
-  return [...entries.slice(0, index), SUGGESTIONS_ROW, ...entries.slice(index)];
+  const index = getSuggestionsIndex(rows);
+  return [...rows.slice(0, index), SUGGESTIONS_ROW, ...rows.slice(index)];
 }
 
 /** The first and the last of some rows. Nothing for none. */
@@ -52,11 +58,11 @@ function isSameRange(a: RowRange, b: RowRange): boolean {
 }
 
 function getHomeRowKey(row: HomeFeedRow): string {
-  return isSessionRow(row) ? getFeedEntryKey(row) : 'friend-suggestions';
+  return isSuggestionsRow(row) ? 'friend-suggestions' : getFeedRowKey(row);
 }
 
 function getHomeRowType(row: HomeFeedRow): string {
-  return isSessionRow(row) ? getFeedEntryType(row) : 'friend-suggestions';
+  return isSuggestionsRow(row) ? 'friend-suggestions' : getFeedRowType(row);
 }
 
 export {
@@ -66,6 +72,7 @@ export {
   getSuggestionsIndex,
   isSameRange,
   isSessionRow,
+  isSuggestionsRow,
   SUGGESTIONS_ROW,
   withSuggestionsRow,
 };

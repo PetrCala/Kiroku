@@ -8,12 +8,16 @@
  */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
+import HttpsError from '@libs/Errors/HttpsError';
 import SessionInviteFriendsScreen from '@screens/SharedSession/SessionInviteFriendsScreen';
 import {shareWithFriends} from '@userActions/SharedSessionJoin';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import {buildGroupListItem} from '../../utils/groupFixtures';
+import {buildPlus} from '../../utils/plusFixtures';
+import type {PlusFixtures} from '../../utils/plusFixtures';
 
 const SESSION_ID = '-Nsolo';
 const SAM = 'sam';
@@ -27,6 +31,18 @@ let mockProfiles: Record<UserID, {display_name: string; photo_url: string}> =
   {};
 let mockAreGroupsEnabled = false;
 let mockGroups: unknown[] = [];
+let mockPlus = buildPlus();
+
+jest.mock('@hooks/usePlus', () => ({
+  __esModule: true,
+  default: () => mockPlus,
+}));
+jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
+jest.mock(
+  '@components/PlusLimitSheet',
+  () =>
+    jest.requireActual<PlusFixtures>('../../utils/plusFixtures').limitSheetMock,
+);
 
 jest.mock('react-native-onyx', () => {
   const actual =
@@ -209,6 +225,7 @@ beforeEach(() => {
   mockProfiles = {[SAM]: {display_name: 'Sam', photo_url: ''}};
   mockAreGroupsEnabled = false;
   mockGroups = [];
+  mockPlus = buildPlus();
   mockShare.mockResolvedValue({[SAM]: 'invited'});
 });
 
@@ -263,6 +280,46 @@ describe('SessionInviteFriendsScreen', () => {
     expect(
       screen.getByTestId('session-invite-friends-message').props.children,
     ).toBe('sharedSessionJoin.error.stillSaving');
+  });
+
+  describe('when the server says it takes Kiroku Plus', () => {
+    beforeEach(() =>
+      mockShare.mockRejectedValueOnce(
+        new HttpsError({
+          message: 'conflict',
+          status: CONST.HTTP_STATUS.CONFLICT.toString(),
+          data: {
+            reason: 'plus_limit',
+            feature: 'SHARED_SESSION_PEOPLE',
+            limit: 5,
+          },
+        }),
+      ),
+    );
+
+    it('opens the sheet, with the same friends still picked', async () => {
+      mockPlus = buildPlus({
+        override: {features: {SHARED_SESSION_PEOPLE: {treatment: 'friction'}}},
+      });
+      renderScreen();
+      pickSam();
+      await send();
+      expect(screen.getByTestId('limit-sheet')).toHaveTextContent(
+        'SHARED_SESSION_PEOPLE 5',
+      );
+      expect(screen.queryByTestId('session-invite-friends-message')).toBeNull();
+
+      await send();
+      expect(mockShare).toHaveBeenLastCalledWith(SESSION_ID, [SAM], undefined);
+    });
+
+    it('says what it always said while shared sessions are free', async () => {
+      renderScreen();
+      pickSam();
+      await send();
+      expect(screen.queryByTestId('limit-sheet')).toBeNull();
+      expect(screen.getByTestId('session-invite-friends-message')).toBeTruthy();
+    });
   });
 });
 

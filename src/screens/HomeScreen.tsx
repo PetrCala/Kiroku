@@ -25,6 +25,8 @@ import MonthlyOverviewCard, {
 import ScreenWrapper from '@components/ScreenWrapper';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
+import HomeTouchArea from '@components/PlusAds/HomeTouchArea';
+import PlusHomeCard from '@components/PlusAds/PlusHomeCard';
 import useThemeStyles from '@hooks/useThemeStyles';
 import variables from '@styles/variables';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
@@ -142,6 +144,9 @@ function HomeScreen({route}: HomeScreenProps) {
   // up, so the experiment that changes nothing is counted here too.
   useExperimentExposure('SESSION_FEED');
   useExperimentExposure('AA_CHECK');
+  // Kiroku Plus's own ads, or the tip jar's card: the first thing that differs.
+  useExperimentExposure('KIROKU_PLUS');
+  useExperimentExposure('KIROKU_PLUS_B');
   // The bell in the header (docs/notifications.md). It reads its own data.
   const isBellShown = useFeatureFlag('NOTIFICATION_BELL');
   const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
@@ -311,6 +316,9 @@ function HomeScreen({route}: HomeScreenProps) {
             session summary closes, see TipJarPromptCard) it sits between the
             session banner and the overview. */}
         <TipJarPromptCard />
+        {/* Kiroku Plus has the same place while the plan is on: at most one of
+            the two ever shows. */}
+        <PlusHomeCard />
         {/* The overview sits above the calendar so its position stays fixed as
          *  the user pages months — the calendar's row count (5 vs 6 weeks)
          *  varies, and keeping it last confines that height change to the
@@ -522,4 +530,14 @@ function HomeScreen({route}: HomeScreenProps) {
 }
 
 HomeScreen.displayName = 'Home Screen';
-export default HomeScreen;
+
+/** Home, with its touches noticed for our own ads. */
+function HomeScreenWithTouches({route, navigation}: HomeScreenProps) {
+  return (
+    <HomeTouchArea>
+      <HomeScreen route={route} navigation={navigation} />
+    </HomeTouchArea>
+  );
+}
+
+export default HomeScreenWithTouches;

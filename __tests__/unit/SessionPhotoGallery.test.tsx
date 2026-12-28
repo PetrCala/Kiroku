@@ -8,7 +8,7 @@
  * offline, the gallery says photos need a connection instead of adding; an
  * empty gallery invites a photo in one line; and a tap on a photo opens the
  * viewer when the page hands over the session's number, or removes or reports
- * the photo as before when it doesn't.
+ * the photo as before when it doesn't. And how many fit while Kiroku Plus is on.
  */
 import React from 'react';
 import {
@@ -31,6 +31,21 @@ import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {SessionPhotos, SignedSessionPhotos} from '@src/types/onyx';
+import {buildPlus} from '../utils/plusFixtures';
+import type {PlusFixtures} from '../utils/plusFixtures';
+
+// The plan is off unless a test says otherwise.
+let mockPlus = buildPlus({isPlanOn: false});
+jest.mock('@hooks/usePlus', () => ({
+  __esModule: true,
+  default: () => mockPlus,
+}));
+jest.mock(
+  '@components/PlusLimitSheet',
+  () =>
+    jest.requireActual<PlusFixtures>('../utils/plusFixtures').limitSheetMock,
+);
+jest.mock('@react-navigation/native', () => ({useIsFocused: () => true}));
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -90,7 +105,6 @@ jest.mock('@userActions/SessionPhotoUpload', () => ({
 }));
 
 jest.mock('@userActions/SessionPhoto', () => ({
-  canAddPhoto: (count: number) => count < 20,
   deleteSessionPhoto: jest.fn(),
 }));
 
@@ -226,6 +240,15 @@ const PHOTOS: SessionPhotos = {
   p2: {path: 'b.jpg', w: 1, h: 1, added_at: 2, added_by: 'me'},
 };
 
+function buildPhotos(count: number): SessionPhotos {
+  return Object.fromEntries(
+    Array.from({length: count}, (_, i) => [
+      `p${i}`,
+      {path: `${i}.jpg`, w: 1, h: 1, added_at: i, added_by: 'me'},
+    ]),
+  );
+}
+
 function upload(
   id: string,
   status: PendingSessionPhoto['status'],
@@ -241,6 +264,7 @@ function setNetwork(isOffline: boolean) {
 beforeEach(() => {
   jest.clearAllMocks();
   setNetwork(false);
+  mockPlus = buildPlus({isPlanOn: false});
   mockedUseUploads.mockReturnValue([]);
   mockedPicker.canTakePhoto.mockReturnValue(true);
   mockedPicker.mustOpenOnTap.mockReturnValue(false);
@@ -317,13 +341,12 @@ describe('adding photos', () => {
   });
 
   it('has no add tile on a full session', () => {
-    const full: SessionPhotos = Object.fromEntries(
-      Array.from({length: CONST.SESSION_PHOTO_LIMIT}, (_, i) => [
-        `p${i}`,
-        {path: `${i}.jpg`, w: 1, h: 1, added_at: i, added_by: 'me'},
-      ]),
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={buildPhotos(CONST.SESSION_PHOTO_LIMIT)}
+      />,
     );
-    render(<SessionPhotoGallery sessionId="s1" photos={full} />);
 
     expect(screen.queryByTestId('session-add-photo')).toBeNull();
     expect(
@@ -337,6 +360,85 @@ describe('adding photos', () => {
     );
 
     expect(screen.queryByTestId('session-add-photo')).toBeNull();
+  });
+});
+
+describe('with Kiroku Plus on', () => {
+  const {free, plus} = buildPlus().plan.features.SESSION_PHOTOS;
+  const failed: PendingSessionPhoto = {
+    ...upload('u1', CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED),
+    limitRefusal: {feature: 'SESSION_PHOTOS', limit: 7},
+  };
+
+  it('keeps the add tile at the limit, and the sheet says why', () => {
+    mockPlus = buildPlus();
+    render(<SessionPhotoGallery sessionId="s1" photos={buildPhotos(free)} />);
+    expect(screen.queryByTestId('session-photos-status')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('session-add-photo'));
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent(
+      `SESSION_PHOTOS ${free}`,
+    );
+    expect(screen.queryByTestId('add-photo-menu')).toBeNull();
+  });
+
+  it('lets somebody with Plus add up to its limit', () => {
+    mockPlus = buildPlus({hasPlus: true});
+    mockedPicker.canTakePhoto.mockReturnValue(false);
+    const {rerender} = render(
+      <SessionPhotoGallery sessionId="s1" photos={buildPhotos(free)} />,
+    );
+    fireEvent.press(screen.getByTestId('session-add-photo'));
+    expect(mockedPicker.pickFromLibrary).toHaveBeenCalledWith(plus - free);
+
+    rerender(<SessionPhotoGallery sessionId="s1" photos={buildPhotos(plus)} />);
+    expect(screen.queryByTestId('session-add-photo')).toBeNull();
+    expect(
+      screen.getByText(`sessionPhotos.limitReached:{"limit":${plus}}`),
+    ).toBeTruthy();
+  });
+
+  it('shows and removes every photo when there are more than fit', () => {
+    mockPlus = buildPlus();
+    const count = free + 5;
+    const photos = buildPhotos(count);
+    mockedUseUrls.mockReturnValue({
+      photos: Object.fromEntries(
+        Object.entries(photos).map(([id, photo]) => [
+          id,
+          {...photo, card: undefined, url: photo.path, expires_at: 1},
+        ]),
+      ),
+      isLoading: false,
+      hasError: false,
+      refresh: jest.fn(),
+    });
+    render(<SessionPhotoGallery sessionId="s1" photos={photos} />);
+    expect(screen.getAllByLabelText(/^sessionPhotos\.photo:/)).toHaveLength(
+      count,
+    );
+    fireEvent.press(screen.getAllByLabelText(/^sessionPhotos\.photo:/)[0]);
+    expect(screen.getByTestId('remove-confirm')).toBeTruthy();
+  });
+
+  it('says so when the server found no room for a photo', () => {
+    mockPlus = buildPlus();
+    mockedUseUploads.mockReturnValue([failed]);
+    render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
+    fireEvent.press(screen.getByLabelText('sessionPhotos.retryUpload'));
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent(
+      'SESSION_PHOTOS 7',
+    );
+    expect(mockedUpload.retrySessionPhotoUpload).not.toHaveBeenCalled();
+  });
+
+  it('just tries again when there is nothing to sell', () => {
+    mockPlus = buildPlus({hasPlus: true, hasServerPlus: false});
+    mockedUseUploads.mockReturnValue([failed]);
+    render(<SessionPhotoGallery sessionId="s1" photos={undefined} />);
+    fireEvent.press(screen.getByLabelText('sessionPhotos.retryUpload'));
+    expect(screen.queryByTestId('limit-sheet')).toBeNull();
+    expect(mockedUpload.retrySessionPhotoUpload).toHaveBeenCalledWith('u1');
   });
 });
 

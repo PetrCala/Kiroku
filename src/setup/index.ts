@@ -11,6 +11,7 @@ import installE2EHooks from '@libs/E2EHooks';
 import * as Environment from '@libs/Environment/Environment';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {initFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import * as HomeLook from '@libs/Plus/homeLook';
 import * as ProductEvents from '@libs/ProductEvents';
 import StartupMetrics from '@libs/StartupMetrics';
 import WatchBridge from '@libs/WatchBridge';
@@ -112,6 +113,10 @@ export default function () {
   // runs before this function returns, not even on web, where `platformSetup`
   // has mounted the app already. Signing out comes the same way, as no user.
   auth.onAuthStateChanged(user => FeatureFlags.setAccountID(user?.uid ?? null));
+
+  // What Kiroku Plus's own ads know of Home. Until the plan is on that's only
+  // whether Home is busy. Then it has read the rest before Home is there.
+  HomeLook.start();
 
   // Counts nothing unless `PRODUCT_EVENTS` is on and the person switched it on.
   ProductEvents.init();
