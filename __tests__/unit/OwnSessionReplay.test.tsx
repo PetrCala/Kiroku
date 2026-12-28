@@ -1066,15 +1066,34 @@ describe('with the replay on, a session with photos', () => {
     expect(viewer?.numbers.units).toBe(3);
   });
 
-  it('fetches the urls again once for each url that will not load', async () => {
-    await renderPage();
+  it('fetches the urls again once for a photo that will not load, then has the number under the name', async () => {
+    const gone = {...PHOTO_ONE, path: 'p/gone.jpg'};
+    const answerWith = (url: string) =>
+      mockedUseUrls.mockReturnValue({
+        ...FETCHED,
+        photos: {g1: {...gone, url, expires_at: 2e12}},
+      });
+    const failOnTop = () =>
+      act(() => mockViewer.mock.lastCall?.[0].onPhotoLoadError?.('g1'));
+    mockSessions = {[SESSION_ID]: {...SESSION, photos: {g1: gone}}};
+    answerWith('https://signed/gone-1');
+    const showSession = await renderPage();
     await tapPhotoAt(1);
-    const onPhotoLoadError = mockViewer.mock.lastCall?.[0].onPhotoLoadError;
 
-    act(() => onPhotoLoadError?.('p1'));
-    act(() => onPhotoLoadError?.('p1'));
+    failOnTop();
+    failOnTop();
+
+    // The photo keeps its place for the fresh url.
+    expect(refreshUrls).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('own-session-photos')).toBeTruthy();
+
+    answerWith('https://signed/gone-2');
+    await showSession(SESSION_ID);
+    failOnTop();
 
     expect(refreshUrls).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('own-session-photos')).toBeNull();
+    expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
   });
 
   it('shows the photo section too while the urls are on their way', async () => {

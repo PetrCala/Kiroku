@@ -14,14 +14,15 @@ import type {
 } from '@src/types/onyx';
 
 const NO_PHOTOS: FeedPhoto[] = [];
-const NO_URLS: ReadonlySet<string> = new Set();
+const NONE: ReadonlySet<string> = new Set();
 
 type OwnSessionPhotos = {
   /**
    * The photos for the top of the page, oldest first: the ones on the session
    * that there is a url to show from, or whose url is still on its way. A
-   * photo that is still uploading isn't one of them. Empty when the urls
-   * can't be had, and the page then has the top of a session without photos.
+   * photo that is still uploading isn't one of them, and neither is one that
+   * won't load. Empty when there's none to show, and the page then has the top
+   * of a session without photos.
    */
   photos: FeedPhoto[];
 
@@ -32,7 +33,7 @@ type OwnSessionPhotos = {
    */
   urls: SessionPhotoUrls | undefined;
 
-  /** A photo on top wouldn't load: get new urls, once for each url that fails */
+  /** A photo on top wouldn't load: get new urls, once for each photo */
   onLoadError: (photoId: SessionPhotoId) => void;
 };
 
@@ -51,6 +52,12 @@ type OwnSessionPhotos = {
  * should be: with none left it has the number under the name, and the photo
  * section says why. The urls are asked for again when the connection is back.
  *
+ * A photo whose image won't load gets one fresh url. The server signs a url
+ * without looking whether the file is there, so asking for as long as they fail
+ * would never end for a photo whose file is gone. When the fresh one fails too,
+ * the photo is left out the same way, until the connection has been away and is
+ * back.
+ *
  * @param isOn Whether the page has a photo on top at all. Off, nothing is
  * fetched here.
  */
@@ -61,11 +68,19 @@ function useOwnSessionPhotos(
 ): OwnSessionPhotos {
   const urls = useSessionPhotoUrls(isOn ? sessionId : undefined, photos);
   const {photos: fetched, isLoading, refresh} = urls;
-  const {isOffline} = useNetwork({onReconnect: refresh});
+  // Urls whose image wouldn't load on this page.
+  const [deadUrls, setDeadUrls] = useState(NONE);
+  // Photos that wouldn't load from their fresh url either.
+  const [brokenPhotos, setBrokenPhotos] = useState(NONE);
+  const {isOffline} = useNetwork({
+    onReconnect: () => {
+      // It may have been the connection, so each is tried once more.
+      setBrokenPhotos(NONE);
+      refresh();
+    },
+  });
   // Whether the answer to the page's own request may still bring a url.
   const areUrlsOnTheirWay = isLoading && !isOffline;
-  // Urls from Home's cards whose image wouldn't load on this page.
-  const [deadUrls, setDeadUrls] = useState(NO_URLS);
 
   // The cards show the same photos, and keep what they fetch the same way.
   useEffect(() => {
@@ -86,33 +101,39 @@ function useOwnSessionPhotos(
                 signed: fetched[id] ?? (isKnownUsable ? known : undefined),
               };
             })
-            .filter(({signed}) => !!signed || areUrlsOnTheirWay)
+            .filter(
+              ({id, signed}) =>
+                !brokenPhotos.has(id) && (!!signed || areUrlsOnTheirWay),
+            )
         : NO_PHOTOS,
-    [isOn, photos, fetched, deadUrls, areUrlsOnTheirWay],
+    [isOn, photos, fetched, deadUrls, brokenPhotos, areUrlsOnTheirWay],
   );
 
-  // Each url that fails leads to one fresh fetch, so a broken photo can't
-  // fetch in a loop, and a fresh url that expires later still gets its own.
+  // A url can fail in two places at once, the top and the viewer over it, and
+  // counts once.
   const failedUrls = useRef(new Set<string>());
+  // Photos that have had their one fresh fetch.
+  const refetchedPhotos = useRef(new Set<SessionPhotoId>());
   const onLoadError = useCallback(
     (photoId: SessionPhotoId) => {
-      const url = fetched[photoId]?.url;
-      if (!url) {
-        // It was shown from a url one of Home's cards got, and the page's own
-        // request is what replaces that. The url isn't tried again here.
-        const photo = photos?.[photoId];
-        const known = photo ? getKnownUrls(photo)?.url : undefined;
-        if (known) {
-          setDeadUrls(dead =>
-            dead.has(known) ? dead : new Set(dead).add(known),
-          );
-        }
-        return;
-      }
-      if (failedUrls.current.has(url)) {
+      const photo = photos?.[photoId];
+      const fetchedUrl = fetched[photoId]?.url;
+      const url = fetchedUrl ?? (photo && getKnownUrls(photo)?.url);
+      if (!url || failedUrls.current.has(url)) {
         return;
       }
       failedUrls.current.add(url);
+      setDeadUrls(dead => new Set(dead).add(url));
+      if (!fetchedUrl) {
+        // It was shown from a url one of Home's cards got, and the page's own
+        // request is what replaces that.
+        return;
+      }
+      if (refetchedPhotos.current.has(photoId)) {
+        setBrokenPhotos(broken => new Set(broken).add(photoId));
+        return;
+      }
+      refetchedPhotos.current.add(photoId);
       refresh();
     },
     [fetched, photos, refresh],

@@ -8,8 +8,9 @@
  * (offline, or the request is over without one), so the top never stands
  * empty; until the answer is in, a url one of Home's cards got for the same
  * photo is used, and dropped if its image won't load; a photo that won't load
- * from a fetched url brings one fresh fetch for each url that fails; and the
- * urls are asked for again when the connection is back.
+ * from a fetched url brings one fresh fetch and is left out when that fails
+ * too, however many urls it's given; and the urls are asked for again when the
+ * connection is back.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import {keepFetchedUrls} from '@components/SessionFeed/useFeedPhotos';
@@ -74,6 +75,7 @@ const onTop = (photos: Array<{id: string; signed?: unknown}>) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  refresh.mockReset();
   mockNetwork.isOffline = false;
   mockNetwork.onReconnect = undefined;
 });
@@ -231,23 +233,116 @@ it("uses a url one of Home's cards got until its own answer is in", () => {
   expect(result.current.photos[0].signed?.url).toBe('https://signed/by-page');
 });
 
-it('fetches again once for each url that fails', () => {
-  answer({p1: signed(ONE, 'https://signed/one')});
+it('fetches again once for a photo that will not load, then leaves it out', () => {
+  const gone = photo('gone/one.jpg', 1);
+  const fine = photo('gone/two.jpg', 2);
+  const photos: SessionPhotos = {g1: gone, g2: fine};
+  // The server signs a new url each time it's asked, whether the file is there
+  // or not.
+  let signedCount = 0;
+  const answerAgain = () => {
+    signedCount += 1;
+    answer({
+      g1: signed(gone, `https://signed/gone-${signedCount}`),
+      g2: signed(fine, `https://signed/fine-${signedCount}`),
+    });
+  };
+  answerAgain();
+  refresh.mockImplementation(answerAgain);
   const {result, rerender} = renderHook(() =>
-    useOwnSessionPhotos('s1', PHOTOS, true),
+    useOwnSessionPhotos('s1', photos, true),
   );
 
-  act(() => result.current.onLoadError('p1'));
-  act(() => result.current.onLoadError('p1'));
-  // A photo that has no fetched url yet: its answer is still on its way.
-  act(() => result.current.onLoadError('p2'));
+  act(() => result.current.onLoadError('g1'));
+  rerender({});
+
+  // The fresh url is tried in the photo's own place.
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(result.current.photos.map(({signed: s}) => s?.url)).toEqual([
+    'https://signed/gone-2',
+    'https://signed/fine-2',
+  ]);
+
+  // Every url fails, for as long as the page is open.
+  for (let round = 0; round < 5; round++) {
+    act(() => result.current.onLoadError('g1'));
+    rerender({});
+  }
 
   expect(refresh).toHaveBeenCalledTimes(1);
+  expect(onTop(result.current.photos)).toEqual([['g2', true]]);
+});
 
-  // The fresh url, once it fails as well, gets a fetch of its own.
-  answer({p1: signed(ONE, 'https://signed/one-again')});
-  rerender({});
+it('counts a url that fails twice once', () => {
+  answer({p1: signed(ONE, 'https://signed/one')});
+  const {result} = renderHook(() => useOwnSessionPhotos('s1', PHOTOS, true));
+
+  // The top and the viewer over it show the same url, so both can report it.
+  act(() => {
+    result.current.onLoadError('p1');
+    result.current.onLoadError('p1');
+  });
   act(() => result.current.onLoadError('p1'));
 
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(onTop(result.current.photos)).toContainEqual(['p1', true]);
+});
+
+it('gives each photo a fresh fetch of its own', () => {
+  answer({
+    p1: signed(ONE, 'https://signed/one'),
+    p2: signed(TWO, 'https://signed/two'),
+  });
+  const {result} = renderHook(() => useOwnSessionPhotos('s1', PHOTOS, true));
+
+  act(() => result.current.onLoadError('p1'));
+  act(() => result.current.onLoadError('p2'));
+
   expect(refresh).toHaveBeenCalledTimes(2);
+});
+
+it('leaves out a photo whose url failed when the fresh fetch fails as well', () => {
+  const lost = photo('lost/one.jpg', 1);
+  const photos: SessionPhotos = {l1: lost};
+  answer({l1: signed(lost, 'https://signed/lost-one')});
+  const {result, rerender} = renderHook(() =>
+    useOwnSessionPhotos('s1', photos, true),
+  );
+
+  act(() => result.current.onLoadError('l1'));
+  // Its place is kept while the fresh url may come.
+  expect(onTop(result.current.photos)).toEqual([['l1', true]]);
+
+  answer({}, false, true);
+  rerender({});
+
+  // The url that failed is still kept for the cards, but not shown from here.
+  expect(result.current.photos).toEqual([]);
+});
+
+it('tries a photo that was left out once more when the connection is back', () => {
+  const shaky = photo('shaky/one.jpg', 1);
+  const photos: SessionPhotos = {k1: shaky};
+  answer({k1: signed(shaky, 'https://signed/shaky-1')});
+  const {result, rerender} = renderHook(() =>
+    useOwnSessionPhotos('s1', photos, true),
+  );
+  act(() => result.current.onLoadError('k1'));
+  answer({k1: signed(shaky, 'https://signed/shaky-2')});
+  rerender({});
+  act(() => result.current.onLoadError('k1'));
+  expect(result.current.photos).toEqual([]);
+  expect(refresh).toHaveBeenCalledTimes(1);
+
+  act(() => mockNetwork.onReconnect?.());
+  expect(refresh).toHaveBeenCalledTimes(2);
+  answer({k1: signed(shaky, 'https://signed/shaky-3')});
+  rerender({});
+  expect(result.current.photos[0].signed?.url).toBe('https://signed/shaky-3');
+
+  // It wasn't the connection: left out again, with no fetch of its own.
+  act(() => result.current.onLoadError('k1'));
+
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(result.current.photos).toEqual([]);
 });
