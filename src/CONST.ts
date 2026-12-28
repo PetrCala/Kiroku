@@ -194,9 +194,9 @@ const CONST = {
     JOINED_SESSIONS: false,
     // The morning recap (docs/morning-recap.md): a full screen that opens the
     // day after a live session was left running, asks what's missing and ends
-    // it. Off in every build, internal ones included, until the recap can open
-    // by itself. Its writes are ops, so read it through
-    // `useMorningRecapEnabled` or `isMorningRecapEnabled`.
+    // it. Off for store installs until it has been judged on real mornings;
+    // test installs have it on (`INTERNAL_BUILD_FEATURES`). Its writes are ops,
+    // so read it through `useMorningRecapEnabled` or `isMorningRecapEnabled`.
     MORNING_RECAP: false,
     // The session replay (docs/session-replay.md): a friend's session page
     // arrives empty and the night plays once on its number, and the switch for
@@ -233,6 +233,9 @@ const CONST = {
     // Test installs run on production, so kiroku-api's `/v1/joined-sessions`
     // routes have to be there before a build with this in it goes out.
     JOINED_SESSIONS: true,
+    // It can only be judged the morning after a night out. Test installs run on
+    // production, so what it saves there ends real sessions.
+    MORNING_RECAP: true,
   },
   // When somebody's day starts (docs/day-boundary.md).
   DAY_BOUNDARY: {
