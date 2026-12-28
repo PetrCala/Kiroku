@@ -181,7 +181,7 @@ function capitalize(name: string): string {
  * The name to show for a session: the one the user gave it, or the generated
  * default (`getDefaultSessionName`) when they gave none or blanked it out. A
  * session therefore reads as named everywhere it is listed, whether it was
- * started on the phone, on the watch, or converted by the backfill (RFC §15).
+ * started on the phone, on the watch, or converted by the backfill (RFC §9).
  *
  * @param dayStartHour As in `getDefaultSessionName`.
  */

@@ -167,7 +167,7 @@ function getMissingInviterIDs(
  * generated default. The invite does not carry the session's start, so the
  * default is read off the time of the invite, in the viewer's timezone. The
  * session is live when the invite is sent, so that is the same evening in
- * practice (RFC §15 lists it).
+ * practice.
  */
 function getSessionInviteName(
   invite: Pick<SessionInvite, 'name' | 'invited_at'>,

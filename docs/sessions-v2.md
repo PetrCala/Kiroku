@@ -1,11 +1,10 @@
 # Sessions v2 (RFC)
 
-Status: **accepted (2026-09-16); all design questions settled (2026-09-11)**
-Last updated: 2026-09-16
-Authors: Petr Čala, from the design conversations of 2026-08-28 to 31 and 2026-09-10 to 11
-Tracking: epic #1661 (workstreams #1662 to #1671)
+Tracking: epic #1661 (workstreams #1662 to #1671). Code and tests call the pieces by name: W0 live card, P prerequisites, W1 schema v2, W2 capture and ops, W3 session identity, W4 lock screen, W5 feed, W6a shared core, W6b rounds, claims and admin, W6c shared surfaces.
 
-This document is the plan for reworking drinking sessions: how drinks are captured, what a session records, how a live session is surfaced, session identity (names, photos), a feed on Home, and **communal shared sessions**. It fixes the data model and write protocol first so every later piece is born compatible with shared sessions, even though shared sessions ship last.
+This is the design of drinking sessions: how drinks are captured, what a session records, how a live session is surfaced, session identity (names, photos), the feed on Home, and **communal shared sessions**. The data model and write protocol were fixed first, so every piece is compatible with shared sessions.
+
+What's on is decided by `CONST.FEATURES` and `CONST.INTERNAL_BUILD_FEATURES`, under any remote override (`contributingGuides/FEATURE_FLAGS.md`). Ops (`SESSION_OPS`), the v2 schema (`SESSIONS_V2_SCHEMA`) and the feed (`SESSION_FEED`) are on for everyone since 1.0.5. The lock screen (`LIVE_SESSION_LOCK_SCREEN`) is on for internal test installs only. Shared sessions (`SHARED_SESSIONS`) are off in every build.
 
 ---
 
@@ -18,11 +17,11 @@ This document is the plan for reworking drinking sessions: how drinks are captur
 - Sessions have identity: a name, photos, and an explicit visibility.
 - Home gains a feed of sessions below the calendar.
 - One shared session that several people log into, with an admin, rounds and drink attribution. This is the feature that sets Kiroku apart.
-- Offline keeps working exactly as today: nothing a user logs is ever lost, whether solo or shared.
+- Offline always works: nothing a user logs is ever lost, whether solo or shared.
 
 **Non-goals (for now)**
 
-- Extra capture fields (venue, mood, food/water, price). The model leaves room for them; none ship in v2.
+- Extra capture fields (venue, mood, food/water, price). The model leaves room for them; none are in v2.
 - Kudos or comments on sessions.
 - BAC in any form. Grams of ethanol and standard drink units only (App Store rejection #3, Guideline 1.4).
 - Plus-gating. Everything in v2 is free; the model must not make gating hard later.
@@ -59,55 +58,7 @@ This document is the plan for reworking drinking sessions: how drinks are captur
 | 23  | Account deletion inside shared sessions                | **Entries targeting the deleted user are removed**; entries they logged for others stay, with the author anonymized.                                                 |
 | 24  | Sharing a session after it ended                       | **Not in v2.** Join codes exist only while a session is live.                                                                                                        |
 
-Since 2026-12-26 there's an alternative to decision 2, behind a flag of its own so the two can be compared: everybody keeps their own session and the sessions are linked. See [`joined-sessions.md`](./joined-sessions.md).
-
----
-
-## 3. Where we start from
-
-Checked against `master` on 2026-09-11 (app `4d5ea8c1`, API `3b1deb18`). Much of what v2 needs already has a foundation.
-
-### 3.1 The session today
-
-- `DrinkingSession` (`src/types/onyx/DrinkingSession.ts`) has `start_time`, `end_time`, `timezone`, `drinks`, `drinksTimeParts`, `blackout`, `note`, `ongoing`, `type`. No name, visibility, photos or schema version. The server's sweep writes `auto_closed`, but the app type doesn't have it.
-- Drinks are `DrinksList = Record<DrinksTimestamp, Drinks>`, with `DrinkEntry = number | {count, volume_ml?, abv?}` (`src/types/onyx/Drinks.ts`). The object form exists, but nothing produces it yet (`DrinkingSessionUtils.ts`: "the v2-B UI is the only producer of overrides").
-- Live taps key drinks by `Date.now()`, so live data is close to an event log. Sessions edited after the fact collapse onto one synthetic timestamp.
-- Removing a drink is a heuristic: `removeDrinksFromList` always takes `'removeFromLatest'`. Drinks have no identity, so the watch keeps its own timestamp bucket and "never deletes a drink the phone logged" (`KirokuWatchCore/LiveSessionController.swift`).
-- **Units are computed twice.**
-  - Legacy `calculateTotalUnits` multiplies count by a per-type factor and ignores volume/ABV. It's used by the session window, the overview, the last-session hook and `DataHandling`.
-  - The Statistics pipeline (`buildDrinkEvents`, `sdu.ts`: grams = ml × abv × 0.789) handles volume/ABV.
-- `CONST.SESSION_NAME_CHARACTER_LIMIT` (80) exists, but it only validates the note.
-
-### 3.2 Writes and sync
-
-- **Client.**
-  - `SequentialQueue` + `PersistedRequests`, `OnyxUpdateManager` gap repair, `OfflineWithFeedback`.
-  - Live-session buffering: `ONGOING_SESSION_DATA`, `ONGOING_SESSION_SYNC`, `UNSYNCED_SESSION_WRITES`, and the debounced live persist (`scheduleLiveSessionPersist` / `flushLiveSessionPersist`, 500 ms).
-  - The queue's conflict-resolver hook exists; P generalized it so session ops coalesce while duplicate `RECONNECT_APP` requests are still dropped (#1678).
-- **Server.**
-  - `POST /v1/sessions/update` stores the session **verbatim**: a whole-object upsert where the last write wins.
-  - It checks only `start_time`, plus limits of 50 keys, 64 KB and depth 8 (`routes/sessions/index.ts`).
-  - Live sessions are mirrored in full into `user_status/{uid}` (`latest_session_id`, `latest_session`).
-- **Idempotency keys** ship since P: every queued write carries one stable key that survives retries and restarts, and the server answers a replay from a per-user key record with a 7-day TTL, mounted on `/v1/sessions/*` (#1675, kiroku-api#145).
-- **Reconnect catch-up is wired** since P (#774): `reconnectApp` runs when connectivity, the realtime connection or the foreground returns, sending `lastUpdateIDAppliedToClient`; the server replays only the missed log entries when the gap fits, and falls back to the full payload otherwise. Cold start still does a full `openApp` (#1676, kiroku-api#146).
-- The per-user update log exists and is solid: `publisher.publish` keeps a transactional `last_update_id` and a 500-entry log, and `GET /v1/updates` backfills.
-- The auto-close sweep (`lib/sessions/closeStale.ts`) flips `ongoing` in an RTDB transaction, then finalizes with a plain multi-path update. It stays off unless `config/auto_close_default_hours` is set.
-
-### 3.3 Surfaces and infrastructure
-
-- **Home** (`src/screens/HomeScreen.tsx`) already has a compact calendar. A live session shows as a banner with a resume action. On a native cold start the app opens on Home.
-- The live route is `drinking-session/:sessionId/live`, reachable at `kiroku://`. iOS doesn't register the `kiroku://` scheme in `Info.plist`, though, so universal links (#1642) are the tap target to rely on.
-- **Session photos are half built.**
-  - `/v1/images/upload-url` + `/finalize` accept `kind: "session"`, with a `session_images/{uid}/{sessionId}/` prefix, a 5 MB cap and ownership checks.
-  - Finalizing a session photo is a no-op stub.
-  - Moderation (`lib/moderation.ts`) runs only when `IMAGE_MODERATION_ENABLED` is set.
-  - The app has `CONST.IMAGE_UPLOAD_KIND.SESSION`, but nothing uses it.
-- **GPS per drink** exists (`user_session_locations`).
-- **Feature flags** have a remote override since P: `FeatureFlags.isEnabled` checks `config.feature_flags` before the compile-time `CONST.FEATURES` default, and admin routes broadcast a change live (#1677, kiroku-api#147). See `contributingGuides/FEATURE_FLAGS.md`.
-- **Version enforcement** is `app_settings.min_supported_version`, checked by the client, plus a server-forced 426.
-- `GET /v1/users/:uid/sessions?from=` returns every session from a start time, **with no limit or cursor**.
-- **Account close** nulls database subtrees but **deletes no storage objects** (neither `avatars/` nor `session_images/`).
-- **No notifications or Live Activity** on `master` yet. Push is in flight (Kiroku#1640; the API side, kiroku-api#138, is merged).
+On 2026-12-27 Petr picked joined sessions over decision 2: everybody keeps their own session and the sessions are linked, with no host. See [`joined-sessions.md`](./joined-sessions.md); removing the shared model is Kiroku#2267. Until then what this document says about shared sessions describes the code behind `SHARED_SESSIONS`.
 
 ---
 
@@ -133,13 +84,14 @@ We considered the alternative, with every v2 session canonical in one collection
 ```ts
 type SessionMeta = {
   schema_version: 2;
-  name?: string; // what the user named it; a generated default is shown without one (§9)
+  name?: string; // only what the user typed; without it a generated default is shown (§9)
   visibility: 'friends' | 'private';
   start_time: number;
   end_time: number;
   ongoing: boolean;
   timezone: string;
   auto_closed?: boolean; // set by the stale-session sweep (#1293)
+  caption?: string; // public, at most 300 characters (session-feed.md)
   photos?: Record<PhotoId, SessionPhoto>;
   // shared sessions only
   admin_uid?: UserID;
@@ -179,7 +131,8 @@ type SessionEntry = {
 };
 ```
 
-- `entryId` is a client-generated push id (`generatePushID`), so it's time-sortable and can be created offline.
+- `entryId` is a client-generated push id (`generatePushID`), so it's time-sortable and can be created offline. Entries converted from legacy buckets use `legacy-<timestamp>-<drinkKey>` instead, so the app's in-memory adapter and the kiroku-cli backfill produce identical ids for the same session, and a session converted twice is identical.
+- The `entries` map is optional on a schema 2 session: RTDB drops an empty map, so a freshly started session arrives without it. The type guard keys on `schema_version: 2` alone.
 - In a solo session `author_uid === target_uid === owner`.
 - `volume_ml` and `abv` fall back to `CONST.DRINK_DEFAULTS` exactly as the Statistics v2 SDU math does today (see `contributingGuides/STATISTICS_V2.md` §3).
 
@@ -203,7 +156,7 @@ For every active or former member, the server keeps `user_drinking_sessions/{uid
 - **only entries whose `target_uid` is that member**, so personal stats, the calendar and the watch see "my slice" as a normal session
 - the member's private `note` and `blackout`
 
-Projections are derived data. An idempotent **rebuild job** (the `status/sync` endpoint is the template) can regenerate any projection from the shared document, so a server bug makes a calendar wrong until the next rebuild, never corrupt.
+Projections are derived data. An idempotent **rebuild job** (`POST /v1/jobs/rebuild-session-projections`, not scheduled) can regenerate any projection from the shared document, so a server bug makes a calendar wrong until the next rebuild, never corrupt.
 
 **Visibility in shared sessions.** The shared timeline is visible to members only. Each member's friends see that member's slice, following that member's own `visibility`. A member who marks the session private hides their slice from their friends without hiding anything from the other members.
 
@@ -225,28 +178,36 @@ type SessionOp = {
 };
 ```
 
-| Op                                                                   | Who                                                       | Offline?        | Notes                                                                                   |
-| -------------------------------------------------------------------- | --------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
-| `add_entry`                                                          | any active member (solo: owner)                           | yes             | `target_uid` = self, or `'unclaimed'`                                                   |
-| `edit_entry`, `delete_entry`                                         | the entry's author or target; the admin can also delete   | yes             | delete writes a tombstone                                                               |
-| `add_round`                                                          | any active member                                         | yes, optimistic | client pre-generates one `entryId` per target from its membership snapshot; replay-safe |
-| `decline_entry`                                                      | the entry's target                                        | yes             | the drink goes back to `'unclaimed'` with `declined: true`                              |
-| `claim_entry`                                                        | any active member                                         | yes, optimistic | compare-and-set on `target_uid === 'unclaimed'`; a lost race rolls back                 |
-| `set_note`, `set_blackout`, `set_visibility`                         | the member, on their own projection                       | yes             |                                                                                         |
-| `rename`, `add_photo`, `remove_photo`                                | admin; photos: any member adds, uploader or admin removes | queued          | re-validated at apply time                                                              |
-| `close`, `remove_member`, `transfer_admin`, `set_members_can_invite` | admin                                                     | queued          | re-validated at apply time; can bounce with a permission error                          |
-| `leave`                                                              | any active member                                         | yes             | the admin must transfer first, or the server hands admin to the longest-standing member |
-| `create_join_code`, `invite`, `join`, `respond_invite`               | see §7                                                    | **no**          | online-only by design                                                                   |
-| `start`, `end` (solo)                                                | owner                                                     | yes             | solo lifecycle, today's start/save flows expressed as ops                               |
+| Op                                                                   | Who                                                     | Offline?        | Notes                                                                                   |
+| -------------------------------------------------------------------- | ------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------- |
+| `add_entry`                                                          | any active member (solo: owner)                         | yes             | `target_uid` = self, or `'unclaimed'`                                                   |
+| `edit_entry`, `delete_entry`                                         | the entry's author or target; the admin can also delete | yes             | delete writes a tombstone                                                               |
+| `add_round`                                                          | any active member                                       | yes, optimistic | client pre-generates one `entryId` per target from its membership snapshot; replay-safe |
+| `remove_round`                                                       | who poured it                                           | yes             | joined sessions only ([`joined-sessions.md`](./joined-sessions.md))                     |
+| `decline_entry`                                                      | the entry's target                                      | yes             | the drink goes back to `'unclaimed'` with `declined: true`                              |
+| `claim_entry`                                                        | any active member                                       | yes, optimistic | compare-and-set on `target_uid === 'unclaimed'`; a lost race rolls back                 |
+| `set_note`, `set_caption`, `set_blackout`, `set_visibility`          | the member, on their own projection                     | yes             |                                                                                         |
+| `set_times`                                                          | solo: owner; shared: admin                              | yes             | start, end and timezone together; see below                                             |
+| `rename`                                                             | solo: owner; shared: admin                              | queued          | re-validated at apply time                                                              |
+| `close`, `remove_member`, `transfer_admin`, `set_members_can_invite` | admin                                                   | queued          | re-validated at apply time; can bounce with a permission error                          |
+| `leave`                                                              | any active member                                       | yes             | the admin must transfer first, or the server hands admin to the longest-standing member |
+| `delete_copy`                                                        | anyone holding a copy of a shared session               | yes             | leaves, removes their own drinks and photos, deletes their copy                         |
+| `start`, `end` (solo)                                                | owner                                                   | yes             | solo lifecycle, the start and save flows expressed as ops                               |
+
+`set_times` is the only op that can move a `start_time`, so it's the only one that touches the `earliest_session_at` floor: a start that lowers the floor does so in the same batch, one that raises it recomputes from the full set, and a timezone-only change leaves the floor alone. The timezone rides on it because it answers the same question (what clock those times read in). It isn't folded into `start` or `end`, which are lifecycle ops.
+
+Photos aren't ops: they go through `/v1/images/*` (§9). Creating a join code, inviting, joining and answering an invite aren't ops either: they're routes under `/v1/shared-sessions`, online only by design (§7). Ops carry no derived days or hours; those are worked out when read ([`timezones.md`](timezones.md)).
 
 ### 5.2 Server apply
 
-For each op the server:
+`POST /v1/sessions/ops`. For each op the server:
 
-1. Checks `opId`. If it was already applied, it answers success with the same result. The hardened queue **will** replay requests, and upstream Expensify treats a duplicate as success too.
+1. Checks `opId`. If it was already applied, it answers success with the same result. The queue **will** replay requests. Every queued write carries one stable idempotency key that survives retries and restarts, and the server answers a replay from a per-user key record with a 7-day TTL.
 2. Validates membership and role **against current state**, not the state the client saw.
-3. Applies the op as **one RTDB multi-path update**: the entry or meta change, every affected member's projection, and every affected member's update log.
-4. Publishes over the **existing per-user Pusher channels**. No per-session data channel is needed: each client keeps one sequenced stream, and the per-member update log with `lastUpdateID` cursors gives shared sessions catch-up replay for free.
+3. Applies the op as **one RTDB multi-path update**: the entry or meta change and every affected member's projection. The update-log entry is a separate write by `UpdatePublisher`, because it needs the sequence number from that publisher's counter transaction and a second update-log writer isn't wanted.
+4. Publishes over the **existing per-user Pusher channels**. No per-session data channel is needed: each client keeps one sequenced stream, and the per-member update log (500 entries) with `lastUpdateID` cursors gives shared sessions catch-up replay.
+
+Ops apply only to a `schema_version: 2` session. A legacy session's drinks have no ids for an op to name, so the server refuses an op against one and the client keeps such a session on the whole-session path until the backfill converts it (§11). `set_caption` is the exception: it writes its one field on a legacy session too. On a shared session (the caller's record has `shared: true`, §4.5) the op goes to the shared document.
 
 At 40 members one entry touches about 80 paths (projection and update log per member), which is well inside RTDB's multi-path limits. Per-member rate limits on ops keep a runaway client from fanning out.
 
@@ -256,7 +217,9 @@ A per-session presence channel ("Petr is pouring one") is a later nice-to-have, 
 
 Each op goes through `API.write` with the three buckets: optimistic data (instant UI, my pending entries count in my own stats), success data, and failure data. It's queued in `SequentialQueue`, which survives restarts and never drops transient failures. The queue's conflict-resolver hook becomes the **op coalescer**, for example folding a burst of taps, or an edit right after an add, into one request, as upstream does for comment edits.
 
-Permission failures (a stale admin action from an offline ex-admin) must take a **different failure path from network errors**, so they roll back cleanly instead of leaving an error the user can't dismiss. Upstream learned this the hard way (their `jsonCode` 460 handling).
+Permission failures (a stale admin action from an offline ex-admin) take a **different failure path from network errors**, so they roll back cleanly instead of leaving an error the user can't dismiss. The server answers them with HTTP 460 and `jsonCode: 460`, upstream's code carried to the status line, because the queue decides retry or drop from the HTTP status.
+
+Saving a live session diffs its meta only, never its entries: every entry change already went as its own op, and a diff against a cached snapshot that lags the queue would resend ops that landed. An edit session, whose changes stay local until it's saved, is diffed in full.
 
 ### 5.4 Destructive membership changes
 
@@ -264,13 +227,23 @@ Permission failures (a stale admin action from an offline ex-admin) must take a 
 
 ### 5.5 Clocks
 
-A phone that's ten minutes off would scramble a shared timeline. The client keeps a server-time offset, derived from server timestamps in API responses, and writes `ts` in corrected time. Upstream Expensify corrects client clocks the same way. Whether the fork kept that code needs checking in P; if not, P builds it. The server stamps `created_at` itself and never trusts client time for ordering decisions like the late-entry rule.
+A phone that's ten minutes off would scramble a shared timeline. The client keeps a server-time offset from API responses (`DateUtils.getServerTime`) and writes `ts` in corrected time. The server stamps `created_at` itself and never trusts client time for ordering decisions like the late-entry rule.
 
-### 5.6 Solo sessions move onto ops: a committed phase
+### 5.6 Solo sessions write ops too
 
-Solo sessions move to the op protocol **as part of W2**, before shared sessions ship. Keeping snapshot writes for solo and ops for shared would mean two write paths to reason about for as long as both exist, and the snapshot path is exactly the one that lets two writers clobber each other. That's already a live bug between the watch and the phone, which both write the full session. W2 rebuilds capture anyway, so that's the cheap moment.
+Solo sessions use the same op protocol, so there's one write path for both, and two writers (the watch and the phone) can't clobber each other's drinks.
 
-Until then, the server **rejects legacy whole-session writes against shared ids**, so an old client can't overwrite a projection.
+The whole-session write path (`POST /v1/sessions/update`, a whole-object upsert) **must stay**:
+
+- `SESSION_OPS` is a kill switch (`config/feature_flags/SESSION_OPS = false`), and turning it off puts every write on this path. So `ONGOING_SESSION_SYNC`, `UNSYNCED_SESSION_WRITES` and `resendUnsyncedSessionWrites` stay with it.
+- Legacy sessions and older app versions write through it.
+
+On it, the server:
+
+- answers 460 to a write aimed at a shared session, so an old client can't overwrite a projection
+- requires every entry to be the caller's own (`author_uid === target_uid === uid`)
+- strips `drinks` from a schema 2 save
+- converts a legacy save over a stored schema 2 session and merges it by entry id, so a stale cached copy isn't stuck in the queue
 
 ---
 
@@ -287,16 +260,15 @@ Until then, the server **rejects legacy whole-session writes against shared ids*
 | Stale admin op (the sender is no longer admin)   | Re-validated at apply time; bounces with a permission error and rolls back.                                                                                                                                           |
 | A member leaves or is removed                    | Their entries stay attributed to them: it's their history. Their projection remains.                                                                                                                                  |
 | A member deletes their account                   | Entries targeting them are removed and the totals recomputed; entries they logged for others stay, with the author anonymized.                                                                                        |
-| Stale ongoing session (#1293 auto-close)         | Staleness uses the **last activity of any member**. Only the sweep or the admin closes a shared session.                                                                                                              |
+| Stale ongoing session (#1293 auto-close)         | Staleness uses the **last activity of any member**, against the admin's threshold. Only the sweep or the admin closes a shared session.                                                                               |
+
+The auto-close sweep stays off unless an auto-close threshold is configured (`config/auto_close_default_hours`, or the user's own).
 
 ---
 
 ## 7. Invites and joining
 
-Two pieces already in flight are the foundation:
-
-- **Personal friend invite links:** Kiroku#1642 and kiroku-api#139 (`app.kiroku.cz/add/<code>`, QR code, public preview, direct redeem, universal links, `PendingFriendInviteGuard`).
-- **Push notifications:** Kiroku#1640 and kiroku-api#138 (FCM device registry, a notifier that respects opt-outs, blocks and bans).
+Joining builds on the personal friend invite links (`app.kiroku.cz/add/<code>`, `PendingFriendInviteGuard`) and on push notifications.
 
 ### 7.1 One code per live session
 
@@ -310,19 +282,19 @@ Six characters are enough because the code is short-lived: it dies when the sess
 
 ### 7.2 The ways in
 
-| Situation                        | Flow                                                                                                                                                                                                                             |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Same table, has the app          | Host taps **Invite** on the live screen: a big QR code, the short code under it, and a "Share link" button. Guest scans with the system camera; the universal link opens the Join screen.                                        |
-| Same table, no app yet           | Same scan. The web preview shows the session and the store buttons. After installing, the guest scans again or types the short code. This covers the gap #1642 lists (links don't survive an install) without a third-party SDK. |
-| Not there yet (a friend)         | Pick friends from a list. They get a push ("Petr invited you to Friday at U Fleků") and a card on Home, and can accept or decline.                                                                                               |
-| Signed out when opening the link | The code is stashed and the Join screen reopens after sign-in and onboarding: `PendingFriendInviteGuard` generalized to both kinds of invite.                                                                                    |
-| No signal (the bar basement)     | Joining needs a connection. Meanwhile, drinks for the newcomer are logged as **unclaimed**; they claim them once they're in (§7.4).                                                                                              |
+| Situation                        | Flow                                                                                                                                                                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Same table, has the app          | Host taps **Invite** on the live screen: a big QR code, the short code under it, and a "Share link" button. Guest scans with the system camera; the universal link opens the Join screen.                            |
+| Same table, no app yet           | Same scan. The web preview shows the session and the store buttons. After installing, the guest scans again or types the short code. Links don't survive an install, and this covers that without a third-party SDK. |
+| Not there yet (a friend)         | Pick friends from a list. They get a push ("Petr invited you to Friday at U Fleků") and a card on Home, and can accept or decline.                                                                                   |
+| Signed out when opening the link | The code is stashed and the Join screen reopens after sign-in and onboarding: `PendingFriendInviteGuard` generalized to both kinds of invite.                                                                        |
+| No signal (the bar basement)     | Joining needs a connection. Meanwhile, drinks for the newcomer are logged as **unclaimed**; they claim them once they're in (§7.4).                                                                                  |
 
 "Members can invite" is on by default, so whoever is holding a phone can show the QR code. The admin can turn it off, reset the code, and remove members.
 
 ### 7.3 The Join screen and the friendship confirmation
 
-The Join screen shows a preview: session name, host, member count, how long it's been live. The preview uses public fields only (the same ones #139 exposes).
+The Join screen shows a preview: session name, host, member count, how long it's been live. The preview uses public fields only (the same ones a friend invite link exposes).
 
 If the joiner **isn't friends with the host**, joining makes them friends, and the screen must say so plainly before anything happens. Nobody should reveal their history to someone by accident. Draft copy (final wording follows `contributingGuides/COPY_VOICE.md`):
 
@@ -343,146 +315,68 @@ If the session has unclaimed drinks, the new member immediately sees **"These dr
 
 ### 7.5 Joining while you have your own live session
 
-The Join screen offers **"Move your 3 drinks into this session"** (the drinks become entries of the shared session, attributed to you, and your solo session is removed) or **"Keep separate"** (your solo session stays live).
+The Join screen offers **"Move your 3 drinks into this session"** (the drinks become entries of the shared session, attributed to you, and your solo session is removed) or **"Keep separate"** (your solo session stays live). Moving is refused when the solo session has photos.
 
 ### 7.6 Guardrails
 
 - The 40-member cap is enforced on the server.
-- A block in either direction between the joiner and **any** active member gets the same neutral refusal #139 uses, so nobody learns who blocked whom.
+- A block in either direction between the joiner and **any** active member gets the same neutral refusal a friend invite uses, so nobody learns who blocked whom.
 - Joins and code lookups are rate-limited per user and per IP.
-- Session names go through the existing profanity filter.
-- The invite push is a new `session_invite` type in the #138 notifier, with its own opt-out.
+- Session names go through the profanity filter, in the app.
+- The invite push is the `session_invite` notification type, with its own opt-out.
+- A removed member can't rejoin by code.
 
 ---
 
 ## 8. Live-first UX
 
-**In-app (W0, ships first, standalone).** While a session is live, Home shows a live card above the calendar: elapsed timer, total units, inline quick-add for the usual drinks, a photo shortcut. On a **cold start with a live session, the app opens straight into it** (cold start only, so checking stats mid-session doesn't get hijacked).
+**In-app.** While a session is live, Home shows a live card above the calendar (`LiveSessionCard`): elapsed timer, total units and one-tap adds. On a **cold start with a live session, the app opens straight into it** (cold start only, so checking stats mid-session doesn't get hijacked).
 
-**Lock screen (W4, iOS and Android together).**
+**Lock screen (iOS and Android together, `LIVE_SESSION_LOCK_SCREEN`).**
 
-- **iOS**: a WidgetKit extension with a Live Activity and the Dynamic Island. An ActivityKit bridge module shaped like `WatchBridge` starts it with the session, updates it per drink, and ends it with a summary. The timer renders natively (`Text(timerInterval:)`). "+1" buttons via App Intents (iOS 17+) are a stretch goal.
-- **Android**: an ongoing notification (its own channel, a chronometer, tap-through via the live deep link), with `timeoutAfter` matched to the auto-close hours so it can't outlive a session the sweep closed.
-- **Shared sessions need push updates.** Other members' drinks change your totals while your app is in the background, so the Live Activity can't only update when you log something. The Live Activity push token is registered in #138's device registry, and the server sends updates on ops that change a member's view. Solo sessions don't need this.
-- Watch: shows the session name and timer.
+- **iOS**: a WidgetKit extension with a Live Activity and the Dynamic Island. A bridge module starts it with the session and updates it per drink. The timer renders natively (`Text(timerInterval:)`).
+- **Android**: an ongoing notification (its own channel, a chronometer, tap-through via the live deep link). Its `timeoutAfter` is a deadline counted from the session's last activity, `max(last drink, start_time)`, the same way the server's sweep measures staleness, so each drink pushes both out. A fixed duration from the start would expire it during a long night that's still being logged. With no auto-close configured (or set to "never") there's no timeout.
+- Both are **taken down when the session ends**, with no summary: a closed session left on the lock screen read as one still running.
+- Watch: shows the elapsed time, and the name only when the user typed one. The phone mirrors the session to the watch as data the watch can write back, so a generated name sent along could end up stored.
+
+Not built: "+1" buttons via App Intents (iOS 17+, a stretch goal), and **push updates for shared sessions**. Other members' drinks change your totals while your app is in the background, so the Live Activity can't only update when you log something. The app already registers the Live Activity push token with the server, but nothing sends updates yet. Solo sessions don't need this.
 
 ---
 
 ## 9. Session identity
 
-- **Name**: every session reads as named. Until the user names one, it shows a generated default, in the viewer's language and the session's own timezone, built from when the session started:
+- **Name**: every session reads as named. Until the user names one, it shows a generated default, in the viewer's language and the session's own timezone, built from when the session started (`SessionName.ts`):
 
-  - A session with a real start time gets its weekday and the part of the day it started in: "Friday evening", "Páteční večer". The parts are morning (from 06:00), lunchtime (11:00), afternoon (14:00), evening (17:00) and night (22:00). The hours before 06:00 count to the night before, so a session started on Saturday at 01:00 is "Friday night". Only the start counts; a live session is often left running into the next day, so its end says little.
-  - A session entered after the fact has a day but no time of day (its start and end are one stamp, set from the picked date). It gets the weekday alone: "Friday", "Pátek". It keeps the calendar day it was entered for, with no step back.
+  - A session with a real start time gets its weekday and the part of the day it started in: "Friday evening", "Páteční večer". The parts are morning (from 06:00), lunchtime (11:00), afternoon (14:00), evening (17:00) and night (22:00). The hours before 06:00 count to the night before, so a session started on Saturday at 01:00 is "Friday night". Where the owner's day starts at another hour, the night lasts until that hour ([`day-boundary.md`](./day-boundary.md), §6). Only the start counts; a live session is often left running into the next day, so its end says little.
+  - A session entered after the fact has a day but no time of day (its start and end are one stamp, set from the picked date, just after midnight). It gets the weekday alone: "Friday", "Pátek". It keeps the calendar day it was entered for, with no step back.
 
-  The default is worked out wherever the session is shown and is never stored; `name` holds only what the user typed (§15). Renaming is one tap from the session screen and from the session page, and typing the default back returns the session to it. The admin renames shared sessions.
+  The default is worked out wherever the session is shown and is **never stored**; `name` holds only what the user typed. A stored default would be frozen in the language of the device that started the session, and would go stale when the session's date is changed. Readers must cope with a missing `name`: the backfill and the watch write none. Renaming is one tap from the session screen and from the session page; saving the default as it stands stores nothing, and typing it back over a name clears it (an empty `rename`). The admin renames shared sessions.
 
-- **Photos**: fill in the server's session-photo finalize step, generalize the image upload component, and add a gallery on the session screen. In shared sessions any member can add photos; the uploader or the admin can remove them.
-- **Before photos are visible to anyone else**: image moderation on for session photos, report/block extended to cover session photos (the #757 pipeline), and account close deleting storage objects. Today it only nulls database paths and leaves both `avatars/` and `session_images/` behind, which is worth fixing on its own.
+- **Photos**: a gallery on the session screen. Only the owner can add or remove them; the server refuses photo writes on a shared session (409). Planned for shared sessions: any member can add photos; the uploader or the admin can remove them.
+  - A photo's id is the **uuid of its stored object**, so a retried finalize rewrites one record instead of adding a second.
+  - `w` and `h` are **reported by the client** and only bounded (1 to 20000): the bytes go straight to the bucket through a presigned PUT, so the server can't measure them. A wrong value is a layout bug.
+  - Photos are read through **short-lived signed urls** (`GET /v1/images/session-photos`, 15 minutes), not the public urls avatars use: a session photo is only as visible as its session. The urls are gated on both the user's privacy settings and the session's `visibility`, and are never persisted, so a viewer who loses access is re-gated on the next read.
+  - Feed cards use a smaller copy ([`session-photo-card-size.md`](./session-photo-card-size.md)).
+  - Image moderation and reporting cover session photos, and closing an account deletes the stored files.
+- **Legacy sessions**: naming one or making it private writes `name` or `visibility` onto it without promoting it to schema 2, so the server validates those fields on legacy payloads too.
 - **Session detail page**: the Strava-style activity page, evolved from the session summary.
 
 ---
 
 ## 10. Feed
 
-The feed's own plan, with friends' sessions in it, is [`session-feed.md`](./session-feed.md). Where the two differ, that one wins.
+The feed is specified in [`session-feed.md`](./session-feed.md). It sits on Home below the calendar, under the live card while a session is live.
 
-Home: live card (while live), then **calendar**, then the **feed** below it. Feed cards show name, relative time, duration, units and SDU, drink-type icons, a photo thumbnail, a live badge, and friends who are drinking now (from `user_status`). Shared sessions get one card per session, not one per member.
-
-The feed needs newest-first cursor pagination on the sessions endpoint, and app open shouldn't keep dumping the whole history. Card summaries are computed on the client at today's scale and can be denormalized later. The feed ships last on purpose: it only looks good once sessions have names and photos.
+It rides on newest-first cursor pagination of the sessions endpoint, and app open no longer ships the whole history: it takes a `sessionsFrom` floor (`SessionWindow.ts`), and the calendar and the feed widen it on demand. Neither depends on `SESSION_FEED`.
 
 ---
 
 ## 11. Migration and compatibility
 
-- `schema_version: 2` on every new session. Old sessions are read through an **adapter** that turns `drinks[timestamp][key]` buckets into entries in memory. Statistics already does this conversion internally; this is the moment to have **one** unit computation instead of two.
-- A **one-shot, lossless backfill** in kiroku-cli (one entry per bucket key, `source: 'phone'`), dry run first.
-- **Raise `min_supported_version` BEFORE the backfill writes anything**, not after, and give the release carrying the adapter time to be adopted first. An older client totals units from `session.drinks`, which the backfill removes, so every converted session reads as zero units on it: the sessions still list, but a calendar day is only painted above zero units, so the history looks empty. Nothing is lost (the drinks are in `entries`) and the old client's writes are still safe, since a legacy write replaces the session node wholesale and the adapter reads the buckets it leaves behind. The damage is purely what the user sees, and the version floor is the only lever over binaries that are already installed: above the floor, the app replaces its whole tree with the update prompt at launch, so those users get "please update" instead of an emptied history. Observed on a pre-W1 ad-hoc build against dev after the W1 backfill (Kiroku#1664).
-- Version enforcement is **client-side only** today, read from `config` on every app open and reconnect. There is no server-forced 426 in kiroku-api yet, so the floor only binds a client that reaches the config, which is every launch in practice. If a hard cutoff is ever needed, the server gate has to be built.
-- **The floor cannot separate two builds in the same MAJOR.MINOR.PATCH, so the W1 release has to be a PATCH bump.** Releases are `1.0.0-NN` (a BUILD bump per release), and `Validation.cleanSemver` keeps only `major.minor.patch`, so the client compares `1.0.0` no matter which build it is. A floor of `1.0.0` therefore blocks nothing, and there is no value that blocks `1.0.0-52` while letting `1.0.0-53` through. `kiroku-cli app-version set` also refuses a prerelease floor and refuses a floor above `latest_version`, so both gates move together and both must be plain semver. Cut the release carrying the adapter as `1.0.1`, set `latest_version` and `min_supported_version` to `1.0.1`, then backfill. Verified against dev: a floor of `1.0.0` leaves a `1.0.0-52` build running, and `1.0.1` puts it on the force-update screen.
-- Locking out clients that cannot update is the accepted cost of this ordering. The alternative, if it ever becomes unacceptable, is a transition window: the backfill writes `entries` and LEAVES `drinks` in place, with a second pass to drop the buckets once the floor has moved. Old clients keep working throughout, at the cost of relaxing the server check that rejects a v2 session carrying `drinks` (kiroku-api#151) and of double-storing the drinks for the length of the window.
-- Server payload limits on sessions get revisited for entry-heavy sessions and photo metadata.
-- The watch's Codable models change in the same PR train (the watch is an embedded target, so it ships in lockstep).
-- The auto-close sweep (#1293) and its client reconciler learn about shared sessions and projections (§6).
-
----
-
-## 12. Workstreams and order
-
-There's one umbrella epic, one issue per workstream and one PR train per workstream, staged through TestFlight and internal testing. Every user-visible piece sits behind a feature flag. P added the remote override (read from server config), so a flag acts as a kill switch without a release. P is done; `POST /v1/sessions/ops` exists behind the `SESSION_OPS` flag (off) and applies only `ping` until W2.
-
-| #   | Workstream              | Contents                                                                                                                        | Depends on                          |
-| --- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| W0  | Live quick wins         | Live card on Home, elapsed timer, inline quick-add, cold-start auto-open                                                        | nothing; ship now                   |
-| P   | Prerequisites           | Idempotency keys on writes, reconnect re-baseline wiring (#774), op plumbing (endpoint shell, coalescer, clock offset)          | nothing                             |
-| W1  | Schema v2               | This RFC, entry model + adapter, meta fields, one unit computation, kiroku-cli backfill, payload limits                         | RFC accepted                        |
-| W2  | Capture rework          | Volume/ABV presets, session timeline, editable times, retro-add, undo, per-entry edit/delete, source; **solo moves onto ops**   | W1, P                               |
-| W3  | Session identity        | Names, photos end to end, visibility UI, session detail page                                                                    | W1; parallel with W2                |
-| W4  | Live on the lock screen | iOS Live Activity and Android ongoing notification together, push updates, watch parity                                         | W0, push (#1640/#138)               |
-| W5  | Feed                    | Feed below the calendar, newest-first pagination, friends drinking now                                                          | W3                                  |
-| W6a | Shared core             | Promotion, join code/link/QR, Join screen + friendship confirmation, friend invites, entries, fan-out, projections, rebuild job | W2, invite links (#1642/#139), push |
-| W6b | Rounds, claims, admin   | `add_round`, decline, claims and the claim prompt, admin ops, members can invite                                                | W6a                                 |
-| W6c | Shared surfaces         | Shared live screen, feed cards, invite and round notifications, shared Live Activity updates                                    | W6b, W4, W5                         |
-
-**Why this order:** capture fidelity compounds. Every session logged before W2 stays coarse forever, so schema and capture go first and the flashy surfaces follow. The prerequisites (P) moved ahead of W2 so solo sessions can move onto ops there, and shared sessions never have to live next to snapshot writes.
-
-**Testing.** Shared sessions need multi-client tests: two Playwright browser contexts in one session, plus replay and idempotency unit tests in the style of the existing offline-durability tests.
-
----
-
-## 13. Risks
-
-1. **Scope.** Shared sessions alone are roughly as big as everything else combined. Flag-gated and phased it's fine; underestimated it isn't.
-2. **Consent.** Other people writing into my health data is the sharpest product edge. The mitigations: decline on round drinks, the friendship confirmation (§7.3), per-member rate limits, and block checks on join.
-3. **Projection drift.** A server bug makes someone's calendar wrong. Mitigation: projections are derived, and the rebuild job regenerates them.
-4. **Transitional duality.** Until W2 lands, solo sessions write snapshots. Mitigation: legacy writes against shared ids are rejected (§5.6).
-5. **GDPR and moderation.** Account deletion must scrub shared sessions; photos need moderation before anyone else sees them.
-
----
-
-## 14. Open questions
-
-None. The six questions raised in review were settled on 2026-09-11 and are now decisions 19 to 24 in §2.
-
----
-
-## 15. Deviations
-
-Where the code had to depart from the letter of this document. Each one is small and none changes a locked decision.
-
-**W1 (schema v2, #1664)**
-
-- `entries` is optional on a schema 2 session. RTDB drops an empty map, so a freshly started session arrives without the key; the type guard keys on `schema_version: 2` alone (§4.3 shows `entries` as always present).
-- `name` is optional on the wire. The kiroku-cli backfill converts legacy sessions without minting names (the default is localized and the backfill has no locale to hand), a session started from the watch carries none, and since the default-name change below the app stores none for a new session either. Readers fall back to the generated default when `name` is absent; W3 fills it in for display and editing (§4.2 first showed `name` as required).
-- Entries converted from legacy buckets use the deterministic id `legacy-<timestamp>-<drinkKey>` instead of a push id (§4.3), so the in-memory adapter in the app and the backfill in kiroku-cli produce identical ids for the same session, and a session converted twice is identical. New entries use push ids as specified.
-- On `POST /v1/sessions/update` every entry must be the caller's own (`author_uid === target_uid === uid`). That route only ever carries a solo session (§5.6 rejects whole-session writes against shared ids), so the constraint is a safety check, not a narrowing of §4.3.
-
-**W2 (capture rework and solo sessions onto ops, #1665)**
-
-- **`set_times` is an op the §5.1 table does not list.** W2 has to express editing a session's start and end as an op, and the table has none: `start` and `end` are lifecycle ops, and folding a setter into them would blur what they mean. The session's **timezone** rides on the same payload, because it answers the same question (what clock those times read in) and would otherwise need a second new op for the timezone screen. It is the only op that can move a `start_time`, so it is also the only one that touches the `earliest_session_at` floor: a start that lowers the floor does so in the same batch, one that raises it recomputes from the full set, and a timezone-only change leaves the floor alone.
-- **The owner's update-log entry is appended by the publisher, not folded into the op's multi-path update.** §5.2 step 3 puts the log in the same update as the data. The log entry needs the sequence number from the existing `UpdatePublisher`'s counter transaction, which cannot be known before the batch is built, and reimplementing sequencing inline would give session ops a second update-log writer next to every other route's. The data write is still one atomic multi-path update; only the log append is the separate write it already is everywhere else.
-- **Ops apply only to a `schema_version: 2` session.** A legacy session's drinks live in `drinks` buckets, which have no entry ids for an op to name and which a schema 2 session must not carry alongside `entries` (kiroku-api#151). The server refuses an op against one, and the client keeps such a session on the whole-session path until the §11 backfill converts it. §5.6 reads as though every solo session moves onto ops at once; in practice the two move together, session by session, as the backfill runs.
-- **`POST /v1/sessions/ops` refuses a shared session with a permission error until W6a.** The §5.1 table lists most ops as applying to shared sessions too, but nothing writes the canonical `shared_sessions` document or fans out projections yet, so applying a solo delta to a projection would silently diverge it. The refusal reads `shared: true` off the record the op would write (§4.5), which costs no extra read.
-- **Permission failures answer HTTP 460 with `jsonCode: 460`**, upstream's code carried all the way up to the status line rather than a 200 with a 460 body. The app's queue decides retry-vs-drop from the HTTP status, so putting the code there is what makes a permission failure roll back cleanly and a network failure retry, which is what §5.3 asks for.
-- **A live session's save diffs its meta only, never its entries.** Every entry change was already sent as its own op while the session ran, so diffing entries again at save time against a cached snapshot that may lag the queue would resend ops that already landed. An edit session, whose mutations stay local until it is saved, is diffed in full.
-- **Ops carry no derived days or hours.** The app once kept a cache of them on the session, `drinksTimeParts`. It's gone from the app: hours and days are worked out when they're read ([`timezones.md`](timezones.md)).
-
-**W3 (session identity, #1666)**
-
-- A session photo can be removed by its **owner only**, not yet by "the uploader or the admin" (§9). The two rules are the same thing for a solo session, whose owner is its only uploader, and the distinction only becomes real with shared sessions. `POST /v1/images/session-photo/delete` gets ownership structurally rather than by a check: it reads the record under the caller's own uid, so another user's photo is simply a 404. The admin case lands with W6.
-- A photo's `w` and `h` (§4.2) are **reported by the client**, bounded rather than trusted (integers, 1 to 20000). The bytes go straight from the client to the bucket through a presigned PUT, so the server never sees them and cannot measure them; the picker reports what it actually produced. The size cap already bounds what can be stored, so the risk of a wrong value is a layout bug, not a storage one.
-- A photo's id is the **uuid of its stored object** (the object name without its extension), not a fresh push id (§4.2 leaves `PhotoId` unspecified). Finalize is then idempotent: a client that retries after a dropped response rewrites one record instead of adding a second photo for one object. The same reasoning as W1's deterministic legacy entry ids.
-- Session photos are read through **short-lived signed urls** (`GET /v1/images/session-photos`, 15 minutes), not the public-url path avatars use. An avatar is public-read because it is shown to anyone who can see the profile; a session photo is only as visible as its session, which a permanent public url cannot express. The urls are gated on both privacy axes, the per-user gate and the session's own `visibility`, and are held in client state rather than persisted, so a viewer who loses access is re-gated on their next read.
-- Naming a legacy session, or making it private, writes `name` / `visibility` onto it **without promoting it** to schema 2; promotion stays the backfill's job (§11). The server therefore validates those meta fields for legacy payloads too, not only for `schema_version: 2` ones.
-
-**W4 (live on the lock screen, #1667)**
-
-- The Android notification's `timeoutAfter` is an absolute deadline derived from the session's last activity, not the plain auto-close hours (§8). The server's sweep measures staleness from `max(last drink, start_time)`, so a fixed duration from the start would expire the notification during a long night that is still being logged. Each drink reposts the notification and pushes the deadline out, exactly as it pushes the sweep out.
-- When the environment has no auto-close configured (no `config/auto_close_default_hours` and no per-user `auto_close_sessions_after_hours`, or an explicit `"never"`), no `timeoutAfter` is set at all. Nothing will close the session, so nothing should cap the notification; §8 assumes auto-close is always on.
-- The Live Activity and the notification are **taken down when the session ends**, not ended with a summary (§8). A closed session left on the lock screen read as one still running, and the session's own page is where its summary lives.
-
-**Default session names**
-
-- The default name is **computed where a session is shown, not stored when it starts** (§4.2 and §9 first had the app write it into `name` at the start). A stored default was frozen in the language of the device that started the session, so a friend reading in another language saw it untranslated, and it went stale when the session's date was changed afterwards. Most sessions had no stored name anyway (the backfill and the watch write none, see W1), so every reader already carried the fallback. `name` now holds only what the user typed: the rename screen stores nothing when the default is saved as it stands, and clears a name (an empty `rename`) when the default is typed back over it.
-- A session entered after the fact is named after its **weekday alone**. §9 first gave every session a weekday and a part of the day, but such a session has no time of day to read one from: its single stamp sits just after midnight, which named nearly all of them "night".
-- The watch shows a name **only when the user typed one**. The phone mirrors the session to the watch as data the watch can write back, so a generated name sent along in `name` could end up stored. A session without a typed name shows its elapsed time alone there, as a watch-started session always has.
+- Stored data holds **both shapes**. Legacy sessions (`drinks[timestamp][key]` buckets) are read through an **adapter** (`src/libs/SessionEntries`) that turns them into entries in memory, with one unit computation for both. The kiroku-cli backfill (`oneoff backfill-sessions-v2`, lossless, one entry per bucket key, `source: 'phone'`, dry run first) converts them.
+- **The write shape follows the stored session, not the flag.** A schema 2 session is edited as `entries` even where the flags are off, and a legacy one stays legacy until the backfill converts it. So schema 2 doesn't mean the capture UI is on (`useShouldShowCaptureUI` checks both).
+- **Raise `min_supported_version` BEFORE a backfill writes anything.** A client from before W1 totals units from `session.drinks`, which the backfill removes, so every converted session reads as zero units on it: the sessions still list, but a calendar day is only painted above zero units, so the history looks empty. Nothing is lost (the drinks are in `entries`) and the old client's writes are still safe. The floor is the only lever over binaries already installed: below it, the app replaces its whole tree with the update prompt at launch.
+- Version enforcement is **client-side only**, read from `config` on every app open and reconnect. kiroku-api has no server-forced 426, so the floor only binds a client that reaches the config, which is every launch in practice. A hard cutoff would need a server gate to be built.
+- **The floor can't separate two builds of the same MAJOR.MINOR.PATCH.** `Validation.cleanSemver` drops the build number, so a release that has to be told apart needs a PATCH bump. `kiroku-cli` also refuses a prerelease floor and a floor above `latest_version`, so both move together.
+- Locking out clients that can't update is the accepted cost of this ordering. The alternative, if that ever becomes unacceptable, is a transition window: the backfill writes `entries` and leaves `drinks` in place, and a second pass drops them once the floor has moved. It means relaxing the server's handling of a v2 session carrying `drinks`, and storing drinks twice meanwhile.
+- The watch ships in lockstep (an embedded target), so its Codable models change with the app's.

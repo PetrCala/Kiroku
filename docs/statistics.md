@@ -131,60 +131,11 @@ The session that's running now counts, with every drink as it's added.
 
 ## 4. Data
 
-`src/libs/Statistics/ledger/`: pure functions, no React, no Onyx.
-
-```ts
-/** Days since 1970-01-01 in the session's own calendar. */
-type DayNumber = number;
-type DayWindow = {start: DayNumber; end: DayNumber}; // inclusive
-
-/** What one person drank in one session. */
-type SessionRecord = {
-  sessionId: string;
-  day: DayNumber;
-  startMs: number;
-  units: number;
-  sdu: number;
-  drinks: number;
-  byDrink: ReadonlyArray<{key: DrinkKey; units: number; drinks: number}>;
-  isLive: boolean;
-  isBlackout: boolean;
-};
-
-type DayRecord = {
-  day: DayNumber;
-  units: number;
-  sdu: number;
-  drinks: number;
-  isBlackout: boolean;
-  sessions: readonly SessionRecord[];
-};
-
-/** One person's drinking, by day, oldest first. Only days with a session. */
-type Ledger = {
-  personId: UserID;
-  days: readonly DayRecord[];
-  firstDay: DayNumber | undefined;
-};
-
-buildLedger(sessions, {personId, drinksToUnits, timezone}): Ledger;
-personEntries(entries, personId): SessionEntryWithId[]; // one member of a shared session
-ledgerUntil(ledger, lastDay): Ledger; // without the sessions dated later
-
-summarizeWindow(ledger, window, {limits, weekStart, today}): WindowSummary;
-bucketWindow(ledger, window, grain, {limits, weekStart, today, drinkKey?}): Bucket[];
-runningTotal(ledger, window): RunningPoint[];
-hoursOfDay(ledger, window): HoursOfDay;
-compareWindows(current: WindowSummary, before: WindowSummary): Comparison;
-
-getPeriod(kind, offset, {today, weekStart, firstDay}): Period;
-getReference(period, 'previous' | 'yearBefore', …): Reference | undefined;
-listPeriods(ledger, kind, …): PeriodTotals[];
-```
+`src/libs/Statistics/ledger/`: pure functions, no React, no Onyx. A `Ledger` is one person's days with a session, oldest first. Each day holds its sessions' units, standard drinks, drinks and blackout. The window, bucket, running total, hour and comparison figures are all summed from it.
 
 - **Speed.** Turning a session into a `SessionRecord` is the only expensive step (time zones), and it's cached per session object, so an edit costs one session and not the history. A period is then a slice of an array with at most one row per day.
 - **More people.** A ledger belongs to one person and nothing in it knows who is looking. For a shared session, a person's own copy already holds only their drinks; from the shared document, `personEntries` picks one member's (unclaimed and declined drinks are nobody's). Comparing friends or a group is summarising several ledgers over one window. Units are personal, so build them all with one `drinksToUnits`, or compare `sdu`, which comes from volume and strength.
-- **Reading.** `useLedger` reads sessions through `useCachedDrinkingSessions` (so a deleted session disappears during its undo), lays the live session over them, leaves out those dated after today, and knows how far back the device's history goes. It reads the older sessions itself, without widening what Home's calendar loads.
+- **Reading.** `useLedger` (`src/hooks/useStatistics`) reads sessions through `useCachedDrinkingSessions` (so a deleted session disappears during its undo), lays the live session over them, leaves out those dated after today, and knows how far back the device's history goes. It reads the older sessions itself, without widening what Home's calendar loads.
 - **No server work.** The whole history is on the device soon after opening, and even a long one is small enough to add up there.
 
 ---
