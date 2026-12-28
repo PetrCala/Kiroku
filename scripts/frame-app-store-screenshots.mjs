@@ -83,8 +83,12 @@ const font = TextToSVG.loadSync(join(ROOT, theme.captionFont));
 const STICKY_WORD = /^[ksvzouai]$/i;
 
 // Where a sentence can take a breath: a second line reads best when it starts
-// with one of these, or after a comma.
-const CLAUSE_START = /^(and|so|a|ať)$/i;
+// with one of these, or after a comma. Per language, because the Czech "a"
+// ("and") is an article in English.
+const CLAUSE_START = {
+  'en-US': /^(and|so|at)$/i,
+  cs: /^(a|ať)$/i,
+};
 
 /** Splits a caption into the pieces a line can be broken between. */
 function toPieces(text) {
@@ -104,7 +108,7 @@ function toPieces(text) {
  * Breaks a text that needs two lines: between two clauses where that leaves no
  * stub of a line, or else where the two lines come out most alike.
  */
-function splitInTwo(text, widthOf, maxWidth) {
+function splitInTwo(text, widthOf, maxWidth, locale) {
   const pieces = toPieces(text);
   const splits = pieces
     .slice(1)
@@ -115,7 +119,8 @@ function splitInTwo(text, widthOf, maxWidth) {
       ];
       const widths = lines.map(widthOf);
       const isClause =
-        pieces[i].endsWith(',') || CLAUSE_START.test(piece.split(' ')[0]);
+        pieces[i].endsWith(',') ||
+        CLAUSE_START[locale]?.test(piece.split(' ')[0]) === true;
       return {
         lines,
         widest: Math.max(...widths),
@@ -137,7 +142,7 @@ function splitInTwo(text, widthOf, maxWidth) {
  * last two lines are broken again so that a caption doesn't end on an orphan
  * ("add / up").
  */
-function wrap(text, fontSize, maxWidth, maxLines = 3) {
+function wrap(text, fontSize, maxWidth, locale, maxLines = 3) {
   const widthOf = t => font.getMetrics(t, {fontSize}).width;
   const lines = greedyWrap(toPieces(text), widthOf, maxWidth, text, maxLines);
   if (lines.length < 2) {
@@ -146,7 +151,7 @@ function wrap(text, fontSize, maxWidth, maxLines = 3) {
   const lastTwo = lines.slice(-2);
   return [
     ...lines.slice(0, -2),
-    ...(splitInTwo(lastTwo.join(' '), widthOf, maxWidth) ?? lastTwo),
+    ...(splitInTwo(lastTwo.join(' '), widthOf, maxWidth, locale) ?? lastTwo),
   ];
 }
 
@@ -231,7 +236,7 @@ async function render(shot, index, locale, device) {
   const fontSize = Math.round(W * t.captionSizeRatio);
   const maxTextWidth = Math.round(W * t.captionMaxWidthRatio);
   const caption = shot.caption?.[locale] ?? shot.caption?.['en-US'] ?? '';
-  const lines = caption ? wrap(caption, fontSize, maxTextWidth) : [];
+  const lines = caption ? wrap(caption, fontSize, maxTextWidth, locale) : [];
   const {svg: capSvg, blockHeight} = captionSvg(lines, W, H, fontSize, t);
 
   // Layout: caption block on top, screenshot fills the remaining area.

@@ -34,9 +34,28 @@ const OUT_DIR = 'fastlane/store-screenshots/framed';
 //     MULTIPLE_APPLE_WATCH_SCREENSHOT_TYPES_NOT_ALLOWED_IN_VERSION. SERIES_4
 //     (368x448) is the slot ASC demands before it accepts a submission whose
 //     build embeds the watch app, so that is the one that ships.
+// The captions have to be readable in a store's search results, where the images
+// are small. At this size every caption takes two lines, so the phone is equally
+// big on all of a set's images.
+const phoneTheme = {
+  captionSizeRatio: 0.074,
+  captionTopRatio: 0.045,
+  gapRatio: 0.03,
+  bottomRatio: 0.035,
+};
+
 const devices = [
-  {id: '6.9', width: 1320, height: 2868, kind: 'phone', upload: true}, // iPhone 16/17 Pro Max
-  {id: '6.7', width: 1290, height: 2796, kind: 'phone'}, // iPhone 15 Pro Max
+  // iPhone 16/17 Pro Max
+  {
+    id: '6.9',
+    width: 1320,
+    height: 2868,
+    kind: 'phone',
+    upload: true,
+    theme: phoneTheme,
+  },
+  // iPhone 15 Pro Max
+  {id: '6.7', width: 1290, height: 2796, kind: 'phone', theme: phoneTheme},
   // ─── Apple Watch (Apple Watch MVP Phase 6.3) ──────────────────────────────
   // The watchOS companion is a functional remote (MVP Phases 4 and 5), so the
   // watch is embedded in the App Store build again and ASC refuses the iOS
@@ -59,15 +78,14 @@ const devices = [
   // Play rejects the iPhone frames: each side must be 320-3840 px and the long
   // side at most twice the short one (1320x2868 is 2.17:1). 1080x1920 is the
   // 9:16 size Play recommends. Not `upload`, because that marks ASC sizes;
-  // `play.mjs screenshots` reads framed/<locale>/play-phone/ directly. The
-  // wider canvas leaves room for a bigger caption, hence the theme override.
+  // `play.mjs screenshots` reads framed/<locale>/play-phone/ directly.
   {
     id: 'play-phone',
     width: 1080,
     height: 1920,
     kind: 'phone',
     store: 'play',
-    theme: {captionSizeRatio: 0.056, captionTopRatio: 0.06, gapRatio: 0.04},
+    theme: phoneTheme,
   },
 ];
 
