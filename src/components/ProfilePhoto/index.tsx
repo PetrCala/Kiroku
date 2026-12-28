@@ -19,7 +19,6 @@ import variables from '@styles/variables';
 import {uploadProfilePhoto} from '@userActions/ProfilePhoto';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
-import type {AnchorPosition} from '@src/styles';
 import ProfilePhotoViewer from './ProfilePhotoViewer';
 
 const KIND = CONST.IMAGE_UPLOAD_KIND.AVATAR;
@@ -68,10 +67,6 @@ function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
   const [upload, setUpload] = useState<Upload | null>(null);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<AnchorPosition>({
-    horizontal: 0,
-    vertical: 0,
-  });
   const changeButtonRef = useRef<View>(null);
   const isUploading = !!upload?.isRunning;
 
@@ -141,12 +136,7 @@ function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
       chooseFromLibrary();
       return;
     }
-    // A phone shows the menu docked at the bottom, so it opens at once. A wide
-    // screen hangs it under the button.
     setIsMenuVisible(true);
-    changeButtonRef.current?.measureInWindow((x, y, width, height) =>
-      setMenuAnchor({horizontal: x, vertical: y + height}),
-    );
   };
 
   const photo = (
@@ -244,7 +234,6 @@ function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
       <PhotoSourceMenu
         isVisible={isMenuVisible}
         onClose={() => setIsMenuVisible(false)}
-        anchorPosition={menuAnchor}
         anchorRef={changeButtonRef}
         opensOnTap={PhotoPicker.mustOpenOnTap()}
         onTakePhoto={takePhoto}

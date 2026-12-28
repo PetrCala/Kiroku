@@ -5,15 +5,15 @@ import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import useLocalize from '@hooks/useLocalize';
-import CONST from '@src/CONST';
-import type {AnchorPosition} from '@src/styles';
+
+// The menu is docked at the bottom on every width, so this is never read.
+const MENU_POSITION = {horizontal: 0, vertical: 0};
 
 type PhotoSourceMenuProps = {
   isVisible: boolean;
   onClose: () => void;
 
-  /** Where the menu hangs on a wide screen, and the view it hangs under. */
-  anchorPosition: AnchorPosition;
+  /** The view that opened the menu. */
   anchorRef: RefObject<View | null>;
 
   /**
@@ -30,7 +30,6 @@ type PhotoSourceMenuProps = {
 function PhotoSourceMenu({
   isVisible,
   onClose,
-  anchorPosition,
   anchorRef,
   opensOnTap,
   onTakePhoto,
@@ -69,11 +68,7 @@ function PhotoSourceMenu({
       onClose={onClose}
       onItemSelected={onItemSelected}
       menuItems={menuItems}
-      anchorPosition={anchorPosition}
-      anchorAlignment={{
-        horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.LEFT,
-        vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
-      }}
+      anchorPosition={MENU_POSITION}
       anchorRef={anchorRef}
     />
   );

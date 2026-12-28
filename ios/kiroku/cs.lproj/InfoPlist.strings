@@ -6,7 +6,7 @@
   per-environment build settings and a value here would override them.
 */
 
-"NSCameraUsageDescription" = "Kiroku potřebuje přístup k fotoaparátu, abyste mohli fotit a přidávat fotografie do svých relací.";
+"NSCameraUsageDescription" = "Kiroku potřebuje přístup k fotoaparátu, abyste si mohli vyfotit profilový obrázek nebo fotografii k relaci.";
 
 "NSLocationWhenInUseUsageDescription" = "Kiroku používá vaši polohu jen pro funkce, které si zapnete, a jen když máte aplikaci otevřenou: aby si u každého drinku v živé relaci zapamatovalo, kde byl zaznamenán, a aby vám řeklo, když je někdo z přátel možná poblízku. Obojí je vypnuté, dokud to v aplikaci nezapnete.";
 

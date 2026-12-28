@@ -415,7 +415,7 @@ export default {
       'You must agree to the terms of service and privacy policy before continuing.',
   },
   imageUpload: {
-    chooseProfilePicture: 'Choose a profile picture',
+    chooseProfilePicture: 'Choose a profile photo',
     moveAndZoom: 'Move and zoom',
   },
   sessionPhotos: {
@@ -457,7 +457,7 @@ export default {
     openSettings: 'Open Settings',
     camera: {
       title: 'Camera Access Required',
-      message: 'This app needs access to your camera for taking pictures.',
+      message: 'Kiroku needs access to your camera to take photos.',
     },
     notifications: {
       title: 'Notification Access Required',
@@ -1562,7 +1562,7 @@ export default {
       "Your drinking sessions will be shown to this friend when you're back online.",
     commonFriendsLabel: ({hasCommonFriends}: CommonFriendsLabelParams) =>
       `${hasCommonFriends ? 'Common friends:' : 'Friends:'}`,
-    profileImage: 'Profile Image',
+    profileImage: 'Profile photo',
     photoLoadError: "We couldn't load this photo.",
     offlineUnavailableTitle: "Couldn't load this profile",
     offlineUnavailableMessage:
@@ -3780,13 +3780,13 @@ export default {
     },
     imageUpload: {
       uploadFailed: {
-        title: 'Image Upload Failed',
-        message: 'There was an error uploading your image. Please try again.',
+        title: 'Photo Upload Failed',
+        message: 'There was an error uploading your photo. Please try again.',
       },
       choiceFailed: {
-        title: 'Image Choice Failed',
+        title: 'Photo Choice Failed',
         message:
-          'There was an error when selecting your image. Please try again.',
+          'There was an error when selecting your photo. Please try again.',
       },
     },
     onyx: {

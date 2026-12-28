@@ -1,10 +1,9 @@
+import {Image} from 'expo-image';
 import React, {useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, StyleSheet, View} from 'react-native';
 import ConfirmModal from '@components/ConfirmModal';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import Image from '@components/Image';
-import RESIZE_MODES from '@components/Image/resizeModes';
 import PhotoSourceMenu from '@components/PhotoSourceMenu';
 import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';
 import usePlusLimitSheet from '@components/PlusLimitSheet/usePlusLimitSheet';
@@ -20,7 +19,6 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
-import Navigation from '@libs/Navigation/Navigation';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
 import type {PickResult} from '@libs/PhotoPicker/types';
@@ -29,14 +27,11 @@ import * as SessionPhotoUpload from '@userActions/SessionPhotoUpload';
 import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
-import ROUTES from '@src/ROUTES';
-import type {AnchorPosition} from '@src/styles';
 import type {
   DrinkingSessionId,
   SessionPhotoId,
   SessionPhotos,
 } from '@src/types/onyx';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useSessionPhotoUrls from './useSessionPhotoUrls';
 
 const ACTION_ICON_SIZE = 16;
@@ -50,23 +45,15 @@ type SessionPhotoGalleryProps = {
   photos: SessionPhotos | undefined;
 
   /**
-   * The session's owner. Omitted when it is the signed-in user's own session,
-   * which is also the only case that can add or remove a photo.
-   */
-  ownerID?: UserID;
-
-  /**
-   * Whether the user's own photos can be added and removed. Not on a shared
-   * session, which takes no photo changes yet: its photos only show. Defaults
-   * to true.
+   * Whether photos can be added and removed. Not on a shared session, which
+   * takes no photo changes yet: its photos only show. Defaults to true.
    */
   canChangePhotos?: boolean;
 
   /**
    * The session's number and scale, worked out with the owner's preferences.
    * When given, a tap on a photo opens it in the viewer, which shows these over
-   * it and holds the remove or report action. Without it, the tap removes or
-   * reports the photo as it always has.
+   * it and holds the remove action. Without it, the tap removes the photo.
    */
   viewerNumbers?: SessionNumbers;
 };
@@ -121,8 +108,9 @@ function UploadTile({upload, canRetry, onRetry, onDiscard}: UploadTileProps) {
         style={[styles.flex1]}>
         <Image
           source={{uri: upload.previewUri}}
+          contentFit="cover"
           style={styles.sessionPhotoTileImage}
-          resizeMode={RESIZE_MODES.cover}
+          accessibilityIgnoresInvertColors
         />
         <View
           style={[
@@ -190,8 +178,8 @@ function UploadTile({upload, canRetry, onRetry, onDiscard}: UploadTileProps) {
 }
 
 /**
- * The photos on a session (RFC §9): a row of tiles, plus an add action on the
- * user's own session.
+ * The photos on one of the user's own sessions (RFC §9): a row of tiles and an
+ * add action. A friend's session shows its photos on a page of its own.
  *
  * The records come from the session in Onyx, so they arrive with the rest of it
  * and update when the server pushes a change from another device. The urls to
@@ -208,14 +196,10 @@ function UploadTile({upload, canRetry, onRetry, onDiscard}: UploadTileProps) {
  * How many photos fit is up to Kiroku Plus while that plan is on
  * (docs/premium.md, 3.1). Then the add action stays at the limit and says so.
  * What's there already always shows and can always be removed.
- *
- * The viewer's own photos can be removed; someone else's can be reported.
- * Blocking already hides a whole user, so reporting is the narrower tool.
  */
 function SessionPhotoGallery({
   sessionId,
   photos,
-  ownerID,
   canChangePhotos = true,
   viewerNumbers,
 }: SessionPhotoGalleryProps) {
@@ -226,10 +210,6 @@ function SessionPhotoGallery({
   const [photoPendingRemoval, setPhotoPendingRemoval] =
     useState<SessionPhotoId | null>(null);
   const [isAddMenuVisible, setIsAddMenuVisible] = useState(false);
-  const [addMenuAnchor, setAddMenuAnchor] = useState<AnchorPosition>({
-    horizontal: 0,
-    vertical: 0,
-  });
   // Photos picked past the limit in the last pick, which the gallery owns up to.
   const [skippedCount, setSkippedCount] = useState(0);
   const addTileRef = useRef<View>(null);
@@ -238,17 +218,13 @@ function SessionPhotoGallery({
   // broken photo can't fetch in a loop, and a fresh url that expires later
   // still gets its own.
   const failedUrls = useRef(new Set<string>());
-  const isOwnSession = !ownerID;
   const opensViewer = !!viewerNumbers;
-  // What a tap on a tile does without the viewer: remove one's own photo, or
-  // report someone else's. A shared session's own photos take neither.
-  const hasTileAction = !isOwnSession || canChangePhotos;
   const {
     photos: signedPhotos,
     isLoading,
     hasError,
     refresh,
-  } = useSessionPhotoUrls(sessionId, photos, ownerID);
+  } = useSessionPhotoUrls(sessionId, photos);
   const uploads = useSessionPhotoUploads(sessionId);
 
   // Oldest first, so the gallery reads in the order the night happened.
@@ -302,7 +278,7 @@ function SessionPhotoGallery({
   // There can be more than fit: they had Plus, or the limit was higher once.
   const roomLeft = Math.max(0, limit - takenCount);
   const canAddPhoto =
-    isOwnSession && canChangePhotos && (roomLeft > 0 || isBlocked(takenCount));
+    canChangePhotos && (roomLeft > 0 || isBlocked(takenCount));
   const failedCount = uploads.filter(
     upload => upload.status === CONST.SESSION_PHOTO_UPLOAD.STATUS.FAILED,
   ).length;
@@ -340,12 +316,7 @@ function SessionPhotoGallery({
       chooseFromLibrary();
       return;
     }
-    // A phone shows the menu docked at the bottom, so it opens at once. A wide
-    // screen hangs it under the tile, wherever the tile turns out to be.
     setIsAddMenuVisible(true);
-    addTileRef.current?.measureInWindow((x, y, width, height) =>
-      setAddMenuAnchor({horizontal: x, vertical: y + height}),
-    );
   };
 
   /** What they were about to do. It goes on by itself once there's room. */
@@ -376,21 +347,21 @@ function SessionPhotoGallery({
 
   // One line under the row at most, the one that matters most right now.
   let statusLine: {text: string; isError: boolean} | null = null;
-  if (isOffline && (isOwnSession || hasError)) {
+  if (isOffline) {
     statusLine = {text: translate('sessionPhotos.offline'), isError: false};
   } else if (hasError) {
     statusLine = {text: translate('sessionPhotos.error.load'), isError: true};
-  } else if (isOwnSession && failedCount > 0) {
+  } else if (failedCount > 0) {
     statusLine = {
       text: translate('sessionPhotos.uploadFailed', {count: failedCount}),
       isError: true,
     };
-  } else if (isOwnSession && skippedCount > 0) {
+  } else if (skippedCount > 0) {
     statusLine = {
       text: translate('sessionPhotos.skipped', {limit}),
       isError: false,
     };
-  } else if (isOwnSession && photoCount >= limit && !isBlocked(photoCount)) {
+  } else if (photoCount >= limit && !isBlocked(photoCount)) {
     statusLine = {
       text: translate('sessionPhotos.limitReached', {limit}),
       isError: false,
@@ -408,16 +379,12 @@ function SessionPhotoGallery({
               count: orderedPhotos.length,
             })}
             accessibilityRole={CONST.ROLE.BUTTON}
-            disabled={!opensViewer && !hasTileAction}
+            disabled={!opensViewer && !canChangePhotos}
             onPress={() => {
               if (opensViewer) {
                 setViewerIndex(index);
-              } else if (isOwnSession) {
-                setPhotoPendingRemoval(photoId);
               } else {
-                Navigation.navigate(
-                  ROUTES.PROFILE_REPORT_USER.getRoute(ownerID, photo.path),
-                );
+                setPhotoPendingRemoval(photoId);
               }
             }}
             style={[
@@ -425,14 +392,22 @@ function SessionPhotoGallery({
               styles.cardSoftBG,
               styles.overflowHidden,
             ]}>
-            <Image
-              source={{uri: photo.url}}
-              style={styles.sessionPhotoTileImage}
-              resizeMode={RESIZE_MODES.cover}
-            />
+            {/* The tile takes every touch. A photo that took them would start
+                the browser's own image drag, which cancels the tab swipe. */}
+            <View style={styles.pointerEventsNone}>
+              <Image
+                // The url is signed anew on every fetch. The path stays, so the
+                // file is downloaded once.
+                source={{uri: photo.url, cacheKey: photo.path}}
+                cachePolicy="memory-disk"
+                contentFit="cover"
+                style={styles.sessionPhotoTileImage}
+                accessibilityIgnoresInvertColors
+              />
+            </View>
             {/* The action a tap performs, said once on the tile itself. A tap
                 that opens the viewer needs no sign: the action is in there. */}
-            {opensViewer || !hasTileAction ? null : (
+            {opensViewer || !canChangePhotos ? null : (
               <View
                 style={[
                   styles.pAbsolute,
@@ -442,7 +417,7 @@ function SessionPhotoGallery({
                 ]}
                 testID="session-photo-tile-action">
                 <Icon
-                  src={isOwnSession ? KirokuIcons.Delete : KirokuIcons.Info}
+                  src={KirokuIcons.Delete}
                   width={ACTION_ICON_SIZE}
                   height={ACTION_ICON_SIZE}
                   fill={theme.textSupporting}
@@ -499,7 +474,6 @@ function SessionPhotoGallery({
       <PhotoSourceMenu
         isVisible={isAddMenuVisible}
         onClose={() => setIsAddMenuVisible(false)}
-        anchorPosition={addMenuAnchor}
         anchorRef={addTileRef}
         opensOnTap={SessionPhotoPicker.mustOpenOnTap()}
         onTakePhoto={() => addPhotos(SessionPhotoPicker.takePhoto)}
@@ -521,7 +495,6 @@ function SessionPhotoGallery({
           photos={viewerPhotos}
           initialIndex={viewerIndex}
           sessionId={sessionId}
-          ownerID={ownerID}
           canRemove={canChangePhotos}
           numbers={viewerNumbers}
           onPhotoLoadError={onViewerPhotoLoadError}

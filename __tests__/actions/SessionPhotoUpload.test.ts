@@ -17,7 +17,7 @@ import CONST from '@src/CONST';
 type Deferred = {
   resolve: () => void;
   reject: (error: Error) => void;
-  onProgress: (progress: string | null) => void;
+  onProgress: (progress: number) => void;
 };
 
 const mockUploads: Deferred[] = [];
@@ -39,7 +39,7 @@ jest.mock('@userActions/Image', () => ({
     (
       _kind: string,
       _uri: string,
-      onProgress: (progress: string | null) => void,
+      onProgress: (progress: number) => void,
     ) =>
       new Promise<void>((resolve, reject) => {
         mockUploads.push({resolve, reject, onProgress});
@@ -113,7 +113,7 @@ it('reports each upload its own progress', async () => {
   Upload.addSessionPhotos('s1', [{uri: 'a'}, {uri: 'b'}]);
   await flush();
 
-  mockUploads[1].onProgress('42.00%');
+  mockUploads[1].onProgress(0.42);
 
   const [first, second] = Upload.getPendingSessionPhotos('s1');
   expect(first.progress).toBe(0);

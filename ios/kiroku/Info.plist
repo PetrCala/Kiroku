@@ -66,11 +66,11 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Kiroku uses your camera so you can take photos and add them to your sessions.</string>
+	<string>Kiroku uses your camera so you can take a photo for your profile or a session.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Kiroku uses your location only for features you turn on, and only while the app is open: to remember where you logged each drink in a live session, and to tell you when a friend might be nearby. Both are off until you turn them on in the app.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Kiroku accesses your photos so you can choose a profile picture and add photos to your sessions.</string>
+	<string>Kiroku accesses your photos so you can choose a profile photo and add photos to your sessions.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSUserActivityTypes</key>

@@ -18,7 +18,6 @@ import Navigation from '@libs/Navigation/Navigation';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
-import type {AnchorPosition} from '@src/styles';
 import type {SessionPhotoId} from '@src/types/onyx';
 import type {SessionPhotoViewerProps} from './types';
 
@@ -27,6 +26,9 @@ const MORE_ICON_SIZE = 16;
 
 /** Between the number at the bottom and the safe area. */
 const NUMBER_BOTTOM_GAP = 20;
+
+// The menu is docked at the bottom on every width, so this is never read.
+const MENU_POSITION = {horizontal: 0, vertical: 0};
 
 /**
  * A session's photos full screen (docs/session-feed.md, 8.8): black in both
@@ -63,10 +65,6 @@ function SessionPhotoViewer({
   const currentIndex = Math.min(index, Math.max(photoCount - 1, 0));
   const currentPhoto = photos.at(currentIndex);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
-  const [menuAnchor, setMenuAnchor] = useState<AnchorPosition>({
-    horizontal: 0,
-    vertical: 0,
-  });
   const [photoPendingRemoval, setPhotoPendingRemoval] =
     useState<SessionPhotoId | null>(null);
   const moreButtonRef = useRef<View>(null);
@@ -78,15 +76,6 @@ function SessionPhotoViewer({
     }
     onClose();
   }, [photoCount, onClose]);
-
-  const onMorePress = () => {
-    // A phone shows the menu docked at the bottom, so it opens at once. A wide
-    // screen hangs it under the button.
-    setIsMenuVisible(true);
-    moreButtonRef.current?.measureInWindow((x, y, width, height) =>
-      setMenuAnchor({horizontal: x + width, vertical: y + height}),
-    );
-  };
 
   const reportPhoto = () => {
     if (!ownerID || !currentPhoto) {
@@ -181,7 +170,7 @@ function SessionPhotoViewer({
               <PressableWithFeedback
                 accessibilityLabel={translate('common.more')}
                 accessibilityRole={CONST.ROLE.BUTTON}
-                onPress={onMorePress}
+                onPress={() => setIsMenuVisible(true)}
                 style={styles.iconTouchTarget}
                 testID="session-photo-viewer-more">
                 <Icon
@@ -215,11 +204,7 @@ function SessionPhotoViewer({
         onClose={() => setIsMenuVisible(false)}
         onItemSelected={() => setIsMenuVisible(false)}
         menuItems={menuItems}
-        anchorPosition={menuAnchor}
-        anchorAlignment={{
-          horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.RIGHT,
-          vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
-        }}
+        anchorPosition={MENU_POSITION}
         anchorRef={moreButtonRef}
       />
       <ConfirmModal
