@@ -112,11 +112,27 @@ function isLastNight(night: RecapNight, now: RecapNow): boolean {
 }
 
 /**
+ * Whether they drink on in the session of a recap: something was logged in it
+ * lately, and not by the recap itself. They're out, and get no full screen over
+ * it, and no end set. With the time a recap was opened at it's about what has
+ * come in since then.
+ */
+function isInUseAgain(
+  night: RecapNight,
+  now: RecapNow,
+  draft: RecapDraft | undefined,
+): boolean {
+  const plan = planRecap(night, draft);
+  return !!plan && now.time - plan.lastDrinkTime < MIN_LAST_DRINK_AGE;
+}
+
+/**
  * The night the recap is for, or `undefined` (docs/morning-recap.md, 2).
  *
- * A recap the user had added a drink in comes first: as long as its session is
- * running, it goes on where it was, whatever the rule says by now. One that was
- * only opened has nothing to lose, and the rule decides.
+ * A recap the user had added a drink in comes first: it goes on where it was
+ * for as long as its session is running and they don't drink on in it, whatever
+ * else the rule says by now. One that was only opened has nothing to lose, and
+ * the rule decides.
  *
  * It doesn't know whether what the device holds is current. That, the flag and
  * everything the recap gives way to are the caller's to check.
@@ -139,15 +155,22 @@ function getRecapCandidate(
     return night && isRecapKind(night) ? night : undefined;
   };
 
-  const unfinished = draft?.added.length
-    ? getOpenNight(draft.sessionId)
-    : undefined;
-  if (unfinished && planRecap(unfinished, draft)) {
-    return unfinished;
+  if (draft?.added.length) {
+    const unfinished = getOpenNight(draft.sessionId);
+    if (
+      unfinished &&
+      planRecap(unfinished, draft) &&
+      !isInUseAgain(unfinished, now, draft)
+    ) {
+      return unfinished;
+    }
   }
   const night = getOpenNight(getLatestSessionId(sessions, now.time));
-  return night && isLastNight(night, now) ? night : undefined;
+  // The recap's own drinks alone are nothing to go through.
+  return night && isLastNight(night, now) && planRecap(night, draft)
+    ? night
+    : undefined;
 }
 
 export default getRecapCandidate;
-export {isRecapKind};
+export {isInUseAgain, isRecapKind};

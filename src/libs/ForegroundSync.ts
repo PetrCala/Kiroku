@@ -33,11 +33,16 @@ import ONYXKEYS from '@src/ONYXKEYS';
  * `useHasSyncedSinceCameToFront`): it turns `false` on the return, and `true`
  * after it. A listener of your own for the return can run before the one here,
  * and would still read the `true` from before.
+ *
+ * It's still `false` when the app comes back a second time and nothing was
+ * answered in between. What has to start over then goes by `getReturnCount`.
  */
 
 // The launch is the first time. `actions/Reconnect` loads this file, so it has the
 // time before the first `app/open` is asked for.
 let cameToFrontAt = Date.now();
+
+let returnCount = 0;
 
 let syncedAsOf: number | undefined;
 
@@ -61,6 +66,7 @@ Onyx.connectWithoutView({
  */
 function markCameToFront(): void {
   cameToFrontAt = Date.now();
+  returnCount += 1;
   // Comparing the two isn't enough if the clock was set back meanwhile.
   syncedAsOf = undefined;
   notify();
@@ -70,6 +76,11 @@ function hasSyncedSinceCameToFront(): boolean {
   return syncedAsOf !== undefined && syncedAsOf >= cameToFrontAt;
 }
 
+/** How many times the app has come back to the front. 0 since the launch. */
+function getReturnCount(): number {
+  return returnCount;
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -77,4 +88,4 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export {hasSyncedSinceCameToFront, markCameToFront, subscribe};
+export {getReturnCount, hasSyncedSinceCameToFront, markCameToFront, subscribe};

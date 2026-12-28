@@ -465,20 +465,44 @@ describe('a recap the user was in the middle of', () => {
     ).toBe(old.sessionId);
   });
 
-  it('goes on when a drink was logged this morning', () => {
+  it('does not go on over somebody who is drinking on in the same session', () => {
+    const nightWithDrinkAt = (time: string) =>
+      buildNight({
+        drinks: ['20:00 beer', `2026-12-26 ${time} beer`],
+        now: '2026-12-26 21:10',
+      });
+    const goesOn = ({sessions, now, sessionId}: SampleNight) =>
+      !!getRecapCandidate(
+        sessions,
+        now,
+        undefined,
+        getDraft(sessionId, ['added']),
+      );
+
+    expect(goesOn(nightWithDrinkAt('21:00'))).toBe(false);
+    expect(goesOn(nightWithDrinkAt('17:11'))).toBe(false);
+    // Four hours later they have stopped. The rule alone would say no: it's 21
+    // hours from the first drink to the last.
+    expect(goesOn(nightWithDrinkAt('17:10'))).toBe(true);
+    expect(opens(nightWithDrinkAt('17:10'))).toBe(false);
+  });
+
+  it('goes by the logged drinks alone, not by its own', () => {
+    // The recap's own drink can be as late as three hours after the last one.
     const night = buildNight({
-      drinks: ['20:00 beer', '2026-12-26 09:10 beer'],
+      drinks: ['23:00 beer', '04:00 beer', '06:30 beer'],
       now: '2026-12-26 09:12',
     });
+    const [, , own] = Object.keys(night.night.entries ?? {});
     expect(opens(night)).toBe(false);
     expect(
       getRecapCandidate(
         night.sessions,
         night.now,
         undefined,
-        getDraft(night.sessionId, ['added']),
-      ),
-    ).toBeDefined();
+        getDraft(night.sessionId, [own]),
+      )?.id,
+    ).toBe(night.sessionId);
   });
 
   it('that was only opened leaves it to the rule', () => {
@@ -535,6 +559,16 @@ describe('a recap the user was in the middle of', () => {
         old.now,
         undefined,
         getDraft(old.sessionId, ids),
+      ),
+    ).toBeUndefined();
+    // Also where the rule would open it.
+    const {sessions, now, sessionId, night} = SAMPLE_NIGHTS.fiveDrinks;
+    expect(
+      getRecapCandidate(
+        sessions,
+        now,
+        undefined,
+        getDraft(sessionId, Object.keys(night.entries ?? {})),
       ),
     ).toBeUndefined();
   });

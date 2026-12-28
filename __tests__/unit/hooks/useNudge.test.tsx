@@ -17,6 +17,7 @@ import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
 import * as HomeLook from '@libs/Plus/homeLook';
 import type {PlusSurface} from '@libs/Plus/plan';
+import * as RecapOpening from '@libs/RecapOpening';
 import * as PlusActions from '@userActions/Plus';
 import * as Subscriptions from '@userActions/Subscriptions';
 import CONST from '@src/CONST';
@@ -28,6 +29,7 @@ import type {
   UserPrivateData,
 } from '@src/types/onyx';
 import type SessionOpRejection from '@src/types/onyx/SessionOpRejection';
+import {leaveAppAndComeBack} from '../../utils/appTrips';
 
 const ME = 'account-a';
 const MINUTE = 60 * 1000;
@@ -165,6 +167,18 @@ const getConfig = (flags: Record<string, boolean>, plus_plan?: unknown) => ({
 
 const setFlags = (flags: Record<string, boolean>, plus_plan?: unknown) =>
   change(() => Onyx.set(ONYXKEYS.CONFIG, getConfig(flags, plus_plan)));
+
+const RECAP_FLAGS = {
+  KIROKU_PLUS: true,
+  MORNING_RECAP: true,
+  SESSION_OPS: true,
+};
+const RECAP_ENDED = {
+  sessionId: 's3',
+  end_time: NOW - 9 * HOUR,
+  isAbout: true,
+  saved_at: NOW,
+};
 
 let history: PlusNudges | undefined;
 
@@ -513,6 +527,23 @@ describe('the card on Home', () => {
       },
       () => change(() => Onyx.set(ONYXKEYS.SESSION_OP_REJECTIONS, null)),
     ],
+    [
+      'the morning recap that has opened',
+      async () => {
+        await setFlags(RECAP_FLAGS);
+        await change(() => RecapOpening.markOpened());
+      },
+      // It counts until the app comes to the front the next time.
+      () => change(leaveAppAndComeBack),
+    ],
+    [
+      'the bar after the morning recap',
+      async () => {
+        await setFlags(RECAP_FLAGS);
+        await change(() => Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, RECAP_ENDED));
+      },
+      () => change(() => Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, null)),
+    ],
   ])('and %s', (name, cover, uncover) => {
     // It has the month under it, so it doesn't come in while they look at that.
     it('waits for the next look after it, a new card', async () => {
@@ -559,6 +590,56 @@ describe('the card on Home', () => {
       setFocus(false);
       setFocus(true);
       expect(result.current?.ad.id).toBe('photos');
+    });
+  });
+
+  describe('with the morning recap', () => {
+    afterEach(leaveAppAndComeBack);
+
+    it.each(['MORNING_RECAP', 'SESSION_OPS'])(
+      'minds nothing of it while %s is off',
+      async flag => {
+        await setFlags({...RECAP_FLAGS, [flag]: false});
+        await change(() => Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, RECAP_ENDED));
+        act(() => RecapOpening.markOpened());
+        const {result} = await renderNudge('HOME_CARD');
+        setFocus(false);
+        setFocus(true);
+        expect(result.current?.ad.id).toBe('ad_free');
+      },
+    );
+
+    it('comes up as ever while the recap may still open, and once it may not', async () => {
+      await setFlags(RECAP_FLAGS);
+      const renders = jest.fn();
+      const {result} = renderOnHome(() => {
+        renders();
+        return useNudge('HOME_CARD');
+      });
+      await pass(0);
+      setFocus(false);
+      setFocus(true);
+      expect(result.current?.ad.id).toBe('ad_free');
+      renders.mockClear();
+      // The first touch ends the chance. It may be on the button for a drink.
+      act(() => RecapOpening.endChance('touch'));
+      expect(renders).not.toHaveBeenCalled();
+      expect(result.current?.ad.id).toBe('ad_free');
+    });
+
+    it('does not render when the bar goes as they start a session', async () => {
+      await setFlags(RECAP_FLAGS);
+      await change(() => Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, RECAP_ENDED));
+      act(() => RecapOpening.markOpened());
+      const renders = jest.fn();
+      renderOnHome(() => {
+        renders();
+        return useNudge('HOME_CARD');
+      });
+      await pass(0);
+      renders.mockClear();
+      await change(() => Onyx.set(ONYXKEYS.MORNING_RECAP_ENDED, null));
+      expect(renders).not.toHaveBeenCalled();
     });
   });
 
@@ -969,6 +1050,22 @@ describe('the page over Home', () => {
       expect(result.current !== null).toBe(isUp);
     },
   );
+
+  it('leaves the morning of a recap alone', async () => {
+    await storeMoment(NOW - DAY);
+    await setFlags(RECAP_FLAGS);
+    act(() => RecapOpening.markOpened());
+    const {result} = await renderNudge('FULL_SCREEN');
+    // From the recap to Home, and from anywhere else after that.
+    await comeBack();
+    await comeBack();
+    expect(result.current).toBeNull();
+    expect(history?.momentAt).toBe(NOW - DAY);
+
+    act(leaveAppAndComeBack);
+    await comeBack();
+    expect(result.current).not.toBeNull();
+  });
 
   const openMenu = (willAlertModalBecomeVisible: boolean) =>
     Onyx.merge(ONYXKEYS.MODAL, {willAlertModalBecomeVisible});

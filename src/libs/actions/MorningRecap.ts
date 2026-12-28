@@ -10,12 +10,14 @@ import {
   checkRecapDrink,
   createDraft,
   getRecapNight,
+  isInUseAgain,
   isRecapKind,
   isRecapNightRunning,
   placeAdded,
   planRecap,
   recapEnd,
   withDrink,
+  withDrinksFromOtherTabs,
   withoutDrink,
   withStep,
 } from '@libs/MorningRecap';
@@ -29,6 +31,7 @@ import type {
   RecapSessions,
 } from '@libs/MorningRecap';
 import * as NetworkStore from '@libs/Network/NetworkStore';
+import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getSessionEntries} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -44,6 +47,7 @@ import type {
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
+import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
 import * as DS from './DrinkingSession';
 
@@ -70,6 +74,9 @@ type FinishOptions = {
 };
 
 let sessionsByUser: UserDrinkingSessionsList | undefined;
+
+/** The live session as all tabs of a browser share it. For `getSessions` only. */
+let liveBuffer: DrinkingSession | undefined;
 let drinksToUnits: DrinksToUnits | undefined;
 let doneList: RecapDoneList | undefined;
 
@@ -106,6 +113,15 @@ const hasLoaded = Promise.all([
       key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
       callback: value => {
         sessionsByUser = value ?? undefined;
+        resolve();
+      },
+    });
+  }),
+  new Promise<void>(resolve => {
+    Onyx.connectWithoutView({
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      callback: value => {
+        liveBuffer = value ?? undefined;
         resolve();
       },
     });
@@ -155,8 +171,16 @@ function getUserID(): UserID | undefined {
   return getFirebaseAuth().currentUser?.uid;
 }
 
+/**
+ * Both copies as they are at this moment. A drink added in another tab a second
+ * ago is in neither the live copy here nor, until the server has answered, the
+ * stored one. Without it a save would end a session they drink on in.
+ */
 function getSessions(userID: UserID): RecapSessions {
-  return {stored: sessionsByUser?.[userID], live: LiveSessionCache.get()};
+  return {
+    stored: sessionsByUser?.[userID],
+    live: withDrinksFromOtherTabs(LiveSessionCache.get(), liveBuffer),
+  };
 }
 
 function storeDraft(draft: RecapDraft): void {
@@ -303,8 +327,9 @@ function settleRecap(
 }
 
 /**
- * Settles once the stored live session has these changes to its drinks, or
- * holds another session or none.
+ * Settles once the stored live session has these drinks, marked as removed where
+ * they were removed here, or holds another session or none. One that another tab
+ * has removed is as good as there: waiting for it to come back would never end.
  *
  * A drink is merged into it a moment after it's added, while the save empties
  * it at once. Without the wait the merge came second, and left a live session
@@ -323,7 +348,7 @@ function waitForStoredDrinks(
           value?.id === sessionId &&
           entryIds.some(id => {
             const entry = value.entries?.[id];
-            return !entry || !!entry.deleted !== !!expected?.[id]?.deleted;
+            return !entry || (!!expected?.[id]?.deleted && !entry.deleted);
           });
         if (isWaiting) {
           return;
@@ -350,6 +375,8 @@ function waitForServer(): Promise<boolean> {
   if (NetworkStore.isOffline()) {
     return Promise.resolve(false);
   }
+  // The question may be waiting in a queue that has given up for now.
+  SequentialQueue.flush();
   return new Promise(resolve => {
     const unsubscribe = ForegroundSync.subscribe(() => {
       if (!ForegroundSync.hasSyncedSinceCameToFront()) {
@@ -373,13 +400,14 @@ function waitForServer(): Promise<boolean> {
 type RecapWork = {
   userID: UserID;
   draft: RecapDraft;
+  night: RecapNight;
   plan: RecapPlan;
 
   /** Added drinks that aren't in the session yet */
   missing: PlacedRecapDrink[];
 
-  /** Drinks that got into the session and were then taken back */
-  toRemove: SessionEntryId[];
+  /** Drinks that got into the session, were then taken back and are still in it */
+  toRemove: SessionEntries;
 };
 
 /** Look at the session and the draft, or say why nothing can be written. */
@@ -424,8 +452,14 @@ function readRecap(
   if (refusal) {
     return {status: 'refused', reason: refusal};
   }
-  const toRemove = draft.takenBack.filter(id => !!sessions.live?.entries?.[id]);
-  return {userID, draft, plan, missing, toRemove};
+  const toRemove: SessionEntries = {};
+  draft.takenBack.forEach(id => {
+    const entry = sessions.live?.entries?.[id];
+    if (entry && !entry.deleted) {
+      toRemove[id] = entry;
+    }
+  });
+  return {userID, draft, night, plan, missing, toRemove};
 }
 
 async function writeRecap(
@@ -434,13 +468,17 @@ async function writeRecap(
 ): Promise<RecapResult> {
   await hasLoaded;
   const {sessionId} = shownDraft;
+  // A session they drink on in isn't over, whatever was tapped. "Save" is then
+  // the same as "Finish later".
+  const isToEnd = ({night, draft}: Pick<RecapWork, 'night' | 'draft'>) =>
+    shouldEnd && !isInUseAgain(night, now, draft);
   let work = readRecap(shownDraft, now);
-  if (shouldEnd && !('status' in work)) {
+  if (!('status' in work) && isToEnd(work)) {
     // The server takes a second end for a session that has one. An end from a
     // phone that hasn't heard yet would replace the right one.
     const hasAnswer = await waitForServer();
     work = readRecap(shownDraft, now);
-    if (!hasAnswer && !('status' in work)) {
+    if (!hasAnswer && !('status' in work) && isToEnd(work)) {
       return {status: 'refused', reason: 'unconfirmed'};
     }
   }
@@ -449,7 +487,15 @@ async function writeRecap(
   }
 
   const {userID, draft, plan, missing, toRemove} = work;
-  toRemove.forEach(id => DS.removeSessionEntry(sessionId, id));
+  // Whether something changed on this device is still on its way, maybe the
+  // start. Asked before the recap's own drinks join the queue.
+  const hasChangesOnTheWay = DS.hasPendingSessionWrite(sessionId);
+  Object.entries(toRemove).forEach(([id, entry]) => {
+    // A removal goes by this tab's copy, which lacks a drink that the recap in
+    // another tab put in.
+    LiveSessionCache.patch(sessionId, {entries: {[id]: entry}});
+    DS.removeSessionEntry(sessionId, id);
+  });
   for (const {id, ts, key, volume_ml: volumeMl, abv} of missing) {
     const added = DS.addSessionEntry(sessionId, {
       entryId: id,
@@ -466,8 +512,8 @@ async function writeRecap(
       return {status: 'refused', reason: 'unavailable'};
     }
   }
-  if (!shouldEnd) {
-    if (!shouldKeepDraft) {
+  if (!isToEnd(work)) {
+    if (!shouldEnd && !shouldKeepDraft) {
       await settleRecap(sessionId, now.time);
     }
     return {status: 'left'};
@@ -475,7 +521,7 @@ async function writeRecap(
 
   const {live: liveWithDrinks} = getSessions(userID);
   await waitForStoredDrinks(sessionId, [
-    ...toRemove,
+    ...Object.keys(toRemove),
     ...missing.map(({id}) => id),
   ]);
   // The app may have been put away during that wait, for hours. As a rule this
@@ -502,16 +548,30 @@ async function writeRecap(
     // stands, and the drinks stay in it.
     return {status: 'not-running', canOpen: true};
   }
+  if (!isToEnd({night: complete, draft})) {
+    return {status: 'left'};
+  }
   if (!isCurrent) {
     return {status: 'refused', reason: 'unconfirmed'};
   }
+  // The save sends the start along. The live copy, which the recap goes by,
+  // never hears of one moved on another device. Once everything from here has
+  // been answered, the stored copy has the right one.
+  const storedStart = latest.stored?.[sessionId]?.start_time;
+  const night: RecapNight = {
+    ...complete,
+    start_time:
+      hasChangesOnTheWay || storedStart === undefined
+        ? complete.start_time
+        : storedStart,
+  };
   const fromRecap = new Set(draft.added.map(({id}) => id));
   const end = recapEnd(
-    planRecap(complete, draft) ?? plan,
-    getSessionEntries(complete).filter(({id}) => fromRecap.has(id)),
+    planRecap(night, draft) ?? plan,
+    getSessionEntries(night).filter(({id}) => fromRecap.has(id)),
   );
   const session: DrinkingSession = {
-    ...complete,
+    ...night,
     ongoing: false,
     end_time: end.ts,
   };
@@ -539,6 +599,8 @@ async function writeRecap(
  *
  * A session is only ended once the app has heard from the server since it came
  * to the front, so that may take a few seconds. The cross never waits for it.
+ * One they drink on in isn't ended: the answer is `left`, with the drinks in it
+ * and the draft kept for later.
  *
  * `now` is the one the times on screen were worked out with, so that what is
  * saved is what was shown.

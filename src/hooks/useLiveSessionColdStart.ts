@@ -5,6 +5,7 @@ import {useSplashScreenStateContext} from '@context/global/SplashScreenStateCont
 import Log from '@libs/Log';
 import canAutoOpenLiveSessionOnColdStart from '@libs/Navigation/canAutoOpenLiveSessionOnColdStart';
 import getColdStartLiveSessionRoute from '@libs/Navigation/getColdStartLiveSessionRoute';
+import isRecapNightOnColdStart from '@libs/Navigation/isRecapNightOnColdStart';
 import Navigation from '@libs/Navigation/Navigation';
 import {hasCompletedOnboarding} from '@libs/OnboardingSelectors';
 import * as PushNotificationActions from '@userActions/PushNotification';
@@ -28,6 +29,9 @@ let hasDecided = false;
  * to hydrate from local storage (both are warm on a cold start, no network
  * needed), then defers to anything more specific: a deep link, a tapped
  * notification, pending onboarding, or a route the navigator already moved to.
+ * It stays on Home as well when the session looks like the night the morning
+ * recap is for: that opens over Home once the server has answered, and if it
+ * doesn't, Home has the live card (docs/morning-recap.md, 2).
  * Once the splash is gone the launch is over, so a decision that never got its
  * data by then is dropped rather than hijacking a Home the user is already on.
  */
@@ -64,11 +68,13 @@ function useLiveSessionColdStart(): boolean {
     Promise.all([
       Linking.getInitialURL(),
       PushNotificationActions.getInitialNotificationRoute(),
+      isRecapNightOnColdStart(ongoingSession),
       Navigation.waitForProtectedRoutes(),
     ])
-      .then(([initialUrl, initialNotificationRoute]) => {
+      .then(([initialUrl, initialNotificationRoute, isRecapNight]) => {
+        const shouldStayOnHome = isLeavingLiveSession || isRecapNight;
         const route = getColdStartLiveSessionRoute({
-          ongoingSession: isLeavingLiveSession ? undefined : ongoingSession,
+          ongoingSession: shouldStayOnHome ? undefined : ongoingSession,
           initialUrl,
           initialNotificationRoute,
           activeRoute: Navigation.getActiveRoute(),

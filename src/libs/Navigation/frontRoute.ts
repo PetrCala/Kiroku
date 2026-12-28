@@ -3,7 +3,11 @@ import type {Route} from '@react-navigation/native';
 /** A route as React Navigation has it, as far as it's needed here. */
 type FrontRoute = Pick<Route<string>, 'key' | 'name' | 'params'>;
 
-type ScreenParams = {screen?: string; params?: ScreenParams};
+type ScreenParams = {
+  screen?: string;
+  params?: ScreenParams;
+  sessionId?: unknown;
+};
 
 let frontRoute: FrontRoute | undefined;
 const listeners = new Set<() => void>();
@@ -22,8 +26,8 @@ function getFrontRouteKey(): string | undefined {
   return frontRoute?.key;
 }
 
-/** The screen in front. `undefined` until the navigation is up. */
-function getFrontScreen(): string | undefined {
+/** The screen in front, and what it was opened with. */
+function getFront(): {name?: string; params?: ScreenParams} {
   // Until a navigator has mounted, the screen it's about to show is in its
   // params.
   let name = frontRoute?.name;
@@ -32,7 +36,18 @@ function getFrontScreen(): string | undefined {
     name = params.screen;
     params = params.params;
   }
-  return name;
+  return {name, params};
+}
+
+/** The screen in front. `undefined` until the navigation is up. */
+function getFrontScreen(): string | undefined {
+  return getFront().name;
+}
+
+/** The session the screen in front was opened for, when there is one. */
+function getFrontSessionId(): string | undefined {
+  const sessionId = getFront().params?.sessionId;
+  return typeof sessionId === 'string' ? sessionId : undefined;
 }
 
 /** Hear of every change of the route in front. */
@@ -47,5 +62,11 @@ function subscribeToFrontRoute(listener: () => void): () => void {
  * Where the user is, for something that waits for them to come back. It runs
  * nothing of React Navigation, so whoever asks doesn't bring all of that in.
  */
-export {getFrontRouteKey, getFrontScreen, setFrontRoute, subscribeToFrontRoute};
+export {
+  getFrontRouteKey,
+  getFrontScreen,
+  getFrontSessionId,
+  setFrontRoute,
+  subscribeToFrontRoute,
+};
 export type {FrontRoute};

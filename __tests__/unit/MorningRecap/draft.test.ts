@@ -7,6 +7,7 @@ import {
   isRecapNightRunning,
   planRecap,
   withDrink,
+  withDrinksFromOtherTabs,
   withoutDrink,
   withStep,
 } from '@libs/MorningRecap';
@@ -173,5 +174,36 @@ describe('the two copies put together', () => {
     const sessions = {stored: {[sessionId]: night}, live};
     expect(getRecapNight(sessions, sessionId)?.entries).toEqual(night.entries);
     expect(isRecapNightRunning(sessions, sessionId)).toBe(false);
+  });
+
+  describe('of the live copy, with what the tabs of a browser share', () => {
+    const live = {...night, entries: {[id]: entry, a: other}};
+
+    it('have the drinks of either, and the rest from the live one', () => {
+      const buffer = {
+        ...night,
+        start_time: night.start_time - 5,
+        entries: {[id]: entry, b: other},
+      };
+      expect(withDrinksFromOtherTabs(live, buffer)).toEqual({
+        ...live,
+        entries: {[id]: entry, a: other, b: other},
+      });
+    });
+
+    it('go by this tab when neither version is newer', () => {
+      const behind = {...live, entries: {[id]: {...entry, count: 7}}};
+      expect(withDrinksFromOtherTabs(live, behind)).toEqual(live);
+    });
+
+    it('are only the live ones when the buffer is empty or another session’s', () => {
+      const another = {...night, id: 'another', entries: {b: other}};
+      expect(withDrinksFromOtherTabs(live, undefined)).toBe(live);
+      expect(withDrinksFromOtherTabs(live, another)).toBe(live);
+      expect(withDrinksFromOtherTabs(undefined, live)).toBeUndefined();
+      // A live session can lack its id, and then an empty buffer is no match.
+      const nameless = {...live, id: undefined};
+      expect(withDrinksFromOtherTabs(nameless, undefined)).toBe(nameless);
+    });
   });
 });

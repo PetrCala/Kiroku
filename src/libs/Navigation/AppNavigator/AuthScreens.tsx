@@ -22,12 +22,14 @@ import NearbyManager from '@components/Nearby/NearbyManager';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
 import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
+import RecapEndedBar from '@components/RecapEndedBar';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
 import {AUTH_DATA_INPUTS} from '@libs/BootGate';
 import * as HomeLook from '@libs/Plus/homeLook';
 import * as Pusher from '@libs/Pusher/pusher';
+import * as RecapOpening from '@libs/RecapOpening';
 import * as ApiUtils from '@libs/ApiUtils';
 import kirokuPusherAuthorizer from '@libs/Pusher/kirokuAuthorizer';
 import type ReactComponentModule from '@src/types/utils/ReactComponentModule';
@@ -39,6 +41,7 @@ import useLiveActivity from '@hooks/useLiveActivity';
 import useLiveSessionColdStart from '@hooks/useLiveSessionColdStart';
 import {useFirebase} from '@context/global/FirebaseContext';
 import type {AuthScreensParamList} from '@navigation/types';
+import MorningRecapGuard from '@libs/Navigation/guards/MorningRecapGuard';
 import OnboardingGuard from '@libs/Navigation/guards/OnboardingGuard';
 import PendingFriendInviteGuard from '@libs/Navigation/guards/PendingFriendInviteGuard';
 import TermsReConsentGuard from '@libs/Navigation/guards/TermsReConsentGuard';
@@ -116,6 +119,13 @@ const modalScreenListeners = {
   gestureStart: () => {
     HomeLook.peekAtHome();
   },
+};
+
+// Hears of a touch on any screen before the screen does, and lets it have it.
+// Somebody who has begun to do something gets no recap over it.
+const noticeTouch = () => {
+  RecapOpening.endChance('touch');
+  return false;
 };
 
 function AuthScreensContent() {
@@ -237,7 +247,9 @@ function AuthScreensContent() {
   }, []);
 
   return (
-    <View style={styles.rootNavigatorContainerStyles(shouldUseNarrowLayout)}>
+    <View
+      style={styles.rootNavigatorContainerStyles(shouldUseNarrowLayout)}
+      onStartShouldSetResponderCapture={noticeTouch}>
       <RootStack.Navigator screenOptions={screenOptions.centralPaneNavigator}>
         <RootStack.Screen
           name={NAVIGATORS.BOTTOM_TAB_NAVIGATOR}
@@ -343,10 +355,12 @@ function AuthScreensContent() {
         />
       </RootStack.Navigator>
       <FloatingDeletedSessionBar />
+      <RecapEndedBar />
       <RefusedWriteAlert />
       <OnboardingGuard />
       <PendingFriendInviteGuard />
       <TermsReConsentGuard />
+      <MorningRecapGuard />
     </View>
   );
 }

@@ -30,7 +30,7 @@ const mockNow = now;
 let mockIsEnabled: boolean;
 let mockStored: typeof sessions.stored | undefined;
 let mockOnyx: Record<string, unknown>;
-let mockOnyxStatus: 'loading' | 'loaded';
+let mockHasRead: boolean;
 let mockRecap: MorningRecapProps | undefined;
 let mockShouldPlay: boolean;
 /** Is given what Escape does. */
@@ -44,7 +44,11 @@ jest.mock('react-native-worklets', () =>
 jest.mock('react-native-onyx', () => ({
   ...jest.requireActual<Record<string, unknown>>('react-native-onyx'),
   __esModule: true,
-  useOnyx: (key: string) => [mockOnyx[key], {status: mockOnyxStatus}],
+  useOnyx: (key: string) => [mockOnyx[key], {status: 'loaded'}],
+}));
+jest.mock('@hooks/useHasReadOnyx', () => ({
+  __esModule: true,
+  default: () => mockHasRead,
 }));
 jest.mock('@libs/MorningRecap', () => ({
   ...jest.requireActual<Record<string, unknown>>('@libs/MorningRecap'),
@@ -181,7 +185,7 @@ beforeEach(() => {
   mockIsEnabled = true;
   mockStored = sessions.stored;
   mockOnyx = {[ONYXKEYS.ONGOING_SESSION_DATA]: sessions.live};
-  mockOnyxStatus = 'loaded';
+  mockHasRead = true;
   mockRecap = undefined;
   went = [];
   jest.mocked(Navigation.goBack).mockImplementation(() => {
@@ -218,17 +222,17 @@ describe('opening', () => {
   });
 
   it('waits for what is stored', () => {
-    mockOnyxStatus = 'loading';
+    mockHasRead = false;
     const {rerender} = open();
     expect(mockRecap).toBeUndefined();
     expect(went).toEqual([]);
-    mockOnyxStatus = 'loaded';
+    mockHasRead = true;
     rerender(<MorningRecapScreen />);
     expect(recap().night.id).toBe(sessionId);
   });
 
   it('can be closed while it waits, which may be for ever', () => {
-    mockOnyxStatus = 'loading';
+    mockHasRead = false;
     open();
     fireEvent.press(screen.getByTestId('recap-close'));
     fade();
@@ -750,6 +754,95 @@ describe('what happens elsewhere meanwhile', () => {
     mockOnyx = {...mockOnyx, [ONYXKEYS.ONGOING_SESSION_DATA]: undefined};
     rerender(<MorningRecapScreen />);
     expect(recap().ended).toEqual({canOpen: true, saved: 'some'});
+  });
+
+  describe('they went on drinking in the same session', () => {
+    const [drink] = Object.values(night.entries ?? {});
+    const tonight: DrinkingSession = {
+      ...night,
+      entries: {
+        ...night.entries,
+        tonight: {...drink, ts: Date.now() + 10 * 60 * 60 * 1000},
+      },
+    };
+
+    it('gets out of the way and keeps what was added', async () => {
+      const {rerender} = open(WITH_DRINK);
+      mockStored = {[sessionId]: tonight};
+      rerender(<MorningRecapScreen />);
+      expect(finishRecap).toHaveBeenCalledTimes(1);
+      expect(finishRecap).toHaveBeenCalledWith(WITH_DRINK, {
+        shouldEnd: false,
+        shouldKeepDraft: true,
+        now: recap().now,
+      });
+      // As it was while it fades.
+      expect(recap().plan.drinkCount).toBe(5);
+      expect(recap().ended).toBeUndefined();
+      await answer({status: 'left'});
+      expect(recap().plan.drinkCount).toBe(5);
+      expect(recap().isLocked).toBe(true);
+      fade();
+      expect(went).toEqual([BACK]);
+      expect(finishRecap).toHaveBeenCalledTimes(1);
+    });
+
+    it('says so when what was added no longer fits', async () => {
+      const {rerender} = open(WITH_DRINK);
+      mockStored = {[sessionId]: tonight};
+      rerender(<MorningRecapScreen />);
+      await answer({status: 'refused', reason: 'full'});
+      fade();
+      expect(went).toEqual([]);
+      // With tonight's drinks, or it couldn't say which don't fit.
+      expect(recap().plan.drinkCount).toBe(6);
+      expect(recap().refusal).toBeDefined();
+      expect(recap().refusal?.onFinishLater).toBeUndefined();
+      expect(finishRecap).toHaveBeenCalledTimes(1);
+
+      // Without the drink the rest gets in, and then it goes.
+      mockOnyx = {...mockOnyx, [ONYXKEYS.MORNING_RECAP_DRAFT]: EMPTY};
+      act(() => recap().onTakeBack('new'));
+      expect(finishRecap).toHaveBeenCalledTimes(2);
+      await answer({status: 'left'});
+      fade();
+      expect(went).toEqual([BACK]);
+    });
+
+    it('goes when keeping it fails', async () => {
+      const {rerender} = open(WITH_DRINK);
+      mockStored = {[sessionId]: tonight};
+      rerender(<MorningRecapScreen />);
+      await fail();
+      fade();
+      expect(went).toEqual([BACK]);
+    });
+
+    it('during a save: closes with its answer', async () => {
+      const {rerender} = open(WITH_DRINK);
+      save();
+      mockStored = {[sessionId]: tonight};
+      rerender(<MorningRecapScreen />);
+      expect(finishRecap).toHaveBeenCalledTimes(1);
+      await answer({status: 'left'});
+      fade();
+      expect(went).toEqual([BACK]);
+    });
+
+    it('stays for a drink of last night that only comes in now', () => {
+      const {rerender} = open(WITH_DRINK);
+      mockStored = {
+        [sessionId]: {
+          ...night,
+          entries: {...night.entries, late: {...drink, ts: drink.ts + 60000}},
+        },
+      };
+      rerender(<MorningRecapScreen />);
+      fade();
+      expect(went).toEqual([]);
+      expect(finishRecap).not.toHaveBeenCalled();
+      expect(recap().plan.drinkCount).toBe(6);
+    });
   });
 
   it('closes when it was left in another tab', () => {
