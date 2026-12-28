@@ -8,8 +8,10 @@ they all follow.
 
 ## What Kiroku is
 
-Kiroku is for keeping track of your alcohol adventures together. People log
-their drinks and share them with their friends. The social side is the point. That's where the fun is.
+Kiroku is a social network around drinking, for keeping track of your alcohol
+adventures together. People log their drinks and share them with their friends.
+The social side is the point. That's where the fun is. Marketing opens with it,
+then says what each screen gives the reader.
 
 Hiding your sessions from friends is a setting, and a fine choice. It's not the
 pitch. Store listings, captions, and onboarding lead with friends and sharing.
@@ -60,7 +62,7 @@ tab are playful; the buy button, the fine print, and the errors stay plain.
   README, the login screen, and the store. Reach for it before inventing a new
   tagline. Czech: "alkoholová dobrodružství".
 - **Use:** friends, share, session, round, log, "Log your drinks and share them
-  with your friends".
+  with your friends", "Track your drinks with your friends".
 - **Don't use in marketing:** diary, journal, private or privacy-first as a
   headline, awareness, mindful, habits, "track your consumption", harm
   reduction. Harm reduction stays in the fine print and the App Review notes,
@@ -175,7 +177,8 @@ They belong in the code, not in copy people read.
   feature appears (titles, loading, errors) and decline it correctly. Add it to
   the locale's glossary in the same change.
 - **Formal vs informal "you":** languages that have both default to formal and
-  may switch to informal in punchlines only. The locale guide has the specifics.
+  may switch to informal in punchlines only. Store captions are always informal.
+  The locale guide has the specifics.
 
 ## Before shipping copy
 

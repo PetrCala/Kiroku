@@ -78,55 +78,76 @@ const stageDir =
 const font = TextToSVG.loadSync(join(ROOT, theme.captionFont));
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
-const esc = s =>
-  String(s).replace(
-    /[&<>"']/g,
-    c =>
-      ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'})[
-        c
-      ],
-  );
-
 // Czech typography never ends a line on a one-letter preposition or
 // conjunction ("cestě s / přáteli"), so these stick to the following word.
 const STICKY_WORD = /^[ksvzouai]$/i;
 
+// Where a sentence can take a breath: a second line reads best when it starts
+// with one of these, or after a comma.
+const CLAUSE_START = /^(and|so|a|ať)$/i;
+
+/** Splits a caption into the pieces a line can be broken between. */
+function toPieces(text) {
+  const pieces = [];
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const prev = pieces[pieces.length - 1];
+    if (prev !== undefined && STICKY_WORD.test(prev.split(' ').pop())) {
+      pieces[pieces.length - 1] = `${prev} ${word}`;
+    } else {
+      pieces.push(word);
+    }
+  }
+  return pieces;
+}
+
+/**
+ * Breaks a text that needs two lines: between two clauses where that leaves no
+ * stub of a line, or else where the two lines come out most alike.
+ */
+function splitInTwo(text, widthOf, maxWidth) {
+  const pieces = toPieces(text);
+  const splits = pieces
+    .slice(1)
+    .map((piece, i) => {
+      const lines = [
+        pieces.slice(0, i + 1).join(' '),
+        pieces.slice(i + 1).join(' '),
+      ];
+      const widths = lines.map(widthOf);
+      const isClause =
+        pieces[i].endsWith(',') || CLAUSE_START.test(piece.split(' ')[0]);
+      return {
+        lines,
+        widest: Math.max(...widths),
+        isBetweenClauses:
+          isClause && Math.min(...widths) * 3 >= Math.max(...widths),
+      };
+    })
+    .filter(split => split.widest <= maxWidth)
+    .sort(
+      (a, b) =>
+        Number(b.isBetweenClauses) - Number(a.isBetweenClauses) ||
+        a.widest - b.widest,
+    );
+  return splits.length > 0 ? splits[0].lines : undefined;
+}
+
 /**
  * Word-wrap using real font metrics, capped at `maxLines`: greedy, then the
- * last two lines are balanced so a caption doesn't end on an orphan ("add /
- * up").
+ * last two lines are broken again so that a caption doesn't end on an orphan
+ * ("add / up").
  */
 function wrap(text, fontSize, maxWidth, maxLines = 3) {
-  const words = [];
-  for (const w of text.split(/\s+/).filter(Boolean)) {
-    const prev = words[words.length - 1];
-    if (prev !== undefined && STICKY_WORD.test(prev.split(' ').pop())) {
-      words[words.length - 1] = `${prev} ${w}`;
-    } else {
-      words.push(w);
-    }
-  }
   const widthOf = t => font.getMetrics(t, {fontSize}).width;
-  const lines = greedyWrap(words, widthOf, maxWidth, text, maxLines);
-  if (lines.length >= 2) {
-    const a = lines[lines.length - 2].split(' ');
-    const b = lines[lines.length - 1].split(' ');
-    const worst = (x, y) =>
-      Math.max(widthOf(x.join(' ')), widthOf(y.join(' ')));
-    // Move words down while that narrows the wider of the two lines. Sticky
-    // pairs are re-split here, so never move a word that ends in one.
-    while (a.length > 1 && !STICKY_WORD.test(a[a.length - 2])) {
-      const na = a.slice(0, -1);
-      const nb = [a[a.length - 1], ...b];
-      if (widthOf(nb.join(' ')) > maxWidth || worst(na, nb) >= worst(a, b)) {
-        break;
-      }
-      a.pop();
-      b.unshift(nb[0]);
-    }
-    lines.splice(lines.length - 2, 2, a.join(' '), b.join(' '));
+  const lines = greedyWrap(toPieces(text), widthOf, maxWidth, text, maxLines);
+  if (lines.length < 2) {
+    return lines;
   }
-  return lines;
+  const lastTwo = lines.slice(-2);
+  return [
+    ...lines.slice(0, -2),
+    ...(splitInTwo(lastTwo.join(' '), widthOf, maxWidth) ?? lastTwo),
+  ];
 }
 
 function greedyWrap(words, widthOf, maxWidth, text, maxLines) {
@@ -166,7 +187,11 @@ function gradientSvg(w, h, stops) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${offsets}</linearGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`;
 }
 
-/** Full-canvas SVG with the centered, wrapped caption baked as vector paths. */
+/**
+ * Full-canvas SVG with the centered, wrapped caption baked as vector paths. The
+ * text never goes into the markup, so it must not be escaped: an escaped
+ * apostrophe would be drawn as the letters of "&apos;".
+ */
 function captionSvg(lines, w, h, fontSize, t) {
   const lineHeight = Math.round(fontSize * 1.22);
   const top = Math.round(h * t.captionTopRatio);
@@ -206,7 +231,7 @@ async function render(shot, index, locale, device) {
   const fontSize = Math.round(W * t.captionSizeRatio);
   const maxTextWidth = Math.round(W * t.captionMaxWidthRatio);
   const caption = shot.caption?.[locale] ?? shot.caption?.['en-US'] ?? '';
-  const lines = caption ? wrap(esc(caption), fontSize, maxTextWidth) : [];
+  const lines = caption ? wrap(caption, fontSize, maxTextWidth) : [];
   const {svg: capSvg, blockHeight} = captionSvg(lines, W, H, fontSize, t);
 
   // Layout: caption block on top, screenshot fills the remaining area.

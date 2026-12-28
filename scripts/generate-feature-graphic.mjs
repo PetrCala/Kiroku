@@ -4,9 +4,8 @@
  *
  * Mirrors the established banner layout: a diagonal gold gradient field, the
  * app icon shown as a rounded "squircle" tile with a soft drop shadow on the
- * left, and the white "Kiroku" wordmark + two-line tagline on the right. The
- * only thing that changes vs. the legacy banner is the icon itself — the new
- * pencil-beer app icon replaces the old martini-glass tile.
+ * left, and the white "Kiroku" wordmark + tagline on the right. There is one
+ * banner per Play listing language, and only the tagline differs.
  *
  * Single source of truth: the rendered production app icon
  * (`AppIcon~ios-marketing.png`, emitted by generate-icons.mjs from the mascot
@@ -15,16 +14,23 @@
  * generate-icons.mjs uses for the variant badges).
  *
  * Run:  node scripts/generate-feature-graphic.mjs
+ *       node scripts/generate-feature-graphic.mjs --out <dir>   # a look first
  *
- * Output: fastlane/metadata/android/en-US/images/featureGraphic.png
- *         (the path `fastlane supply` reads for the Play Store feature graphic)
+ * Output: fastlane/metadata/android/<language>/images/featureGraphic.png
+ *         (the path `fastlane supply` reads for the Play Store feature graphic),
+ *         or <dir>/<language>.png with --out.
+ *
+ * COMMITTING THE OUTPUT PUBLISHES IT. Every non-production Android deploy runs
+ * `upload_beta_to_play_store`, which pushes everything under
+ * fastlane/metadata/android to the live listing, images included. So use --out
+ * to look at a change, and commit the PNGs only when they may go live.
  *
  * Requires: sharp, text-to-svg (already dev-deps, used by generate-icons.mjs).
  */
 
 import sharp from 'sharp';
 import TextToSVG from 'text-to-svg';
-import {join, dirname} from 'path';
+import {join, dirname, resolve} from 'path';
 import {fileURLToPath} from 'url';
 import {mkdirSync} from 'fs';
 
@@ -33,10 +39,18 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // ─── Output spec (Google Play feature graphic — EXACT required size) ──────────
 const WIDTH = 1024;
 const HEIGHT = 500;
-const OUT = join(
-  ROOT,
-  'fastlane/metadata/android/en-US/images/featureGraphic.png',
-);
+const OUT_FLAG = process.argv.indexOf('--out');
+const OUT_DIR = OUT_FLAG === -1 ? undefined : process.argv[OUT_FLAG + 1];
+if (OUT_FLAG !== -1 && !OUT_DIR) {
+  throw new Error('--out needs a folder');
+}
+const getOutputPath = language =>
+  OUT_DIR
+    ? join(resolve(OUT_DIR), `${language}.png`)
+    : join(
+        ROOT,
+        `fastlane/metadata/android/${language}/images/featureGraphic.png`,
+      );
 
 // ─── Source art ───────────────────────────────────────────────────────────────
 // The shipped app icon (pencil-beer mascot on the white field). Rounded into a
@@ -48,7 +62,16 @@ const APP_ICON = join(
 
 // ─── Copy ─────────────────────────────────────────────────────────────────────
 const WORDMARK = 'Kiroku';
-const TAGLINE = ['Keep track of your', 'alcohol adventures.'];
+// By Play listing language, broken into lines by hand. Czech never ends a line on
+// a one-letter preposition, so "s přáteli" stays together.
+const TAGLINES = {
+  'en-US': ['Keep track of your', 'alcohol adventures', 'with your friends.'],
+  'cs-CZ': [
+    'Měj přehled o svých',
+    'alkoholových dobrodružstvích',
+    'spolu s přáteli.',
+  ],
+};
 const TEXT_COLOR = '#FFFFFF';
 
 const FONT_BOLD = TextToSVG.loadSync(
@@ -69,14 +92,28 @@ const GRADIENT = [
 // ─── Layout (px on the 1024×500 canvas; sampled from the reference banner) ────
 const TILE = {x: 76, y: 85, size: 330, radius: 74}; // squircle ≈ 0.2237·size
 const TEXT_LEFT = 478;
-const WORDMARK_LAYOUT = {targetWidth: 366, baseline: 248};
-const TAGLINE_LAYOUT = {targetWidth: 344, baselines: [320, 368]};
+const WORDMARK_LAYOUT = {targetWidth: 366, baseline: 219};
+// The size every banner uses, unless a line is too long for the room on the
+// right. Then all of that banner's lines get smaller together.
+const TAGLINE_LAYOUT = {
+  fontSize: 42,
+  maxWidth: 490,
+  baseline: 290,
+  leading: 48,
+};
 
 // width scales linearly with font size, so one measurement gives the fit.
 const fitFontSize = (font, text, targetWidth, probe = 100) =>
   (probe * targetWidth) / font.getMetrics(text, {fontSize: probe}).width;
 
-async function main() {
+function getTaglineSize(lines) {
+  const fits = lines.map(line =>
+    fitFontSize(FONT_REG, line, TAGLINE_LAYOUT.maxWidth),
+  );
+  return Math.min(TAGLINE_LAYOUT.fontSize, ...fits);
+}
+
+async function render(language, tagline) {
   // ── Icon tile: resize the app icon and clip it to a rounded squircle. ──
   const maskSvg = Buffer.from(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE.size}" height="${TILE.size}"><rect width="${TILE.size}" height="${TILE.size}" rx="${TILE.radius}" ry="${TILE.radius}" fill="#fff"/></svg>`,
@@ -101,11 +138,7 @@ async function main() {
     WORDMARK,
     WORDMARK_LAYOUT.targetWidth,
   );
-  const taglineSize = fitFontSize(
-    FONT_REG,
-    TAGLINE[0],
-    TAGLINE_LAYOUT.targetWidth,
-  );
+  const taglineSize = getTaglineSize(tagline);
   const paths = [
     FONT_BOLD.getD(WORDMARK, {
       x: TEXT_LEFT,
@@ -113,10 +146,10 @@ async function main() {
       fontSize: wordmarkSize,
       anchor: 'left baseline',
     }),
-    ...TAGLINE.map((line, i) =>
+    ...tagline.map((line, i) =>
       FONT_REG.getD(line, {
         x: TEXT_LEFT,
-        y: TAGLINE_LAYOUT.baselines[i],
+        y: TAGLINE_LAYOUT.baseline + i * TAGLINE_LAYOUT.leading,
         fontSize: taglineSize,
         anchor: 'left baseline',
       }),
@@ -129,16 +162,23 @@ async function main() {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}">${pathTags}</svg>`,
   );
 
-  mkdirSync(dirname(OUT), {recursive: true});
+  const out = getOutputPath(language);
+  mkdirSync(dirname(out), {recursive: true});
   await sharp(baseSvg)
     .composite([
       {input: iconTile, left: TILE.x, top: TILE.y},
       {input: textSvg, left: 0, top: 0},
     ])
     .png()
-    .toFile(OUT);
+    .toFile(out);
 
-  console.log(`Wrote ${OUT} (${WIDTH}×${HEIGHT})`);
+  console.log(`Wrote ${out} (${WIDTH}×${HEIGHT})`);
+}
+
+async function main() {
+  for (const [language, tagline] of Object.entries(TAGLINES)) {
+    await render(language, tagline);
+  }
 }
 
 main().catch(err => {

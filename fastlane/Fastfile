@@ -839,7 +839,7 @@ platform :ios do
     # scripts/ingest-store-screenshots.mjs consume device subfolders,
     # <locale>/<device>/<shot>.png. Normalize here so every consumer of the
     # capture (CI verify gate, local ingest) sees one layout. The shot names
-    # all start with two digits (01_Home .. 07_Settings), which is what the
+    # all start with two digits (01_Feed .. 07_Colors), which is what the
     # lookahead splits on; device names may themselves contain hyphens
     # ("iPad Pro 13-inch (M5)") so a plain split on "-" would mangle them.
     require 'fileutils'

@@ -16,10 +16,10 @@ See the `store-screenshots` skill for the full capture → ingest → frame → 
    npm run ingest-screenshots -- --from <unzipped-artifact-dir>   # or omit --from for a local capture
    ```
 
-   This copies + renames the captures (`01_Home.png → 01-home.png`, `cs-CZ → cs`)
+   This copies + renames the captures (`01_Feed.png → 01-feed.png`, `cs-CZ → cs`)
    into `raw/<locale>/`, driven by `store-screenshots.config.mjs`. Source must be
-   captured on an **iPhone 17 Pro Max** (1320×2868) using the seeded reviewer
-   account so charts/calendar aren't empty.
+   captured on an **iPhone 17 Pro Max** (1320×2868) using the seeded demo
+   account, so the feed, the friend list and the calendar aren't empty.
 
 2. Check the framing inputs are present:
 
@@ -49,8 +49,8 @@ See the `store-screenshots` skill for the full capture → ingest → frame → 
 that collide in App Store Connect, and both collisions surface late:
 
 - 6.7" (1290×2796) files under the same `APP_IPHONE_67` slot as 6.9"
-  (1320×2868), so feeding both puts 12 images in a 6-image slot. Ship 6.9 and
-  let Apple scale it.
+  (1320×2868), so feeding both puts every shot in it twice, past the slot's
+  limit of 10. Ship 6.9 and let Apple scale it.
 - A version may carry only ONE Apple Watch display type. A second watch set is
   rejected with HTTP 409
   `MULTIPLE_APPLE_WATCH_SCREENSHOT_TYPES_NOT_ALLOWED_IN_VERSION`.
@@ -65,7 +65,7 @@ submitted. It is **not** part of the fastlane `snapshot` matrix: the watch is a
 phone-tethered remote, so a UI test on an unpaired sim shows only the reconnect
 screen.
 
-The `watch` job of `screenshots.yml` captures it in CI (on by default, via the
+The `watch` job of `screenshots.yml` captures it in CI (off by default, via the
 `capture_watch` input) from a paired iPhone + Watch simulator pair. Manual
 fallback: run the `Kiroku Watch App` target on a watch sim paired with a
 signed-in phone, screenshot a live session, drop it at `raw/<locale>/watch.png`,

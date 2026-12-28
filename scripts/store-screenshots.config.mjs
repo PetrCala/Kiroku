@@ -19,16 +19,16 @@ const OUT_DIR = 'fastlane/store-screenshots/framed';
 // for 6.7"/6.5". Add/remove sizes as needed.
 //
 // `kind` scopes which shots render on a device: a shot renders on a device only
-// when their kinds match ('phone' is the default for both). This keeps the four
-// iPhone shots off the tiny watch slot and the single watch shot off the phones.
+// when their kinds match ('phone' is the default for both). This keeps the
+// phone shots off the tiny watch slot and the single watch shot off the phones.
 //
 // `upload: true` marks the sizes that are actually uploaded to App Store
 // Connect, and `--stage` stages exactly those. The other three are rendered for
 // reference but MUST NOT be fed to `asc.mjs shots`, because ASC derives the slot
 // from the pixel size and two of ours collide:
 //   • 6.7 (1290x2796) maps to the same APP_IPHONE_67 slot as 6.9 (1320x2868),
-//     so uploading both puts 12 images in a 6-image slot. Ship 6.9 and let
-//     Apple scale it down.
+//     so uploading both puts every shot in that slot twice, past its limit of
+//     10. Ship 6.9 and let Apple scale it down.
 //   • A version may carry only ONE Apple Watch display type; a second set is
 //     rejected with HTTP 409
 //     MULTIPLE_APPLE_WATCH_SCREENSHOT_TYPES_NOT_ALLOWED_IN_VERSION. SERIES_4
@@ -115,8 +115,9 @@ const theme = {
 // blood alcohol content calculator"; a per-person sobriety timer published as a
 // screenshot is the most plausible thing a reviewer read that way.
 //
-// Before dispatching a capture, shape the demo account so every shot shows a
-// person who is MODERATING. Concrete targets (units-to-colors defaults are
+// Before dispatching a capture, shape the demo account so every shot shows
+// people who are MODERATING. The targets hold for the demo friends too, whose
+// evenings are in the feed and on the Friends tab (units-to-colors defaults are
 // yellow=5, orange=10, from src/libs/actions/User.ts):
 //
 //   • Alcohol-free days must dominate: >= 20 green days in the captured month.
@@ -131,66 +132,98 @@ const theme = {
 //     capture shows the word "sober" next to a person, the build predates the
 //     fix and MUST NOT be uploaded.
 //
+// What each shot needs on top of that:
+//
+//   • Time zone: Europe/Prague for the demo account, its friends and the
+//     simulator (screenshots.yml sets the runner's). Shoot in the evening,
+//     Prague time, so the clock and "In session since" agree with an evening
+//     out and nothing has to be faked.
+//   • Friends: six, with ordinary first names.
+//   • Feed: the two newest finished sessions belong to two different friends.
+//     Each has a photo, a one-line caption friends can see, 2 to 3 units and
+//     about two hours. The two friends use different free palettes, and neither
+//     session is private. Drinks and caption match what is in the photo.
+//   • Friends tab: two friends are in a live session, with 1 or 2 units each,
+//     mostly beer. Live sessions are seeded on their own, 45 minutes after the
+//     dispatch, because the capture build comes first.
+//   • Calendar and Trends: the demo account's own month, as above.
+//   • Colors: the demo account uses a free palette other than Classic.
+//   • Language: the captions people typed don't translate, so the account is
+//     seeded once per language, before that language's capture. Sessions keep
+//     the app's default names, which it translates itself.
+//   • Photos are never committed. They come from a folder given to the seeder.
+//
 // ─── Screenshots, in store order ────────────────────────────────────────────
 // `snapshot` is the capture name the UI test emits (ios/KirokuUITests/
 // ScreenshotTests.swift → `<snapshot>.png`); the ingest mapper copies it to
 // `raw` (the filename inside RAW_DIR/<locale>/). `caption` is keyed by locale.
 // Captions follow contributingGuides/COPY_VOICE.md: social first, never
-// anything that celebrates drinking *volume*.
+// anything that celebrates drinking *volume*. These were approved word for word
+// on 2026-12-28; don't reword one in passing.
 //
-// Six store shots, matching what the UI test captures. `07_Settings` is
-// captured but intentionally left unmapped: it sells nothing.
+// Seven store shots, numbered in store order. The UI test takes them in another
+// order (see the test). Order matters on the store page: friends come first,
+// then logging and adding friends, then what the app gives back.
 //
-// Shot order matters on the store page. Kiroku is a social app first, so the
-// friends shot comes right after the opener, then logging and detail, then
-// what it gives back (statistics, alcohol-free days).
+// `07_Colors` is Home in the dark theme, showing the calendar in the account's
+// own palette. The Session colors screen can't be used: its sample week has a
+// 12-unit and a 20-unit day, and it is pinned above the palettes
+// (`stickyHeaderIndices` in ColorPaletteScreen), so no scrolling hides it.
 const shots = [
   {
-    snapshot: '01_Home',
-    raw: '01-home.png',
+    snapshot: '01_Feed',
+    raw: '01-feed.png',
     caption: {
-      'en-US': 'Keep track of your alcohol adventures',
-      cs: 'Mějte přehled o svých alkoholových dobrodružstvích',
+      'en-US': 'Track your drinks with your friends',
+      cs: 'Zapisuj si drinky spolu s přáteli',
     },
   },
   {
-    snapshot: '06_Friends',
-    raw: '06-friends.png',
+    snapshot: '02_Friends',
+    raw: '02-friends.png',
     caption: {
-      'en-US': 'Share your drinks with your friends',
-      cs: 'Sdílejte své drinky s přáteli',
+      'en-US': "See who's out right now and what they're having",
+      cs: 'Mrkni, kdo je zrovna venku a co si dává',
     },
   },
   {
-    snapshot: '02_LiveSession',
-    raw: '02-session.png',
+    snapshot: '03_LiveSession',
+    raw: '03-session.png',
     caption: {
-      'en-US': 'Log a drink in seconds',
-      cs: 'Zaznamenejte drink během chvilky',
+      'en-US': 'Add a drink and put your phone away',
+      cs: 'Přidej drink a telefon zase schovej',
     },
   },
   {
-    snapshot: '03_DayOverview',
-    raw: '03-day-overview.png',
+    snapshot: '04_AddFriends',
+    raw: '04-add-friends.png',
     caption: {
-      'en-US': 'Know exactly what you drink',
-      cs: 'Vězte přesně, co pijete',
+      'en-US': "Scan a code and you're friends",
+      cs: 'Naskenuj kód a jste přátelé',
     },
   },
   {
-    snapshot: '04_Statistics',
-    raw: '04-statistics.png',
+    snapshot: '05_Calendar',
+    raw: '05-calendar.png',
     caption: {
-      'en-US': 'See the patterns behind the numbers',
-      cs: 'Objevte vzorce za čísly',
+      'en-US': 'See your whole month at a glance',
+      cs: 'Celý měsíc vidíš na první pohled',
     },
   },
   {
-    snapshot: '05_AlcoholFree',
-    raw: '05-alcohol-free.png',
+    snapshot: '06_Trends',
+    raw: '06-trends.png',
     caption: {
-      'en-US': 'Watch your alcohol-free days add up',
-      cs: 'Sledujte, jak přibývají dny bez alkoholu',
+      'en-US': 'Kiroku works out your trends for you',
+      cs: 'Trendy ti Kiroku spočítá samo',
+    },
+  },
+  {
+    snapshot: '07_Colors',
+    raw: '07-colors.png',
+    caption: {
+      'en-US': "Pick your colors so friends know it's you",
+      cs: 'Vyber si barvy, ať tě přátelé poznají',
     },
   },
   // Apple Watch shot (kind: 'watch'). Renders ONLY on the watch devices. It has
@@ -198,14 +231,13 @@ const shots = [
   // fastlane/screenshots/ios/watch/watch.png and the ingest mapper fans that
   // one file out to RAW_DIR/<locale>/watch.png for every locale (the watch UI
   // follows the watch simulator's system locale; only this caption is
-  // localized). The Czech caption is a first pass; run the translation-review
-  // skill before shipping.
+  // localized).
   {
     kind: 'watch',
     raw: 'watch.png',
     caption: {
-      'en-US': 'Log a drink from your wrist',
-      cs: 'Zaznamenejte drink přímo z hodinek',
+      'en-US': 'Add a drink from your wrist',
+      cs: 'Přidej drink rovnou z hodinek',
     },
   },
 ];

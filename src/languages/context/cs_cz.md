@@ -38,6 +38,8 @@ the product voice should differ.
   `contributingGuides/COPY_VOICE.md`) can switch to tykání, like a slogan
   would: "Pozvi vývojáře na pivko". The explanatory line right under it stays
   vykání: "…nás můžete pozvat na pivko."
+- **Store captions always use tykání** (the screenshots and the Play banner), and
+  may say "zapisovat" for "log": "Zapisuj si drinky spolu s přáteli".
 - **Adapt playful lines, don't translate them.** Use Czech idioms ("pozvat na
   pivo") and colloquial diminutives ("pivko") where the English is playful. A
   pun that only works in Czech ("Dýško koutek") beats a literal rendering.

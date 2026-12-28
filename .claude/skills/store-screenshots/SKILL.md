@@ -29,33 +29,45 @@ back; only the background/caption layer is synthesized.
 
 ## Runbook
 
-### 0. Prerequisite: shape the demo account first
+### 0. Prerequisite: seed the demo account, once per language
 
-Capture logs into the `APPLE_DEMO_*` account, and the Day Overview shot taps the
-first calendar day the app reports a recorded session on (the
-`calendar-day-<date>-has-sessions` identifier), preferring the dates given in the
-`demo_session_dates` workflow input. **Before capturing, sign in to the demo
-account and log at least one drinking session in the current calendar month**,
-and pass its date: with no session anywhere in the month the shot lands on an
-empty day, which is not publishable.
-
-That is only the mechanical minimum. The demo account's data becomes the App
-Store listing, so it also has to pass an editorial bar: it must look like someone
-**moderating**. The binding contract, with target numbers, is the "Demo-account
-data contract" comment block at the top of the `shots` section in
+Capture logs into the `APPLE_DEMO_*` account, and that account's data becomes the
+App Store listing: its own month in the calendar and Trends, its friends'
+evenings in the feed, and two friends who are out right now. All of it has to look
+like people **moderating**. The binding contract, with target numbers, is the
+"Demo-account data contract" comment block at the top of the `shots` section in
 [`scripts/store-screenshots.config.mjs`](../../../scripts/store-screenshots.config.mjs).
 Read it before dispatching a run, and re-read it if you are tempted to reuse an
 old capture.
 
-`kiroku-cli seedDemoSession` (kiroku-cli repo) applies that contract to the demo
-account's current month and prints the dates it wrote, which are what
-`demo_session_dates` wants. Run `--dry-run` first; it replaces the month rather
-than topping it up. Do not reach for `seedTestSessions`: it flags 12% of
-sessions as blackouts and itemises double-digit drink counts.
+kiroku-cli (its own repo) does the seeding. Run the commands from its main
+checkout, because the first one saves a backup under `output/`, and each with
+`--dry-run` first. What they write, and the reasons for the times, are in
+[`contributingGuides/SCREENSHOTS.md`](../../../contributingGuides/SCREENSHOTS.md).
+
+| When                                   | Command                                                                             |
+| -------------------------------------- | ----------------------------------------------------------------------------------- |
+| Once per language, before its dispatch | `bun run kiroku-cli seedDemoSession --prod --locale <en\|cs> --photos <folder>`     |
+| 45 minutes after the dispatch          | `bun run kiroku-cli seedDemoLive --prod --start <HH:MM of the dispatch, in Prague>` |
+| When the run has finished              | `bun run kiroku-cli seedDemoLive --prod --undo`                                     |
+
+- `seedDemoSession` stops on the 1st and 2nd of a month: there is no day to fill
+  yet.
+- Don't be late with the live step. The build usually takes over an hour but not
+  always, and the step also deletes the demo account's own live session, which may
+  be the one in the picture.
+- If the live step says the demo account logged something newer than the friends'
+  photo cards, run `seedDemoSession` again.
+
+Without a friend's photo card in the feed `01_Feed` misses, without exactly two
+friends' live sessions `02_Friends` does, and without a marked day this month
+`05_Calendar` and `07_Colors` do. The photos never go into a repo. Do not reach
+for `seedTestSessions`: it flags 12% of sessions as blackouts and itemises
+double-digit drink counts.
 
 Note the count is prorated by how far into the month you are. Capturing in the
 first week of a month yields a calendar with only two or three marked days,
-which is honest but a sparse hero shot; mid-month or later fills the grid.
+which is honest but a sparse calendar shot; mid-month or later fills the grid.
 
 Two hard stops, both learned from the 2026-07 Guideline 1.4 rejection:
 
@@ -72,24 +84,43 @@ Two hard stops, both learned from the 2026-07 Guideline 1.4 rejection:
 ```bash
 # One dispatch per language: `snapshot` relaunches the app between languages,
 # which reliably crashes the runner, so `all` is not a real capture.
-# Run them SEQUENTIALLY. Both sign into the same demo account and step 02 opens
-# a live session on it, so overlapping runs put an "In session" banner on each
-# other's Home shot and resume each other's sessions.
-gh workflow run screenshots.yml -f device_subset=phone-only -f language_subset=en-only \
-  -f demo_session_dates=<oldest-first ISO dates> -f capture_watch=true
+# Run everything SEQUENTIALLY: all of it signs into the same demo account.
+# Seed for Czech first, for the watch too: the feed's intro would cover its start
+# button. The watch goes before the phones, because it leaves a live session open,
+# which the next phone run throws away. It ignores the language, but every dispatch
+# has to name one.
+gh workflow run screenshots.yml -f capture_phone=false -f capture_watch=true \
+  -f language_subset=cs-only
 gh run watch                                           # let it FINISH first
-gh workflow run screenshots.yml -f device_subset=phone-only -f language_subset=cs-only \
-  -f demo_session_dates=<same dates> -f capture_watch=false
-gh run watch                                           # wait for the run
+# The live step 45 minutes after this one, the undo when it has finished:
+gh workflow run screenshots.yml -f language_subset=cs-only
+gh run watch
+# Seed for English, then the live step and the undo as before:
+gh workflow run screenshots.yml -f language_subset=en-only
+gh run watch
 gh run download <run-id> -D /tmp/shots                 # ios-screenshots-<sha>
 gh run download <run-id> -D /tmp/watch                 # watch-screenshot-<sha>
 ```
 
-The watch job (`capture_watch`, on by default) is its own ~60-minute runner and
-produces one English capture that ingest fans out to every locale, so run it on
-one dispatch only. Budget 2-3 hours per dispatch, and note artifacts expire:
-re-check `gh api repos/{owner}/{repo}/actions/runs/<id>/artifacts` before
-planning to reuse an old run.
+- **Shoot in the evening, Prague time.** The runner is set to that zone and the
+  status bar shows the real clock. The shots come one to three hours after the
+  dispatch, so send the first phone run off in the afternoon.
+- **English goes last.** The app's language is saved on the account, and App
+  Review signs into it.
+- **When a shot is missing,** grep the `ios-fastlane-logs-<sha>` artifact for
+  `[capture-miss]`. The line says what was wrong on each of the three tries, and
+  the accessibility tree of the screen it got stuck on follows.
+- **When "Fail if the demo account wasn't put back to normal" is red,** the shots
+  can still be good, but the account needs a person: the step says what to do.
+- **Afterwards, before uploading:** reset the demo account's invite link in the app (Friends > Add friends > the three
+  dots > "Reset invite link"). The QR code in the published image works, and so
+  does the link printed under it.
+
+The watch job is its own ~60-minute runner and produces one English capture that
+ingest fans out to every locale. Budget 2-3 hours per phone dispatch, and note
+artifacts expire: re-check
+`gh api repos/{owner}/{repo}/actions/runs/<id>/artifacts` before planning to reuse
+an old run.
 
 If only captions / theme / locales change (not the app screens), **skip capture**
 and reuse the captures already in `raw/`.
@@ -103,9 +134,8 @@ npm run ingest-screenshots -- --from /tmp/shots/ios-screenshots-<sha>           
 
 Omit `--from` to ingest a local `fastlane/screenshots/ios` capture; the mapper
 auto-descends into a nested `fastlane/screenshots/ios` subfolder if the artifact
-still has one. It renames `01_Home.png → 01-home.png`, remaps `cs-CZ → cs`, reads
-the `iPhone 17 Pro Max` master, and skips captures with no manifest entry (e.g.
-`07_Settings`).
+still has one. It renames `01_Feed.png → 01-feed.png`, remaps `cs-CZ → cs`, reads
+the `iPhone 17 Pro Max` master, and skips captures with no manifest entry.
 
 ### 3. Frame: render the store-sized images and stage the upload folders
 
@@ -139,8 +169,8 @@ because the other three rendered sizes collide, and both collisions surface hour
 later rather than as an error:
 
 - **6.7 is skipped.** Both 1320x2868 and 1290x2796 map to `APP_IPHONE_67`, so
-  feeding both puts 12 images in a 6-image slot. Upload the 6.9 set and let
-  Apple scale.
+  feeding both puts every shot in it twice, past the slot's limit of 10. Upload
+  the 6.9 set and let Apple scale.
 - **Exactly one watch size ships, the 368x448 `APP_WATCH_SERIES_4`.** A version
   may carry only one Apple Watch display type; a second set fails with HTTP 409
   `MULTIPLE_APPLE_WATCH_SCREENSHOT_TYPES_NOT_ALLOWED_IN_VERSION`. SERIES_4 is
@@ -172,6 +202,10 @@ Play has no subtitle or keywords, so the short description is the search hook.
 The non-production Android deploy (`upload_beta_to_play_store`, fastlane
 supply) also pushes those text files, so edit the files, not the console.
 
+It pushes the banner too: `node scripts/generate-feature-graphic.mjs` renders one
+per listing language into that folder, and **committing the PNGs publishes them**
+with the next staging deploy. Look at a change with `--out <dir>` first.
+
 ## Making changes
 
 - **Captions / shot order / which screens shown:** edit the `shots` array in the
@@ -181,11 +215,8 @@ supply) also pushes those text files, so edit the files, not the console.
 - **Background / fonts / sizing / corner radius:** edit `theme` in the config.
 - **Locales / device sizes:** edit `locales` / `devices` (sizes must stay exact
   ASC dimensions); add the matching `captureLocales` entry for a new locale.
-- **Which screens get captured** (add Statistics, an alcohol-free streak, etc.):
-  edit the UI tests (`ios/KirokuUITests/ScreenshotTests.swift` and
-  `android/app/src/androidTest/.../ScreenshotTest.kt`) and the `snapshot` fields in
-  the config together, then re-capture. The config maps the six iOS
-  captures (`01_Home`, `06_Friends`, `02_LiveSession`, `03_DayOverview`,
-  `04_Statistics`, `05_AlcoholFree`) plus the watch shot; `07_Settings` is
-  captured but intentionally unmapped. The Android test still captures an older
-  set (`04_Profile`, `05_Settings`).
+- **Which screens get captured:** edit the UI test
+  (`ios/KirokuUITests/ScreenshotTests.swift`) and the `snapshot` fields in the
+  config together, then re-capture. Every shot in the config has to be captured;
+  `npm run verify-screenshots` fails the run otherwise. The Android test
+  (`ScreenshotTest.kt`) still walks an older set and feeds nothing.
