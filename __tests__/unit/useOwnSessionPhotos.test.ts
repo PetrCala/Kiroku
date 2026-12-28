@@ -9,19 +9,30 @@
  * empty; until the answer is in, a url one of Home's cards got for the same
  * photo is used, and dropped if its image won't load; a photo that won't load
  * from a fetched url brings one fresh fetch and is left out when that fails
- * too, however many urls it's given; and the urls are asked for again when the
- * connection is back.
+ * too, however many urls it's given; a fresh fetch that fails takes only that
+ * photo off the top, and leaves the photo section the urls it had; and the urls
+ * are asked for again when the connection is back.
  */
-import {act, renderHook} from '@testing-library/react-native';
+import {act, renderHook, waitFor} from '@testing-library/react-native';
 import {keepFetchedUrls} from '@components/SessionFeed/useFeedPhotos';
 import useSessionPhotoUrls from '@components/SessionPhotoGallery/useSessionPhotoUrls';
 import type {SessionPhotoUrls} from '@components/SessionPhotoGallery/useSessionPhotoUrls';
 import useOwnSessionPhotos from '@screens/DrinkingSession/useOwnSessionPhotos';
+import {fetchSessionPhotoUrls} from '@userActions/SessionPhoto';
 import type {SessionPhotos, SignedSessionPhotos} from '@src/types/onyx';
 
 jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+jest.mock('@userActions/SessionPhoto', () => ({
+  fetchSessionPhotoUrls: jest.fn(),
+}));
+
+jest.mock('@libs/Log', () => ({
+  __esModule: true,
+  default: {warn: jest.fn()},
 }));
 
 /** The connection as the hook sees it, and what it asked to hear about. */
@@ -149,8 +160,8 @@ it('has no photo on top without a connection, and takes it when the urls come', 
   const offline = photo('offline/one.jpg', 1);
   const photos: SessionPhotos = {x1: offline};
   mockNetwork.isOffline = true;
-  // The request can't end while there's no connection.
-  answer({}, true);
+  // Without a connection the request fails.
+  answer({}, false, true);
 
   const {result, rerender} = renderHook(() =>
     useOwnSessionPhotos('s1', photos, true),
@@ -172,7 +183,7 @@ it("still shows a photo offline from a url one of Home's cards got", () => {
   const seen = photo('offline/seen.jpg', 1);
   keepFetchedUrls({s1: signed(seen, 'https://signed/seen-by-card')});
   mockNetwork.isOffline = true;
-  answer({}, true);
+  answer({}, false, true);
 
   const {result} = renderHook(() =>
     useOwnSessionPhotos('s1', {s1: seen}, true),
@@ -301,23 +312,91 @@ it('gives each photo a fresh fetch of its own', () => {
   expect(refresh).toHaveBeenCalledTimes(2);
 });
 
-it('leaves out a photo whose url failed when the fresh fetch fails as well', () => {
+describe('when the fresh fetch fails', () => {
   const lost = photo('lost/one.jpg', 1);
-  const photos: SessionPhotos = {l1: lost};
-  answer({l1: signed(lost, 'https://signed/lost-one')});
-  const {result, rerender} = renderHook(() =>
-    useOwnSessionPhotos('s1', photos, true),
-  );
+  const second = photo('lost/two.jpg', 2);
+  const third = photo('lost/three.jpg', 3);
+  const photos: SessionPhotos = {l1: lost, l2: second, l3: third};
+  const urls: SignedSessionPhotos = {
+    l1: signed(lost, 'https://signed/lost-1'),
+    l2: signed(second, 'https://signed/lost-2'),
+    l3: signed(third, 'https://signed/lost-3'),
+  };
 
-  act(() => result.current.onLoadError('l1'));
-  // Its place is kept while the fresh url may come.
-  expect(onTop(result.current.photos)).toEqual([['l1', true]]);
+  it('takes only the photo that would not load off the top, and leaves the photo section its tiles', async () => {
+    // The real request, since what it does when it fails is the point here.
+    const {default: useActualUrls} = jest.requireActual<{
+      default: typeof useSessionPhotoUrls;
+    }>('@components/SessionPhotoGallery/useSessionPhotoUrls');
+    mockedUseUrls.mockImplementation(useActualUrls);
+    const mockedFetch = jest.mocked(fetchSessionPhotoUrls);
+    mockedFetch.mockResolvedValueOnce(urls);
+    let failRefetch: (error: Error) => void = () => {};
+    mockedFetch.mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        failRefetch = reject;
+      }),
+    );
+    const {result} = renderHook(() => useOwnSessionPhotos('s1', photos, true));
+    await waitFor(() => expect(result.current.urls?.photos).toBe(urls));
 
-  answer({}, false, true);
-  rerender({});
+    act(() => result.current.onLoadError('l2'));
 
-  // The url that failed is still kept for the cards, but not shown from here.
-  expect(result.current.photos).toEqual([]);
+    // Its place is kept while the fresh url may come.
+    expect(mockedFetch).toHaveBeenCalledTimes(2);
+    expect(result.current.photos.map(({id}) => id)).toEqual(['l1', 'l2', 'l3']);
+
+    await act(async () => failRefetch(new Error('500')));
+
+    expect(
+      result.current.photos.map(({id, signed: s}) => [id, s?.url]),
+    ).toEqual([
+      ['l1', 'https://signed/lost-1'],
+      ['l3', 'https://signed/lost-3'],
+    ]);
+    expect(result.current.urls).toMatchObject({
+      isLoading: false,
+      hasError: false,
+    });
+    expect(result.current.urls?.photos).toBe(urls);
+    expect(mockedFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes the photo back when a later fetch brings its url', () => {
+    answer(urls);
+    const {result, rerender} = renderHook(() =>
+      useOwnSessionPhotos('s1', photos, true),
+    );
+    act(() => result.current.onLoadError('l2'));
+    answer({}, false, true);
+    rerender({});
+    expect(result.current.photos.map(({id}) => id)).toEqual(['l1', 'l3']);
+
+    answer({...urls, l2: signed(second, 'https://signed/lost-2-again')});
+    rerender({});
+
+    expect(result.current.photos.map(({signed: s}) => s?.url)).toEqual([
+      'https://signed/lost-1',
+      'https://signed/lost-2-again',
+      'https://signed/lost-3',
+    ]);
+  });
+
+  it('says so once the session has other photos than the ones it has urls for', () => {
+    answer(urls);
+    const {result, rerender} = renderHook(
+      (current: SessionPhotos) => useOwnSessionPhotos('s1', current, true),
+      {initialProps: photos},
+    );
+    const added = {...photos, l4: photo('lost/four.jpg', 4)};
+    answer(urls, true);
+    rerender(added);
+
+    const failed = answer({}, false, true);
+    rerender(added);
+
+    expect(result.current.urls).toBe(failed);
+  });
 });
 
 it('tries a photo that was left out once more when the connection is back', () => {

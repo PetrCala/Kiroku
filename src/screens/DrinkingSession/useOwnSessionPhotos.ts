@@ -11,6 +11,7 @@ import type {
   DrinkingSessionId,
   SessionPhotoId,
   SessionPhotos,
+  SignedSessionPhotos,
 } from '@src/types/onyx';
 
 const NO_PHOTOS: FeedPhoto[] = [];
@@ -28,8 +29,9 @@ type OwnSessionPhotos = {
 
   /**
    * Their urls as fetched, for the photo section further down, so the page
-   * asks for them once. `undefined` while this is off: the section then asks
-   * for itself, as it always did.
+   * asks for them once. The last ones that came, when asking again failed: the
+   * section then keeps its tiles and has no error to show. `undefined` while
+   * this is off: the section then asks for itself, as it always did.
    */
   urls: SessionPhotoUrls | undefined;
 
@@ -56,7 +58,8 @@ type OwnSessionPhotos = {
  * without looking whether the file is there, so asking for as long as they fail
  * would never end for a photo whose file is gone. When the fresh one fails too,
  * the photo is left out the same way, until the connection has been away and is
- * back.
+ * back. When the request for it fails, only that photo goes: the others, and the
+ * photo section, keep the urls they had.
  *
  * @param isOn Whether the page has a photo on top at all. Off, nothing is
  * fetched here.
@@ -66,8 +69,22 @@ function useOwnSessionPhotos(
   photos: SessionPhotos | undefined,
   isOn: boolean,
 ): OwnSessionPhotos {
-  const urls = useSessionPhotoUrls(isOn ? sessionId : undefined, photos);
-  const {photos: fetched, isLoading, refresh} = urls;
+  const answer = useSessionPhotoUrls(isOn ? sessionId : undefined, photos);
+  const {isLoading, hasError, refresh} = answer;
+  // The last urls that came for the photos the session has now. Loading means
+  // the photos have changed, and then there are none to fall back on.
+  const [lastUrls, setLastUrls] = useState<SignedSessionPhotos>();
+  let keptUrls: SignedSessionPhotos | undefined;
+  if (isOn && !isLoading) {
+    keptUrls = hasError ? lastUrls : answer.photos;
+  }
+  // Adjusted during render (React's pattern for state that follows props), so
+  // no frame shows the photos gone.
+  if (keptUrls !== lastUrls) {
+    setLastUrls(keptUrls);
+  }
+  const hasRefetchFailed = hasError && !!keptUrls;
+  const fetched = keptUrls ?? answer.photos;
   // Urls whose image wouldn't load on this page.
   const [deadUrls, setDeadUrls] = useState(NONE);
   // Photos that wouldn't load from their fresh url either.
@@ -93,20 +110,30 @@ function useOwnSessionPhotos(
         ? Object.entries(photos)
             .sort(([, a], [, b]) => a.added_at - b.added_at)
             .map(([id, photo]) => {
+              const own = fetched[id];
+              // A url that failed holds the photo's place while a fresh one may
+              // come, and no longer.
+              const isOwnUsable =
+                !!own && !(hasRefetchFailed && deadUrls.has(own.url));
               const known = getKnownUrls(photo);
               const isKnownUsable = !!known && !deadUrls.has(known.url);
-              return {
-                id,
-                photo,
-                signed: fetched[id] ?? (isKnownUsable ? known : undefined),
-              };
+              const otherUrls = isKnownUsable ? known : undefined;
+              return {id, photo, signed: isOwnUsable ? own : otherUrls};
             })
             .filter(
               ({id, signed}) =>
                 !brokenPhotos.has(id) && (!!signed || areUrlsOnTheirWay),
             )
         : NO_PHOTOS,
-    [isOn, photos, fetched, deadUrls, brokenPhotos, areUrlsOnTheirWay],
+    [
+      isOn,
+      photos,
+      fetched,
+      hasRefetchFailed,
+      deadUrls,
+      brokenPhotos,
+      areUrlsOnTheirWay,
+    ],
   );
 
   // A url can fail in two places at once, the top and the viewer over it, and
@@ -116,15 +143,13 @@ function useOwnSessionPhotos(
   const refetchedPhotos = useRef(new Set<SessionPhotoId>());
   const onLoadError = useCallback(
     (photoId: SessionPhotoId) => {
-      const photo = photos?.[photoId];
-      const fetchedUrl = fetched[photoId]?.url;
-      const url = fetchedUrl ?? (photo && getKnownUrls(photo)?.url);
+      const url = pagePhotos.find(({id}) => id === photoId)?.signed?.url;
       if (!url || failedUrls.current.has(url)) {
         return;
       }
       failedUrls.current.add(url);
       setDeadUrls(dead => new Set(dead).add(url));
-      if (!fetchedUrl) {
+      if (url !== fetched[photoId]?.url) {
         // It was shown from a url one of Home's cards got, and the page's own
         // request is what replaces that.
         return;
@@ -136,8 +161,12 @@ function useOwnSessionPhotos(
       refetchedPhotos.current.add(photoId);
       refresh();
     },
-    [fetched, photos, refresh],
+    [pagePhotos, fetched, refresh],
   );
+
+  const urls = hasRefetchFailed
+    ? {...answer, photos: fetched, hasError: false}
+    : answer;
 
   return {photos: pagePhotos, urls: isOn ? urls : undefined, onLoadError};
 }
