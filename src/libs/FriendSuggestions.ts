@@ -17,12 +17,6 @@ type SuggestedPerson = {
   /** How many friends the two share */
   friendCount: number;
 
-  /** Up to three of them, the strongest link first */
-  friendIDs: UserID[];
-
-  /** Their names, as far as they're known here */
-  friendNames: string[];
-
   /** Asked from the row already. The card says so, and stays */
   isAsked: boolean;
 
@@ -90,24 +84,14 @@ function getSuggestedPeople(
         getDisplayName(userID, userDataList) !== '',
     )
     .sort(([, a], [, b]) => compareSuggestions(a, b))
-    .map(([userID, suggestion]) => {
-      // Not somebody who has stopped being a friend since.
-      const friendIDs = (suggestion.mutual_friend_ids ?? []).filter(
-        friendID => user.friends?.[friendID],
-      );
-      return {
-        userID,
-        name: getDisplayName(userID, userDataList),
-        photoUrl: userDataList?.[userID]?.profile?.photo_url,
-        friendCount: suggestion.mutual_friend_count,
-        friendIDs,
-        friendNames: friendIDs
-          .map(friendID => getDisplayName(friendID, userDataList))
-          .filter(name => name !== ''),
-        isAsked: !!user.friend_requests?.[userID],
-        suggestion,
-      };
-    });
+    .map(([userID, suggestion]) => ({
+      userID,
+      name: getDisplayName(userID, userDataList),
+      photoUrl: userDataList?.[userID]?.profile?.photo_url,
+      friendCount: suggestion.mutual_friend_count,
+      isAsked: !!user.friend_requests?.[userID],
+      suggestion,
+    }));
 }
 
 export default getSuggestedPeople;

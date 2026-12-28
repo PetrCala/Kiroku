@@ -78,11 +78,6 @@ jest.mock('@hooks/useAppFocusEvent', () => ({
   __esModule: true,
   default: () => {},
 }));
-const mockMissing = jest.fn<void, [string[]]>();
-jest.mock('@hooks/useMissingProfiles', () => ({
-  __esModule: true,
-  default: (userIDs: string[]) => mockMissing(userIDs),
-}));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({
@@ -344,9 +339,8 @@ describe('a card', () => {
 
     expect(card('cat').getByText('Cat')).toBeTruthy();
     expect(card('cat').getByText('5 friends in common')).toBeTruthy();
-    expect(card('cat').getByText('Ann, Bob, Joe')).toBeTruthy();
+    expect(card('cat').queryByText(/Ann|Bob|Joe/)).toBeNull();
     expect(card('dan').getByText('1 friend in common')).toBeTruthy();
-    expect(card('dan').getByText('Ann')).toBeTruthy();
     expect(mockedRead).not.toHaveBeenCalled();
   });
 
@@ -369,20 +363,15 @@ describe('a card', () => {
         .getAllByRole('button')
         .map(({props}) => props.accessibilityLabel as string),
     ).toEqual([
-      'Cat, 5 friends in common: Ann, Bob, Joe',
+      'Cat, 5 friends in common',
       'Add friend, Cat',
       "Don't suggest Cat",
     ]);
   });
 
-  it('gets the names of shared friends that aren’t here yet', async () => {
-    await open({items: {cat: item(0, ['ann', 'bob'])}});
-    expect(mockMissing).toHaveBeenLastCalledWith(['ann', 'bob']);
-  });
-
   it('opens the profile', async () => {
     await open();
-    await pressLabel('Cat, 5 friends in common: Ann, Bob, Joe');
+    await pressLabel('Cat, 5 friends in common');
     expect(Navigation.navigate).toHaveBeenCalledWith('profile/cat');
   });
 });
@@ -528,7 +517,7 @@ describe('a use, which keeps the row from resting', () => {
   });
 
   it.each([
-    ['a tap on a card', 'Dan, 1 friend in common: Ann'],
+    ['a tap on a card', 'Dan, 1 friend in common'],
     ['a request', 'Add friend, Dan'],
     ['a dismissal', "Don't suggest Dan"],
     ['the last card', 'Find friends'],

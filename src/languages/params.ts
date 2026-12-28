@@ -138,9 +138,6 @@ type SuggestedPersonParams = {
 
   /** "3 friends in common" */
   reason: string;
-
-  /** Their names, as many as the card shows. May be empty */
-  friendNames: string;
 };
 
 type FriendCountParams = {

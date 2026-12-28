@@ -658,8 +658,8 @@ export default {
     findFriends: 'Najít přátele',
     showPrevious: 'Zobrazit předchozí',
     showNext: 'Zobrazit další',
-    person: ({displayName, reason, friendNames}: SuggestedPersonParams) =>
-      `${displayName}, ${reason}${friendNames ? `: ${friendNames}` : ''}`,
+    person: ({displayName, reason}: SuggestedPersonParams) =>
+      `${displayName}, ${reason}`,
     addPerson: ({displayName}: InviteDisplayNameParams) =>
       `Přidat do přátel: ${displayName}`,
     dismissPerson: ({displayName}: InviteDisplayNameParams) =>

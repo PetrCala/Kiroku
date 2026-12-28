@@ -11,7 +11,8 @@ const ME = 'me';
 
 const makePerson = (name: string, data: Partial<UserData> = {}) =>
   ({profile: {display_name: name, photo_url: `${name}.webp`}, ...data}) as
-    UserData | undefined;
+    | UserData
+    | undefined;
 
 const makeUsers = (me: Partial<UserData> = {}): UserDataList =>
   ({
@@ -67,8 +68,6 @@ describe('getSuggestedPeople', () => {
         name: 'Cat',
         photoUrl: 'Cat.webp',
         friendCount: 4,
-        friendIDs: ['bob', 'ann', 'unknown'],
-        friendNames: ['Bob', 'Ann'],
         isAsked: false,
         suggestion: item(0, {
           mutual_friend_count: 4,
@@ -76,15 +75,6 @@ describe('getSuggestedPeople', () => {
         }),
       },
     ]);
-  });
-
-  it('doesn’t name somebody who is no longer a friend', () => {
-    const [person] = getSuggestedPeople(
-      suggestions({cat: item(0, {mutual_friend_ids: ['bob', 'ann']})}),
-      ME,
-      makeUsers({friends: {ann: true}}),
-    );
-    expect(person.friendNames).toEqual(['Ann']);
   });
 
   it.each<[string, Partial<UserData>]>([

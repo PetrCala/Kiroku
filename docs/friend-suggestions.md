@@ -33,7 +33,7 @@ Read on 2026-12-26. Placement, dismissal and opt-outs come from the apps' own pa
 What we took:
 
 - **In the feed, with a card cut off at the edge.** A partly visible card is the cue that there's more to the side ([Apple][apple], [NN/g][nng]). NN/g also asks for the last card within three or four swipes, which is where ten comes from.
-- **The reason is on the card.** A count alone says little when it's one, so the card names the friends too.
+- **The reason is on the card,** as a count. The names are one tap away, on the profile.
 - **A dismissal that holds.** Strava's 28 days suit a graph of millions. In a small one the same few people would keep coming back.
 - **A way to hide the row and a way out of it.** People complain about both missing elsewhere.
 - **No contacts.** Uploaded address books are behind most of the surprise in other apps, and European guidance [names repeated import prompts][edpb] as a deceptive pattern.
@@ -91,7 +91,6 @@ People you may know                      ...
 │  Terka Nová   │ │  Ondra Malý   │ │  Klár
 │ 3 friends in  │ │ 1 friend in   │ │ 2 fri
 │    common     │ │    common     │ │    co
-│ Kuba, Jana, … │ │     Kuba      │ │   Jan
 │ [Add friend ] │ │ [Request sent]│ │ [Add
 └───────────────┘ └───────────────┘ └──────
 ```
@@ -103,7 +102,7 @@ People you may know                      ...
 | Row          | runs to both edges of the screen, the first card starts at Home's 16                                      |
 | Photo        | 64, round                                                                                                 |
 | Name         | one line, strong                                                                                          |
-| Reason       | the count, and under it the names of up to three shared friends on one line                               |
+| Reason       | the count alone                                                                                           |
 | Button       | the small neutral button, full width of the card. Yellow belongs to the plus button                       |
 | X            | top right, a 12 icon in the icon colour with a full-size touch target                                     |
 | Last card    | "Looking for someone else?" and "Find friends", same size                                                 |
@@ -122,7 +121,7 @@ The strings are in `src/languages`. The heading's menu has "Hide for 30 days" an
 
 ## 7. How it's built
 
-- **Data.** `GET /v1/friends/suggestions` sets `ONYXKEYS.FRIEND_SUGGESTIONS` (`{items, fetched_at, snoozed_until?, is_off?}`) and merges the people's public profiles into `userDataList`. An item is `{rank, mutual_friend_count, mutual_friend_ids}`; the ids are the user's own friends, so the app already has their names.
+- **Data.** `GET /v1/friends/suggestions` sets `ONYXKEYS.FRIEND_SUGGESTIONS` (`{items, fetched_at, snoozed_until?, is_off?}`) and merges the people's public profiles into `userDataList`. An item is `{rank, mutual_friend_count, mutual_friend_ids}`; the card shows only the count, and the app doesn't use the ids.
 - **The app filters again.** The answer can be a day old or arrive while a request is still queued, so friends, blocked people and anybody with a pending request are dropped on the device. So are people without a name, as a card has to say who it is. Somebody asked from the row stays on it, as "Request sent", until the next day's answer: `is_asked` on their item, which only this device has.
 - **Writes go through the queue** like every other: `dismiss`, `snooze` and `enabled` under `/v1/friends/suggestions`, and `POST /v1/privacy/suggestions`. They work offline. A dismissed card stays away even if the write is refused, but then only until the next day's answer. What the user does while an answer is on its way (asking, dismissing, hiding, switching off) is put back on top of it, as the server may not have known.
 - **Without the routes** (an older server) the read answers 404. The app takes that as "nobody", asks again on the next launch, and shows nothing.
@@ -148,7 +147,7 @@ The strings are in `src/languages`. The heading's menu has "Hide for 30 days" an
 | 5   | A dismissed person never comes back, and neither is suggested to the other | Strava's 28 days                               |
 | 6   | An ended friendship or request counts as a dismissal                       | starting over                                  |
 | 7   | Everybody can be suggested unless they switch it off                       | asking first                                   |
-| 8   | The card names the shared friends                                          | the count alone                                |
+| 8   | The card gives the count of shared friends, without names                  | naming up to three of them                     |
 | 9   | Accounts not opened for half a year are left out                           | suggesting everybody                           |
 | 10  | Neutral "Add friend" buttons                                               | yellow ones, which would compete with the plus |
 

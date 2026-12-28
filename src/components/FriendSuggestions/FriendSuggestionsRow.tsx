@@ -17,7 +17,6 @@ import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import type {FriendSuggestionsState} from '@hooks/useFriendSuggestions';
 import useLocalize from '@hooks/useLocalize';
-import useMissingProfiles from '@hooks/useMissingProfiles';
 import useSteadyPress from '@hooks/useSteadyPress';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -82,7 +81,6 @@ function FriendSuggestionsRow({
   const pressIfSteady = useSteadyPress(
     people.map(({userID}) => userID).join(','),
   );
-  useMissingProfiles(people.flatMap(({friendIDs}) => friendIDs));
 
   // Back to where it was before the list unmounted it.
   const getOffsetRef = useRef(getOffset);
