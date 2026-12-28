@@ -21,6 +21,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Preferences} from '@src/types/onyx';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
+import settleTurns from '../utils/settleTurns';
 
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
@@ -94,26 +95,24 @@ type ListProps = {
 
 /** What the list on screen was given last. */
 let mockList: ListProps | undefined;
+/** What every render so far said about there being more to load. */
+let mockCanLoadOlder: Array<boolean | undefined> = [];
+const mockDrawList = (props: ListProps) => {
+  mockList = props;
+  mockCanLoadOlder.push(props.canLoadOlder);
+  return null;
+};
 jest.mock('@components/SessionsCalendar/SessionsCalendarWeekListView', () => ({
   __esModule: true,
-  default: (props: ListProps) => {
-    mockList = props;
-    return null;
-  },
+  default: (props: ListProps) => mockDrawList(props),
 }));
 jest.mock('@components/SessionsCalendar/DayOverviewListView', () => ({
   __esModule: true,
-  default: (props: ListProps) => {
-    mockList = props;
-    return null;
-  },
+  default: (props: ListProps) => mockDrawList(props),
 }));
 jest.mock('@components/SessionsCalendar/SessionsCalendarView', () => ({
   __esModule: true,
-  default: (props: ListProps) => {
-    mockList = props;
-    return null;
-  },
+  default: (props: ListProps) => mockDrawList(props),
 }));
 jest.mock('@components/SessionsCalendar/DayDrillDownSheet', () => ({
   __esModule: true,
@@ -198,18 +197,6 @@ const readsOf = (command: string) =>
 const pageReads = () => readsOf(READ_COMMANDS.OPEN_SESSIONS_PAGE);
 const windowReads = () => readsOf(READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS);
 
-/** Lets a deeper calendar be asked for, read and drawn. */
-async function settle(): Promise<void> {
-  await act(async () => {
-    for (let i = 0; i < 20; i++) {
-      // eslint-disable-next-line no-await-in-loop -- sequential tick flush
-      await new Promise<void>(resolve => {
-        setTimeout(resolve, 0);
-      });
-    }
-  });
-}
-
 /** Stops the clock at `NOW`, `new Date()` included. Timers stay real. */
 function setClock(): void {
   jest.useFakeTimers({
@@ -258,8 +245,7 @@ async function open(mode: Mode): Promise<void> {
       <FriendCalendar mode={mode} />
     </OnyxProvider>,
   );
-  await settle();
-  await settle();
+  await settleTurns(40);
 }
 
 /** The days with a session in the list, oldest first. */
@@ -278,16 +264,20 @@ function topDay(): string | undefined {
   return firstMonth ? `${firstMonth.monthKey}-01` : daysWithSessions().at(0);
 }
 
+/** Scrolls up to the oldest row, once. */
+function requestOlder(): void {
+  const day = topDay();
+  if (day) {
+    act(() => mockList?.onRequestOlder?.(dateStringToDate(day as DateString)));
+  }
+}
+
 /** Scrolls up until the list has no more to load. */
 async function scrollToTop(): Promise<void> {
   for (let i = 0; i < 10 && mockList?.canLoadOlder; i++) {
-    const day = topDay();
-    if (!day) {
-      return;
-    }
-    mockList.onRequestOlder?.(dateStringToDate(day as DateString));
+    requestOlder();
     // eslint-disable-next-line no-await-in-loop -- one scroll after another
-    await settle();
+    await settleTurns();
   }
 }
 
@@ -297,7 +287,7 @@ async function setOffline(isOffline: boolean): Promise<void> {
     isOffline,
     networkStatus: isOffline ? OFFLINE : ONLINE,
   });
-  await settle();
+  await settleTurns();
 }
 
 beforeAll(() => {
@@ -306,6 +296,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockList = undefined;
+  mockCanLoadOlder = [];
   server = {};
   isShared = true;
   mockXhr.mockReset();
@@ -314,7 +305,7 @@ beforeEach(async () => {
       Promise.resolve(answer(data)),
   );
   await Onyx.clear();
-  await settle();
+  await settleTurns();
   setClock();
 });
 
@@ -381,6 +372,59 @@ describe.each<Mode>(['fullscreen', 'dayList'])(
         '2025-06-02',
         '2026-05-20',
       ]);
+      expect(mockList?.canLoadOlder).toBe(false);
+    });
+
+    // The list ends where there's no more to load, and a list that opens on a
+    // day further back stops waiting for it.
+    it('says there is more for as long as a wider window is being read', async () => {
+      server = {
+        recent: session('2026-05-20T20:00:00Z'),
+        edge: session('2025-06-02T20:00:00Z'),
+        older: session('2025-01-05T20:00:00Z'),
+      };
+      await open(mode);
+      const readsBefore = windowReads().length;
+      let respond = () => {};
+      mockXhr.mockImplementationOnce(
+        (_command: string, data: Record<string, unknown>) =>
+          new Promise(resolve => {
+            respond = () => resolve(answer(data));
+          }),
+      );
+      mockCanLoadOlder = [];
+      requestOlder();
+      await settleTurns();
+      expect(windowReads()).toHaveLength(readsBefore + 1);
+      expect(daysWithSessions()).toEqual(['2025-06-02', '2026-05-20']);
+      expect(new Set(mockCanLoadOlder)).toEqual(new Set([true]));
+
+      respond();
+      await settleTurns();
+      expect(daysWithSessions()).toEqual([
+        '2025-01-05',
+        '2025-06-02',
+        '2026-05-20',
+      ]);
+      // Only the last word is no, once the server has nothing older.
+      expect(mockCanLoadOlder.indexOf(false)).toBeGreaterThan(0);
+      expect(
+        new Set(mockCanLoadOlder.slice(mockCanLoadOlder.indexOf(false))),
+      ).toEqual(new Set([false]));
+    });
+
+    it('stops saying there is more when the wider window cannot be read', async () => {
+      server = {
+        recent: session('2026-05-20T20:00:00Z'),
+        edge: session('2025-06-02T20:00:00Z'),
+        older: session('2025-01-05T20:00:00Z'),
+      };
+      await open(mode);
+      mockXhr.mockImplementationOnce(() => Promise.reject(new Error('500')));
+      requestOlder();
+      await settleTurns();
+
+      expect(daysWithSessions()).toEqual(['2025-06-02', '2026-05-20']);
       expect(mockList?.canLoadOlder).toBe(false);
     });
 
