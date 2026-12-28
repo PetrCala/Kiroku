@@ -16,7 +16,8 @@ import CONST from '@src/CONST';
 
 // Plain numbers of this module's own: a worklet takes along whatever it names,
 // and naming `CONST` would take all of it to the UI thread.
-const {PLAY_BASE, PLAY_PER_DRINK, PLAY_MAX, GROW} = CONST.SESSION_REPLAY;
+const {PLAY_BASE, PLAY_PER_DRINK, PLAY_MAX, GROW, CLOCK_STEP} =
+  CONST.SESSION_REPLAY;
 
 /** One block of the strip landing. */
 type SessionReplayStep = {
@@ -33,6 +34,34 @@ type SessionReplayStep = {
   counts: number[];
 };
 
+/**
+ * What the play of a timed night knows about the night
+ * (docs/session-replay.md, 5): enough for its clock and for its line to be
+ * drawn from the play's one clock. Times of the night are ms since the epoch,
+ * moments of the play ms into it.
+ */
+type SessionReplayNight = {
+  /** The session's own, which the clock tells its times in */
+  timezone: string;
+
+  /** The night's first drink and its last */
+  from: number;
+  to: number;
+
+  /**
+   * When the play gets to the last drink: when its block starts to land, or
+   * for drinks after the last block's, by the end of the play.
+   */
+  toAt: number;
+
+  /**
+   * Its groups of drinks, in the order of the night: when the first drink of
+   * each was had (`ts`) and when the play gets there (`at`), which is when
+   * that drink's block starts to land.
+   */
+  groups: Array<{ts: number; at: number}>;
+};
+
 /** Everything a play does, and when. Numbers and arrays only. */
 type SessionReplayTimeline = {
   /** The whole play in ms */
@@ -43,6 +72,9 @@ type SessionReplayTimeline = {
    * no earlier than the one before it.
    */
   steps: SessionReplayStep[];
+
+  /** A timed night's (`getNightReplayTimeline`). A plain night has none. */
+  night?: SessionReplayNight;
 };
 
 /** What the number row shows at one moment of a play. */
@@ -55,6 +87,13 @@ type SessionReplayFrame = {
 
   /** The drink counts, in the order of `numbers.drinkCounts`. 0 means hidden. */
   counts: number[];
+
+  /**
+   * A timed night's clock while the play runs: the night's time, down to a
+   * step of `CLOCK_STEP`. Left out at rest and on a plain night, where the
+   * duration stands.
+   */
+  clock?: number;
 };
 
 /**
@@ -149,9 +188,48 @@ function getLandedCount(time: number, timeline: SessionReplayTimeline): number {
 }
 
 /**
+ * The time of a timed night `time` ms into its play, in ms since the epoch, or
+ * `undefined` at rest and on a plain night.
+ *
+ * It runs from the first drink to the last and is at each group's first drink
+ * when that drink's block starts to land, in between at an even pace. So a
+ * round of drinks at once holds it while its blocks land one after another,
+ * and it's at the last drink from the last block's landing (`toAt`) until the
+ * play rests. Whatever moves with the night (the clock, the marker on its line)
+ * moves with this.
+ */
+function getSessionReplayClock(
+  time: number,
+  timeline: SessionReplayTimeline,
+): number | undefined {
+  'worklet';
+
+  const {night, duration} = timeline;
+  if (!night || time >= duration) {
+    return undefined;
+  }
+  let fromAt = 0;
+  let fromTs = night.from;
+  for (let index = 0; index <= night.groups.length; index++) {
+    const group = night.groups[index];
+    const toAt = group ? group.at : night.toAt;
+    const toTs = group ? group.ts : night.to;
+    if (time < toAt) {
+      return fromTs + ((time - fromAt) / (toAt - fromAt)) * (toTs - fromTs);
+    }
+    // A group the play gets to together with the one before it moves the
+    // clock on at once.
+    fromAt = toAt;
+    fromTs = toTs;
+  }
+  return night.to;
+}
+
+/**
  * The number row `time` ms into a play. The number and the counts are those of
  * the last block that has started to land. Before the first one the number is
  * 0 and every count is hidden, and from `duration` on it's the settled block.
+ * A timed night has its clock in it while it plays.
  *
  * Whatever the row shows during a play comes from here, and from nowhere else.
  */
@@ -163,16 +241,21 @@ function getSessionReplayFrame(
 
   const {steps} = timeline;
   const landed = getLandedCount(time, timeline);
-  if (landed === 0) {
-    return {landed, units: 0, counts: (steps[0]?.counts ?? []).map(() => 0)};
+  const step = landed === 0 ? undefined : steps[landed - 1];
+  const frame: SessionReplayFrame = step
+    ? {landed, units: step.units, counts: step.counts}
+    : {landed, units: 0, counts: (steps[0]?.counts ?? []).map(() => 0)};
+  const clock = getSessionReplayClock(time, timeline);
+  if (clock !== undefined) {
+    frame.clock = Math.floor(clock / CLOCK_STEP) * CLOCK_STEP;
   }
-  const step = steps[landed - 1];
-  return {landed, units: step.units, counts: step.counts};
+  return frame;
 }
 
 /**
  * Whether two frames show the same row. The row is drawn again only when
- * they don't, which is when a block starts to land.
+ * they don't, which is when a block starts to land, and on a timed night when
+ * its clock moves on by a step.
  */
 function isSameSessionReplayFrame(
   a: SessionReplayFrame,
@@ -183,6 +266,7 @@ function isSameSessionReplayFrame(
   if (
     a.landed !== b.landed ||
     a.units !== b.units ||
+    a.clock !== b.clock ||
     a.counts.length !== b.counts.length
   ) {
     return false;
@@ -247,6 +331,7 @@ function getRevealedShare(
 export {
   getBlockGrowth,
   getRevealedShare,
+  getSessionReplayClock,
   getSessionReplayFrame,
   getSessionReplayTimeline,
   isSameSessionReplayFrame,
@@ -254,6 +339,7 @@ export {
 export type {
   SessionReplayDrive,
   SessionReplayFrame,
+  SessionReplayNight,
   SessionReplayStep,
   SessionReplayTimeline,
 };

@@ -16,7 +16,7 @@ import type {
   Preferences,
   SessionColorPalette,
 } from '@src/types/onyx';
-import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 
 /** How many drinks of one type a session holds. */
 type SessionDrinkCount = {
@@ -75,6 +75,15 @@ type SessionNumbers = {
    * blocks land.
    */
   blockDrinks?: SessionBlockDrinks[];
+
+  /**
+   * When each block of `drinkBlocks` was drunk, one per block: the time of its
+   * drink, and for a block merged from neighbours the time of the first of
+   * them. A drink that counts 0 units has no block, so its time is in none.
+   * Only the session replay reads it (docs/session-replay.md, 5), to land a
+   * timed night's blocks in its own rhythm.
+   */
+  blockTimes?: Timestamp[];
 };
 
 type GetSessionNumbersOptions = {
@@ -161,16 +170,22 @@ function addBlockDrinks(
  * that counts 0 units has none. The colour is that of the total so far, rounded
  * like the session's own, so the last block always has the session's colour.
  *
- * `blockDrinks` says which drinks each block stands for.
+ * `blockDrinks` says which drinks each block stands for, and `blockTimes` when
+ * each block's first drink was had.
  */
 function getDrinkBlocks(
-  entries: ReadonlyArray<Pick<SessionEntryWithId, 'key' | 'count'>>,
+  entries: ReadonlyArray<Pick<SessionEntryWithId, 'key' | 'count' | 'ts'>>,
   getColor: (units: number) => string,
   drinksToUnits: DrinksToUnits | undefined,
-): {blocks: SessionDrinkBlock[]; blockDrinks: SessionBlockDrinks[]} {
-  const drinks = entries.map(({key, count}) => ({
+): {
+  blocks: SessionDrinkBlock[];
+  blockDrinks: SessionBlockDrinks[];
+  blockTimes: Timestamp[];
+} {
+  const drinks = entries.map(({key, count, ts}) => ({
     key,
     count,
+    ts,
     unitsEach: entryUnits({key, count: 1}, drinksToUnits),
   }));
   const drinkCount = drinks.reduce(
@@ -181,10 +196,11 @@ function getDrinkBlocks(
 
   const blocks: SessionDrinkBlock[] = [];
   const blockDrinks: SessionBlockDrinks[] = [];
+  const blockTimes: Timestamp[] = [];
   // The drinks without a block that the next block takes along.
   let waiting: Array<{key: DrinkKey; count: number}> = [];
   let total = 0;
-  for (const {key, count, unitsEach} of drinks) {
+  for (const {key, count, ts, unitsEach} of drinks) {
     if (!(unitsEach > 0)) {
       waiting.push({key, count});
     } else {
@@ -205,6 +221,7 @@ function getDrinkBlocks(
           addBlockDrinks(own, key, share);
           blocks.push({units, color});
           blockDrinks.push(own);
+          blockTimes.push(ts);
         }
       }
     }
@@ -216,7 +233,7 @@ function getDrinkBlocks(
       addBlockDrinks(lastDrinks, drink.key, drink.count),
     );
   }
-  return {blocks, blockDrinks};
+  return {blocks, blockDrinks, blockTimes};
 }
 
 /** A session's numbers for `SessionNumberBlock`, v2 and legacy alike. */
@@ -234,7 +251,7 @@ function getSessionNumbers(
       ? resolvePalette(palette).black
       : convertUnitsToColors(unitsSoFar, preferences?.units_to_colors, palette);
 
-  const {blocks, blockDrinks} = getDrinkBlocks(
+  const {blocks, blockDrinks, blockTimes} = getDrinkBlocks(
     entries,
     getColor,
     preferences?.drinks_to_units,
@@ -249,6 +266,7 @@ function getSessionNumbers(
     drinkCounts: countDrinks(entries),
     drinkBlocks: blocks,
     blockDrinks,
+    blockTimes,
   };
 }
 
