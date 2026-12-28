@@ -5,8 +5,8 @@ import CONST from '@src/CONST';
 type ImageProfile = {
   /**
    * Target aspect ratio as `[w, h]`, or `null` to keep the source framing. An
-   * avatar is a square thumbnail; a session photo is looked at, so cropping it
-   * to a fixed ratio would throw away part of what it shows.
+   * avatar is always a square; cropping a session photo to a fixed ratio would
+   * throw away part of what it shows.
    */
   aspectRatio: readonly [number, number] | null;
 

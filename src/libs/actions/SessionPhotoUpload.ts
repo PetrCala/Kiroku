@@ -1,6 +1,6 @@
 import Log from '@libs/Log';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
-import type {PickedPhoto, PreparedPhoto} from '@libs/SessionPhotoPicker/types';
+import type {PickedPhoto, PreparedPhoto} from '@libs/PhotoPicker/types';
 import CONST from '@src/CONST';
 import type {DrinkingSessionId} from '@src/types/onyx';
 import type {ValueOf} from 'type-fest';
@@ -94,8 +94,8 @@ function removeTask(id: string): void {
 }
 
 /**
- * `uploadImage` reports progress as a percentage string ("42.00%"), the shape
- * the avatar's upload popup reads. The tiles want a fraction.
+ * `uploadImage` reports progress as a percentage string ("42.00%"). The tiles
+ * want a fraction.
  */
 function toFraction(progress: string | null): number {
   const percent = Number.parseFloat(progress ?? '');

@@ -331,9 +331,6 @@ export default {
       'You must agree to the terms of service and privacy policy before continuing.',
   },
   imageUpload: {
-    uploadingImage: 'Uploading image...',
-    uploadFinished: 'Upload finished!',
-    pleaseReload: 'Please reload the app to see changes.',
     chooseProfilePicture: 'Choose a profile picture',
   },
   sessionPhotos: {
@@ -1303,6 +1300,7 @@ export default {
     commonFriendsLabel: ({hasCommonFriends}: CommonFriendsLabelParams) =>
       `${hasCommonFriends ? 'Common friends:' : 'Friends:'}`,
     profileImage: 'Profile Image',
+    photoLoadError: "We couldn't load this photo.",
     offlineUnavailableTitle: "Couldn't load this profile",
     offlineUnavailableMessage:
       "We couldn't load this profile while offline. Reconnect to view it.",

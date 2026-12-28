@@ -78,6 +78,7 @@ type ViewerPageProps = {
 
   zoom: ZoomState;
   onLoadError?: () => void;
+  loadErrorText: string;
 };
 
 /** One photo of the strip, fitted whole into the stage. */
@@ -88,11 +89,11 @@ function ViewerPage({
   isNear,
   zoom,
   onLoadError,
+  loadErrorText,
 }: ViewerPageProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
-  const {translate} = useLocalize();
   const [isLoaded, setIsLoaded] = useState(false);
   // The url that couldn't be loaded. A fresh one, once the caller has fetched
   // it, gets its own try.
@@ -139,7 +140,7 @@ function ViewerPage({
                 <Text
                   style={[styles.textOnPhoto, styles.textAlignCenter]}
                   testID="session-photo-viewer-failed">
-                  {translate('sessionPhotos.error.load')}
+                  {loadErrorText}
                 </Text>
               ) : (
                 <ActivityIndicator size="small" color={theme.white} />
@@ -211,8 +212,17 @@ type SessionPhotoViewerStageProps = {
   /** The bar above the photo, which fades while the photo is pulled down */
   header: ReactNode;
 
-  /** The number under the photo, which fades with the bar */
-  footer: ReactNode;
+  /** What lies under the photo, if anything, which fades with the bar */
+  footer?: ReactNode;
+
+  /**
+   * What a screen reader calls the photo. Defaults to its place among the
+   * others, "Photo 2 of 3".
+   */
+  accessibilityLabel?: string;
+
+  /** What to say when a photo can't be loaded. Defaults to the session's. */
+  loadErrorText?: string;
 };
 
 /**
@@ -237,6 +247,8 @@ function SessionPhotoViewerStage({
   areKeysPaused = false,
   header,
   footer,
+  accessibilityLabel,
+  loadErrorText,
 }: SessionPhotoViewerStageProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -713,10 +725,13 @@ function SessionPhotoViewerStage({
           accessible
           // A screen reader can't swipe the photos, so it adjusts them instead.
           accessibilityRole={photoCount > 1 ? 'adjustable' : 'image'}
-          accessibilityLabel={translate('sessionPhotos.photo', {
-            index: index + 1,
-            count: photoCount,
-          })}
+          accessibilityLabel={
+            accessibilityLabel ??
+            translate('sessionPhotos.photo', {
+              index: index + 1,
+              count: photoCount,
+            })
+          }
           accessibilityActions={
             photoCount > 1
               ? [{name: 'increment'}, {name: 'decrement'}]
@@ -739,6 +754,9 @@ function SessionPhotoViewerStage({
                 isCurrent={photoIndex === index}
                 isNear={Math.abs(photoIndex - index) <= 1}
                 zoom={zoom}
+                loadErrorText={
+                  loadErrorText ?? translate('sessionPhotos.error.load')
+                }
                 onLoadError={
                   onPhotoLoadError
                     ? () => onPhotoLoadError(photo.id)
@@ -761,3 +779,4 @@ function SessionPhotoViewerStage({
 SessionPhotoViewerStage.displayName = 'SessionPhotoViewerStage';
 
 export default SessionPhotoViewerStage;
+export type {SessionPhotoViewerStageProps};

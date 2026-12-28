@@ -1,18 +1,11 @@
 import React, {useState} from 'react';
-import type {
-  ImageSourcePropType,
-  ImageStyle,
-  StyleProp,
-  ViewStyle,
-} from 'react-native';
+import type {ImageStyle, StyleProp, ViewStyle} from 'react-native';
 import {StyleSheet, View} from 'react-native';
 import {Image} from 'expo-image';
-import CONST from '@src/CONST';
+import useNetwork from '@hooks/useNetwork';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as KirokuIcons from './Icon/KirokuIcons';
-import FlexibleLoadingIndicator from './FlexibleLoadingIndicator';
-import EnlargableImage from './Buttons/EnlargableImage';
 
 type ProfileImageProps = {
   /**
@@ -23,7 +16,6 @@ type ProfileImageProps = {
    */
   photoUrl: string | null | undefined;
   style: StyleProp<ImageStyle>;
-  enlargable?: boolean;
   /**
    * Called once the photo has loaded or failed to, never for a user without a
    * photo (there is nothing to wait for). Lets a list tell when its first
@@ -32,106 +24,65 @@ type ProfileImageProps = {
   onSettled?: () => void;
 };
 
-type AvatarImageProps = {
-  /** The image URI to render, or empty/`null`/`undefined` when there is no photo. */
-  uri: string | null | undefined;
-  /** Tint applied to the fallback icon (undefined when a real photo is shown). */
-  tintColor: string | undefined;
-  style: StyleProp<ImageStyle>;
-  onSettled?: () => void;
-};
-
-function AvatarImage({uri, tintColor, style, onSettled}: AvatarImageProps) {
+/**
+ * A person's photo as a circle, or the person icon when they have none.
+ *
+ * The circle stays plain until the photo has loaded: a spinner in each one made
+ * a list of people look busy, and most photos come from the cache anyway. A
+ * photo that can't be loaded shows the icon, as if there were none.
+ *
+ * Image caching is delegated to expo-image's `cachePolicy`, so no client-side
+ * resolution layer is needed.
+ */
+function ProfileImage({photoUrl, style, onSettled}: ProfileImageProps) {
   const styles = useThemeStyles();
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [prevUri, setPrevUri] = useState(uri);
-
-  // Reset the loaded flag when the source changes without remounting, so the
-  // spinner reappears for the new image (e.g. after a profile-picture update).
-  if (uri !== prevUri) {
-    setPrevUri(uri);
-    setIsLoaded(false);
-  }
-
-  // Show the spinner while a real photo is still loading. The opaque overlay
-  // below covers the fallback icon until the image is ready.
-  const isLoading = !!uri && !isLoaded;
+  const theme = useTheme();
+  // The photo that has loaded, and the one that couldn't be. Kept by url, so a
+  // new photo starts over without a remount.
+  const [loadedUrl, setLoadedUrl] = useState<string>();
+  const [failedUrl, setFailedUrl] = useState<string>();
+  // Without a connection a photo that isn't cached can't load. Coming back
+  // online gives it another try.
+  useNetwork({onReconnect: () => setFailedUrl(undefined)});
+  const hasPhoto = !!photoUrl && failedUrl !== photoUrl;
+  const isLoading = hasPhoto && loadedUrl !== photoUrl;
 
   return (
     <View style={[style as StyleProp<ViewStyle>, styles.overflowHidden]}>
-      <Image
-        source={uri ? {uri} : KirokuIcons.UserIcon}
-        placeholder={KirokuIcons.UserIcon}
-        placeholderContentFit="cover"
-        contentFit="cover"
-        cachePolicy="memory-disk"
-        transition={0}
-        tintColor={tintColor}
-        style={StyleSheet.absoluteFill}
-        onLoad={
-          uri
-            ? () => {
-                setIsLoaded(true);
-                onSettled?.();
-              }
-            : undefined
-        }
-        onError={uri ? onSettled : undefined}
-      />
-      {isLoading && (
-        <View
-          style={[
-            StyleSheet.absoluteFill,
-            styles.justifyContentCenter,
-            styles.alignItemsCenter,
-            styles.appBG,
-          ]}>
-          <FlexibleLoadingIndicator
-            size={CONST.ACTIVITY_INDICATOR_SIZE.SMALL}
-          />
-        </View>
+      {hasPhoto ? (
+        <Image
+          source={{uri: photoUrl}}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          transition={0}
+          style={StyleSheet.absoluteFill}
+          onLoad={() => {
+            setLoadedUrl(photoUrl);
+            onSettled?.();
+          }}
+          onError={() => {
+            setFailedUrl(photoUrl);
+            onSettled?.();
+          }}
+        />
+      ) : (
+        <Image
+          source={KirokuIcons.UserIcon}
+          contentFit="cover"
+          tintColor={theme.icon}
+          style={StyleSheet.absoluteFill}
+        />
       )}
+      {/* Over the photo rather than behind it: a list reuses its rows, and the
+          image keeps showing the last person until the next photo is in. */}
+      {isLoading ? (
+        <View
+          style={[StyleSheet.absoluteFill, styles.cardSoftBG]}
+          testID="profile-image-loading"
+        />
+      ) : null}
     </View>
   );
-}
-
-function ProfileImage({
-  photoUrl,
-  style,
-  enlargable,
-  onSettled,
-}: ProfileImageProps) {
-  const styles = useThemeStyles();
-  const theme = useTheme();
-  // Render the stored profile photo URL directly (an empty/missing value falls
-  // back to the placeholder icon via the truthy checks below). Image caching is
-  // delegated to expo-image's `cachePolicy`, so no client-side resolution layer
-  // is needed.
-  const iconTint = photoUrl ? undefined : theme.icon;
-
-  const avatar = (
-    <AvatarImage
-      uri={photoUrl}
-      tintColor={iconTint}
-      style={style}
-      onSettled={onSettled}
-    />
-  );
-
-  if (enlargable) {
-    const imageSource: ImageSourcePropType = photoUrl
-      ? {uri: photoUrl}
-      : KirokuIcons.UserIcon;
-    return (
-      <EnlargableImage
-        imageSource={imageSource}
-        imageStyle={[style, !photoUrl && styles.profileImageFallbackIcon]}>
-        {avatar}
-      </EnlargableImage>
-    );
-  }
-
-  return avatar;
 }
 
 export default ProfileImage;

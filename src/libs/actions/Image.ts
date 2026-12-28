@@ -21,7 +21,7 @@ type UploadImageMeta = {
 
 /**
  * Reports upload progress as a verbose percentage string (e.g. `"42.00%"`), or
- * `null` to reset. Matches the `UploadImagePopup` progress contract.
+ * `null` to reset.
  */
 type UploadProgressCallback = (progress: string | null) => void;
 
@@ -79,8 +79,8 @@ function putBlobToBucket(
 
     xhr.onload = () => {
       if (xhr.status >= 200 && xhr.status < 300) {
-        // Guarantee the progress bar reaches 100% (the popup keys "finished" off
-        // it) even if the last `onprogress` fired short of the total.
+        // Guarantee the progress bar reaches 100% even if the last `onprogress`
+        // fired short of the total.
         onProgress(toPercentageVerbose(1));
         resolve();
       } else {
