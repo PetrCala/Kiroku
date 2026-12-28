@@ -4,9 +4,7 @@ The day after a night that was never ended, a full screen takes the user back to
 
 Asked for on 2026-12-26. §12 says which decisions are Petr's and which wait for him.
 
-Flag: `MORNING_RECAP`, off in every build, internal ones included, until the recap can open by itself. It counts only together with `SESSION_OPS` (`useMorningRecapEnabled`, `isMorningRecapEnabled`). It needs nothing new from kiroku-api.
-
-The rules and the save come first (§2 to §8, all but what §2 leaves to the code that opens it). The screen (§9) builds on them. The bar on Home and opening by itself come next.
+Flag: `MORNING_RECAP`, off in every build, internal ones included. It counts only together with `SESSION_OPS` (`useMorningRecapEnabled`, `isMorningRecapEnabled`). It needs nothing new from kiroku-api.
 
 ## 1. What the user gets
 
@@ -16,6 +14,7 @@ The rules and the save come first (§2 to §8, all but what §2 leaves to the co
 4. The user taps what they had. Every tap adds one drink with a rough time, shown as "about". A tap on a token takes it back. "Nothing I remember" is as easy as going on.
 5. The last screen says when the night ended. "Save and end the session" saves it. Nothing ends without that tap.
 6. The cross keeps what was added and leaves the session running.
+7. After saving, Home has a bar for a few seconds that says when the night ended, with Edit.
 
 ## 2. When it opens
 
@@ -39,14 +38,22 @@ The rules and the save come first (§2 to §8, all but what §2 leaves to the co
 
 **A joined night** ([joined-sessions.md](joined-sessions.md)) is the user's own to end, and the recap still leaves it alone. A round reaches everybody whose session is running. Whoever went home and forgot theirs goes on getting the others' drinks, and the recap would show them as drinks they had and end the night at the last one. A link nobody else has joined counts too, and so does a night that has left its link with a round in it.
 
-**A recap the user had added a drink in** comes first and goes on where it was, for as long as its session is running in both copies. The rest of the table no longer matters: what they remembered would be lost otherwise. One that was only opened has nothing to lose, so the table decides. If the session was used again that evening, nothing covers the screen.
+**A recap the user had added a drink in** comes first and goes on where it was, for as long as its session is running in both copies. What they remembered would be lost otherwise. Of the rest of the table one rule still holds: the last drink that isn't the recap's own is at least 4 hours old. Somebody who went on drinking in the same session is out, and nothing covers the screen then. A recap that was only opened has nothing to lose, so the whole table decides.
 
-**What the code that opens it adds:**
+### Opening by itself
 
-- The device has heard from the server since the app came to the front. Without a connection the recap waits for the next time.
-- It opens over Home or over the session's own live screen. After the cross the user is back where they were, after saving on Home.
-- At a cold start the app stays on Home when last night's session looks like a candidate, and the recap follows once the server has answered. After five seconds, or once the user has tapped something, it waits for the next time.
-- It gives way to anything else that wants the screen.
+`MorningRecapGuard` opens it, when the app starts, when it comes back from the background, and when a browser tab gets the focus. Control Center, a notification pulled down, a system prompt or Face ID on an iPhone are no return: the app never left the screen, so a recap that was put off stays away. Each of these is one chance, kept in `RecapOpening`:
+
+- **The device has heard from the server** since the app came to the front (`ForegroundSync`). Only then is it known that the session wasn't ended on another device.
+- **Home is in front, or the session's own live screen**, which is what a phone locked the night before comes back to. After the cross the user is back where they were, after saving on Home.
+- **Within five seconds**, and before the user has touched anything. At a start the five seconds run from the moment the splash is gone. Later than that they're doing something, and a full screen would get in the way of it.
+- **Nothing else wants the screen.** Onboarding, the terms, an update or account notice, a link, a tapped notification, a friend's invite that waits for the sign-in, the question about notifications, the feed's one-time screen, any menu or dialog.
+
+If one of these doesn't hold, the chance is gone and the recap waits for the next time the app comes to the front. A link or a tapped notification uses it up wherever it leads, to Home as well. So does signing in: what the user did before isn't known then.
+
+**It opens at most once per chance.** A recap that couldn't be finished isn't done (§7), and would otherwise come back the moment it's closed.
+
+**A cold start** with a session running opens that session's screen. When the session looks like last night's on what the device holds, the app stays on Home instead, and the recap follows once the server has answered. If it doesn't come, Home has the live card, one tap from the session. This is for phones: a browser opens on whatever page it was on.
 
 **Worked through** (times on the clock where the session took place, the device in the same place):
 
@@ -74,6 +81,8 @@ The device has two copies of a running session: the stored one, which hears from
 - the name, the visibility and everything else as stored.
 
 The rule above, the plan, the end and the save all use this. None of them reads one copy.
+
+On web the live one is itself kept twice: as each tab has it for its own taps (`LiveSessionCache`), and as all tabs share it in Onyx. While a session runs the first hears nothing of the other tabs, so the save puts the two together as well (`withDrinksFromOtherTabs`). A drink added in another tab a second ago then keeps the session running, as it should.
 
 ## 4. What it asks
 
@@ -129,13 +138,18 @@ At its last drink, logged or added (`recapEnd`). A drink added after the last lo
 
 `finishRecap` is the only thing that writes to the session. Nothing is sent while the user is tapping.
 
-1. It reads the session again. If it isn't running in both copies any more (ended, closed or deleted elsewhere), or was shared or joined with others meanwhile, it writes nothing. The recap says so and offers to open the session, if there still is one.
-2. It checks that every added drink fits: 99 units in a session, and no drink type the user counts as 0 units. If one doesn't, nothing is written.
-3. It adds the drinks, one `add_entry` op each, with the rough time and the id the drink got at the first tap. Drinks already in the session are skipped. If the app refuses one all the same, it stops here and the session goes on.
-4. On saving, it ends the session at its last drink. What it saves is the whole night of §3.
-5. It marks the session as done, clears the draft and leaves a note for the bar on Home.
+1. On saving, it makes sure the device has heard from the server since the app came to the front, and waits up to five seconds for that. A request that had given up is sent again. The server takes a second end for a session that has one, so an end from a device that doesn't know yet would replace the right one. Without an answer nothing is written (below).
+2. It reads the session again. If it isn't running in both copies any more (ended, closed or deleted elsewhere), or was shared or joined with others meanwhile, it writes nothing. The recap says so and offers to open the session, if there still is one.
+3. It checks that every added drink fits: 99 units in a session, and no drink type the user counts as 0 units. If one doesn't, nothing is written.
+4. It adds the drinks, one `add_entry` op each, with the rough time and the id the drink got at the first tap. Drinks already in the session are skipped. If the app refuses one all the same, it stops here and the session goes on.
+5. On saving, it ends the session at its last drink, and never before it started. What it saves is the whole night of §3, with the start the server has, unless a change made on this device is still on its way there. If the session was ended elsewhere while the drinks went in, that end stands: the drinks are in it, and the recap says it has ended.
+6. It marks the session as done, clears the draft and leaves a note for the bar on Home.
 
-The cross does the same without step 4, and leaves no note.
+The cross does the same without steps 1 and 5, and leaves no note. It never sets an end, so it has nothing to wait for.
+
+**When they drink on in the same session**, it isn't over, and the recap doesn't end it. That can happen when it was left open on the screen in the morning and they log the next drink from the watch in the evening. It counts when the last drink that isn't the recap's own is less than four hours older than the opening of the recap, or newer than it. An open recap closes by itself then. The drinks it added go in, the draft stays, and nothing is marked as done. A save that finds such a drink does the same. Only when an added drink doesn't fit any more, next to what was logged since, the recap stays and says so, as below.
+
+**When the session can't be checked**, because there's no connection or no answer, the recap says so and keeps everything. "Try again" is one way on. "Finish later" and the cross are the other: the added drinks go into the session like any drink logged without a connection, the draft stays, and the recap isn't done. It comes back on a later return with everything in it, and one tap ends the night. If the session is closed before that, the drinks are in it already.
 
 **When it's refused**, by Save or by the cross, the recap says which of the added drinks don't fit and why: the night filled up on another device, or their type was set to 0 units meanwhile. "Take it back" removes just those and goes back to where the user was. "Leave without adding anything" always works, whatever the reason: the session stays as it was, and the recap counts as seen. The cross works there too, and keeps the draft for later. When no drink is in the way there's "Try again" instead.
 
@@ -143,9 +157,16 @@ It goes by the newest draft, so a drink tapped right before "Save" is in it. Tap
 
 **Twice.** A second tap gets the answer of the first. If the app was closed halfway, the draft is still there and the recap goes on: the ids are the same, so no drink is added twice, on the phone or on the server. A drink that got into the session and was then taken back is removed from it.
 
-**Offline** the ops wait in the queue in this order, so the end never overtakes a drink.
+**Offline** after that check the ops wait in the queue in this order, so the end never overtakes a drink.
 
-**After saving** the user is on Home, with a bar that names the new end: "Friday evening ended about 00:35", and Edit, which opens the ended session. There's no Undo: a session can't be reopened once it has ended.
+**After saving** the user is on Home, with a bar that names the new end (`RecapEndedBar`): "Friday evening ended about 00:35", and Edit, which opens the ended session. There's no Undo: a session can't be reopened once it has ended.
+
+- It has the look and the place of the bar for a deleted session, beside the start button, so it never covers what adds a drink.
+- It stays for 8 seconds, counted from when Home is in front, and longer with a screen reader on or while it's pointed at. It goes when Edit is tapped or Home is left.
+- A note that's older than a minute by then is from an earlier run of the app. It's dropped, and nothing is shown.
+- When the bar for a deleted session is due too, that one shows first: its Undo runs out. This one comes after it.
+
+**The ads of Kiroku Plus** ([premium.md](premium.md), 4) stay away for as long as the app is in front after the recap opened, and while there's a note for the bar.
 
 **The night stays on its day.** The day comes from the session's start and its type ([day-boundary.md](day-boundary.md), section 3), and the recap changes neither. A night without a name of its own is called by the hour its owner's day starts at, on the bar like everywhere else.
 
@@ -159,7 +180,9 @@ All three stay on the device and go when the user signs out.
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------- |
 | `MORNING_RECAP_DRAFT` | The session, the added drinks with their ids and stretches, the ids of those taken back, the step. One at a time | With every tap                    |
 | `MORNING_RECAP_DONE`  | When each session's recap was saved or left. Kept for 30 days, far longer than a session can qualify             | After a save and after the cross  |
-| `MORNING_RECAP_ENDED` | The session just ended, its end and whether that's "about"                                                       | After a save, for the bar on Home |
+| `MORNING_RECAP_ENDED` | The session just ended, its end, whether that's "about", and when it was saved                                   | After a save, for the bar on Home |
+
+Whether the recap has had its chance since the app came to the front is only kept in memory (`RecapOpening`).
 
 ## 9. The screen
 
@@ -189,6 +212,8 @@ Times are read in the session's timezone, like everywhere else ([timezones.md](t
 | What's stored and sent                                              | `src/libs/actions/MorningRecap.ts`                     |
 | The screen, its walk, line, opening and texts                       | `src/components/MorningRecap`. Reads no session itself |
 | Where the night comes from, saving, leaving, and the test preview   | `src/screens/MorningRecap`                             |
+| Opening by itself, and the one chance per return                    | `MorningRecapGuard`, `src/libs/RecapOpening.ts`        |
+| The bar on Home                                                     | `src/components/RecapEndedBar`                         |
 | The limits                                                          | `CONST.MORNING_RECAP`                                  |
 | Nights to try it on                                                 | `__tests__/utils/morningRecapNights.ts`                |
 
@@ -201,9 +226,13 @@ Not in the first version: nights with nothing logged, sessions the server has cl
 - Somebody who has sessions closed after less than four hours never sees it: theirs is closed before it could open.
 - A watch that still holds the session can end it again, at its own "now".
 - A drink tapped on Home's live card before the recap opens has the morning's time, and puts the recap off by four hours or more.
+- Somebody whose phone is offline every time they open the app the next day isn't asked. The session stays as it was.
+- A short trip to another app counts as coming back, so a recap put off with "Finish later" opens again after one. On Android a system prompt or the camera counts as such a trip.
+- In a browser, a click into the window that brings it to the front counts as a touch. It can't be told from a click on what's under it, so the recap waits.
 - If the server refuses one drink, the others and the end still go through, and the user isn't told. Rare: the session would have to be deleted or shared at that moment.
 - A night that is joined with others while its recap is open can't be saved from it. The session goes on, without the drinks added in the recap.
-- A save goes by what the phone holds. If the session was ended on another device and the phone hasn't heard yet, the recap's end replaces that one. Whatever opens the recap by itself has to wait for the server first.
+- The check before a save says what the server knew at some moment since the app came to the front. If the session is ended on another device after that, and the push about it doesn't arrive before the save, the recap's end replaces that one. The same goes for a save that waits in the queue without a connection.
+- A drink that went into the session with "Finish later" and was then deleted there by hand still shows as added when the recap comes back. It isn't added again.
 - "Done" is known to one device. Another one can still offer a recap that was left with the cross.
 
 ## 12. Decisions
@@ -227,3 +256,10 @@ Not in the first version: nights with nothing logged, sessions the server has cl
 | 11  | "Yesterday" for a night that started between 06:00 and 17:00           | "Last night" for all of them                                          |
 | 12  | A recap left halfway goes on without the opening                       | the opening every time                                                |
 | 13  | "Something else" is a low row under the six types                      | a seventh chip like the others                                        |
+| 14  | Not while somebody drinks on in that session, also with drinks added   | over a drink from the last four hours                                 |
+| 15  | One chance per return: five seconds, and none after a touch            | opening whenever the server has answered                              |
+| 16  | Only over Home and the session's own live screen                       | over any screen                                                       |
+| 17  | Without an answer from the server nothing is ended                     | ending it anyway                                                      |
+| 18  | What was added goes into the session then, on the way out              | keeping it only in the recap                                          |
+| 19  | An end set on another device stands                                    | the recap's, because it came last                                     |
+| 20  | The bar stays 8 seconds and goes when Home is left                     | staying until it's closed                                             |

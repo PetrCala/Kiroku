@@ -159,7 +159,7 @@ None of the three shows:
 2. while a session is live, and for 8 hours after the last drink or the end of one. A shared session somebody is leaving counts as live until the server has taken them out: until then Home may still ask about a friend who might be nearby,
 3. in the first 7 days of an account or before the third finished session,
 4. within 20 hours of another one of them, for the two that open (`HOME_CARD` and `FULL_SCREEN`). The feed card is part of the list and doesn't count,
-5. on top of anything: an update notice, the one-time feed screen, an invite to a session or to join one (docs/joined-sessions.md), a menu,
+5. on top of anything: an update notice, the one-time feed screen, an invite to a session or to join one (docs/joined-sessions.md), the bar that says when last night ended, a menu. And not on a return to the app that the morning recap opened on (docs/morning-recap.md, 7),
 6. offline,
 7. where Plus can't be bought, which is the web. Settings, the plan's page and the limits are the same there. The lab's pretend store counts as a store.
 
