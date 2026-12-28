@@ -33,7 +33,7 @@ function requestLocationPermission(): Promise<boolean> {
  * granted:
  *  - location → navigator.geolocation (browser shows the prompt).
  *  - notifications → Notification.requestPermission().
- *  - photo/camera reads → true: the web pickers prompt at use time, so an
+ *  - camera → true: the web pickers prompt at use time, so an
  *    explicit request step is a no-op grant here.
  *
  * Never rejects. Unlike the native sibling it shows no fallback Alert: the
