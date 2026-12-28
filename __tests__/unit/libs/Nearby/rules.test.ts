@@ -7,7 +7,8 @@ import {
   withoutOwedTurnOffs,
 } from '@libs/Nearby/rules';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SessionEntry} from '@src/types/onyx';
+import type SessionEntries from '@src/types/onyx/SessionEntries';
 
 const HOUR = 60 * 60 * 1000;
 const START = 1_790_000_000_000;
@@ -90,6 +91,47 @@ describe('getTakesPartUntil', () => {
       [START + 2 * HOUR]: {wine: 1},
     };
     expect(getTakesPartUntil(session({drinks}))).toBe(START + 5 * HOUR);
+  });
+
+  describe('with drinks entered after their own time', () => {
+    const LAST = START + 2 * HOUR;
+    const entry = {
+      key: 'beer',
+      count: 1,
+      source: CONST.SESSION.ENTRY_SOURCE.PHONE,
+      author_uid: 'me',
+      target_uid: 'me',
+    } as const;
+    const getUntil = (entries: SessionEntries) =>
+      getTakesPartUntil(
+        session({schema_version: CONST.SESSION.SCHEMA_VERSION, entries}),
+      );
+    const first = {...entry, ts: START + HOUR, created_at: START + HOUR};
+
+    it.each([
+      ['at once', LAST],
+      ['30 minutes later', LAST + CONST.NEARBY.LATE_ENTRY_MS],
+      ['before it', LAST - HOUR],
+    ])('goes by one entered %s', (_name, createdAt) => {
+      const last = {...entry, ts: LAST, created_at: createdAt};
+      expect(getUntil({first, last})).toBe(LAST + 3 * HOUR);
+    });
+
+    it('goes by one that does not say when it was entered', () => {
+      const last = {...entry, ts: LAST} as SessionEntry;
+      expect(getUntil({first, last})).toBe(LAST + 3 * HOUR);
+    });
+
+    it('goes by the one before when it was entered any later', () => {
+      const createdAt = LAST + CONST.NEARBY.LATE_ENTRY_MS + 1;
+      const last = {...entry, ts: LAST, created_at: createdAt};
+      expect(getUntil({first, last})).toBe(START + 4 * HOUR);
+    });
+
+    it('goes by the start when all of them were', () => {
+      const only = {...first, created_at: START + 9 * HOUR};
+      expect(getUntil({only})).toBe(START + 3 * HOUR);
+    });
   });
 
   it.each([
