@@ -80,23 +80,9 @@ Expect the profile `Name` to be `KirokuWatch_AdHoc` (ad-hoc) / `KirokuWatch`
 (App Store), an `Apple Distribution: …` authority, and the
 `application-identifier` to end in `.watchkitapp` (or `.adhoc.watchkitapp`).
 
-## Deferred — store metadata (6.3)
+## Watch screenshots for the App Store
 
-The watch app is a **non-functional UI shell** until the MVP logic lands
-(Phases 2–5), so it is **premature to put it on the App Store listing**. Deferred
-until the watch works:
-
-- **Watch screenshots.** A seam is staged in
-  [`scripts/store-screenshots.config.mjs`](../scripts/store-screenshots.config.mjs)
-  (commented-out Apple Watch device entry). To enable: add a watch simulator to
-  `fastlane/Snapfile`, uncomment the device, and add a watch-shaped frame +
-  caption. Then run the usual capture → ingest → frame → upload pipeline (see the
-  [`store-screenshots`](../.claude/skills/store-screenshots/SKILL.md) skill).
-- **watchOS App Store listing fields.** App Store Connect exposes watch-specific
-  promotional text / screenshots under the same app version. Fill these via the
-  [`asc`](../.claude/skills/asc/SKILL.md) skill once a functional build is on
-  TestFlight.
-
-Submitting watch screenshots for a shell would also risk the kind of "feature not
-present in build" rejection the project has already hit — keep the watch off the
-listing until it does something.
+App Store Connect refuses an iOS submission whose build embeds the watch app until
+there's an Apple Watch screenshot. The `watch` job of
+[`screenshots.yml`](../.github/workflows/screenshots.yml) captures it, and
+[`SCREENSHOTS.md`](../contributingGuides/SCREENSHOTS.md) covers framing and upload.

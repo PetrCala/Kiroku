@@ -178,10 +178,9 @@ territory from it. Hard-won API facts baked into the script:
   therefore not fixable: the product has to be abandoned and a new id created,
   which means a new build, because the ids are compiled in. Read the table in
   `asc-tips.mjs` twice before running `setup`. Note that the rule as Apple
-  words it is scoped to the app, not to the developer account; whether an id
-  can be reused on a _different_ record is undocumented, which is why
-  [`BUNDLE_ID_MIGRATION.md`](./BUNDLE_ID_MIGRATION.md) treats it as an open
-  question rather than a settled constraint.
+  words it is scoped to the app, not to the developer account. In practice an id
+  can't be used on a second record while another record holds it: see
+  [`BUNDLE_ID_MIGRATION.md`](./BUNDLE_ID_MIGRATION.md), section 5.
 - A price schedule resource exists as soon as the product does, carrying no
   price; check `manualPrices`, not the schedule's existence.
 - Transient 500s are normal; the script retries them.
