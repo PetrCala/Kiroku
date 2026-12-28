@@ -191,7 +191,7 @@ const CONST = {
     // `SESSIONS_V2_SCHEMA` are on too (a round is an op, and names drinks by
     // id); read it through `useJoinedSessionsEnabled` or
     // `isJoinedSessionsEnabled`.
-    JOINED_SESSIONS: false,
+    JOINED_SESSIONS: true,
     // The morning recap (docs/morning-recap.md): a full screen that opens the
     // day after a live session was left running, asks what's missing and ends
     // it. Off in every build, internal ones included, until the recap can open
