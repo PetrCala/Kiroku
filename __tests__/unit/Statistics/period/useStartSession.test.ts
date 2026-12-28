@@ -19,6 +19,13 @@ jest.mock('react-native-onyx', () => ({
 jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
 }));
+jest.mock('@components/Alert', () => jest.fn());
+jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
+  __esModule: true,
+  default: () => ({}),
+}));
+jest.mock('@libs/DrinkingSessionUtils', () => ({}));
+jest.mock('@libs/Navigation/Navigation', () => ({}));
 jest.mock('@hooks/useIsLeavingSession', () => ({
   useIsLeavingLiveSession: () => mockIsLeaving,
 }));
