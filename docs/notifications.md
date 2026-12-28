@@ -4,8 +4,6 @@ A bell in the top right of Home, and behind it one list of what friends and Kiro
 
 **State:** built, behind the flag `NOTIFICATION_BELL`, which is off everywhere by default (§4.6). What was decided during the build and still needs Petr's word is in §8.
 
-Before this: push notifications for three events (a friend request, a request accepted, an invite to a shared session), each with a switch in Settings > Notifications. A push was sent and forgotten. Nothing was stored, so there was no history and nothing to list. The only count of things waiting for you was the Friends tab's count of pending requests. The web app has no push at all.
-
 ---
 
 ## 1. Decisions
@@ -30,23 +28,25 @@ N1, N2 and N3 are Petr's (2026-12-22). The rest are proposals that stand unless 
 
 ## 2. What goes in the list
 
-| Kind                      | Group    | Needs an answer    | Push today | A tap on the row opens  |
-| ------------------------- | -------- | ------------------ | ---------- | ----------------------- |
-| `friend_request_received` | Friends  | Accept, or decline | yes        | their profile           |
-| `friend_request_accepted` | Friends  | no                 | yes        | their profile           |
-| `friend_via_invite_link`  | Friends  | no                 | no         | their profile           |
-| `session_invite`          | Sessions | Join, or decline   | yes        | the invite screen       |
-| `joined_invite`           | Sessions | Join, or decline   | yes        | the invite screen       |
-| `session_auto_closed`     | Kiroku   | no                 | no         | that session's summary  |
-| `group_invite`            | Groups   | Join, or decline   | yes        | the group's join screen |
-| `group_member_joined`     | Groups   | no                 | no         | the group               |
-| `group_role_changed`      | Groups   | no                 | no         | the group               |
-| `announcement`            | Kiroku   | no                 | no (N9)    | its link, if it has one |
+| Kind                      | Group    | Needs an answer    | Push    | A tap on the row opens               |
+| ------------------------- | -------- | ------------------ | ------- | ------------------------------------ |
+| `friend_request_received` | Friends  | Accept, or decline | yes     | their profile                        |
+| `friend_request_accepted` | Friends  | no                 | yes     | their profile                        |
+| `friend_via_invite_link`  | Friends  | no                 | no      | their profile                        |
+| `session_invite`          | Sessions | Join, or decline   | yes     | the invite screen                    |
+| `joined_invite`           | Sessions | Join, or decline   | yes     | the invite screen                    |
+| `session_auto_closed`     | Kiroku   | no                 | no      | that session's summary               |
+| `group_invite`            | Groups   | Join, or decline   | yes     | the group's join screen              |
+| `group_member_joined`     | Groups   | no                 | no      | the group                            |
+| `group_role_changed`      | Groups   | no                 | no      | the group                            |
+| `friend_nearby`           | Sessions | see its card       | yes     | [`nearby-join.md`](./nearby-join.md) |
+| `friend_nearby_ask`       | Sessions | see its card       | yes     | [`nearby-join.md`](./nearby-join.md) |
+| `announcement`            | Kiroku   | no                 | no (N9) | its link, if it has one              |
 
-- The first, second and fourth existed as pushes and keep their type names.
-- `friend_via_invite_link` is new: when somebody becomes your friend through your invite link. Nobody was told before.
-- `session_auto_closed` is new: a session that was left running and got closed for you. In a shared session every active member is told. Deleting the session takes the row away.
-- `announcement` is new: something Petr writes, such as what a new version brings. Maintenance, a forced update and new terms keep their own blocking screens. They're not list material.
+- The two nearby kinds never leave a record: they come from the matches the app holds, and in a push ([`nearby-join.md`](./nearby-join.md), L11).
+- `friend_via_invite_link` is for somebody becoming your friend through your invite link.
+- `session_auto_closed` is for a session that was left running and got closed for you. In a shared session every active member is told. Deleting the session takes the row away.
+- `announcement` is something Petr writes, such as what a new version brings. Maintenance, a forced update and new terms keep their own blocking screens. They're not list material.
 - Session invites exist only where shared sessions do (`SHARED_SESSIONS`).
 - The profile that a waiting friend request opens has Accept and Decline too, the same as the row's. Accepting turns it into a friend's profile on the spot, and declining leaves you on it without the buttons.
 
@@ -188,7 +188,7 @@ The push switches stay as they are. The list has no switch.
 
 ### 4.6 The flag
 
-Everything the user would notice sits behind `NOTIFICATION_BELL`, off by default, for internal builds too. The one exception is the colour of `CountBadge`'s digits (§6.1). The API goes to production before the flag is turned on for anyone, and writes records from that day, so the list isn't empty when it is.
+Everything the user would notice sits behind `NOTIFICATION_BELL`, off by default, for internal builds too. The one exception is the colour of `CountBadge`'s digits (§6.1). kiroku-api writes records already, so the list isn't empty when the flag is turned on.
 
 ### 4.7 Adding a kind
 
@@ -207,8 +207,6 @@ On the server, a name and an entry in the registry, and a call to `emit` after t
 | Reading and "seen"                     | `src/libs/actions/NotificationCenter.ts`                              |
 | Web E2E                                | `e2e/web/tests/notifications.spec.ts`                                 |
 | Records, routes, announcements, pushes | `kiroku-api`: `src/lib/notifications/`                                |
-
-To turn it on: `kiroku-api` in production first, then the flag.
 
 ---
 
@@ -236,7 +234,7 @@ Home's header keeps its 72 height, its line underneath, and the photo and name o
 
 - The glyph is narrower than its box, so it ends 20 from the screen's edge, the same as the photo on the left.
 - A wider number grows to the left, over the bell, and stays on screen.
-- **`CountBadge` changes.** It drew its digits in `theme.textLight`, which is hard to read on yellow. The picked look uses `theme.textOnBrand`, the Join button's dark text. The Friends tab's count changes with it. (**Proposal**: it's in every drawing, but he wasn't asked.)
+- **Dark digits.** `CountBadge` uses `theme.textOnBrand`, the Join button's dark text, here and in the Friends tab's count. (**Proposal**: it's in every drawing, but he wasn't asked.)
 - **Yellow, not red.** Red already means "live" on the live card.
 - "99+" covers most of the bell. Counts that high are unlikely: the app starts from 20 at most (§3.1). A lower cap such as "9+" would avoid it. (**Proposal**: keep `CountBadge`'s 99.)
 
@@ -272,24 +270,7 @@ The bell glyph at 36 in `theme.icon`. 16 under it "Nothing here yet" at 17/22 bo
 
 ### 6.5 Texts
 
-All of it is a **proposal**. The Czech follows the wording of today's pushes where there is one.
-
-| Where                     | English                                                                  | Czech                                                                     |
-| ------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Title                     | Notifications                                                            | Oznámení                                                                  |
-| Sections                  | Waiting for you · New · Earlier                                          | Čeká na vás · Nové · Dříve                                                |
-| Buttons                   | Join · Accept                                                            | Připojit se · Přijmout                                                    |
-| `session_invite`          | Invited you to Pivo u Kuby                                               | Zve vás do relace Pivo u Kuby                                             |
-| `joined_invite`           | the same                                                                 | the same                                                                  |
-| `friend_request_received` | Wants to be friends                                                      | Chce se s vámi přátelit                                                   |
-| `friend_request_accepted` | Accepted your friend request                                             | Žádost o přátelství přijata                                               |
-| `friend_via_invite_link`  | Became your friend through your invite link                              | Jste přátelé díky vašemu zvacímu odkazu                                   |
-| `session_auto_closed`     | Your session Friday night was still open, so we closed it.               | Vaše relace Páteční večer zůstala otevřená, tak jsme ji ukončili.         |
-| Time                      | 35 min · 3 h · Yesterday · Sat · 14 Dec                                  | 35 min · 3 h · Včera · So · 14. 12.                                       |
-| Nothing yet               | Nothing here yet                                                         | Zatím tu nic není                                                         |
-| Nothing yet, the sentence | Friend requests, session invites and news from Kiroku will show up here. | Objeví se tu žádosti o přátelství, pozvánky do relací a novinky z Kiroku. |
-
-The Czech lines avoid a verb that needs the person's gender, as the pushes do.
+All the wording is a **proposal**. It's in `src/languages`, under `notificationCenter`. The Czech follows the wording of the pushes where there is one, and avoids a verb that needs the person's gender.
 
 ### 6.6 What wasn't picked
 
@@ -325,26 +306,21 @@ Built the way the rest of the app does it:
 
 Made during the build on 2026-12-23, where this document was silent or something better turned up. Each stands unless he changes it.
 
-**Different from what this document said before**
-
-| Decision                                                                       | Why                                                                                                                                                                       |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A row never disappears because a profile is missing. It says "Someone" (§3.2). | The bell counted such rows and the list hid them, so it could say 1 over an empty list. The server now removes most rows of closed accounts, so "Someone" should be rare. |
-| "Seen" doesn't wait in the write queue while offline (§4.3).                   | That queue carries logged drinks. An error on "seen" would have held them up.                                                                                             |
-
 **What people see**
 
-| Decision                                                                                                          | Why                                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `CountBadge` has dark digits everywhere, so the Friends tab's count changes too, with the flag off as well.       | One badge, one look, and dark on yellow is easier to read. It's in every drawing.                                                      |
-| The number counts the newest 20 at most when the app opens, and more only as they arrive. "99+" stays as the cap. | An exact number would need a count from the server on every opening. The difference shows only to somebody with more than 20 new ones. |
-| The same thing twice is one row, back at the top and new again.                                                   | Two rows about one session or one person say nothing more.                                                                             |
-| Every active member of a shared session is told when it's closed for them.                                        | It ended for all of them.                                                                                                              |
-| Offline, every button works except declining an invite.                                                           | Each button does what it does on Home and in the Friends tab.                                                                          |
-| The buttons pause for 400 ms after a waiting row comes or goes.                                                   | A double tap on decline removed two people's requests, with no undo.                                                                   |
-| A failed page waits for a tap on Refresh.                                                                         | Asking again by itself sent dozens of requests in a second.                                                                            |
-| Somebody you got a notification from can block you, and the row stays, as "Someone" once their profile is gone.   | It was true when it was sent. Clearing it would mean two more reads and a write with every block.                                      |
-| The supporter badge isn't shown next to names here.                                                               | It isn't in the drawings.                                                                                                              |
+| Decision                                                                                                          | Why                                                                                                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CountBadge` has dark digits everywhere, so the Friends tab's count changes too, with the flag off as well.       | One badge, one look, and dark on yellow is easier to read. It's in every drawing.                                                                                         |
+| The number counts the newest 20 at most when the app opens, and more only as they arrive. "99+" stays as the cap. | An exact number would need a count from the server on every opening. The difference shows only to somebody with more than 20 new ones.                                    |
+| The same thing twice is one row, back at the top and new again.                                                   | Two rows about one session or one person say nothing more.                                                                                                                |
+| Every active member of a shared session is told when it's closed for them.                                        | It ended for all of them.                                                                                                                                                 |
+| Offline, every button works except declining an invite.                                                           | Each button does what it does on Home and in the Friends tab.                                                                                                             |
+| The buttons pause for 400 ms after a waiting row comes or goes.                                                   | A double tap on decline removed two people's requests, with no undo.                                                                                                      |
+| A failed page waits for a tap on Refresh.                                                                         | Asking again by itself sent dozens of requests in a second.                                                                                                               |
+| Somebody you got a notification from can block you, and the row stays, as "Someone" once their profile is gone.   | It was true when it was sent. Clearing it would mean two more reads and a write with every block.                                                                         |
+| The supporter badge isn't shown next to names here.                                                               | It isn't in the drawings.                                                                                                                                                 |
+| A row never disappears because a profile is missing. It says "Someone" (§3.2).                                    | The bell counted such rows and the list hid them, so it could say 1 over an empty list. The server now removes most rows of closed accounts, so "Someone" should be rare. |
+| "Seen" doesn't wait in the write queue while offline (§4.3).                                                      | That queue carries logged drinks. An error on "seen" would have held them up.                                                                                             |
 
 **News from Kiroku**
 

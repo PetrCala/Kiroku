@@ -2,9 +2,9 @@
 
 A row of people on Home the user may know, picked from the friends of their friends. Swiping it sideways shows more, one tap sends a friend request. The idea is Strava's "Suggested friends" in the feed.
 
-Asked for on 2026-12-26. Everything below that isn't in the request is a proposal until it is confirmed, see §9.
+Everything below that wasn't in the request is a proposal until it's confirmed, see §9.
 
-Flag: `FRIEND_SUGGESTIONS`, off in every build, internal ones included, until kiroku-api's suggestion routes are on production. Its server half is in kiroku-api.
+Flag: `FRIEND_SUGGESTIONS`, off in every build, internal ones included. Its server half is in kiroku-api.
 
 ## 1. What the user gets
 
@@ -109,7 +109,7 @@ People you may know                      ...
 | Last card    | "Looking for someone else?" and "Find friends", same size                                                 |
 
 - In the apps the row snaps to a card's edge and still lets a fling pass several. On the web a swipe stops where it stops.
-- Tapping the photo or the name opens the profile. A stranger's profile had no way to add them, so with the flag on it has "Add friend" too. Not after a request of theirs was waiting there: the button would come up where Decline was, and stays away for the rest of the visit.
+- Tapping the photo or the name opens the profile. With the flag on, a stranger's profile has "Add friend" too. Not after a request of theirs was waiting there: the button would come up where Decline was, and stays away for the rest of the visit.
 - A mouse can't drag the row, so where there is a hovering pointer two small arrows appear in the heading, unless all the cards fit.
 - A refused request is told in its card, in place of the reason, and the button is back to try again. The usual red line with its own X would make every card in the row taller.
 - A card that leaves is gone at once and the next ones move up, without an animation. For a moment after that no tap is taken, so a double tap doesn't hit the neighbour.
@@ -118,19 +118,7 @@ People you may know                      ...
 
 ## 6. Words
 
-| Where     | English                                                                                        | Czech                                                                          |
-| --------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Heading   | People you may know                                                                            | Koho možná znáte                                                               |
-| Reason    | 1 friend in common / 3 friends in common                                                       | 1 společný přítel / 3 společní přátelé / 5 společných přátel                   |
-| Button    | Add friend                                                                                     | Přidat                                                                         |
-| Sent      | Request sent                                                                                   | Žádost odeslána                                                                |
-| Refused   | Couldn't send the request. Try again.                                                          | Žádost se nepodařilo odeslat. Zkuste to znovu.                                 |
-| Last card | Looking for someone else? Find friends                                                         | Hledáte někoho jiného? Najít přátele                                           |
-| Menu      | Hide for 30 days, Suggestion settings                                                          | Skrýt na 30 dní, Nastavení návrhů                                              |
-| Setting 1 | Show me friend suggestions. On Home, picked from the friends of your friends.                  | Navrhovat mi přátele. Na domovské obrazovce, z přátel vašich přátel.           |
-| Setting 2 | Suggest me to friends of my friends. They see your name, your photo and the friends you share. | Navrhovat mě přátelům mých přátel. Uvidí vaše jméno, fotku a společné přátele. |
-
-"In common" rather than "mutual", because the profile behind the card says "Common friends".
+The strings are in `src/languages`. The heading's menu has "Hide for 30 days" and "Suggestion settings". The app says "in common" rather than "mutual", because the profile behind the card says "Common friends".
 
 ## 7. How it's built
 

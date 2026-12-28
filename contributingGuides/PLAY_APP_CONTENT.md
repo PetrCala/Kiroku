@@ -13,10 +13,10 @@ ends with the same list of console-only items.
 
 ## Account state
 
-| Item               | State on 10 September 2026                                                                      |
-| ------------------ | ----------------------------------------------------------------------------------------------- |
-| Production access  | Granted. Test and release > Production offers **Create new release**, with no closed-test gate. |
-| Managed publishing | **On.** Nothing reaches users until someone presses **Publish changes** in Publishing overview. |
+| Item               | State                                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Production access  | Granted. Test and release > Production offers **Create new release**, with no closed-test gate.                       |
+| Managed publishing | **Off** since mid-September 2026 (Petr; the API can't show it). A production commit goes live by itself after review. |
 
 ## App content declarations
 
@@ -42,11 +42,8 @@ ads for Kiroku Plus, so reread the question before it goes on for store installs
 
 ### Content rating
 
-Answered again on 10 September 2026. This replaces the IARC questionnaire of
-9 October 2023, which came before friends and the tip jar existed and said that
-promoting alcohol was a focus of the app. The new answers are saved and wait in
-Publishing overview until they're sent for review. Category: **All Other App
-Types**.
+Answered on 10 September 2026. The answers were saved to Publishing overview, to
+be sent for review. Category: **All Other App Types**.
 
 The answers, section by section. Any question not listed was answered No.
 
@@ -62,23 +59,22 @@ The answers, section by section. Any question not listed was answered No.
 
 The ratings, from Play's summary screen before saving:
 
-| Authority                    | Before (2023) | After (10 September 2026) |
-| ---------------------------- | ------------- | ------------------------- |
-| ClassInd (Brazil)            | 12+           | 14+ (Legal Drugs)         |
-| ESRB (North America)         | Mature 17+    | Teen (Alcohol Reference)  |
-| PEGI (Europe)                | PEGI 18       | PEGI 3                    |
-| USK (Germany)                | 18+           | All ages                  |
-| IARC Generic (rest of world) | 18+           | 3+                        |
+| Authority                    | Rating                   |
+| ---------------------------- | ------------------------ |
+| ClassInd (Brazil)            | 14+ (Legal Drugs)        |
+| ESRB (North America)         | Teen (Alcohol Reference) |
+| PEGI (Europe)                | PEGI 3                   |
+| USK (Germany)                | All ages                 |
+| IARC Generic (rest of world) | 3+                       |
 
 Every region also lists "Users Interact" and "In-App Purchases". Google Play's
 own ratings for Russia and South Korea are 3+. IARC's rating authorities can
 still revise them after review.
 
-Why they dropped: the 2023 answers said that promoting or selling age-restricted
-goods, alcohol specifically, was a focus of the app. Kiroku doesn't sell,
-deliver, advertise or promote alcohol (the App Review notes in
-`fastlane/Fastfile` say the same), so both answers are now No. The content
-rating is separate from the 18+ target audience, which is unchanged.
+The two promotion answers are **No** because Kiroku doesn't sell, deliver,
+advertise or promote alcohol (the App Review notes in `fastlane/Fastfile` say the
+same). Answering Yes, as the app once did, rates it 18+ almost everywhere. The
+content rating is separate from the 18+ target audience.
 
 Two answers that rest on the code:
 
@@ -125,9 +121,8 @@ questionnaire" item in Publishing overview, not as a draft.
 | Can users delete some data without their account?  | Yes                                       |
 | Delete data URL                                    | `https://www.kiroku.cz/en/delete-account` |
 
-OAuth covers Sign in with Google and Sign in with Apple. Both URLs used to point
-at `github.com/PetrCala/Kiroku`. The delete-account page loads, names Kiroku
-and its developer, gives the in-app steps and an email fallback (which also
+OAuth covers Sign in with Google and Sign in with Apple. The delete-account page
+names Kiroku and its developer, gives the in-app steps and an email fallback (which also
 covers partial deletion requests), and lists what is deleted and what is kept.
 
 ### Step 3: Data types
@@ -153,7 +148,7 @@ Why the less obvious ones are there:
   nearby friends, which sends a square about 800 m wide while a session runs.
   The answers for Approximate location below already cover it: optional, app
   functionality, and not processed ephemerally, because the server keeps the
-  square for up to 30 minutes.
+  square until the session ends, or for up to 3 hours.
 - **Purchase history:** the tip jar, through Google Play Billing and RevenueCat.
 - **Device or other IDs:** the device ID sent when push notifications are turned
   on or off.
@@ -184,11 +179,6 @@ prevention, security, and compliance.
 Crash logs and Diagnostics are optional because users can turn Crashlytics and
 Performance Monitoring off in Settings > Privacy.
 
-### Step 5: Preview
-
-The summary reads: 13 data types collected, no data shared, data encrypted in
-transit.
-
 ### How it maps to the iOS label
 
 The purposes follow the App Store label in
@@ -210,12 +200,12 @@ Diagnostics is Performance Data, and Crash logs is Crash Data.
 
 Grow users > Store presence > Store settings.
 
-| Setting       | Value                                                                              |
-| ------------- | ---------------------------------------------------------------------------------- |
-| App or game   | App                                                                                |
-| Category      | Health & Fitness                                                                   |
-| Contact email | `kiroku.alcohol.tracker@gmail.com`                                                 |
-| Website       | `https://www.kiroku.cz` (was `github.com/PetrCala/Kiroku` until 10 September 2026) |
+| Setting       | Value                              |
+| ------------- | ---------------------------------- |
+| App or game   | App                                |
+| Category      | Health & Fitness                   |
+| Contact email | `kiroku.alcohol.tracker@gmail.com` |
+| Website       | `https://www.kiroku.cz`            |
 
 In-app products: the three `kiroku.tipjar.*` tips are active one-time products,
 created by `node scripts/play.mjs tips` (see [`TIP_JAR.md`](./TIP_JAR.md)). The
@@ -224,7 +214,6 @@ created by `node scripts/play.mjs tips` (see [`TIP_JAR.md`](./TIP_JAR.md)). The
 ## Loose ends (not Play blockers)
 
 - The privacy policy doesn't mention Cloud Vision SafeSearch (used to screen
-  profile photos), and doesn't clearly name Crashlytics. It does name
-  Performance Monitoring.
+  uploaded photos).
 - The delete-account page says "Settings → your account settings", while the
   app's path is Settings > Privacy > Manage account > Delete account.

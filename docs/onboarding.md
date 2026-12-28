@@ -2,9 +2,9 @@
 
 How a new account gets from signing up to its first logged drink. One new question ("What do you usually drink?"), answered in a few taps or skipped, and a Home screen that turns the answer into one-tap logging.
 
-What exists today: two steps, terms and username, then an empty Home that says to press the plus button. The steps themselves lose almost nobody. People are lost after them, on the empty Home, before the first session. So the work goes there, and the flow stays short.
+The terms and username steps lose almost nobody. People are lost after them, on the empty Home, before the first session. So the work goes there, and the flow stays short.
 
-Everything here is behind the `FIRST_RUN_SETUP` flag, off in every build. The usual-drinks preference needs the matching kiroku-api change, so that ships first (§6).
+Everything here is behind the `FIRST_RUN_SETUP` flag, off in every build.
 
 ---
 
@@ -56,12 +56,12 @@ Not established: nobody has published a controlled test of the number of onboard
 
 ### 3.1 Steps
 
-1. **Terms** (required, exists). New: the language switch (§3.5).
-2. **Username** (required, exists).
-3. **Usual drinks** (new, skippable).
+1. **Terms** (required), with the language switch (§3.5).
+2. **Username** (required).
+3. **Usual drinks** (skippable).
 4. Home with the first-drink list (§3.3).
 
-The counter reads "Step 1 of 3". With the flag off it stays "of 2", and two small things change for everybody:
+The counter reads "Step 1 of 3". With the flag off it reads "of 2". Two things hold for everybody, flag or not:
 
 - Back on a step leads to the step before, also when onboarding opened on that step.
 - On iOS a swipe from the edge no longer dismisses onboarding.
@@ -166,7 +166,6 @@ type UsualDrinks = {
 | Flag turned off before the step is finished    | On the next launch the old two-step flow finishes as it does today.                                                          |
 | Offline                                        | Terms, the username, picks and finishing are queued.                                                                         |
 | An invite link brought them                    | It's handled once onboarding ends, as today. The step costs them one tap, and the drinks are right in the session they join. |
-| The API doesn't know the preference yet        | It refuses the save, so the pick goes back and the user is told. That's why the API goes first.                              |
 | Flag turned off after a pick was saved         | The pick stays stored and nothing reads it.                                                                                  |
 | Flag turned off while the step is on screen    | The step still finishes normally. A flag that arrives late can't strand anybody.                                             |
 | Signed in on a second phone                    | It gets a new pick at once, or when it's next opened.                                                                        |
@@ -185,8 +184,6 @@ type UsualDrinks = {
 - All three fields are required, and nothing else is allowed. Anything malformed is a 400. In a call that carries another valid preference, a malformed `usual_drinks` is skipped instead, as the other checked preferences are.
 - The database rules check the same shape, except for repeats.
 - A saved preference, this one included, goes to the person's other phones through the update log, like a session does. Without that, a second phone would keep its old copy until a full load, and its next save here would write that copy back. The timezone is the one that isn't sent.
-
-**Order of shipping:** kiroku-api to production, then the flag. The app can be merged at any time.
 
 ---
 
