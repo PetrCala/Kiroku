@@ -1118,6 +1118,8 @@ describe('with the replay on, a session with photos', () => {
       fireEvent(screen.getByTestId('top-image'), 'error');
       failInViewer();
       expect(refreshUrls).toHaveBeenCalledTimes(1);
+      // Counted twice, the photo would be given up by now.
+      expect(screen.getByTestId('own-session-photos')).toBeTruthy();
 
       answerWith('https://signed/gone-2');
       await showSession(SESSION_ID);
