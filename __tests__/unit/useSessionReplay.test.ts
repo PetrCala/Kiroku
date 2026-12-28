@@ -582,6 +582,23 @@ describe('useSessionReplay', () => {
         expect(mockPlays).toHaveLength(1);
       });
 
+      it('ends when only the timezone changes, and rests on the night told there', async () => {
+        const view = await render(timed());
+        expect(view.result.current.isPlaying).toBe(true);
+        const prague = timed(
+          timedSession(PUB_QUIZ, {timezone: 'Europe/Prague'}),
+        );
+        expect(prague.numbers).toEqual(timed().numbers);
+
+        await view.update(prague);
+
+        expectAtRest(view.result.current);
+        expect(view.result.current.drive?.timeline.night?.timezone).toBe(
+          'Europe/Prague',
+        );
+        expect(mockPlays).toHaveLength(1);
+      });
+
       it('goes on when the same night comes in again', async () => {
         const view = await render(timed());
         const running = view.result.current.drive;

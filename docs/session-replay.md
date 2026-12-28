@@ -1,6 +1,6 @@
 # Session replay
 
-A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it, except on a timed night: a night logged live has a section, "The night", above its drinks (§8). Your own session page has the same top and plays the same way (§1.1).
+A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it, except on a timed night (§8), which has a section, "The night", above its drinks. Your own session page has the same top and plays the same way (§1.1).
 
 Four things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night**, which is a later step and isn't built. **Your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). And on a timed night **friends may see whole hours** (§8). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
 
