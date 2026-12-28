@@ -94,6 +94,17 @@ flows the web surface can exercise:
   of it with the `JOINED_SESSIONS` flag off. Both browsers sign in with the one
   account, and a server played in the test (`fixtures/joinedWorld.ts`) takes
   them for two people, so nothing reaches the backend.
+- **Morning recap** (`morning-recap.spec.ts`): the day after a night whose
+  session was left running, the recap opens by itself, two missing drinks go in,
+  and the session ends at the last of them, with a bar on Home that says so. An
+  end set on another device stands, nothing is ended without a connection, the
+  cross keeps the drinks and the session, a drink logged later in the same
+  session closes the recap, and it stays away when it's late, unwanted or not
+  due. It runs on the server of the joined sessions' specs, with one person in
+  it and a clock of its own (`startsAt`): the night is a Friday in 2030, and the
+  spec moves the time for the server and the browser at once. What was saved is
+  read from that server. Only the sign-in is real, and its account has to have a
+  verified email: the notice about it keeps the recap away.
 - **Windowed app open** (`session-window.spec.ts`): the bootstrap
   `GET /v1/app/open` carries a `sessionsFrom` floor at the start of the month
   three months back, so app open no longer ships the whole session history. A

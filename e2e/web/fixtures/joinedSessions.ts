@@ -97,6 +97,8 @@ class JoinedPerson {
   /** The newest update they've been given, by a push or an answer */
   private heardUpTo = 0;
 
+  private isOffline = false;
+
   /** Open Pusher connections, with the user channel each is subscribed to */
   private readonly sockets = new Map<WebSocketRoute, string | undefined>();
 
@@ -117,6 +119,15 @@ class JoinedPerson {
     await this.page.route(/\.pusher\.com\//, route => route.abort());
   }
 
+  /**
+   * Take their connection away, or give it back. The world is behind a route,
+   * which answers without a connection too, so it has to be cut off as well.
+   */
+  async setOffline(isOffline: boolean): Promise<void> {
+    this.isOffline = isOffline;
+    await this.context.setOffline(isOffline);
+  }
+
   private toPerson(text: string): string {
     return this.realID ? text.replaceAll(this.realID, this.id) : text;
   }
@@ -127,6 +138,10 @@ class JoinedPerson {
   }
 
   private async answer(route: Route): Promise<void> {
+    if (this.isOffline) {
+      await route.abort('internetdisconnected');
+      return;
+    }
     const request = route.request();
     const headers = {
       'access-control-allow-origin': request.headers().origin ?? '*',
@@ -135,7 +150,7 @@ class JoinedPerson {
       'access-control-allow-headers':
         request.headers()['access-control-request-headers'] ?? '*',
       'access-control-expose-headers': '*',
-      'x-server-time': String(Date.now()),
+      'x-server-time': String(this.world.now()),
     };
     if (request.method() === 'OPTIONS') {
       await route.fulfill({status: 204, headers});
@@ -290,6 +305,9 @@ class JoinedStage {
       // Playwright restores `indexedDB` too; its type just doesn't say so.
       storageState: signInOnly(this.storageStatePath) as never,
     });
+    if (this.world.hasOwnTime) {
+      await context.clock.install({time: this.world.now()});
+    }
     const joined = new JoinedPerson(
       person,
       context,
@@ -301,6 +319,23 @@ class JoinedStage {
     await joined.install();
     await new HomePage(joined.page).goto();
     return joined;
+  }
+
+  /**
+   * Let time pass at once, for the server and in every browser. What was due in
+   * them meanwhile happens now, each thing once. Only for a world with a time of
+   * its own (`startsAt`).
+   */
+  async passTime(ms: number): Promise<void> {
+    if (!this.world.hasOwnTime) {
+      throw new Error('This world goes by the real time');
+    }
+    this.world.passTime(ms);
+    await Promise.all(
+      [...this.people.values()].map(({context}) =>
+        context.clock.fastForward(ms),
+      ),
+    );
   }
 
   private browserOf(person: string): JoinedPerson {
@@ -345,6 +380,9 @@ class JoinedStage {
   async close(): Promise<void> {
     await Promise.all(
       [...this.people.values()].map(async ({page, context}) => {
+        // Once the routes are gone, what the app still sends would reach the
+        // real server.
+        await context.setOffline(true);
         await page.unrouteAll({behavior: 'ignoreErrors'});
         await context.close();
       }),

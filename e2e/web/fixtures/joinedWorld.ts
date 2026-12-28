@@ -12,6 +12,9 @@ import type {Answer} from './groups';
  * who is in a link, whom a round reaches, what a friend may see, and what the
  * others in a link are sent when somebody's session there changes. Elsewhere
  * it's plain. Blocks, bans, rate limits, photos and shared sessions aren't in it.
+ *
+ * The specs of the morning recap use it too, with one person and a time of its
+ * own (`startsAt`).
  */
 
 /** Two friends, who are the default world. */
@@ -156,7 +159,16 @@ export type WorldOptions = {
   flags?: Record<string, boolean>;
   locale?: 'en' | 'cs_cz';
   theme?: 'light' | 'dark';
-  now?: () => number;
+  /**
+   * The time it is when the world is made (ms), for a spec about one hour of
+   * the day. It runs on from there, and `JoinedStage` sets the browsers' clocks
+   * by it. The real time without it.
+   *
+   * Pick one ahead of the real time. Firebase asks for a new token when the
+   * stored one looks too old. By a clock that's behind it never does, and an
+   * expired one gets the user signed out.
+   */
+  startsAt?: number;
 };
 
 /** What a handler answers beside the updates it told people of */
@@ -369,7 +381,11 @@ export class JoinedWorld {
 
   private idCount = 0;
 
-  private readonly now: () => number;
+  /** Whether the time here isn't the real one */
+  readonly hasOwnTime: boolean;
+
+  /** How far ahead of the real time it is here */
+  private ahead: number;
 
   private readonly locale: string;
 
@@ -378,7 +394,9 @@ export class JoinedWorld {
   constructor(options: WorldOptions = {}) {
     this.people = options.people ?? pick(NAMES, [KUBA, JANA]);
     this.flags = {...FLAGS, ...options.flags};
-    this.now = options.now ?? Date.now;
+    this.hasOwnTime = options.startsAt !== undefined;
+    this.ahead =
+      options.startsAt === undefined ? 0 : options.startsAt - Date.now();
     this.locale = options.locale ?? 'en';
     this.theme = options.theme ?? 'dark';
     const ids = Object.keys(this.people);
@@ -400,6 +418,16 @@ export class JoinedWorld {
   }
 
   // What a spec sets up and looks at
+
+  /** What time it is for the server */
+  now(): number {
+    return Date.now() + this.ahead;
+  }
+
+  /** Make it later. With browsers open, use `JoinedStage.passTime`. */
+  passTime(ms: number): void {
+    this.ahead += ms;
+  }
 
   /**
    * Put a session there from the start, without telling anybody. An evening
@@ -1274,6 +1302,10 @@ export class JoinedWorld {
     }
   }
 
+  /**
+   * A session that has ended takes another end, and the last one stands. The
+   * real server does the same, so an app that shouldn't send one is found out.
+   */
   private end(me: string, session: Session, end: number): void {
     if (end < session.start_time) {
       throw new Refusal(422, 'A session cannot end before it starts');
