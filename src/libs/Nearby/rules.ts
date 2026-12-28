@@ -1,5 +1,6 @@
 import CONST from '@src/CONST';
-import {getLastDrinkAddedTime} from '@libs/DataHandling';
+import {getSessionEntries} from '@libs/SessionEntries';
+import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import type {
   DrinkingSession,
@@ -90,9 +91,20 @@ function getPickedFriendIDs(
 }
 
 /**
+ * Whether a drink was entered long after its own time. An entry that doesn't say
+ * when it was entered counts as entered in time.
+ */
+function isLateEntry({ts, created_at: createdAt}: SessionEntryWithId): boolean {
+  return (
+    typeof createdAt === 'number' && createdAt - ts > CONST.NEARBY.LATE_ENTRY_MS
+  );
+}
+
+/**
  * Until when a session takes part: three hours past its last drink, or past
- * its start while there is none. Undefined for one that takes no part at all,
- * because it isn't running or is private.
+ * its start while there is none. A drink entered long after its own time isn't
+ * the last one. Undefined for a session that takes no part at all, because it
+ * isn't running or is private.
  */
 function getTakesPartUntil(
   session: DrinkingSession | null | undefined,
@@ -100,10 +112,11 @@ function getTakesPartUntil(
   if (!session?.ongoing || !session.id || isSessionPrivate(session)) {
     return undefined;
   }
-  const lastActivity = Math.max(
-    getLastDrinkAddedTime(session) ?? 0,
-    session.start_time,
-  );
+  // The entries are sorted by time.
+  const lastDrink = getSessionEntries(session)
+    .filter(entry => !isLateEntry(entry))
+    .at(-1);
+  const lastActivity = Math.max(lastDrink?.ts ?? 0, session.start_time);
   return lastActivity + CONST.NEARBY.SESSION_ACTIVE_MS;
 }
 
