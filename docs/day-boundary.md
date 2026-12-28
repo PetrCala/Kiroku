@@ -132,7 +132,7 @@ A group's running session is named by its host's hour when the host is the user 
 
 ## 9. Next to the morning recap
 
-The morning recap, a planned feature with a spec of its own, opens in the morning over a session that was left running. The two don't get in each other's way:
+The morning recap ([morning-recap.md](morning-recap.md)) opens in the morning over a session that was left running. The two don't get in each other's way:
 
 - It adds drinks to a session and ends it. Neither changes the start, so a night never changes day because of a recap.
 - Its "next day" begins at 06:00, a fixed hour that says when a night is over. That's a question about the clock and not about counting, and it holds for people on midnight too, so it stays as it is. Somebody whose day starts later than 6 can get the recap while their calendar is still on the night before, which is right: it's about that night.
