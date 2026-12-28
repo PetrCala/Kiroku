@@ -1,14 +1,13 @@
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
-import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
-import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as SessionDelete from '@userActions/SessionDelete';
-import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import SessionBar from './SessionBar';
+import SessionBarPlace from './SessionBarPlace';
 
 type DeletedSessionBarProps = {
   /** Where it floats */
@@ -30,43 +29,23 @@ function DeletedSessionBar({style}: DeletedSessionBarProps) {
   const isOffered = !!held && SessionDelete.isHeldByThisRun(held);
 
   return (
-    // Always there, because a screen reader only speaks up about a change
-    // inside a region it already knows.
-    <View
-      accessibilityLiveRegion="polite"
-      style={[
-        styles.deletedSessionBarPlace,
-        styles.pointerEventsBoxNone,
-        style,
-      ]}>
+    <SessionBarPlace style={style}>
       {isOffered ? (
-        <View
-          style={styles.deletedSessionBar}
-          // Not on enter, which also fires when the bar comes up under a
-          // pointer that was left there by the tap on Delete.
-          onPointerMove={SessionDelete.extendUndoWindow}
-          onPointerLeave={SessionDelete.startUndoWindow}
-          testID="deleted-session-bar">
+        <SessionBar
+          action={translate('liveSessionScreen.undo')}
+          onAction={SessionDelete.undoSessionDelete}
+          onStay={SessionDelete.extendUndoWindow}
+          onLeave={SessionDelete.startUndoWindow}
+          testID="deleted-session-bar"
+          actionTestID="deleted-session-undo">
           <Text
             style={[styles.sessionToastText, styles.flex1]}
             numberOfLines={1}>
             {translate('sessionMenu.deleted', {sessionName: held.sessionName})}
           </Text>
-          <PressableWithFeedback
-            accessibilityLabel={translate('liveSessionScreen.undo')}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={SessionDelete.undoSessionDelete}
-            onFocus={SessionDelete.extendUndoWindow}
-            onBlur={SessionDelete.startUndoWindow}
-            style={styles.sessionToastAction}
-            testID="deleted-session-undo">
-            <Text style={styles.sessionToastActionText}>
-              {translate('liveSessionScreen.undo')}
-            </Text>
-          </PressableWithFeedback>
-        </View>
+        </SessionBar>
       ) : null}
-    </View>
+    </SessionBarPlace>
   );
 }
 

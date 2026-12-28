@@ -3318,6 +3318,9 @@ const staticStyles = (theme: ThemeColors) =>
 
     sessionToastAction: {
       minHeight: variables.touchTargetSize,
+      // "Edit" is a little narrower than that.
+      minWidth: variables.touchTargetSize,
+      alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: 10,
     },
