@@ -124,7 +124,7 @@ function HomeScreen({route}: HomeScreenProps) {
   const {isOffline} = useNetwork();
   // Whether Home is the focused screen. Used to stop the (heavy, colored)
   // compact calendar from PAINTING while Home sits blurred underneath an RHP
-  // (e.g. a friend's profile) or another tab — see the calendar's visibility
+  // (e.g. a friend's profile) or another tab. See the calendar's visibility
   // gate in `renderMainContent`.
   const isFocused = useIsFocused();
   const [localPosition, setLocalPosition] = useState<DateString | 'current'>(
@@ -136,7 +136,7 @@ function HomeScreen({route}: HomeScreenProps) {
   const scrollViewRef = useRef<RNScrollView>(null);
   useScrollToTopOnTabPress(scrollViewRef);
   // Most recent completed session, for the "last session" banner (null when
-  // there's no history — a brand-new user shows no banner).
+  // there's no history; a brand-new user shows no banner).
   const lastSession = useLastSession();
   // The session feed below the calendar (RFC §10). Read as a hook so the
   // remote kill switch takes Home back to the plain scroll without a restart.
@@ -162,7 +162,7 @@ function HomeScreen({route}: HomeScreenProps) {
   // The calendar's visible month: the last-viewed day from an enlarged calendar
   // / day-overview scroll when present, otherwise the locally-navigated month.
   // Deriving it (rather than syncing via an effect) means it's already correct
-  // on the first render after the modal dismisses — home updates while still
+  // on the first render after the modal dismisses: home updates while still
   // hidden underneath, so the user never sees the month flip from today. The
   // per-user map is reset on app launch, so a cold start shows today. Home stays
   // mounted for days: left on the current month, it moves on when that ends.
@@ -189,7 +189,7 @@ function HomeScreen({route}: HomeScreenProps) {
   }
   const calendarVisibleDate = isFocused ? visibleDate : heldVisibleDate;
 
-  // Manual month navigation overrides the synced value — clear this user's own
+  // Manual month navigation overrides the synced value, so clear this user's own
   // per-user slot.
   const onDateChange = useCallback(
     (nextDate: DateData) => {
@@ -240,8 +240,10 @@ function HomeScreen({route}: HomeScreenProps) {
     Timing.end(CONST.TIMING.HOMEPAGE_INITIAL_RENDER);
   }, [loadingText, preferences, userData, user]);
 
+  // Signing out empties `auth.currentUser` before Firebase tells its listeners,
+  // so Home can still render for a moment before it unmounts.
   if (!user) {
-    throw new Error(translate('common.error.userNull'));
+    return null;
   }
 
   // Render the shell + skeletons immediately. Real components swap in for
@@ -303,7 +305,7 @@ function HomeScreen({route}: HomeScreenProps) {
       }
       return areFirstDrinksShown ? <FirstDrinkList /> : null;
     }
-    // contentState === 'data' — both values are resolved; the guard re-narrows
+    // contentState === 'data': both values are resolved; the guard re-narrows
     // them for the type system (and is a harmless defensive fallback).
     if (!preferences || drinkingSessionData === undefined) {
       return null;
@@ -318,13 +320,13 @@ function HomeScreen({route}: HomeScreenProps) {
             the two ever shows. */}
         <PlusHomeCard />
         {/* The overview sits above the calendar so its position stays fixed as
-         *  the user pages months — the calendar's row count (5 vs 6 weeks)
+         *  the user pages months. The calendar's row count (5 vs 6 weeks)
          *  varies, and keeping it last confines that height change to the
          *  bottom of the scroll. */}
-        {/* Home stats display toggles — flip these to show/hide sections:
-         *   showTitle           — the "This month" heading
-         *   showWeeklyUnits     — the per-week units bar chart
-         *   showMonthComparison — the trend arrow + previous-month value */}
+        {/* Home stats display toggles: flip these to show/hide sections:
+         *   showTitle           : the "This month" heading
+         *   showWeeklyUnits     : the per-week units bar chart
+         *   showMonthComparison : the trend arrow + previous-month value */}
         <MonthlyOverviewCard
           stats={monthlyStats}
           showTitle
@@ -332,12 +334,12 @@ function HomeScreen({route}: HomeScreenProps) {
           showMonthComparison
         />
         {/* Keep the compact calendar mounted across blur (preserving its heavy
-            `useLazyMarkedDates` index — see the loadingText overlay note below)
+            `useLazyMarkedDates` index, see the loadingText overlay note below)
             but stop it PAINTING while Home isn't the focused screen. When an RHP
             such as a friend's profile opens over Home, the tab briefly
             re-renders / unfreezes during the transition; without this gate the
             viewer's own day tiles flash at unsettled positions before they're
-            clipped offscreen — the stray "orphan tiles" on the profile's entry.
+            clipped offscreen: the stray "orphan tiles" on the profile's entry.
             Gating visibility (not mounting) avoids both that flash and a
             skeleton swap when Home regains focus. */}
         <View style={isFocused ? undefined : styles.opacity0}>
