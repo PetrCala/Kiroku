@@ -2,7 +2,7 @@
 
 People who drink together each keep a session of their own, and the sessions are linked. There's no host and no common list. Friends see the evening as one entry in the feed, made of everybody's own.
 
-It's an alternative to shared sessions ([`sessions-v2.md`](./sessions-v2.md) §4 to §7), built next to them so the two can be compared. Everything is behind `JOINED_SESSIONS`, which is off in every build. Shared sessions don't change.
+It's an alternative to shared sessions ([`sessions-v2.md`](./sessions-v2.md) §4 to §7), built next to them so the two can be compared. Everything is behind `JOINED_SESSIONS`, which is on for internal test installs (TestFlight and the Play internal track) and off for store installs. Shared sessions don't change.
 
 ---
 

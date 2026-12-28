@@ -2,10 +2,10 @@
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds the global config directly, the way app open and the config channel deliver it */
 
 /**
- * `JOINED_SESSIONS` ships off in every build, and counts only while
- * `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too: a round is an op, and it
- * names drinks by their id. Runs against real Onyx, like the
- * other flag tests.
+ * `JOINED_SESSIONS` is off for store installs and on for internal test ones,
+ * and counts only while `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too: a
+ * round is an op, and it names drinks by their id. Runs against real Onyx,
+ * like the other flag tests.
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
@@ -69,19 +69,29 @@ afterEach(() => {
 });
 
 describe('the JOINED_SESSIONS defaults', () => {
-  it('is off by default', () => {
+  it('is off for store installs', () => {
     expect(CONST.FEATURES.JOINED_SESSIONS).toBe(false);
     expect(isJoinedSessionsEnabled()).toBe(false);
   });
 
-  it('is not on for internal test installs, which run on production', () => {
-    expect(Object.keys(CONST.INTERNAL_BUILD_FEATURES)).not.toContain(
-      'JOINED_SESSIONS',
-    );
+  it('is on for internal test installs, without shared sessions', () => {
     act(() => {
       FeatureFlags.setIsInternalBuild(true);
     });
-    expect(FeatureFlags.isEnabled('JOINED_SESSIONS')).toBe(false);
+    expect(isJoinedSessionsEnabled()).toBe(true);
+    // With both on, inviting asks which kind.
+    expect(FeatureFlags.isEnabled('SHARED_SESSIONS')).toBe(false);
+  });
+
+  it('can be switched off remotely on internal test installs', async () => {
+    act(() => {
+      FeatureFlags.setIsInternalBuild(true);
+    });
+    await setFlags({
+      JOINED_SESSIONS: false,
+      SESSION_OPS: true,
+      SESSIONS_V2_SCHEMA: true,
+    });
     expect(isJoinedSessionsEnabled()).toBe(false);
   });
 });

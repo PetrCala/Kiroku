@@ -172,11 +172,12 @@ const CONST = {
     FIRST_RUN_SETUP: false,
     // Joined sessions: each person keeps a session of their own, and a link
     // between them says they were out together. Unlike `SHARED_SESSIONS` there
-    // is no common session and no host. Off in every build, internal ones
-    // included, until kiroku-api's routes for it are on production. It only
-    // counts while `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too (a round
-    // is an op, and names drinks by id); read it through
-    // `useJoinedSessionsEnabled` or `isJoinedSessionsEnabled`.
+    // is no common session and no host. Off for store installs until it has
+    // been used on a real evening; test installs have it on
+    // (`INTERNAL_BUILD_FEATURES`). It only counts while `SESSION_OPS` and
+    // `SESSIONS_V2_SCHEMA` are on too (a round is an op, and names drinks by
+    // id); read it through `useJoinedSessionsEnabled` or
+    // `isJoinedSessionsEnabled`.
     JOINED_SESSIONS: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
@@ -194,6 +195,10 @@ const CONST = {
     // What's left of the Sessions v2 revamp, so testers use it on production
     // data before it reaches the stores.
     LIVE_SESSION_LOCK_SCREEN: true,
+    // Friends with a test install go out with it before the stores get it.
+    // Test installs run on production, so kiroku-api's `/v1/joined-sessions`
+    // routes have to be there before a build with this in it goes out.
+    JOINED_SESSIONS: true,
   },
   // When somebody's day starts (docs/day-boundary.md).
   DAY_BOUNDARY: {
