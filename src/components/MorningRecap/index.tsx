@@ -127,6 +127,13 @@ type MorningRecapProps = {
     /** Leaves the session as it was, without any of the added drinks */
     onLeaveEmpty: () => void;
 
+    /**
+     * Set when the server didn't answer, so that nobody knows whether the
+     * session has ended on another device. Leaves with everything kept, for a
+     * recap that comes back.
+     */
+    onFinishLater?: () => void;
+
     /** Back to where the user was */
     onDismiss: () => void;
   };
@@ -223,7 +230,14 @@ function MorningRecap({
       ? undefined
       : questions.at(walk.step - 1);
 
-  const placed = placeAdded(plan, added, now);
+  // One that has got into the session already ("Finish later", or a save cut
+  // short) has its time there, and the session ends by that.
+  const placed = placeAdded(plan, added, now)
+    .map(drink => {
+      const entry = night.entries?.[drink.id];
+      return entry && !entry.deleted ? {...drink, ts: entry.ts} : drink;
+    })
+    .sort((a, b) => a.ts - b.ts);
   const end = savedEnd ?? recapEnd(plan, placed);
   const endParams = getEndParams(plan, end);
   const lineModel = getLineModel(plan, placed, end, walk, now);
@@ -447,24 +461,42 @@ function MorningRecap({
   // to try again.
   const misfits = getMisfits(night, draft, drinksToUnits);
   const hasMisfits = misfits.drinks.length > 0;
-  const getRefusalTitle = () =>
-    hasMisfits
-      ? translate('morningRecap.refused.misfits', {
-          drinks: countByType(misfits.drinks.map(({key}) => key)),
-        })
-      : translate('morningRecap.refused.unavailable');
-  const getRefusalText = () =>
-    hasMisfits
-      ? [
-          misfits.hasTooMany &&
-            translate('morningRecap.question.full', {
-              maxUnits: CONST.MAX_ALLOWED_UNITS,
-            }),
-          misfits.hasNoUnits && translate('morningRecap.refused.noUnits'),
-        ]
-          .filter(Boolean)
-          .join(' ')
-      : translate('morningRecap.refused.tryLater');
+  // The drinks are fine, but nobody knows whether the session still runs.
+  const isUnconfirmed = !hasMisfits && !!refusal?.onFinishLater;
+  const getRefusalTitle = () => {
+    if (hasMisfits) {
+      return translate('morningRecap.refused.misfits', {
+        drinks: countByType(misfits.drinks.map(({key}) => key)),
+      });
+    }
+    return translate(
+      isUnconfirmed
+        ? 'morningRecap.refused.unconfirmed'
+        : 'morningRecap.refused.unavailable',
+    );
+  };
+  const getRefusalText = () => {
+    if (hasMisfits) {
+      return [
+        misfits.hasTooMany &&
+          translate('morningRecap.question.full', {
+            maxUnits: CONST.MAX_ALLOWED_UNITS,
+          }),
+        misfits.hasNoUnits && translate('morningRecap.refused.noUnits'),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+    if (isUnconfirmed) {
+      return [
+        translate('morningRecap.refused.mayHaveEnded'),
+        added.length > 0 && translate('morningRecap.refused.isKept'),
+      ]
+        .filter(Boolean)
+        .join(' ');
+    }
+    return translate('morningRecap.refused.tryLater');
+  };
 
   // One screen of the walk. A new key fades it in over the one that leaves.
   const getScreen = (): {key: string; content: React.ReactNode} => {
@@ -611,7 +643,7 @@ function MorningRecap({
       ];
     }
     if (isRefused) {
-      const {onTryAgain, onLeaveEmpty} = refusal;
+      const {onTryAgain, onLeaveEmpty, onFinishLater} = refusal;
       return [
         {
           text: hasMisfits
@@ -632,20 +664,32 @@ function MorningRecap({
           isSuggested: true,
           testID: 'recap-refused-fix',
         },
-        {
-          text:
-            added.length > 0
-              ? translate('morningRecap.refused.leave')
-              : translate('common.close'),
-          onPress: event => {
-            if (isLocked || isTooSoon(event)) {
-              return;
+        isUnconfirmed
+          ? {
+              text: translate('morningRecap.refused.finishLater'),
+              onPress: event => {
+                if (isLocked || isTooSoon(event)) {
+                  return;
+                }
+                onFinishLater?.();
+              },
+              isFlat: true,
+              testID: 'recap-finish-later',
             }
-            onLeaveEmpty();
-          },
-          isFlat: true,
-          testID: 'recap-refused-leave',
-        },
+          : {
+              text:
+                added.length > 0
+                  ? translate('morningRecap.refused.leave')
+                  : translate('common.close'),
+              onPress: event => {
+                if (isLocked || isTooSoon(event)) {
+                  return;
+                }
+                onLeaveEmpty();
+              },
+              isFlat: true,
+              testID: 'recap-refused-leave',
+            },
       ];
     }
     if (isSummary) {

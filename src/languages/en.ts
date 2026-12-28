@@ -2303,6 +2303,12 @@ export default {
       tryLater: 'The session is still running. Try again in a moment.',
       tryAgain: 'Try again',
       leave: 'Leave without adding anything',
+      // The server didn't answer, so nothing was ended.
+      unconfirmed: "Couldn't check the session",
+      mayHaveEnded: 'It may have ended on another device.',
+      isKept: 'What you added is kept.',
+      // Leaves the recap, which comes back another time.
+      finishLater: 'Finish later',
     },
     // The session stopped running while the recap was open.
     ended: {
@@ -2323,6 +2329,10 @@ export default {
       // Every logged drink was removed on another device. It still runs.
       emptied: 'This session has no drinks now',
     },
+    // The bar on Home after a save: "Friday evening ended about 00:35". The
+    // name in front of this is cut when it's long, so the time is on its own.
+    justEnded: ({time, isAbout}: RecapEndParams) =>
+      `ended ${isAbout ? 'about' : 'at'} ${time}`,
     // The line of the evening, as a screen reader hears it.
     line: {
       label: ({marks, end}: RecapLineLabelParams) =>

@@ -89,7 +89,7 @@ type RecapEndedNight = {
   /** Whether the end is a rough one, said as "about" */
   isAbout: boolean;
 
-  /** When it was saved (ms) */
+  /** When it was saved (ms, on this device's clock) */
   saved_at: Timestamp;
 };
 

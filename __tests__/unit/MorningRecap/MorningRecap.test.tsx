@@ -554,6 +554,67 @@ describe('a refused save', () => {
     expect(refusal.onTryAgain).toHaveBeenCalledTimes(1);
   });
 
+  describe('because the session could not be checked', () => {
+    const onFinishLater = jest.fn();
+    const unconfirmed = {...refusal, onFinishLater};
+
+    it('says that what was added is kept, and offers both ways on', () => {
+      render(
+        <Host
+          sample={sample}
+          initialDraft={getDraft(['beer'])}
+          refusal={unconfirmed}
+        />,
+      );
+      expect(screen.getByText("Couldn't check the session")).toBeOnTheScreen();
+      expect(
+        screen.getByText(
+          'It may have ended on another device. What you added is kept.',
+        ),
+      ).toBeOnTheScreen();
+      expect(has('recap-refused-leave')).toBe(false);
+      // Where "Save" was a moment ago.
+      fireEvent.press(screen.getByTestId('recap-finish-later'));
+      expect(onFinishLater).not.toHaveBeenCalled();
+      press('recap-finish-later');
+      expect(onFinishLater).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Try again')).toBeOnTheScreen();
+      press('recap-refused-fix');
+      expect(refusal.onTryAgain).toHaveBeenCalledTimes(1);
+      expect(refusal.onLeaveEmpty).not.toHaveBeenCalled();
+    });
+
+    it('says nothing about added drinks when there are none', () => {
+      render(<Host sample={sample} refusal={unconfirmed} />);
+      expect(
+        screen.getByText('It may have ended on another device.'),
+      ).toBeOnTheScreen();
+      expect(screen.getByText('Finish later')).toBeOnTheScreen();
+    });
+
+    it('takes nothing while it leaves', () => {
+      render(<Host isLocked sample={sample} refusal={unconfirmed} />);
+      press('recap-finish-later');
+      press('recap-refused-fix');
+      expect(onFinishLater).not.toHaveBeenCalled();
+      expect(refusal.onTryAgain).not.toHaveBeenCalled();
+    });
+
+    it("comes after drinks that don't fit", () => {
+      render(
+        <Host
+          sample={sample}
+          initialDraft={getDraft(['wine'])}
+          units={NO_WINE}
+          refusal={unconfirmed}
+        />,
+      );
+      expect(screen.getByText("Can't add a wine")).toBeOnTheScreen();
+      expect(has('recap-finish-later')).toBe(false);
+      expect(has('recap-refused-leave')).toBe(true);
+    });
+  });
+
   it('can always be left, with nothing added', () => {
     render(
       <Host
@@ -598,6 +659,38 @@ describe('a refused save', () => {
     press('recap-refused-leave');
     expect(refusal.onLeaveEmpty).toHaveBeenCalledTimes(1);
   });
+});
+
+it('shows the time a drink got in the session, once it is there', () => {
+  // "Finish later" put it there at 00:35. With a second one tapped since, the
+  // rough times are others, but the session ends by the entries.
+  const sample = SAMPLE_NIGHTS.fiveDrinks;
+  const last = planRecap(sample.night, undefined)?.questions.at(-1);
+  if (!last) {
+    throw new Error('The night has no question');
+  }
+  const draft = withStep(
+    withDrink(createDraft(sample.sessionId), {
+      id: 'new',
+      key: 'wine',
+      question: last,
+    }),
+    3,
+  );
+  const [entry] = Object.values(sample.night.entries ?? {});
+  const ts = last.from + 20 * 60 * 1000;
+  const night = {
+    ...sample.night,
+    entries: {
+      ...sample.night.entries,
+      new: {...entry, key: 'wine' as const, ts},
+    },
+  };
+  render(<Host sample={{...sample, night}} initialDraft={draft} />);
+  expect(screen.getByTestId('recap-summary-added')).toHaveTextContent(/00:10/);
+  expect(screen.getByTestId('recap-summary-added')).not.toHaveTextContent(
+    /00:35/,
+  );
 });
 
 it('starts the replay and each step at the top of a low window', () => {

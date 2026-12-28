@@ -2392,6 +2392,10 @@ export default {
       tryLater: 'Relace stále běží. Zkuste to za chvíli znovu.',
       tryAgain: 'Zkusit znovu',
       leave: 'Odejít a nic nepřidat',
+      unconfirmed: 'Relaci teď nejde ověřit',
+      mayHaveEnded: 'Možná už skončila na jiném zařízení.',
+      isKept: 'O přidané drinky nepřijdete.',
+      finishLater: 'Dokončit později',
     },
     ended: {
       title: 'Tato relace už skončila',
@@ -2406,6 +2410,10 @@ export default {
       deleted: 'Tato relace byla smazána',
       emptied: 'V této relaci už nejsou žádné drinky',
     },
+    // "Páteční večer asi do 00:35". Without a verb, which would have to agree
+    // with a name anybody can type.
+    justEnded: ({time, isAbout}: RecapEndParams) =>
+      `${isAbout ? 'asi ' : ''}do ${time}`,
     line: {
       label: ({marks, end}: RecapLineLabelParams) =>
         `Průběh večera: ${marks.join(', ')}${end ? `. Konec ${sayRecapEnd(end)}` : ''}`,
