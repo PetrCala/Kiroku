@@ -68,6 +68,8 @@ import type {
   SessionDefaultNameParams,
   SessionPhotoCountParams,
   SessionDurationParams,
+  SessionNightHourParams,
+  SessionNightSpanParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
   SessionPhotoUploadParams,
@@ -2035,6 +2037,15 @@ export default {
     units: ({unitCount}: UnitCountParams) =>
       unitCount === 1 ? 'unit' : 'units',
     soFar: ({duration}: SessionDurationParams) => `${duration} so far`,
+  },
+  // The line of a timed night on its session page: whole hours, the drinks
+  // between them, never a time for a single drink (docs/session-replay.md, 8).
+  sessionNight: {
+    title: 'The night',
+    // A screen reader hears the line as these, one after another.
+    span: ({from, to}: SessionNightSpanParams) => `From ${from} to ${to}`,
+    hour: ({from, to, drinkCount}: SessionNightHourParams) =>
+      `${from} to ${to}: ${drinkCount} ${drinkCount === 1 ? 'drink' : 'drinks'}`,
   },
   // What can be done to one of your own sessions, wherever it's listed.
   sessionMenu: {

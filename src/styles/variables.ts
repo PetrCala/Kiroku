@@ -235,6 +235,17 @@ export default {
   recapLineCenter: 20,
   recapCapWidth: 3,
 
+  // The line of a timed night on its session page (docs/session-replay.md,
+  // 8.3): the drinks' icons above it, the hours under it. From the line's ends
+  // to its first and last hour, and from a mark's middle to its count.
+  sessionNightLineHeight: 56,
+  sessionNightLinePadding: 16,
+  sessionNightMarkSize: 18,
+  sessionNightMarkTop: 6,
+  sessionNightLevelTop: 30,
+  sessionNightLevelHeight: 4,
+  sessionNightCountOffset: 6,
+
   // The morning recap's walk. On a screen this low its parts move closer
   // together, and the chips give up height before anything else does.
   recapShortHeightBreakpoint: 660,
@@ -272,6 +283,7 @@ export default {
   headerEnvBadgeFontSize: 7,
   countBadgeFontSize: 11,
   recapHourFontSize: 11,
+  sessionNightFontSize: 11,
   recapMarkSmallFontSize: 11,
   recapMarkFontSize: 12,
   recapBadgeFontSize: 13,
@@ -293,6 +305,7 @@ export default {
   captureChipDetailLineHeight: 14,
   microCapsLabelLineHeight: 14,
   recapHourLineHeight: 14,
+  sessionNightTextLineHeight: 14,
   recapMarkLineHeight: 14,
   recapBadgeLineHeight: 22,
   recapTokenLineHeight: 20,

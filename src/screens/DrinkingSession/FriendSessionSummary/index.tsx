@@ -10,6 +10,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import describeFeedItem from '@components/SessionFeed/describeFeedItem';
+import SessionNightSection from '@components/SessionNight';
 import getFeedCardLabel from '@components/SessionFeed/getFeedCardLabel';
 import useFeedPhotos from '@components/SessionFeed/useFeedPhotos';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
@@ -101,13 +102,22 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
 
   // The night plays once the page is in and has something to show, never on
   // the spinner.
+  // On a timed night it plays in the night's own rhythm, and the page has the
+  // section "The night" (docs/session-replay.md, 8).
   const {
     drive,
+    night,
     onNumberPress,
     onTouchStart,
     scrollProps,
     onEntryTransitionEnd,
-  } = useSessionPageReplay({sessionId, ownerID, numbers: shownNumbers});
+  } = useSessionPageReplay({
+    sessionId,
+    ownerID,
+    numbers: shownNumbers,
+    session,
+    now,
+  });
 
   const goBack = () => Navigation.goBack();
 
@@ -230,6 +240,13 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             />
           )}
           <View style={styles.sessionPageTopGap} />
+          {night ? (
+            <SessionNightSection
+              night={night}
+              replay={drive}
+              containerStyles={styles.mb3}
+            />
+          ) : null}
           {shownNumbers.drinkCounts.length > 0 ? (
             <Section
               title={translate('sessionSummaryScreen.drinksSection.title')}

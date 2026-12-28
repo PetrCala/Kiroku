@@ -978,6 +978,81 @@ const staticStyles = (theme: ThemeColors) =>
       height: '100%',
     },
 
+    // The line of a timed night (docs/session-replay.md, 8.3): the drinks
+    // standing on it, the levels in it and the whole hours under it.
+    sessionNightLine: {
+      height: variables.sessionNightLineHeight,
+    },
+
+    sessionNightTrack: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: variables.sessionNightLevelTop,
+      height: variables.sessionNightLevelHeight,
+      borderRadius: variables.sessionNightLevelHeight / 2,
+      overflow: 'hidden',
+      backgroundColor: theme.border,
+    },
+
+    sessionNightHour: {
+      position: 'absolute',
+      top: variables.sessionNightLevelTop + variables.sessionNightLevelHeight,
+      width: 48,
+      marginLeft: -24,
+      alignItems: 'center',
+    },
+
+    sessionNightHourTick: {
+      width: 1,
+      height: 4,
+      backgroundColor: theme.border,
+    },
+
+    sessionNightHourText: {
+      marginTop: 3,
+      fontSize: variables.sessionNightFontSize,
+      lineHeight: variables.sessionNightTextLineHeight,
+      fontVariant: ['tabular-nums'],
+      textAlign: 'center',
+      color: theme.icon,
+    },
+
+    // A mark's place comes from `sessionNightLeft`, its middle on the line.
+    sessionNightMark: {
+      position: 'absolute',
+      top: variables.sessionNightMarkTop,
+      width: variables.sessionNightMarkSize,
+      height: variables.sessionNightMarkSize,
+      marginLeft: -variables.sessionNightMarkSize / 2,
+    },
+
+    // How many drinks a mark stands for, up and to the right of its icon.
+    sessionNightCount: {
+      position: 'absolute',
+      left:
+        variables.sessionNightMarkSize / 2 + variables.sessionNightCountOffset,
+      top: -variables.sessionNightMarkTop,
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.sessionNightFontSize,
+      lineHeight: variables.sessionNightTextLineHeight,
+      fontVariant: ['tabular-nums'],
+      color: theme.text,
+    },
+
+    // What a play moves along the line, from the marks down to the hours.
+    sessionNightMarker: {
+      position: 'absolute',
+      left: 0,
+      top: 2,
+      width: 2,
+      height:
+        variables.sessionNightLevelTop + variables.sessionNightLevelHeight + 2,
+      marginLeft: -1,
+      borderRadius: 1,
+      backgroundColor: theme.text,
+    },
+
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
     // clipped to the card, because a photo and the scale run to its edges.
     sessionFeedCard: {
@@ -6443,6 +6518,27 @@ const dynamicStyles = (theme: ThemeColors) =>
         marginRight: ((tabCount - 1) * variables.sessionTabsGap) / tabCount,
         borderRadius: 10,
         backgroundColor: theme.buttonDefaultBG,
+      }) satisfies ViewStyle,
+
+    sessionNightLeft: (x: number) => ({left: x}) satisfies ViewStyle,
+
+    // A level of a timed night's line, with the outline that makes it show
+    // against the card, as a block of the bar has.
+    sessionNightLevel: (
+      x: number,
+      width: number,
+      color: string,
+      edge: string,
+    ) =>
+      ({
+        position: 'absolute',
+        top: 0,
+        bottom: 0,
+        left: x,
+        width,
+        borderWidth: 1,
+        borderColor: edge,
+        backgroundColor: color,
       }) satisfies ViewStyle,
 
     // One drink's share of the bar. The gap after it is part of the share, so

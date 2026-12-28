@@ -287,6 +287,19 @@ type SessionDurationParams = {
   duration: string;
 };
 
+/** The whole hours a timed night's line runs between: "20:00", "02:00". */
+type SessionNightSpanParams = {
+  from: string;
+  to: string;
+};
+
+/** How many drinks a timed night had between two whole hours. */
+type SessionNightHourParams = {
+  from: string;
+  to: string;
+  drinkCount: number;
+};
+
 type BreakdownCenterUnitsParams = {
   count: number;
 };
@@ -671,6 +684,8 @@ export type {
   TipJarPromptDevStatusParams,
   UnitCountParams,
   SessionDurationParams,
+  SessionNightHourParams,
+  SessionNightSpanParams,
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,
 };

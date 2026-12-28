@@ -17,6 +17,8 @@ import type {
   SessionReplayDrive,
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
+import {getNightReplayTimeline} from '@libs/SessionReplay/night';
+import type {SessionNight} from '@libs/SessionReplay/night';
 import {markSessionReplayPlayed} from '@userActions/SessionReplay';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -32,6 +34,13 @@ type UseSessionReplayParams = {
 
   /** What the page's number block draws. `undefined` while the page has no session. */
   numbers: SessionNumbers | undefined;
+
+  /**
+   * The session's timed night (docs/session-replay.md, 8), worked out from
+   * the same `numbers`. With it the night plays in its own rhythm and has a
+   * clock. Left out, it plays evenly.
+   */
+  night?: SessionNight;
 
   /**
    * The page's word that the session and its owner's preferences are there and
@@ -119,6 +128,7 @@ function useSessionReplay({
   sessionId,
   ownerID,
   numbers,
+  night,
   isReady,
 }: UseSessionReplayParams): SessionReplay {
   const isEnabled = useFeatureFlag('SESSION_REPLAY');
@@ -151,10 +161,14 @@ function useSessionReplay({
   const [hasDrive, setHasDrive] = useState(false);
   const [didDeviceWaitRunOut, setDidDeviceWaitRunOut] = useState(false);
 
-  const timeline = useMemo(
-    () => (numbers ? getSessionReplayTimeline(numbers) : undefined),
-    [numbers],
-  );
+  const timeline = useMemo(() => {
+    if (!numbers) {
+      return undefined;
+    }
+    return night
+      ? getNightReplayTimeline(numbers, night)
+      : getSessionReplayTimeline(numbers);
+  }, [numbers, night]);
   // Until the switch is read it counts as on, which keeps the block empty.
   const canReplay =
     isEnabled && !isReducedMotion && isAutoplayOn !== false && !!timeline;
@@ -165,8 +179,16 @@ function useSessionReplay({
 
   // A play keeps the numbers it began with. When they change under it, or it
   // may no longer play, it's over and the page rests on what is there now.
+  // On a timed night the times count too: a drink's time, or the night
+  // being timed at all, change its rhythm and its clock (and "The night"
+  // shows the new one), so the play ends when its timeline would be another.
+  // A plain night's timeline is the same for the same numbers.
   const isOver =
-    !!play && (!canReplay || !numbers || !drawsTheSame(play.numbers, numbers));
+    !!play &&
+    (!canReplay ||
+      !numbers ||
+      !drawsTheSame(play.numbers, numbers) ||
+      !isEqual(play.timeline, timeline));
   const running = play && !isOver ? play : undefined;
 
   if (numbers && timeline && isWaiting && isReady && isDeviceRead) {

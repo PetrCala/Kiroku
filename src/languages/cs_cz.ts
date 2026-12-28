@@ -68,6 +68,8 @@ import type {
   SessionDefaultNameParams,
   SessionPhotoCountParams,
   SessionDurationParams,
+  SessionNightHourParams,
+  SessionNightSpanParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
   SessionPhotoUploadParams,
@@ -2167,6 +2169,12 @@ export default {
     units: ({unitCount}: UnitCountParams) =>
       pluralizeCzech('jednotka', 'jednotky', 'jednotek', unitCount),
     soFar: ({duration}: SessionDurationParams) => `zatím ${duration}`,
+  },
+  sessionNight: {
+    title: 'Večer',
+    span: ({from, to}: SessionNightSpanParams) => `Od ${from} do ${to}`,
+    hour: ({from, to, drinkCount}: SessionNightHourParams) =>
+      `${from} až ${to}: ${drinkCount} ${pluralizeCzech('drink', 'drinky', 'drinků', drinkCount)}`,
   },
   sessionMenu: {
     open: 'Možnosti relace',

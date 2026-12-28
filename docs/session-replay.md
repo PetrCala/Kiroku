@@ -1,8 +1,8 @@
 # Session replay
 
-A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it. Your own session page has the same top and plays the same way (§1.1).
+A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it, except on a timed night (§8), which has a section, "The night", above its drinks. Your own session page has the same top and plays the same way (§1.1).
 
-Three things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night**, which is a later step and isn't built. And **your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
+Four things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night**, which is a later step and isn't built. **Your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). And on a timed night **friends may see whole hours** (§8). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
 
 Flag: `SESSION_REPLAY`, off in every build, internal ones included (§6). It has no server half.
 
@@ -114,7 +114,7 @@ getSessionReplayTimeline(numbers: SessionNumbers, lands?: number[]): SessionRepl
 - Every "when" is in `at`. Nothing that draws works a time out from an index. Without `lands` the pace is even (§2). A step with its own rhythm passes `lands`, one moment for each block, and changes nothing that draws. A list of another length is ignored.
 - The last step is the settled block exactly: its `units` is `numbers.units` and its `counts` are those of `numbers.drinkCounts`. The steps before it are rounded to two decimals, like the session's own number.
 - `SessionNumbers` has an optional `blockDrinks`, the drinks each block stands for, because a block alone is units and a colour. `getSessionNumbers` fills it, only the timeline reads it, and numbers without it play with every count whole from the start.
-- A later step adds optional fields to the timeline.
+- A later step adds optional fields to the timeline. A timed night adds `night` (§8.4).
 
 ### 4.3 A frame is a pure function
 
@@ -128,6 +128,8 @@ getRevealedShare(time, timeline, shares): number; // each block's share of the b
 ```
 
 `landed` is how many blocks have started to land, and the number and the counts are those of the last one that has. A block has started once its `at` has passed, so at `time` 0 nothing has and the frame is empty. At `time >= duration` the frame is the settled block, every block is whole and the bar is uncovered whole.
+
+On a timed night a frame also has its clock, `clock` (§8.4).
 
 **What the number row shows comes through `getSessionReplayFrame` and nowhere else.** `SessionReplayNumbers` calls it on the UI thread and hands the frame it returns to the row. A step that changes what a frame holds changes this function, `isSameSessionReplayFrame` and what the row draws from a frame, and nothing between them.
 
@@ -148,12 +150,12 @@ type SessionReplayDrive = {
 - **The number and the counts step with a render.** Text can't be changed from the UI thread. `SessionReplayNumbers` works the frame out there and has the row drawn again each time it becomes another frame, so a play costs at most one small render for each block. It keeps no clock of its own. Its first frame is where the clock stands when it comes up, so a block that comes up at rest is full from the start. This is the one piece of a play that isn't drawn on the UI thread.
 - **The row is laid out as the row at rest in every frame** (§2). An unseen copy of the settled number and the words beside it takes their room, so the counts get exactly the room they have at rest. What's seen lies over that copy from its left edge, in a row of its own: the stepping number and, after it, the words. Each count lies the same way over an unseen copy of the settled count, and a count that hasn't come yet is in its place, unseen. With the settled numbers the seen ones lie exactly on their copies, which is the row at rest. The copies are hidden from screen readers on iOS, Android and the web.
 - **The words give way to the counts.** The row works out the free room between the place of the number with its words and the leftmost count, and the seen number and words may reach that far: right up to the count, never over it. The room comes from sizes alone (how wide the counts' room is and how wide the counts are), because a browser reports a view's layout only when its size changes, and a count that moves when a window is resized keeps its size. Counts on more than one line are taken to fill their room. The words are the second thing in a wrapping line whose first is as high as the row, so when they don't fit after the number they go under it, where nothing is shown. The number itself is never cut. A later step that changes what stands beside the number during a play changes what's seen and leaves the copy as the row at rest.
-- The words beside the number ("units", the duration) keep their settled wording during a play.
+- The words beside the number ("units", the duration) keep their settled wording during a play, but for a timed night's clock, which stands in the duration's place while it plays (§8.2).
 
 ### 4.5 The page's side: one hook
 
 ```ts
-useSessionReplay({sessionId, ownerID, numbers, isReady}): {
+useSessionReplay({sessionId, ownerID, numbers, night?, isReady}): {
   drive: SessionReplayDrive | undefined;
   isPlaying: boolean;
   canReplay: boolean;
@@ -164,12 +166,13 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 - It knows nothing about the page that calls it.
 - It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself. One thing is read beside it: whether your own page has the new top at all is the flag as `SessionSummaryScreen` read it when the screen opened (§1.1). Whether anything plays on that top is the hook's word alone.
+- `night` is the session's timed night (§8), worked out from the same `numbers`. With it the night plays in its own rhythm and has a clock; left out, it plays evenly.
 - `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then, if storage has been read (§3).
 - `drive` is there from the block's first frame when the session is going to play by itself, and stays for the life of the page: at rest its clock stands at the end (§4.1). A session that opens settled has no drive until its night is played, so the block of such a page changes over to the driven views on a tap, never under a scroll. The drive goes when the night can no longer be played: the flag, the switch, Reduce Motion or the night itself changed while the page was open.
 - `isPlaying` is true while the block isn't at rest: empty and waiting for the page or for storage, or filling.
 - `canReplay` says whether a tap can play the night on this device at all. A page offers the tap only then.
 - `replay()` plays from empty on a page at rest, whether the session played before or not. `finish()` puts the block at rest at once: a play ends in its end state, and one that was still waiting never starts and isn't marked as played. Each does nothing when there's nothing to do.
-- A play keeps the numbers it began with. When they change under it (a live session gets a drink), the play is over and the page rests on the new numbers.
+- A play keeps the numbers it began with. When they change under it (a live session gets a drink), the play is over and the page rests on the new numbers. A timed night's play ends too when its timeline would be another: a drink's time changes, or the night is no longer timed (§8.4).
 
 ### 4.6 What a page does
 
@@ -183,7 +186,7 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 ### 4.7 Constants
 
-`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. `PLAY_MAX` is also where the clock rests. The wait for storage is `CONST.SCREEN_TRANSITION_END_TIMEOUT`, 1,000 ms. The bar's height is the one it always had.
+`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. `PLAY_MAX` is also where the clock rests. The wait for storage is `CONST.SCREEN_TRANSITION_END_TIMEOUT`, 1,000 ms. The bar's height is the one it always had. A timed night's are in §8.5.
 
 ## 5. What's decided and what isn't
 
@@ -192,6 +195,7 @@ Decided by Petr on 2026-12-28:
 - Forward only. No rewind before the play.
 - Photos step through the night. Not built yet.
 - Your own session page may take the friend's page's top and the replay. How the top sits on that page wasn't part of it: defaults 22 to 32.
+- On a timed night friends may see whole hours: a clock in five-minute steps while it plays, and whole hours with the drinks between them on "The night", no time on a single drink (§8).
 
 Defaults nobody has confirmed:
 
@@ -227,6 +231,17 @@ Defaults nobody has confirmed:
 30. On your own page the count sits 16 from the photo's top.
 31. With the replay on, a photo on top opens in the viewer whether the feed is on or not. The tiles below still follow the feed's flag.
 32. A photo on top of your own page that won't load gets one fresh url. When that fails too it leaves the top until the page is opened again, or until the connection has been away and is back.
+33. What makes a night timed: logged live, two groups by the recap's rule, at least 30 minutes from the first drink to the last, and at most 16 hours (§8.1).
+34. The 45 ms floor between two blocks, and landing evenly from 29 blocks on: from 28 with a first or a last drink that has no block, and from 27 with both. A merged block lands at its first drink (§8.2).
+35. The clock's five-minute steps, its being at each group when its block lands, and its standing only while the play runs (§8.2).
+36. Times are told in 24 hours, as the app writes them everywhere: "21:35" on the clock and "20:00" on the line, not in the device's 12 or 24 hour form. They're told by the app's own `formatTime`, so they follow it if it ever changes (§8.2).
+37. The section's name, "The night", its place right above the drinks, and that both pages get it. With the switch off or Reduce Motion it's there and stands still (§8.3, §8.6).
+38. The line coloured by level in the owner's palette, one mark for a group with the count beside it, and groups too close to draw apart sharing a mark (§8.3).
+39. Photo tiles on the line are left to step 4.
+40. What a screen reader hears for the line: the hours and the drinks between them (§8.3).
+41. The Czech wording: "Večer", "Od 20:00 do 02:00", "20:00 až 21:00: 2 drinky".
+42. A flag that changes while a page is open adds no section to it and takes none away (§8.6).
+43. A first drink before the first block's, or a last one after the last block's, is a moment of the rhythm: the bar waits for the night's first block, and the play gets to the last drink before it ends (§8.2).
 
 ## 6. The flag
 
@@ -234,7 +249,7 @@ Defaults nobody has confirmed:
 
 ## 7. Not built, not checked
 
-Not built: nights played in their own rhythm with a clock, photos stepping in, nights had together.
+Not built: photos stepping in, nights had together.
 
 As of 2026-12-28 nothing here has run on a phone. It has run in a browser: Chromium against a static build, with the flag forced on for that browser alone. Seen there: the arrival and its timing, the tap, a touch or a scroll during a play and before it, the second open, one drink, the switch, Reduce Motion, flag off, the tap on the number over a photo with a mouse and with a touch, storage read late, the counts keeping their places in every frame of a play, and the block at rest pixel for pixel the same with the flag off, after a play and opened settled. The rule for the room the words get (§4.4) was changed after those rounds. One more round ran on the merged commit, 393 and 320 wide, and passed: on a night of 16 drinks the words were away only at 10.5 and 11.5, for about 170 ms, and nothing overlapped. A page made narrower or wider after it loaded gave the words the same room as one loaded at that width. Not seen for that rule: a phone, Czech, whose words may be another width, and real speed.
 
@@ -253,3 +268,115 @@ Known: on your own page a request for the urls that never answers leaves a photo
 Known: the photo section's viewer still asks for new urls once for each url that fails, not once for each photo. So for a photo whose file is gone it asks again and again while it's open on or next to that photo, with the flag on or off. The tiles themselves never ask again. Only the top is bounded (§4.6).
 
 Known: with the flag off your own page is drawn again when the connection goes or comes back, which it wasn't before, because `useOwnSessionPhotos` listens to the network either way. It shows nothing different and sends nothing.
+
+No timed night (§8) has run in a browser or on a phone. They have run in unit tests only. Still to be seen: the rhythm, the clock and the line's marker at real speed, a long night on an old Android phone, "The night" in light and dark and in Czech, the clock on a photo, and VoiceOver on the line.
+
+Known: on a timed night whose duration isn't known (a running session past its time), the clock takes a line of its own beside the number during a play, where there's no duration for it to stand in for, and the words sit a little higher for as long.
+
+Known: a timed night that lies wholly in the hour told twice the night the clocks go back (drinks at 02:05 and 02:40 summer time, the session ended at 02:50) is heard as "From 02:00 to 02:00. 02:00 to 02:00: 2 drinks". Its line names "02:00" once, at its start. It's rare enough to leave.
+
+## 8. Timed nights
+
+A session that was logged live, with its drinks spread over the evening, plays in the night's own rhythm, shows a clock while it plays, and has a section "The night" on its page. Every other session is a plain night and stays as §1 to §4 have it.
+
+**Petr's decision of 2026-12-28: friends may see whole hours.** Asked "May friends see the hours of your night on its page (whole hours, no time per drink)?", he answered "Yes, whole hours", having had it explained first: the clock runs from the first drink's time to the last in five-minute steps during the replay, and "The night" shows whole hours with the drinks between them, with no time on a single drink. A friend's page showed no clock time before.
+
+### 8.1 Which nights are timed
+
+`getSessionNight` (`src/libs/SessionReplay/night.ts`) decides it, and nothing else does. A night is timed when all of these hold:
+
+| Rule                                                                                                                                                                        | Why                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| It was logged live (`type` is `live`) and has its start                                                                                                                     | One entered afterwards has a date and no real times. A session without a type is taken as entered afterwards, as elsewhere in the app                   |
+| From its first drink to its last is at least 30 minutes                                                                                                                     | Under that there's no rhythm to play, only a round                                                                                                      |
+| Its drinks are at least two groups by the recap's rule: drinks within 10 minutes of the first of their group are one (`getRecapGroups`, `CONST.MORNING_RECAP.GROUP_WINDOW`) | Drinks typed in at once are one group. With the rule above it always holds, since one group never spans more than 10 minutes, so it isn't checked apart |
+| From its first drink to its last is at most 16 hours                                                                                                                        | A longer one is as a rule a forgotten session used again the next night, the recap's `MAX_SPAN`                                                         |
+
+A night that can't be read as timed is a plain night: no drinks, a missing start, every drink at one time. Drinks out of order are read by their times (`getSessionEntries` sorts them). The line of the night ends at the session's end, at now for a session that's running, and at the last drink for one that was never ended. A drink after the end moves the end to the drink.
+
+| Night                                        | Timed                |
+| -------------------------------------------- | -------------------- |
+| 20:00 and 20:30, logged live                 | yes                  |
+| 20:00 and 20:29, logged live                 | no, under 30 minutes |
+| three drinks at 20:00, logged live           | no, at one time      |
+| 20:00 and 21:00, entered afterwards          | no                   |
+| 18:00 to 10:00 the next morning, logged live | no, over 16 hours    |
+
+### 8.2 The rhythm and the clock
+
+**The blocks land in proportion to their drinks' times** between the night's first drink and its last, so a quiet hour is a pause and a round is a burst (`getNightLands`, the prototype's `spread`). No two start under 45 ms apart (`MIN_GAP`): gaps that would be shorter are held at 45 ms and the longer ones give up the time, in proportion to their length. Where every gap is held, as for a round drunk at one time, the blocks land 45 ms apart and the burst stays a burst. Where 45 ms each doesn't fit, which is 29 blocks or more in the longest play, the blocks land evenly as in §2. The play's length is the one in §2, and nothing that draws the bar changes: the rhythm is only the `lands` of `getSessionReplayTimeline`.
+
+A first drink before the first block's, or a last one after the last block's, has no block of its own: it counts 0 units, or it's the rest of a merged block's level. It's a moment of the rhythm all the same. The play starts at the first drink, so the bar stays empty until the night's first block, and it gets to the last drink by the time the last block would land, `GROW` before the end. Such a drink takes a gap of its own, so with one of them the blocks land evenly from 28 on, and with both from 27.
+
+**A block lands at its drink's time** (`SessionNumbers.blockTimes`, which `getSessionNumbers` fills next to `blockDrinks`):
+
+- A drink and a half are two blocks at one time, so they land 45 ms apart.
+- A drink that counts 0 units has no block and no landing. Its count comes in with the next block, at that block's own time (§2).
+- A block merged from neighbours past 48 drinks lands at the time of its first drink. Neighbours merge only when they have one colour, so a long night has a block for each level it reached, and each lands when the night got there.
+
+**The clock** stands where the duration sits in the number block while a timed night plays. It's the night's time on the play's one clock (`getSessionReplayClock`): at the first drink when the play begins, at each group's first drink when the play gets there (when that drink's block starts to land, for a drink that has one), at an even pace in between, and at the last drink from then until the play rests. So a round holds it while its blocks land, and the marker on the line (§8.3) is at each mark when the mark comes in. It shows that time down to five minutes (`CLOCK_STEP`), in the session's timezone and in 24 hours, as the app writes every time of day: "21:35". The line's hours are told the same way, "20:00", with the same formatter (`clockText.ts`), which is the app's own `formatTime`: if the app ever tells times another way, the clock and the line follow. It gives way to the duration when the play rests. It's in the seen words only (§4.4), so the row at rest is unchanged.
+
+The clock moves on many more times than blocks land, about 60 steps in a long night's play, so it isn't part of the row's frame. `SessionReplayClock` draws it: it works the step out on the UI thread (`getSessionReplayClockStep`) and has itself drawn again when the step changes. Only the words beside the number are drawn again then; the row still is only when a block lands (§4.4).
+
+The clock is in the seen words, so it gives way with them (default 20): where a wider number on the way leaves the words no room before the first count, the clock isn't shown for those blocks either. It may be wider than the duration it stands for ("21:35" where the row at rest says "45m"), so on a crowded row it can give way where the duration wouldn't. The unseen copy that holds the row's place keeps the duration, so the counts never move for it.
+
+### 8.3 "The night"
+
+A section above the drinks on the page of a timed night, on a friend's page and on your own (`SessionNightSection`, `src/components/SessionNight/`):
+
+- Whole hours along a line, from the one at or before the first drink to the one at or after the night's end, in the session's timezone. Each hour has a tick, and a label where the labels have room ("20:00"). A long night labels every second, third or fourth hour. The night the clocks go back has one hour twice: both have a tick, and only the first has its label.
+- The drinks stand at their times: a group of the recap's rule is one mark at its first drink, with its first drink's icon and, for more than one drink, the count beside it. Groups too close to draw apart share the mark of the first of them, which counts all their drinks.
+- The line has the colours of the levels the night reached, in the owner's palette: each block's colour from its drink's time to the next level's, the last one to the night's end, each with the outline a block of the bar has.
+- No time is written on a single drink.
+
+During a play a marker runs along the line at the night's time, the line's colours are uncovered up to it, and each mark comes in as the marker passes it, growing in over 140 ms as a block does. The play gets to every drink by `GROW` before its end, so every mark has come in whole when it ends; a mark it got to later all the same would start growing then. Afterwards the section stays and the marker doesn't. With Reduce Motion, or when nothing plays, it's simply there. All of it is drawn from the play's one clock, through the timeline's `night` (`nightLineFrame.ts`): no second clock and no timer of its own. It takes the page's `drive`, the one the number block has.
+
+A screen reader hears the line as one picture: the whole hours it runs between, then how many drinks there were between each two whole hours, for the hours that had any. "From 20:00 to 02:00. 20:00 to 21:00: 2 drinks. 23:00 to 00:00: 3 drinks". A group counts in the hour of its first drink, where its mark stands. The hour told twice the night the clocks go back is said as one where the line runs past it: "02:00 to 03:00". A line that is only that hour is the exception (§7).
+
+Photos on the line are step 4's.
+
+### 8.4 What the contract gains
+
+All of it optional. A plain night has none of it, and draws and plays as before.
+
+```ts
+type SessionNumbers = {
+  // ...as in §4.2
+  blockTimes?: number[]; // when each block's (first) drink was had, one per block
+};
+
+type SessionReplayNight = {
+  timezone: string; // the session's, which the clock tells its times in
+  from: number; // the first drink
+  to: number; // the last drink
+  toAt: number; // when the play gets to the last drink
+  groups: Array<{ts: number; at: number}>; // each group's first drink, and when the play gets there
+};
+
+type SessionReplayTimeline = {
+  // ...as in §4.2
+  night?: SessionReplayNight;
+};
+
+getSessionNight(session, numbers, {ownerID, now}): SessionNight | undefined;
+getNightReplayTimeline(numbers, night): SessionReplayTimeline | undefined; // the lands and `night`
+getSessionReplayClock(time, timeline): number | undefined; // a worklet; undefined at rest and on a plain night
+getSessionReplayClockStep(time, timeline): number | undefined; // a worklet: the same, down to CLOCK_STEP
+formatNightTime(ts, timezone): string | undefined; // "21:35", the app's formatTime
+```
+
+- A group's `at` is read off the blocks' times and landings, between the two around it (`getPlayMoment`), so a group of drinks that count 0 units lands in proportion between its neighbours.
+- A first drink before the first block's and a last one after the last block's are moments of the rhythm of their own (§8.2), so the play's `night.groups` start at 0 and end by `GROW` before its end, and `toAt` is the last drink's moment.
+- The frame is the one of §4.3, with no clock in it, and `isSameSessionReplayFrame` is unchanged: the row is drawn again only when a block lands. The clock is drawn by `SessionReplayClock`, by itself.
+- `useSessionReplay` ends a play when the timeline it began with and the one the numbers and the night make now differ (`isEqual`), as well as when the numbers draw another block. So a drink's new time, a timezone, or a night that is no longer timed end it, and the clock and the marker don't finish on the old night while "The night" shows the new one.
+- The page works the night out once with its numbers, passes it to `useSessionReplay` for the timeline, and gives the section the same `drive` as the number block.
+
+### 8.5 Constants
+
+`CONST.SESSION_REPLAY`: `TIMED_MIN_SPAN` 30 minutes, `TIMED_MAX_SPAN` 16 hours, `MIN_GAP` 45 ms and `CLOCK_STEP` 5 minutes. The line's sizes are `sessionNight*` in `src/styles/variables.ts`.
+
+### 8.6 On the pages
+
+Both pages get it through their shared top. `useSessionPageReplay` takes the session and the moment the page worked its numbers out at, works the night out with `getSessionNight`, hands it to `useSessionReplay` and gives it back to the page as `night`. The page puts `SessionNightSection` right above its drinks when there is one, with the number block's `drive`: on a friend's page between the top and the drinks, on your own after the photos and the people you were with. The number block shows the clock from the drive, on a photo and under the name alike.
+
+A night is worked out only when the replay was on as the page opened, as your own page's top is: a flag that changes while a page is open adds no section to it and takes none away. With the flag off, or on a plain night, `night` is `undefined` and both pages are as §1 to §4 have them. With the switch off, or with Reduce Motion, the section is there and stands still, since nothing plays.

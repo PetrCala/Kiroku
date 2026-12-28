@@ -11,6 +11,7 @@ import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
 import SessionNumberDrinks from './SessionNumberDrinks';
 import SessionNumberScale from './SessionNumberScale';
+import SessionReplayClock from './SessionReplayClock';
 import SessionReplayNumbers from './SessionReplayNumbers';
 
 type SessionNumberBlockProps = {
@@ -42,9 +43,10 @@ type SessionNumberBlockProps = {
    * The session replay's drive (docs/session-replay.md, 4.4), from
    * `useSessionReplay`. With it the block draws the night as far as its clock
    * has got: the number, the drink counts and the bar. The words beside the
-   * number stay as they are at rest. With the clock at the end it draws the
-   * block at rest, so a page keeps the drive after a play. Left out, it's the
-   * block as a card draws it.
+   * number stay as they are at rest, but for a timed night's clock, which
+   * stands where the duration sits while it plays. With the clock at the end
+   * it draws the block at rest, so a page keeps the drive after a play. Left
+   * out, it's the block as a card draws it.
    */
   replay?: SessionReplayDrive;
 };
@@ -104,22 +106,34 @@ function SessionNumberBlock({
       ? 0
       : Math.max(0, countsLeft - leadRight);
 
-  // The words beside the number.
-  const renderWords = (isSeen: boolean) => (
-    <View style={[styles.flexShrink0, styles.ml2]}>
-      <Text style={supportingTextStyle} numberOfLines={1}>
-        {translate('sessionNumbers.units', {unitCount: units})}
-      </Text>
-      {duration === undefined ? null : (
-        <Text
-          style={supportingTextStyle}
-          numberOfLines={1}
-          testID={isSeen ? 'session-number-duration' : undefined}>
-          {duration}
+  // The words beside the number. While a timed night plays, the seen ones
+  // have its clock where the duration sits (docs/session-replay.md, 8.2); the
+  // unseen copy keeps the duration, so the row is laid out as at rest.
+  const renderWords = (isSeen: boolean, clockText?: string) => {
+    let seenTestID: string | undefined;
+    if (isSeen) {
+      seenTestID =
+        clockText === undefined
+          ? 'session-number-duration'
+          : 'session-number-clock';
+    }
+    const timeText = clockText ?? duration;
+    return (
+      <View style={[styles.flexShrink0, styles.ml2]}>
+        <Text style={supportingTextStyle} numberOfLines={1}>
+          {translate('sessionNumbers.units', {unitCount: units})}
         </Text>
-      )}
-    </View>
-  );
+        {timeText === undefined ? null : (
+          <Text
+            style={supportingTextStyle}
+            numberOfLines={1}
+            testID={seenTestID}>
+            {timeText}
+          </Text>
+        )}
+      </View>
+    );
+  };
 
   // The row: the session's own, and for a block with a drive the frame its
   // clock is at. A driven row is laid out as the settled row in every frame.
@@ -162,7 +176,15 @@ function SessionNumberBlock({
               style={styles.sessionNumberSteppedWords}
               testID="session-number-words">
               <View style={styles.sessionNumberSteppedWordsLine} />
-              {renderWords(true)}
+              {/* A timed night's clock is drawn again by itself, at each
+                  of its steps; the row only when a block lands. */}
+              {replay?.timeline.night ? (
+                <SessionReplayClock replay={replay}>
+                  {clockText => renderWords(true, clockText)}
+                </SessionReplayClock>
+              ) : (
+                renderWords(true)
+              )}
             </View>
           </View>
         </View>

@@ -270,6 +270,18 @@ const CONST = {
     GROW: 140,
     // How many played sessions to remember per user, the latest ones.
     PLAYED_LIMIT: 500,
+    // A timed night (docs/session-replay.md, 8): a session logged live with at
+    // least `TIMED_MIN_SPAN` from its first drink to its last, which makes two
+    // groups of drinks at least (the recap's `GROUP_WINDOW`). Over
+    // `TIMED_MAX_SPAN` it's as a rule a forgotten session used again later,
+    // as in the recap, and it plays as a plain night.
+    TIMED_MIN_SPAN: 30 * 60 * 1000,
+    TIMED_MAX_SPAN: 16 * 60 * 60 * 1000,
+    // The least time between two blocks landing on a timed night, in ms. A
+    // night that can't keep to it lands evenly.
+    MIN_GAP: 45,
+    // The clock of a timed night moves in steps this long, of the night's time.
+    CLOCK_STEP: 5 * 60 * 1000,
   },
   // The morning recap (docs/morning-recap.md). Times are in ms.
   MORNING_RECAP: {

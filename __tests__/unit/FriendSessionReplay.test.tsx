@@ -16,20 +16,25 @@ import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
 import type * as Reanimated from 'react-native-reanimated';
+import type {SessionNightLineProps} from '@components/SessionNight/SessionNightLine';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useFriendProfile from '@hooks/useFriendProfile';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import type GetPressLocationY from '@libs/getPressLocationY/types';
+import {setSessionReplayAutoplay} from '@userActions/SessionReplay';
 import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, Preferences} from '@src/types/onyx';
 import settleTurns from '../utils/settleTurns';
+import {at, PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
+// Whether the device asks for reduced motion.
+const mockMotion = {isReduced: false};
 
 jest.mock('react-native-reanimated', () => {
   const {useRef} = jest.requireActual<typeof React>('react');
@@ -41,7 +46,7 @@ jest.mock('react-native-reanimated', () => {
     // The library's mock hands out a new shared value on every render.
     useSharedValue: (initial: unknown) =>
       useRef(reanimated.useSharedValue(initial)).current,
-    useReducedMotion: () => false,
+    useReducedMotion: () => mockMotion.isReduced,
     // The library's mock is at the end at once. This one stays at the start
     // until the test lets the play land.
     withTiming: (
@@ -260,6 +265,22 @@ jest.mock('@components/SessionNumberBlock', () => {
   };
 });
 
+// The line has its own tests: here it's what the page hands it.
+const mockNightLine = jest.fn((props: SessionNightLineProps) =>
+  props.night ? null : null,
+);
+jest.mock('@components/SessionNight/SessionNightLine', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{children?: React.ReactNode; testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: (props: SessionNightLineProps) => (
+      <View testID="session-night-line">{mockNightLine(props)}</View>
+    ),
+  };
+});
+
 const mockViewer = jest.fn((props: SessionPhotoViewerProps) =>
   props.photos ? null : null,
 );
@@ -456,6 +477,7 @@ beforeAll(() => Onyx.init({keys: ONYXKEYS}));
 beforeEach(async () => {
   jest.clearAllMocks();
   mockPlays.length = 0;
+  mockMotion.isReduced = false;
   mockPage.arrive = undefined;
   mockPressLocation.isInBrowser = false;
   mockPlatform.isBrowser = false;
@@ -901,5 +923,145 @@ describe('a page with a photo', () => {
       expect(mockPlays).toHaveLength(1);
       expect(mockViewer.mock.calls.at(-1)?.[0].initialIndex).toBe(0);
     });
+  });
+});
+
+describe('a timed night', () => {
+  // The pub quiz, logged live from 20:05 to 01:10, in the friend's own drinks.
+  const TIMED = timedSession(PUB_QUIZ, {name: 'Pub quiz'}, OWNER);
+
+  /** Where each of these test ids first comes in the page, top down. */
+  function placesOf(testIDs: string[]): number[] {
+    const page = JSON.stringify(screen.toJSON());
+    return testIDs.map(testID => page.indexOf(`"testID":"${testID}"`));
+  }
+
+  it('plays in its own rhythm, with its clock', async () => {
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    const timeline = drive()?.timeline;
+    expect(timeline?.night?.groups).toHaveLength(7);
+    // Not at an even pace: the waits between its blocks differ.
+    const lands = timeline?.steps.map(step => step.at) ?? [];
+    const waits = lands
+      .slice(1)
+      .map((landing, index) => Math.round(landing - lands[index]));
+    expect(new Set(waits).size).toBeGreaterThan(1);
+  });
+
+  it('has "The night" between the top of the page and the drinks', async () => {
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    const [top, line, drinks] = placesOf([
+      'friend-session-summary',
+      'session-night-line',
+      'friend-session-drink-beer',
+    ]);
+    expect(top).toBeGreaterThan(-1);
+    expect(line).toBeGreaterThan(top);
+    expect(drinks).toBeGreaterThan(line);
+  });
+
+  it("hands the line the night and the number block's drive, and keeps it after a play", async () => {
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    const line = () => mockNightLine.mock.calls.at(-1)?.[0];
+    // The night the play's timeline was made from, 20:05 to 01:05.
+    expect(line()?.night.first).toBe(at('20:05'));
+    expect(line()?.night.last).toBe(at('01:05'));
+    expect(drive()?.timeline.night?.from).toBe(line()?.night.first);
+    expect(line()?.replay).toBe(drive());
+    await land();
+
+    expectAtRest();
+    expect(line()?.replay).toBe(drive());
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+  });
+
+  it('has no "The night" on a plain night, which plays evenly', async () => {
+    await seedSession();
+    await renderPage();
+    await arrive();
+
+    expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+    expect(drive()?.timeline.night).toBeUndefined();
+  });
+
+  it('has no "The night" with the flag off', async () => {
+    await setFlag(false);
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+    expect(screen.getByTestId('friend-session-drink-beer')).toBeTruthy();
+  });
+
+  it('gets no "The night" from a flag that comes on while the page is open', async () => {
+    await setFlag(false);
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+    await setFlag(true);
+
+    expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+  });
+
+  it('keeps "The night" when the flag goes off while the page is open, standing still', async () => {
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+    expect(mockPlays).toHaveLength(1);
+    await setFlag(false);
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(drive()).toBeUndefined();
+  });
+
+  it('has "The night" for a session that comes in after the page opened, and plays it', async () => {
+    await renderPage();
+    await arrive();
+    expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+
+    await seedSession(TIMED);
+    await settleTurns(3);
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockPlays).toHaveLength(1);
+    expect(drive()?.timeline.night?.groups).toHaveLength(7);
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBe(drive());
+  });
+
+  it('has "The night" with Reduce Motion, standing still', async () => {
+    mockMotion.isReduced = true;
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(mockPlays).toHaveLength(0);
+  });
+
+  it('has "The night" with the switch off, standing still', async () => {
+    await act(async () => {
+      setSessionReplayAutoplay(false);
+      await Promise.resolve();
+    });
+    await settleTurns(3);
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(mockPlays).toHaveLength(0);
   });
 });

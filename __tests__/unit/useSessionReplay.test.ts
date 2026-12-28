@@ -8,6 +8,7 @@
  */
 import {act, renderHook} from '@testing-library/react-native';
 import type React from 'react';
+import isEqual from 'lodash/isEqual';
 import Onyx from 'react-native-onyx';
 import {Easing} from 'react-native-reanimated';
 import type * as Reanimated from 'react-native-reanimated';
@@ -16,6 +17,7 @@ import type {UseSessionReplayParams} from '@hooks/useSessionReplay';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFeedItemId} from '@libs/SessionFeed';
 import type {SessionNumbers} from '@libs/SessionNumbers';
+import {getNightReplayTimeline} from '@libs/SessionReplay/night';
 import {
   markSessionReplayPlayed,
   setSessionReplayAutoplay,
@@ -25,6 +27,12 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {SessionReplayPlayed} from '@src/types/onyx';
 import {beers, night, OWNER} from '../utils/sessionNights';
 import settleTurns from '../utils/settleTurns';
+import {
+  numbersOf,
+  PUB_QUIZ,
+  timedNightOf,
+  timedSession,
+} from '../utils/timedNights';
 
 type HeldPlay = {
   toValue: number;
@@ -107,15 +115,29 @@ async function setPlayed(userID: string = ME): Promise<void> {
   await settleTurns(3);
 }
 
-type Props = Pick<UseSessionReplayParams, 'numbers' | 'isReady'>;
+type Props = Pick<UseSessionReplayParams, 'numbers' | 'night' | 'isReady'>;
+
+/** Whether two nights have the same blocks and counts, at other times. */
+function isOnlyMoved(
+  a: {numbers: SessionNumbers},
+  b: {numbers: SessionNumbers},
+): boolean {
+  return (
+    a.numbers.units === b.numbers.units &&
+    isEqual(a.numbers.drinkBlocks, b.numbers.drinkBlocks) &&
+    isEqual(a.numbers.drinkCounts, b.numbers.drinkCounts) &&
+    !isEqual(a.numbers.blockTimes, b.numbers.blockTimes)
+  );
+}
 
 async function render(initialProps: Partial<Props> = {}) {
   const view = renderHook(
-    ({numbers, isReady}: Props) =>
+    ({numbers, night: timed, isReady}: Props) =>
       useSessionReplay({
         sessionId: SESSION_ID,
         ownerID: OWNER,
         numbers,
+        night: timed,
         isReady,
       }),
     {initialProps: {numbers: THREE, isReady: true, ...initialProps}},
@@ -518,6 +540,75 @@ describe('useSessionReplay', () => {
       expect(view.result.current.isPlaying).toBe(false);
       expect(view.result.current.drive).toBeUndefined();
       expect(view.result.current.canReplay).toBe(false);
+    });
+
+    describe('on a timed night', () => {
+      const QUIZ = timedSession(PUB_QUIZ);
+      const timed = (session = QUIZ) => ({
+        numbers: numbersOf(session),
+        night: timedNightOf(session),
+      });
+      // The same drinks, the beer of 22:25 ten minutes later: the same
+      // blocks and counts at other times.
+      const MOVED = timedSession(
+        PUB_QUIZ.map(([drink, time]) =>
+          time === '22:25' ? [drink, '22:35'] : [drink, time],
+        ),
+      );
+
+      it('ends when a drink gets another time, and rests on the new night', async () => {
+        const view = await render(timed());
+        expect(view.result.current.isPlaying).toBe(true);
+        expect(isOnlyMoved(timed(), timed(MOVED))).toBe(true);
+
+        await view.update(timed(MOVED));
+
+        expectAtRest(view.result.current);
+        expect(view.result.current.drive?.timeline.night?.groups).toEqual(
+          getNightReplayTimeline(timed(MOVED).numbers, timed(MOVED).night)
+            ?.night?.groups,
+        );
+        expect(mockPlays).toHaveLength(1);
+      });
+
+      it('ends when the night is no longer timed, and rests on a plain one', async () => {
+        const view = await render(timed());
+        expect(view.result.current.isPlaying).toBe(true);
+
+        await view.update({numbers: timed().numbers, night: undefined});
+
+        expectAtRest(view.result.current);
+        expect(view.result.current.drive?.timeline.night).toBeUndefined();
+        expect(mockPlays).toHaveLength(1);
+      });
+
+      it('ends when only the timezone changes, and rests on the night told there', async () => {
+        const view = await render(timed());
+        expect(view.result.current.isPlaying).toBe(true);
+        const prague = timed(
+          timedSession(PUB_QUIZ, {timezone: 'Europe/Prague'}),
+        );
+        expect(prague.numbers).toEqual(timed().numbers);
+
+        await view.update(prague);
+
+        expectAtRest(view.result.current);
+        expect(view.result.current.drive?.timeline.night?.timezone).toBe(
+          'Europe/Prague',
+        );
+        expect(mockPlays).toHaveLength(1);
+      });
+
+      it('goes on when the same night comes in again', async () => {
+        const view = await render(timed());
+        const running = view.result.current.drive;
+
+        await view.update(timed(timedSession(PUB_QUIZ)));
+
+        expect(view.result.current.isPlaying).toBe(true);
+        expect(view.result.current.drive).toBe(running);
+        expect(mockPlays).toHaveLength(1);
+      });
     });
 
     it('ends when the session is gone', async () => {

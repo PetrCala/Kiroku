@@ -21,18 +21,34 @@ import {
 import type {ReactTestInstance} from 'react-test-renderer';
 import type * as Reanimated from 'react-native-reanimated';
 import SessionNumberBlock from '@components/SessionNumberBlock';
+import SessionReplayClock from '@components/SessionNumberBlock/SessionReplayClock';
 import SessionReplayNumbers from '@components/SessionNumberBlock/SessionReplayNumbers';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import {
+  getSessionReplayClockStep,
   getSessionReplayFrame,
   getSessionReplayTimeline,
 } from '@libs/SessionReplay';
-import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
+import type {
+  SessionReplayDrive,
+  SessionReplayFrame,
+  SessionReplayTimeline,
+} from '@libs/SessionReplay';
+import formatNightTime from '@libs/SessionReplay/clockText';
+import {getNightReplayTimeline} from '@libs/SessionReplay/night';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
 import {beers, night} from '../utils/sessionNights';
 import type {NightDrink} from '../utils/sessionNights';
+import {
+  numbersOf,
+  PUB_QUIZ,
+  timedNightOf,
+  timedSession,
+} from '../utils/timedNights';
 
 /** What the clock's watchers do when it moves, one for each mounted watcher. */
 const mockWatchers = new Set<() => void>();
@@ -874,5 +890,160 @@ describe('a night with nothing to play', () => {
     expect(
       screen.queryByTestId('session-number-scale-reveal', HIDDEN),
     ).toBeNull();
+  });
+});
+
+describe("a timed night's clock", () => {
+  // The pub quiz, logged live from 20:05 to 01:10.
+  const SESSION = timedSession(PUB_QUIZ);
+  const NUMBERS = numbersOf(SESSION);
+
+  function timedTimeline(): SessionReplayTimeline {
+    const timeline = getNightReplayTimeline(NUMBERS, timedNightOf(SESSION));
+    if (!timeline?.night) {
+      throw new Error('This night should play in its own rhythm.');
+    }
+    return timeline;
+  }
+  const TIMELINE = timedTimeline();
+
+  /** The block of the pub quiz as a play draws it with the clock at `time`. */
+  function renderTimed(time = 0) {
+    const clock = makeClock(time);
+    const drive = {time: clock, timeline: TIMELINE};
+    const view = render(
+      <SessionNumberBlock numbers={NUMBERS} replay={drive} />,
+    );
+    view.rerender(<SessionNumberBlock numbers={NUMBERS} replay={{...drive}} />);
+    return clock;
+  }
+
+  const clockText = () =>
+    screen.queryByTestId('session-number-clock', HIDDEN)?.props.children as
+      string | undefined;
+  const durationText = formatKnownDuration(
+    NUMBERS,
+    ((key: string) => key) as LocaleContextProps['translate'],
+  );
+
+  it('stands where the duration sits as the night begins, at its first drink', () => {
+    renderTimed(0);
+
+    expect(clockText()).toBe('20:05');
+    expect(screen.queryByTestId('session-number-duration', HIDDEN)).toBeNull();
+  });
+
+  it("tells each group's time as its block starts to land", async () => {
+    const clock = renderTimed(0);
+    const groups = TIMELINE.night?.groups ?? [];
+
+    expect(groups).toHaveLength(7);
+    for (const [group, time] of [
+      [1, '20:50'],
+      [3, '22:25'],
+      [4, '23:40'],
+      [6, '01:05'],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(clock, groups[group].at);
+
+      expect(clockText()).toBe(time);
+    }
+  });
+
+  it("shows the clock's step, at every moment of a play", async () => {
+    const clock = renderTimed(0);
+
+    for (let time = 0; time <= TIMELINE.duration + 40; time += 20) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(clock, time);
+      const step = getSessionReplayClockStep(time, TIMELINE);
+      const expected =
+        step === undefined ? undefined : formatNightTime(step, 'UTC');
+
+      expect(clockText()).toBe(expected);
+      expect(
+        screen.queryByTestId('session-number-duration', HIDDEN) === null,
+      ).toBe(expected !== undefined);
+    }
+  });
+
+  it('gives way to the duration at rest', async () => {
+    const clock = renderTimed(0);
+    await moveTo(clock, REST);
+
+    expect(clockText()).toBeUndefined();
+    expect(
+      screen.getByTestId('session-number-duration', HIDDEN).props.children,
+    ).toBe(durationText);
+  });
+
+  it('stands in the words that give way to the counts on a crowded row', () => {
+    renderTimed(0);
+    const words = screen.getByTestId('session-number-words');
+
+    // In the same wrapping line as the units, so it goes out of sight with
+    // them when the room before the first count runs out.
+    expect(within(words).getByTestId('session-number-clock')).toBeTruthy();
+    expect(
+      within(words).getByText(
+        `sessionNumbers.units:${JSON.stringify({unitCount: NUMBERS.units})}`,
+        HIDDEN,
+      ),
+    ).toBeTruthy();
+    expect(StyleSheet.flatten(words.props.style as ViewStyle)).toEqual(
+      expect.objectContaining({flexWrap: 'wrap', overflow: 'hidden'}),
+    );
+  });
+
+  it('leaves the kept place to the duration, so the row is laid out as at rest', () => {
+    renderTimed(0);
+    const hold = screen.getByTestId('session-number-lead-hold', HIDDEN);
+
+    expect(durationText).toBeDefined();
+    expect(
+      within(hold).getByText(durationText ?? '', HIDDEN).props.children,
+    ).toBe(durationText);
+    expect(within(hold).queryByText('20:05', HIDDEN)).toBeNull();
+  });
+
+  it('moves on by itself: the row is still drawn again only when a block lands', async () => {
+    const clock = makeClock(0);
+    const drive = {time: clock, timeline: TIMELINE};
+    const drawRow = jest.fn(() => null);
+    const drawClock = jest.fn((shown: string | undefined) =>
+      shown ? null : null,
+    );
+    render(
+      <>
+        <SessionReplayNumbers replay={drive}>{drawRow}</SessionReplayNumbers>
+        <SessionReplayClock replay={drive}>{drawClock}</SessionReplayClock>
+      </>,
+    );
+    // Between the first block's landing and the second's, 20:05 to 20:50.
+    const from = TIMELINE.steps[0].at + 1;
+    const to = TIMELINE.steps[1].at;
+    await moveTo(clock, from);
+    const rows = drawRow.mock.calls.length;
+    const clocks = drawClock.mock.calls.length;
+
+    const seen = new Set<string | undefined>();
+    for (let time = from; time < to; time += 4) {
+      // eslint-disable-next-line no-await-in-loop -- one frame after another
+      await moveTo(clock, time);
+      seen.add(drawClock.mock.calls.at(-1)?.[0]);
+    }
+
+    expect(drawRow).toHaveBeenCalledTimes(rows);
+    // The clock went through its steps, each drawn once.
+    expect(seen.size).toBeGreaterThan(3);
+    expect(drawClock.mock.calls.length - clocks).toBe(seen.size - 1);
+  });
+
+  it('is not there on a plain night', () => {
+    renderPlay(night([['beer'], ['wine'], ['beer']]));
+
+    expect(clockText()).toBeUndefined();
+    expect(screen.getByTestId('session-number-duration', HIDDEN)).toBeTruthy();
   });
 });
