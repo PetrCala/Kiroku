@@ -106,11 +106,11 @@ secret rotation + revocation, after the matching P12 is merged.
 The embedded watchOS app (`Kiroku Watch App`, revived in the Apple Watch MVP) is
 signed by three profiles that mirror the phone set, bound to two watch App IDs:
 
-| Profile                   | App ID                               | Cert               | Consumed by                                                     |
-| ------------------------- | ------------------------------------ | ------------------ | --------------------------------------------------------------- |
-| `KirokuWatch`             | `…alcohol-tracker.watchkitapp`       | Apple Distribution | `platformDeploy.yml` → Fastfile `beta` (App Store / TestFlight) |
-| `KirokuWatch_AdHoc`       | `…alcohol-tracker.adhoc.watchkitapp` | Apple Distribution | `testBuild.yml` → Fastfile `build_internal` (ad-hoc)            |
-| `KirokuWatch_Development` | `…alcohol-tracker.watchkitapp`       | Apple Development  | local Debug builds only (not CI)                                |
+| Profile                   | App ID                             | Cert               | Consumed by                                                     |
+| ------------------------- | ---------------------------------- | ------------------ | --------------------------------------------------------------- |
+| `KirokuWatch`             | `com.kiroku.app.watchkitapp`       | Apple Distribution | `platformDeploy.yml` → Fastfile `beta` (App Store / TestFlight) |
+| `KirokuWatch_AdHoc`       | `com.kiroku.app.adhoc.watchkitapp` | Apple Distribution | `testBuild.yml` → Fastfile `build_internal` (ad-hoc)            |
+| `KirokuWatch_Development` | `com.kiroku.app.watchkitapp`       | Apple Development  | local Debug builds only (not CI)                                |
 
 **One-time bootstrap** (registers the two watch App IDs + mints all three
 profiles against the existing valid certs, then re-encrypts the

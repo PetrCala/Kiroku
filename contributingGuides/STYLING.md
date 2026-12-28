@@ -1,6 +1,6 @@
 # Styling
 
-How to style a component in Kiroku. The system is Expensify's, organised the same way; [`docs/styles.md`](../docs/styles.md) says why, and what was measured. Lint enforces most of this page. What to do when it fails is [at the end](#when-lint-fails).
+How to style a component in Kiroku. The system is Expensify's, organised the same way, so that syncs with upstream stay cheap. Lint enforces most of this page. What to do when it fails is [at the end](#when-lint-fails).
 
 ## Where to define styles
 
@@ -14,6 +14,8 @@ How to style a component in Kiroku. The system is Expensify's, organised the sam
 | A font size, a line height, or a size that several places must agree on | `src/styles/variables.ts`. Any other number stays in the style                   |
 | A new shade, or a shadow                                                | `src/styles/theme/colors.ts`                                                     |
 | What a colour means in light and dark                                   | `src/styles/theme/themes/*.ts`, typed in `theme/types.ts`                        |
+
+`index.ts` stays one file. Expensify splits its own by kind, not by feature, and splitting ours by feature would have to be undone at every sync.
 
 Components read all of it through `useThemeStyles()`, `useStyleUtils()` and `useTheme()`. The one file they import is `variables`, for a size needed outside a style: an icon's `width` prop, a breakpoint. If the size only ends up in a style, put that style in `src/styles` instead.
 
@@ -99,6 +101,8 @@ Don't write a style object in a `style` prop, or in any `*Style` or `*Styles` pr
 - **Known only while rendering** (a measured width, a user's palette): look for a function in `StyleUtils` first, such as `getWidthStyle`, `getHeight`, `getBackgroundColorStyle`, `getColorStyle` or `getBorderColorStyle`. If there is none, add one there, or to `dynamicStyles` if only one component needs it.
 - **Animated:** `useAnimatedStyle` stays in the component.
 
+Some style objects stay outside the system because something needs them that way: the options React Navigation reads, the inside of the modals, texts and text inputs, the safe-area helpers, and code that renders above the style provider, such as `App.tsx`.
+
 ## Naming and reusing styles
 
 - A style made for one component starts with the component's name, then the part: `countBadge`, `countBadgeText` for `CountBadge`.
@@ -157,3 +161,22 @@ Lint can't see everything. These are left to review:
 - **Colours:** names (`'black'`), opacity glued onto a colour (`${theme.appColor}33`), a hex inside markup (`'<path fill="#fff">'`).
 - **Sizes:** a number that arrives through a constant or a function argument (`useChartFont(11)`), and arithmetic (`13 * scale`).
 - **Style objects:** built outside the JSX, or inside a call. The calls it does check are `StyleSheet.*`, `Object.assign` and a callback that is only the object, like `useMemo(() => ({...}))`.
+
+## Known gaps
+
+None of these has been checked on a phone.
+
+- `bottomTabBarLabel`, `captureChipDetail`, `captureChipText`, `captureSheetLabel`, `microCapsLabel` and `sessionDrinkRowDetail` have a font that grows with the phone's text setting and a line height that doesn't, so they may be cut off at large sizes.
+- Some texts ignore the phone's text setting, among them the count badge, the numbers on the KPI cards and the labels of the tabs at the top of a screen.
+- `pointerEventsBoxNone` does nothing: it's empty on phones, and on web a plain style can't express it. The strip that holds the undo bar for a deleted session may catch taps next to the bar on wide screens.
+- `TextInput/index.tsx` sets three CSS variables that nothing reads.
+- The chart theme, the palette preview and the first screen add transparency to a colour in code. Those should be theme keys.
+- `CHEVRON_SIZE`, `SHADE_STOPS` and `COUNT_OPACITY` are each repeated between components.
+
+## Decisions for Petr to confirm
+
+| Decision                                                                              | Why                                                                                                           | The other way                         |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| No `typography.ts` and no `<Text variant>`                                            | Expensify added both in July 2026 for a Figma text scale Kiroku doesn't have, and the move touches every text | A project of its own                  |
+| `Badge`, `Switch`, `Skeleton`, `Section` and the tab bars keep Kiroku's look and code | Expensify's versions look different                                                                           | Adopt them as a visible design change |
+| The provider and hook names stay                                                      | No gain on screen, some risk                                                                                  | Align them during a later sync        |

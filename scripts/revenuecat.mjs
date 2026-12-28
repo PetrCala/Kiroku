@@ -4,11 +4,10 @@
  * right bundle id, and register the tip-jar products on the iOS and Android
  * apps (zero-dependency, v2 REST API).
  *
- * Everything here was dashboard-only clicking before, which is why
- * contributingGuides/BUNDLE_ID_MIGRATION.md still describes it that way in
- * places. The product ids are NOT defined in this file: they are read out of
- * src/CONST.ts, because StoreKit silently omits any id the app does not ask
- * for and a second copy of the list is a second chance to drift.
+ * Everything here was dashboard-only clicking before. The product ids are NOT
+ * defined in this file: they are read out of src/CONST.ts, because StoreKit
+ * silently omits any id the app does not ask for and a second copy of the list
+ * is a second chance to drift.
  *
  * Usage:
  *   node scripts/revenuecat.mjs status

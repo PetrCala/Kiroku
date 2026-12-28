@@ -2,7 +2,7 @@
 
 One screen that answers three questions about a stretch of time: how much did I drink, how did that come about, and how does it compare with before.
 
-It replaces the four tabs (Overview, Trends, Patterns, Breakdown) behind the flag `NEW_STATISTICS`. While the flag is off, the four tabs stay as they are. The old design is recorded in [`contributingGuides/STATISTICS.md`](../contributingGuides/STATISTICS.md) and [`STATISTICS_V2.md`](../contributingGuides/STATISTICS_V2.md).
+It replaces the four tabs (Overview, Trends, Patterns, Breakdown) behind the flag `NEW_STATISTICS`. While the flag is off, the four tabs stay as they are. The old design is recorded in [`contributingGuides/STATISTICS_V2.md`](../contributingGuides/STATISTICS_V2.md).
 
 ---
 
