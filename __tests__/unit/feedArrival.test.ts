@@ -3,6 +3,7 @@
  * make room: a card or two among those that were there, in view of the user.
  */
 import {
+  getCrossingCards,
   getFeedArrival,
   isFeedTopInView,
   MAX_ARRIVALS,
@@ -92,6 +93,57 @@ describe('getFeedArrival', () => {
     expect(
       getFeedArrival(before, [makeItem('s0'), s1, SUGGESTIONS_ROW, s2]),
     ).toEqual([keyOf('s0')]);
+  });
+});
+
+// A glide would take these right across a row that stays where it is.
+describe('getCrossingCards', () => {
+  const [s0, s1, s2, s3] = rowsOf('s0', 's1', 's2', 's3');
+
+  it('finds the card that a new one sends past the friend suggestions', () => {
+    const before = keysOf([s1, s2, SUGGESTIONS_ROW, s3]);
+    expect(getCrossingCards(before, [s0, s1, SUGGESTIONS_ROW, s2, s3])).toEqual(
+      [keyOf('s2')],
+    );
+  });
+
+  it('finds both when two cards land', () => {
+    const before = keysOf([s1, s2, SUGGESTIONS_ROW, s3]);
+    expect(
+      getCrossingCards(before, [
+        makeItem('a'),
+        makeItem('b'),
+        SUGGESTIONS_ROW,
+        s1,
+        s2,
+        s3,
+      ]),
+    ).toEqual([keyOf('s1'), keyOf('s2')]);
+  });
+
+  it('finds none where the suggestions go down with the cards', () => {
+    const before = keysOf([s1, SUGGESTIONS_ROW]);
+    expect(getCrossingCards(before, [s0, s1, SUGGESTIONS_ROW])).toEqual([]);
+  });
+
+  it('finds none around an ad that stays with the session it follows', () => {
+    const before = keysOf([s1, makeAd(0), s2]);
+    expect(getCrossingCards(before, [s0, s1, makeAd(0), s2])).toEqual([]);
+  });
+
+  it('finds the card that an ad changes places with', () => {
+    const before = keysOf([s1, makeAd(0), s2, s3]);
+    expect(getCrossingCards(before, [s0, s1, s2, makeAd(0), s3])).toEqual([
+      keyOf('s2'),
+    ]);
+  });
+
+  it('finds none without such a row, or with one that has only just come', () => {
+    const before = keysOf([s1, s2, s3]);
+    expect(getCrossingCards(before, [s0, s1, s2, s3])).toEqual([]);
+    expect(getCrossingCards(before, [s0, s1, SUGGESTIONS_ROW, s2, s3])).toEqual(
+      [],
+    );
   });
 });
 

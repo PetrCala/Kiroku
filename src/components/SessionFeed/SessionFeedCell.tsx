@@ -21,9 +21,19 @@ type FeedGlide = {
 
   /** Whether a row that moves now glides to its new place */
   isOn: boolean;
+
+  /**
+   * The rows that don't, because the way would take them across a row which
+   * stays (`getCrossingCards`). They fade in where they go.
+   */
+  crossed: ReadonlySet<string> | undefined;
 };
 
-const FeedGlideContext = createContext<FeedGlide>({keys: [], isOn: false});
+const FeedGlideContext = createContext<FeedGlide>({
+  keys: [],
+  isOn: false,
+  crossed: undefined,
+});
 
 /** What the list gives every cell (`CellRendererComponent`). */
 type SessionFeedCellProps = {
@@ -60,7 +70,7 @@ function SessionFeedCell({
   children,
 }: SessionFeedCellProps) {
   const StyleUtils = useStyleUtils();
-  const {keys, isOn} = useContext(FeedGlideContext);
+  const {keys, isOn, crossed} = useContext(FeedGlideContext);
   const rowKey = keys.at(index);
   const top = typeof style.top === 'number' ? style.top : 0;
 
@@ -71,7 +81,7 @@ function SessionFeedCell({
   let {carried} = held;
   if (held.rowKey !== rowKey || held.top !== top) {
     const isSameRow = rowKey !== undefined && held.rowKey === rowKey;
-    if (isOn && isSameRow) {
+    if (isOn && isSameRow && !crossed?.has(rowKey)) {
       carried += top - held.top;
     }
     setHeld({rowKey, top, carried});

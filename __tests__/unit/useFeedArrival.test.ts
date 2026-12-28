@@ -1,10 +1,14 @@
 /**
  * The feed's memory of a session that has just landed: who is new for the
- * length of the highlight, and who ever was, which the rows' keys go by.
+ * length of the highlight, who was sent across a row that stays, and how often
+ * each card has faded in, which the rows' keys go by.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import {ARRIVAL_LIFETIME} from '@components/SessionFeed/feedArrival';
-import {getHomeRowKey} from '@components/SessionFeed/suggestionsRow';
+import {
+  getHomeRowKey,
+  SUGGESTIONS_ROW,
+} from '@components/SessionFeed/suggestionsRow';
 import type {HomeFeedRow} from '@components/SessionFeed/suggestionsRow';
 import useFeedArrival from '@components/SessionFeed/useFeedArrival';
 import type {SessionFeedItem} from '@libs/SessionFeed';
@@ -33,7 +37,8 @@ describe('useFeedArrival', () => {
   it('has nothing new in the rows it starts with', () => {
     const {result} = watch(rowsOf('s1', 's2'));
     expect(result.current.fresh).toBeUndefined();
-    expect(result.current.known.size).toBe(0);
+    expect(result.current.crossed).toBeUndefined();
+    expect(result.current.fades.size).toBe(0);
     expect(result.current.keys).toEqual([keyOf('s1'), keyOf('s2')]);
   });
 
@@ -66,7 +71,7 @@ describe('useFeedArrival', () => {
 
     act(() => jest.advanceTimersByTime(1));
     expect(view.result.current.fresh).toBeUndefined();
-    expect([...view.result.current.known]).toEqual([keyOf('s0')]);
+    expect([...view.result.current.fades]).toEqual([[keyOf('s0'), 1]]);
   });
 
   it('keeps the first one new when another lands, and gives both full time', () => {
@@ -97,11 +102,65 @@ describe('useFeedArrival', () => {
     const view = watch(rowsOf('s1'), false);
     view.rerender({rows: rowsOf('s0', 's1'), isWatching: false});
     expect(view.result.current.fresh).toBeUndefined();
-    expect(view.result.current.known.size).toBe(0);
+    expect(view.result.current.fades.size).toBe(0);
 
     // What came unwatched was there by the next change.
     view.rerender({rows: rowsOf('s0', 's1'), isWatching: true});
     expect(view.result.current.fresh).toBeUndefined();
+  });
+
+  describe('with the friend suggestions after the second card', () => {
+    const [s1, s2, s3] = rowsOf('s1', 's2', 's3');
+    const withSuggestions = (...above: string[]): HomeFeedRow[] => {
+      const cards = [...rowsOf(...above), s1, s2, s3];
+      return [...cards.slice(0, 2), SUGGESTIONS_ROW, ...cards.slice(2)];
+    };
+
+    it('has the card that is sent past them fade in as well', () => {
+      const view = watch(withSuggestions());
+      view.rerender({rows: withSuggestions('s0'), isWatching: true});
+
+      expect([...(view.result.current.fresh ?? [])]).toEqual([keyOf('s0')]);
+      expect([...(view.result.current.crossed ?? [])]).toEqual([keyOf('s2')]);
+      expect([...view.result.current.fades]).toEqual([
+        [keyOf('s0'), 1],
+        [keyOf('s2'), 1],
+      ]);
+    });
+
+    it('lets that go with the highlight, and counts on from there', () => {
+      const view = watch(withSuggestions());
+      view.rerender({rows: withSuggestions('s0'), isWatching: true});
+      act(() => jest.advanceTimersByTime(ARRIVAL_LIFETIME));
+      expect(view.result.current.crossed).toBeUndefined();
+      expect(view.result.current.fades.get(keyOf('s2'))).toBe(1);
+
+      // The next one sends the card before it across, and later that one again.
+      view.rerender({rows: withSuggestions('a', 's0'), isWatching: true});
+      expect([...(view.result.current.crossed ?? [])]).toEqual([keyOf('s1')]);
+      expect(view.result.current.fades.get(keyOf('s0'))).toBe(1);
+      view.rerender({rows: withSuggestions('b', 'a', 's0'), isWatching: true});
+      expect([...(view.result.current.crossed ?? [])]).toEqual([keyOf('s0')]);
+      expect(view.result.current.fades.get(keyOf('s0'))).toBe(2);
+    });
+
+    it('goes by the last change only', () => {
+      const view = watch(withSuggestions());
+      view.rerender({rows: withSuggestions('s0'), isWatching: true});
+      view.rerender({
+        rows: withSuggestions('s0').slice(0, -1),
+        isWatching: true,
+      });
+      expect(view.result.current.crossed).toBeUndefined();
+      expect(view.result.current.fresh?.has(keyOf('s0'))).toBe(true);
+    });
+
+    it('has nobody fade in for a change that nothing glides for', () => {
+      const view = watch(withSuggestions(), false);
+      view.rerender({rows: withSuggestions('s0'), isWatching: false});
+      expect(view.result.current.crossed).toBeUndefined();
+      expect(view.result.current.fades.size).toBe(0);
+    });
   });
 
   it('holds on to its keys while the rows stay the same', () => {

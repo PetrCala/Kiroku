@@ -293,16 +293,22 @@ jest.mock('@components/Pressable', () => {
   }>('react-native');
   return {__esModule: true, PressableWithFeedback: Pressable};
 });
+/** The cards that have mounted, in that order. */
+const mockCardMounts: string[] = [];
 jest.mock('@components/SessionFeed/SessionFeedCard', () => {
+  const ReactActual = jest.requireActual<{
+    useEffect: (effect: () => void, deps: unknown[]) => void;
+  }>('react');
   const {View} = jest.requireActual<{
     View: React.ComponentType<Record<string, unknown>>;
   }>('react-native');
-  return {
-    __esModule: true,
-    default: ({item}: {item: {sessionId: string}}) => (
-      <View testID={`card-${item.sessionId}`} />
-    ),
-  };
+  function MockCard({item}: {item: {sessionId: string}}) {
+    ReactActual.useEffect(() => {
+      mockCardMounts.push(item.sessionId);
+    }, [item.sessionId]);
+    return <View testID={`card-${item.sessionId}`} />;
+  }
+  return {__esModule: true, default: MockCard};
 });
 jest.mock('@components/FriendSuggestions/FriendSuggestionsRow', () => {
   const {View} = jest.requireActual<{
@@ -1016,6 +1022,27 @@ describe('a session that lands while the feed is in view', () => {
     expect(getTop('card-s1')).toBe(0);
     expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
     expect(getTop('card-s3')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  // The suggestions keep their place after the second card, so the card that
+  // was second goes to after them. Gliding there would take it across them.
+  it('has the card it sends past the friend suggestions fade in there', () => {
+    setSuggestions(3);
+    setFeed({entries: [makeItem('s1'), makeItem('s2'), makeItem('s3')]});
+    render(feed());
+    layOut(SCREEN_HEIGHT, 100);
+    expect(getTop('card-suggestions')).toBe(2 * MOCK_ROW_HEIGHT);
+    mockCardMounts.length = 0;
+
+    land('s0', 's1', 's2', 's3');
+    expect(getHighlights()).toHaveLength(1);
+    expect(getTop('card-suggestions')).toBe(2 * MOCK_ROW_HEIGHT);
+    // It is in its new place at once, and mounts again for its fade.
+    expect(getTop('card-s2')).toBe(3 * MOCK_ROW_HEIGHT);
+    expect([...mockCardMounts].sort()).toEqual(['s0', 's2']);
+    // The others are still where they were, to be glided a row down.
+    expect(getTop('card-s1')).toBe(0);
+    expect(getTop('card-s3')).toBe(3 * MOCK_ROW_HEIGHT);
   });
 
   it('only fades in with Reduce Motion on: the others are moved at once', () => {
