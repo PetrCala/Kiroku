@@ -12,15 +12,15 @@
  *
  * Capture layout (input):
  *   <from>/<captureLocale>/<device>/<snapshot>.png
- *      e.g. en-US/iPhone 17 Pro Max/01_Home.png
+ *      e.g. en-US/iPhone 17 Pro Max/01_Feed.png
  * Raw layout (output, consumed by the framer):
  *   fastlane/store-screenshots/raw/<locale>/<raw>
- *      e.g. raw/en-US/01-home.png
+ *      e.g. raw/en-US/01-feed.png
  *
  * Mapping comes from config.shots[].{snapshot,raw}, config.captureLocales
  * (en-US→en-US, cs→cs-CZ) and config.captureSourceDevice (the 6.9" iPhone the
  * framer derives every size from — the iPad capture is not consumed). Captures
- * with no manifest entry (e.g. 05_Settings) are reported and skipped. Bytes are
+ * with no manifest entry are reported and skipped. Bytes are
  * copied verbatim (Apple Guideline 2.3.3 — never alter the real capture).
  *
  * Usage:
@@ -165,7 +165,7 @@ function main() {
     }
 
     // Surface captures present in the source that the manifest doesn't map
-    // (e.g. 05_Settings) so a skipped screen is visible, not silent.
+    // so a skipped screen is visible, not silent.
     for (const f of readdirSync(deviceDir)) {
       if (f.endsWith('.png') && !mapped.has(f)) {
         console.log(`  – ${captureLocale}/${f} (not in manifest, skipped)`);

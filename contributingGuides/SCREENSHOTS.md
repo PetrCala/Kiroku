@@ -17,40 +17,61 @@ committed.
 
 Both the CI and local flows log into a real Kiroku account using the
 `APPLE_DEMO_EMAIL` / `APPLE_DEMO_PASSWORD` credentials (the same demo account
-Apple uses for App Store Review). The Day Overview screenshot opens a calendar
-day cell (`calendar-day-<YYYY-MM-DD>`), so **before triggering a capture,
-confirm the demo account has at least one logged session in the current
-calendar month** and pass those dates in the `demo_session_dates` workflow
-input. Without them the test falls back to the newest day the calendar reports
-sessions on, which is not necessarily the day the shot should show.
+Apple uses for App Store Review). Its own month fills the calendar and Trends,
+and its friends' evenings fill the feed and the Friends tab.
 
-The grid renders a cell for every day of the month, so a cell existing proves
-nothing about that day's data. Days that hold sessions carry a second
-identifier, `calendar-day-<YYYY-MM-DD>-has-sessions` (see `DayComponent`), and
-the test checks that before tapping. Every date it skips is logged as a
-`[capture-note]`, so a stale `demo_session_dates` shows up in the run log
-instead of quietly producing a Day Overview centred on some other day.
-
-That is the mechanical minimum. The editorial requirement is stricter, and the
-full contract (with target numbers) lives next to the shot list in
+The contract for all of it (with target numbers) lives next to the shot list in
 [`scripts/store-screenshots.config.mjs`](../scripts/store-screenshots.config.mjs).
-Read it before dispatching a run. In short: the account must look like someone
-**moderating**, because whatever it contains ends up on the App Store.
+Read it before dispatching a run. In short: everybody in the pictures must look
+like someone **moderating**, because whatever the account contains ends up on the
+App Store.
 
-Do not shape the account by hand. `kiroku-cli seedDemoSession` (in the
-kiroku-cli repo) writes the contract straight into the demo account's current
-month and prints what it produced; run it with `--dry-run` first, then feed the
-dates it reports into `demo_session_dates`:
+Do not shape the account by hand. kiroku-cli (its own repo) has two commands for
+it. Run each with `--dry-run` first, and all of them from the main checkout: the
+first one saves a backup under the checkout's `output/`, and in a worktree that
+goes when the worktree does.
 
-```bash
-ENVIRONMENT=production bun run kiroku-cli seedDemoSession --dry-run --yes
-ENVIRONMENT=production bun run kiroku-cli seedDemoSession --yes
-```
+1. **Once per language, before its dispatch,** and after the run before it has
+   finished:
 
-It **replaces** the month rather than topping it up, which is the point: a
-month that is already badly shaped is exactly what must not survive. Note
-`seedTestSessions` is not a substitute; it flags 12% of sessions as blackouts
-and itemises double-digit drink counts, both of which the contract forbids.
+   ```bash
+   bun run kiroku-cli seedDemoSession --prod --locale <en|cs> --photos <folder>
+   ```
+
+   It replaces the demo account's current month and everything its six friends
+   have, with the two feed photos from your folder. It fills the month before as
+   well, because the month card on Home compares the two. What people typed on
+   their sessions doesn't translate, hence the language. It also gives the account
+   a palette and marks the feed's intro and the question about locations as seen.
+   On the 1st and 2nd of a month it stops, because there is no day to fill yet.
+
+2. **45 minutes after the dispatch,** with the time of the dispatch (Prague time)
+   as the start:
+
+   ```bash
+   bun run kiroku-cli seedDemoLive --prod --start <HH:MM>
+   ```
+
+   It puts two friends under "Drinking now". The start has to be 45 minutes to 6
+   hours ago. The build takes most of a run, but not always as long: runs so far
+   took 66 to 175 minutes, with the shots at the end, so the first one can come
+   within the hour. Early is fine, because the sessions stay up for hours. Late
+   isn't: the command also deletes the demo account's own live session, which may
+   be the one in the picture.
+
+3. **When the run has finished:**
+
+   ```bash
+   bun run kiroku-cli seedDemoLive --prod --undo
+   ```
+
+If step 2 says that the demo account logged something newer than the friends'
+photo cards, run step 1 again. A capture doesn't cause that by itself: the live
+session it starts is discarded, and one that is left running only counts once the
+server has ended it, a day later.
+
+`seedTestSessions` is not a substitute; it flags 12% of sessions as blackouts and
+itemises double-digit drink counts, both of which the contract forbids.
 
 Screenshots are the evidence a reviewer judges the app on. App Review rejected a
 version under Guideline 1.4 (Physical Harm) as "marketed as a blood alcohol
@@ -65,61 +86,80 @@ unit totals and a session of 33 drinks.
    workflow**.
 2. Pick a branch (usually `master`) and the inputs:
 
-   - `device_subset`: `all`, `phone-only`, or `ipad-only`. The framing
-     pipeline derives every output size from the 6.9" iPhone master, and the
-     live App Store listing has no iPad set, so `phone-only` is normally the
-     right answer.
-   - `demo_session_dates`: comma-separated ISO dates the demo account has
-     sessions on, in preference order (for example
-     `2026-08-02,2026-08-05,2026-08-09`). The Day Overview shot opens the
-     first one the calendar confirms has sessions; dates with no data are
-     skipped, and if none of them have any, the newest day that does is used.
-
-     List the **oldest** session day first. The day overview is an ascending
-     list that can't centre its first row, so the oldest day sits at the top.
-     A later day is centred, which leaves the bottom of the screen blank.
-
+   - `language_subset`: `cs-only` or `en-only`, the one the account is seeded
+     for. It has no default. `all` crashes the runner between the languages.
+   - `capture_phone` (on) and `capture_watch` (off): run one of them at a time.
+   - `device_subset`: `phone-only` (the default), `ipad-only` or `all`. The
+     framing pipeline derives every output size from the 6.9" iPhone master, and
+     the live App Store listing has no iPad set, so leave it at `phone-only`.
    - `dump_a11y`: log the full accessibility tree for every screen. Turn this
      on whenever a selector broke.
    - `fail_slow`: keep going after a build or launch error.
 
-3. Budget two to three hours per dispatch (the job is capped at 180 minutes,
+3. Budget two to three hours per dispatch (the job is capped at 240 minutes,
    and building the scheme takes most of it). A capture is two dispatches
-   (`en-only` and `cs-only`). **Run them one after the other, never at the same
-   time.** Both sign into the same demo account and step 02 opens a live session
-   on it, so one run picks up or photographs the other's session.
+   (`cs-only` and `en-only`). **Run them one after the other, never at the same
+   time.** Both sign into the same demo account, so one run photographs what the
+   other does to it.
+
+   - **Czech first, English second.** The app's language is saved on the account,
+     and App Review signs into it, so the last run should leave it in English.
+   - **Shoot in the evening, Prague time.** The runner is set to that zone, so the
+     status bar shows the real clock, which then agrees with friends being out.
+     The shots come one to three hours after the dispatch.
+   - **The watch gets a dispatch of its own** (`capture_phone=false`,
+     `capture_watch=true`), after the first `seedDemoSession` (or the feed's intro
+     covers its start button) and before the phone ones. It leaves a live session
+     open, which the next phone run throws away.
+
 4. When the run finishes, download the `ios-screenshots-<sha>` artifact from
    the workflow summary page. PNGs are organized as
    `ios/<locale>/<device>/*.png`.
 5. `ios-fastlane-logs-<sha>` is uploaded on every run, pass or fail, because
    the accessibility dump and the `[capture-miss]` lines live in the snapshot
    log and that is exactly when you want them.
+6. After the last capture, and **before the images are uploaded**, sign in as the
+   demo account and reset its invite link: Friends > Add friends > the three
+   dots > "Reset invite link". The QR code in the published shot works, and so
+   does the link printed under it, so anyone could scan their way into the
+   account's friends.
 
 ### Why a green UI test is not the signal
 
 The UI test never asserts. A step that can't reach its screen records a
 `[capture-miss]` line and takes no screenshot. That way the wrong screen is never
 published under another shot's filename, and one broken selector doesn't hide
-the other shots.
+the other shots. Right before each picture it also checks that no dialog is over
+the screen and that the theme is right (dark for `07_Colors`, light for the
+rest). A step that fails is tried three times.
 
 `scripts/verify-captured-screenshots.mjs` is the gate instead. It runs as a
 workflow step, compares the PNGs on disk against the shot manifest in
 `scripts/store-screenshots.config.mjs`, and fails the job on anything missing
 or suspiciously small. Run it yourself with `npm run verify-screenshots`.
 
-When it fails, grep the fastlane log artifact for `[capture-miss]`.
+When it fails, grep the fastlane log artifact for `[capture-miss]`. The line says
+what was wrong each time, and the accessibility tree of the screen the step got
+stuck on follows. `[capture-note]` lines have the details.
 
-A second gate covers what that check can't see. The app's UI language is an
-in-app preference, not the device locale, so a Czech capture depends on the test
-walking Settings > Preferences > Language. If that misses, every shot comes out
-in English at full size. The **Fail if the locale switch was missed** step fails
-any non-`en-only` dispatch that logs `[capture-miss] switchLocale`.
+A second gate covers what that check can't see. The app's UI language is a
+preference of the account, not the device locale, so a run starts in the language
+the last one left and depends on the test walking Settings > Preferences >
+Language. If that misses, every shot comes out in the wrong language at full
+size. The **Fail if the locale switch was missed** step fails any dispatch that
+logs `[capture-miss] switchLocale`.
 
 The switch runs right after login, before the account's sessions have loaded, so
 `switchLocaleIfNeeded()` waits for a day with sessions and retries. A
-`[capture-retry] switchLocale` for attempt 1 is normal. A live session left open
-on the account puts an "In session / Resume" banner on the Home shot;
-`kiroku-cli seedDemoSession` clears it.
+`[capture-retry] switchLocale` for attempt 1 is normal. The test also discards a
+live session that was left open on the account, and goes back to the light theme
+if the last run ended in the dark one.
+
+A third gate is about the account, which App Review and the next capture sign
+into. **Fail if the demo account wasn't put back to normal** fails on
+`[capture-miss] lightTheme` and `[capture-miss] liveSession`, and when the test
+never got in or died before its `[capture-summary]` line. The shots of such a run
+can still be good. The account has to be checked by hand, and the step says how.
 
 ### Required GitHub secrets
 
@@ -192,7 +232,7 @@ so capture and framing can't drift:
    ```
 
    It copies + renames each capture into
-   `fastlane/store-screenshots/raw/<locale>/` (`01_Home.png` → `01-home.png`),
+   `fastlane/store-screenshots/raw/<locale>/` (`01_Feed.png` → `01-feed.png`),
    remaps `cs-CZ` → `cs`, reads the `iPhone 17 Pro Max` master, and skips captures
    with no manifest entry. Add `--check` for a dry run.
 
@@ -217,8 +257,8 @@ node scripts/asc.mjs shots --app-id <id> --dir fastlane/store-screenshots/upload
 
 Do **not** point `shots` at `framed/**`. Two of the rendered sizes collide in
 App Store Connect and both failures surface late: 6.7" (1290x2796) files under
-the same `APP_IPHONE_67` slot as 6.9" (1320x2868), putting 12 images in a
-6-image slot, and a second Apple Watch display type is rejected with HTTP 409
+the same `APP_IPHONE_67` slot as 6.9" (1320x2868), putting every shot in it
+twice, past its limit of 10, and a second Apple Watch display type is rejected with HTTP 409
 `MULTIPLE_APPLE_WATCH_SCREENSHOT_TYPES_NOT_ALLOWED_IN_VERSION`. `--stage` keeps
 that choice in the config instead of in your hands.
 
@@ -231,12 +271,14 @@ it together with the listing text from `fastlane/metadata/android/<lang>/`:
 node scripts/play.mjs listing --screenshots          # dry run; add --yes to commit
 ```
 
-The full runbook (the in-month-session prerequisite, the `gh` capture-dispatch
-commands, and how to make changes) lives in the `store-screenshots` skill.
+The full runbook (seeding, the `gh` capture-dispatch commands, and how to make
+changes) lives in the `store-screenshots` skill.
 
-> **Current screen set (6):** Home, LiveSession, DayOverview, Statistics,
-> AlcoholFree (the Statistics "Trends" tab), and Friends. `07_Settings` is
-> captured but intentionally left unmapped: it sells nothing.
+> **Current screen set (7):** Feed, Friends, LiveSession, AddFriends, Calendar
+> (the top of Home), Trends (a Statistics tab), and Colors. Colors is the
+> calendar in the dark theme and the account's own palette. The Session colors
+> screen can't be used, because its sample week has a 12-unit and a 20-unit day
+> and stays pinned above the palettes.
 
 ### Apple Watch screenshot (CI job, manual fallback)
 
@@ -246,7 +288,7 @@ submitted for review. The watch shot is **not** part of the fastlane `snapshot`
 matrix: the companion is a phone-tethered remote, so a watchOS UI test on an
 unpaired simulator only shows the "Open Kiroku on your phone" reconnect screen.
 
-The `watch` job of `screenshots.yml` (on by default; `capture_watch` input)
+The `watch` job of `screenshots.yml` (off by default; `capture_watch` input)
 captures it in CI: it builds the production scheme for testing, installs the
 phone and watch apps on a freshly paired simulator pair, signs the phone in via
 `ios/KirokuUITests/WatchCaptureSignInTests.swift` (which also best-effort opens

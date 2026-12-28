@@ -218,6 +218,7 @@ function ConfirmContent({
               text={confirmText || translate('common.yes')}
               isDisabled={isOffline && shouldDisableConfirmButtonWhenOffline}
               isLoading={isConfirmLoading}
+              testID="confirm-modal-confirm"
             />
             {shouldShowCancelButton && !shouldReverseStackedButtons && (
               <Button
@@ -249,6 +250,7 @@ function ConfirmContent({
               text={confirmText || translate('common.yes')}
               isDisabled={isOffline && shouldDisableConfirmButtonWhenOffline}
               isLoading={isConfirmLoading}
+              testID="confirm-modal-confirm"
               medium
             />
           </View>

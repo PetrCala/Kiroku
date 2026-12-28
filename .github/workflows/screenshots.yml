@@ -5,34 +5,30 @@ name: Capture App Store / Play Store screenshots
 # demo credentials. Never wire this to `pull_request` or any auto-trigger.
 #
 # Prerequisite: the demo account referenced by APPLE_DEMO_EMAIL /
-# APPLE_DEMO_PASSWORD MUST have at least one logged drinking session in the
-# current calendar month. The Day Overview screenshot opens a calendar day, and
-# an empty day gives a Day Overview centred on some other day. List the dates
-# that do have sessions in the `demo_session_dates` input below; the test now
-# verifies each one against the calendar before tapping it, and logs
-# `[capture-note]` for every date it had to skip. See
-# contributingGuides/SCREENSHOTS.md.
+# APPLE_DEMO_PASSWORD has to be seeded for the language being captured, and two
+# of its friends need a live session when the first shot is taken, one to three
+# hours into the run. The feed and Friends shots miss without them. The commands,
+# and when to run them, are in contributingGuides/SCREENSHOTS.md.
 on:
   workflow_dispatch:
     inputs:
       device_subset:
-        description: 'Which devices to capture (all | phone-only | ipad-only). Trims Snapfile devices for iteration speed.'
+        description: 'Which devices to capture (phone-only | ipad-only | all). Every store size is framed from the phone, and all adds an iPad that signs into the same demo account.'
         required: false
-        default: 'all'
+        default: 'phone-only'
         type: choice
         options:
-          - all
           - phone-only
           - ipad-only
+          - all
       language_subset:
-        description: 'Which language to capture (all | en-only | cs-only). Snapshot relaunches the app between languages, which reliably crashes on this runner, so a real capture needs two separate dispatches (en-only, cs-only) instead of all.'
-        required: false
-        default: 'all'
+        description: 'Which language to capture (cs-only | en-only | all), the one the demo account is seeded for. It has no default, because the wrong one costs a whole run. The watch job ignores it. Snapshot relaunches the app between languages, which reliably crashes on this runner, so a capture is two dispatches and never all.'
+        required: true
         type: choice
         options:
-          - all
-          - en-only
           - cs-only
+          - en-only
+          - all
       dump_a11y:
         description: 'Log the full accessibility tree for every tab. Use when a selector broke: one run yields ground truth for every screen instead of guessing across 40-minute round trips.'
         required: false
@@ -43,20 +39,15 @@ on:
         required: false
         default: false
         type: boolean
-      demo_session_dates:
-        description: 'Comma-separated ISO dates the demo account has sessions on, in preference order: the Day Overview shot opens the first one the calendar confirms has sessions, and falls back to the newest day that does when none match. List the OLDEST session day first, e.g. 2026-08-02,2026-08-05. The day overview is an ascending list that centres the day it opens, and it cannot centre its first row, so the oldest day clamps to the top and fills the screen with session cards instead of trailing spacer.'
-        required: false
-        default: ''
-        type: string
       capture_phone:
         description: 'Run the iPhone/iPad fastlane matrix job. Turn off when iterating on the watch capture only; each job costs its own ~60 min macOS runner.'
         required: false
         default: true
         type: boolean
       capture_watch:
-        description: 'Also run the Apple Watch capture job (paired simulators, its own ~60 min macOS runner). ASC refuses an iOS submission whose build embeds the watch app until an APP_WATCH_SERIES_4 screenshot exists. Turn off when iterating on the phone matrix only.'
+        description: 'Run the Apple Watch capture job (paired simulators, its own ~60 min macOS runner). Turn capture_phone off with it: both jobs sign into the same demo account. ASC refuses an iOS submission whose build embeds the watch app until an APP_WATCH_SERIES_4 screenshot exists.'
         required: false
-        default: true
+        default: false
         type: boolean
 
 permissions:
@@ -74,16 +65,17 @@ jobs:
     # from the same commit: ~6 min of setup, then ~1h38m of cold
     # ReleaseProduction build (full RN bundling; only the Pods are cached),
     # then ~10 min to link, install, boot the simulator and launch, and
-    # finally 1m43s to shoot all seven screenshots. The capture phase is
-    # trivial; the build is the whole cost.
+    # finally 1m43s to shoot the seven screenshots of the time. The capture
+    # phase is trivial; the build is the whole cost.
     #
     # Those two runs took 1h54m and (killed) >2h10m on identical work, i.e.
     # runner variance alone is ~17 min at the same build milestone. At 130
     # the cs run cleared by 7.6 min and the en run was cancelled 11 min short
-    # of its first screenshot, so the budget was a coin flip. 180 leaves real
-    # margin. Note a timeout CANCELS the job rather than failing it, so the
+    # of its first screenshot, so the budget was a coin flip. The slowest run
+    # that got through since took 171, and each shot now gets up to three
+    # tries. Note a timeout CANCELS the job rather than failing it, so the
     # diagnostic log upload never runs and a lost run tells you nothing.
-    timeout-minutes: 180
+    timeout-minutes: 240
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -216,19 +208,17 @@ jobs:
           KIROKU_DEMO_PASSWORD: ${{ secrets.APPLE_DEMO_PASSWORD }}
           KIROKU_DUMP_A11Y: ${{ github.event.inputs.dump_a11y == 'true' && '1' || '0' }}
           KIROKU_SNAPSHOT_FAIL_FAST: ${{ github.event.inputs.fail_slow == 'true' && '0' || '1' }}
-          KIROKU_DEMO_SESSION_DATES: ${{ github.event.inputs.demo_session_dates }}
           # The UI test runner is a separate simulator process, and xcodebuild
           # forwards only TEST_RUNNER_-prefixed variables into it (prefix
           # stripped), for the `test` action just like for an .xctestrun. The
           # plain APPLE_DEMO_* copies above stay for the Fastfile's preflight
-          # check; ScreenshotTests.swift reads these four via ProcessInfo.
+          # check; ScreenshotTests.swift reads these three via ProcessInfo.
           # Without the prefixed copies the tests see empty credentials and,
           # more visibly, KIROKU_DUMP_A11Y never reaches the runner, which is
           # why dump_a11y runs produced no [a11y-dump] lines.
           TEST_RUNNER_APPLE_DEMO_EMAIL: ${{ secrets.APPLE_DEMO_EMAIL }}
           TEST_RUNNER_APPLE_DEMO_PASSWORD: ${{ secrets.APPLE_DEMO_PASSWORD }}
           TEST_RUNNER_KIROKU_DUMP_A11Y: ${{ github.event.inputs.dump_a11y == 'true' && '1' || '0' }}
-          TEST_RUNNER_KIROKU_DEMO_SESSION_DATES: ${{ github.event.inputs.demo_session_dates }}
           # `xcodebuild -showBuildSettings` right after -resolvePackageDependencies
           # can outrun fastlane's default 3s/4-retry budget (45s total) on a cold
           # runner that is still indexing the workspace. Give it real headroom.
@@ -252,28 +242,57 @@ jobs:
         if: ${{ always() }}
         run: node scripts/verify-captured-screenshots.mjs --require phone
 
-      # The app's UI language is an in-app preference, not the device locale, so
-      # a non-English capture depends on the test walking Settings > Preferences
-      # > Language. When that navigation misses, every screenshot comes out in
-      # English and NOTHING else notices: the shots exist, they are full size,
-      # and verify-captured-screenshots.mjs cannot read what language a PNG is
-      # in. On 2026-09-08 that shipped a complete cs-CZ capture in English on a
-      # green run. This is the gate for that.
+      # The app's UI language is a preference of the account, not the device
+      # locale, so a run starts in the language the last capture left behind and
+      # depends on the test walking Settings > Preferences > Language. When that
+      # navigation misses, every screenshot comes out in the wrong language and
+      # NOTHING else notices: the shots exist, they are full size, and
+      # verify-captured-screenshots.mjs cannot read what language a PNG is in.
+      # On 2026-09-08 that shipped a complete cs-CZ capture in English on a
+      # green run. This is the gate for that, in both languages.
       - name: Fail if the locale switch was missed
-        if: ${{ always() && github.event.inputs.language_subset != 'en-only' }}
+        if: ${{ always() }}
         run: |
           set -uo pipefail
-          log=~/"Library/Logs/snapshot/kiroku-Kiroku (production).log"
-          if [ ! -f "$log" ]; then
-            echo "::warning::snapshot log not found at $log; cannot check the locale switch"
-            exit 0
-          fi
-          if grep -q "\[capture-miss\] switchLocale" "$log"; then
-            echo "::error::The in-app locale switch failed, so this capture is in English regardless of the folder it landed in. Discard it. Grep the fastlane log artifact for '[capture-miss] switchLocale' for the reason."
-            grep "\[capture-miss\] switchLocale" "$log"
+          if ! ls ~/Library/Logs/snapshot/*.log > /dev/null 2>&1; then
+            echo "::error::There is no snapshot log, so nothing says whether the locale switch worked."
             exit 1
           fi
-          echo "Locale switch reached Settings; capture language is trustworthy."
+          misses=$(grep -hoE '\[capture-miss\] switchLocale: .*' ~/Library/Logs/snapshot/*.log | sort -u || true)
+          if [ -n "$misses" ]; then
+            echo "::error::The in-app locale switch failed, so this capture is in the wrong language, whatever folder it landed in. Discard it. The reason is below."
+            echo "$misses"
+            exit 1
+          fi
+          echo "No locale miss logged; capture language is trustworthy."
+
+      # What the test leaves on the account outlives the run: App Review signs
+      # into the same one, and so does the next capture. No missing PNG gives
+      # this away either.
+      #
+      # A test that died logged no miss, so its last start has to be followed by
+      # its summary. Fastlane starts a crashed one again in the same log, which is
+      # why it's the last one that counts.
+      - name: Fail if the demo account wasn't put back to normal
+        if: ${{ always() }}
+        run: |
+          set -uo pipefail
+          if ! ls ~/Library/Logs/snapshot/*.log > /dev/null 2>&1; then
+            echo "::error::There is no snapshot log, so nothing says what state the demo account is in."
+            exit 1
+          fi
+          fix="Sign in as the demo account and check it by hand: Settings > Preferences > Theme has to be Light, and a live session on Home has to be opened and discarded."
+          if ! cat ~/Library/Logs/snapshot/*.log | awk '/\[capture-start\]/ {done = 0} /\[capture-summary\]/ {done = 1} END {exit !done}'; then
+            echo "::error::The test did not get to its end, so nothing says what state it left the demo account in. $fix"
+            exit 1
+          fi
+          misses=$(grep -hoE '\[capture-miss\] (logIn|lightTheme|liveSession): .*' ~/Library/Logs/snapshot/*.log | sort -u || true)
+          if [ -n "$misses" ]; then
+            echo "::error::The test could not put the demo account back to normal. The shots it took are in the right theme and show no live session on Home. $fix The reason is below."
+            echo "$misses"
+            exit 1
+          fi
+          echo "No cleanup miss logged; the account is in the light theme without a live session."
 
       # Always, not just on failure: the accessibility dump and every
       # `[capture-miss]` line live in the snapshot log, and a run that ends

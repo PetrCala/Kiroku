@@ -5,7 +5,7 @@
  *
  * The UI test (ios/KirokuUITests/ScreenshotTests.swift) deliberately does not
  * assert: a step that cannot reach its screen records a `[capture-miss]` and
- * moves on, so one broken selector neither hides the other five nor publishes
+ * moves on, so one broken selector neither hides the other shots nor publishes
  * the wrong screen under the right filename. That makes the test run green even
  * when it captured nothing, which is exactly the silent failure that let a
  * broken pipeline sit unnoticed for months (the workflow's artifact upload also
@@ -74,9 +74,8 @@ if (!['phone', 'watch', 'all'].includes(requiredScope)) {
   process.exit(1);
 }
 
-// Every shot the UI test emits. `07_Settings` is captured but intentionally not
-// mapped into the store listing, so it is not in the manifest; require only
-// what the framing pipeline actually consumes.
+// Every shot the framing pipeline consumes, which is every shot the UI test
+// emits.
 const expected = shots.filter(s => s.snapshot).map(s => s.snapshot);
 
 // The watch capture the `watch` CI job writes: <from>/watch/<raw>, one file
