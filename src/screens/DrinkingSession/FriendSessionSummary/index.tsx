@@ -31,6 +31,7 @@ import useToday from '@hooks/useToday';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
 import DrinkData from '@libs/DrinkData';
+import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import variables from '@styles/variables';
@@ -44,7 +45,7 @@ import useFriendSession from './useFriendSession';
 
 const EMPTY_PHOTOS: SessionPhotos = {};
 
-/** Often enough to notice a scroll that began without a touch, as a mouse wheel's does. */
+/** Often enough to notice at once a scroll that began without a touch, as a mouse wheel's does. */
 const SCROLL_EVENT_THROTTLE = 16;
 
 type FriendSessionSummaryProps = {
@@ -147,6 +148,12 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
     }
     playAgain();
   };
+  // A scroll puts the block at rest too. On a phone that is a drag, which a
+  // touch began. A phone also scrolls a page by itself while it comes in
+  // (insets, layout), and those must not end the play, so only a browser, where
+  // a wheel or a key scrolls with no touch at all, listens to every scroll.
+  const onScrollStart = isPlaying ? finish : undefined;
+  const hearsEveryScroll = getPlatform() === CONST.PLATFORM.WEB;
 
   const goBack = () => Navigation.goBack();
 
@@ -221,8 +228,11 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
         {hasPhotos ? null : <HeaderWithBackButton onBackButtonPress={goBack} />}
         <ScrollView
           contentContainerStyle={styles.pb5}
-          onScroll={isPlaying ? finish : undefined}
-          scrollEventThrottle={isPlaying ? SCROLL_EVENT_THROTTLE : undefined}
+          onScrollBeginDrag={onScrollStart}
+          onScroll={hearsEveryScroll ? onScrollStart : undefined}
+          scrollEventThrottle={
+            hearsEveryScroll && isPlaying ? SCROLL_EVENT_THROTTLE : undefined
+          }
           testID="friend-session-scroll">
           {hasPhotos ? (
             <FriendSessionPhotos

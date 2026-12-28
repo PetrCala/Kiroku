@@ -955,12 +955,31 @@ const staticStyles = (theme: ThemeColors) =>
       flexDirection: 'row',
     },
 
-    // The number or a drink count of a block a replay drives: it lies over an
-    // unseen copy of the settled one, which holds its place.
+    // What a replay steps in the number row: it lies over an unseen copy of
+    // the settled one, which holds its place, and may be wider than it.
     sessionNumberStepped: {
       position: 'absolute',
       top: 0,
+      bottom: 0,
       left: 0,
+    },
+
+    // The room after a stepping number, where the words go. They are the
+    // second thing in a wrapping line whose first is as high as the row, so
+    // words that don't fit go under it, out of sight: they give way to the
+    // drink counts and never lie over them.
+    sessionNumberSteppedWords: {
+      flex: 1,
+      minWidth: 0,
+      alignSelf: 'stretch',
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      overflow: 'hidden',
+    },
+
+    sessionNumberSteppedWordsLine: {
+      height: '100%',
     },
 
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
@@ -6333,6 +6352,14 @@ const dynamicStyles = (theme: ThemeColors) =>
       }) satisfies TextStyle,
 
     // Grows the bar by what it pads, so the tabs keep their height.
+    // How far past its place a replay's stepping number and the words beside
+    // it may reach: the free room before the first drink count, and a pixel so
+    // that the settled ones, which fit exactly, are never taken not to fit.
+    sessionNumberSteppedRoom: (room: number) =>
+      ({
+        right: -(room + 1),
+      }) satisfies ViewStyle,
+
     bottomTabBarInset: (bottomInset: number) =>
       ({
         height: variables.bottomTabHeight + bottomInset,

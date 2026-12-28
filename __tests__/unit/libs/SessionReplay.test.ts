@@ -83,15 +83,14 @@ describe('getSessionReplayTimeline', () => {
   });
 
   it('counts the units up block by block', () => {
-    // 1, 1.5, 3, 4 and 4.5: a night that settles on a half shows the halves.
     const {steps} = timelineOf(
-      night([['beer'], ['small_beer'], ['cocktail'], ['beer'], ['small_beer']]),
+      night([['beer'], ['small_beer'], ['cocktail'], ['beer']]),
     );
 
-    expect(steps.map(step => step.units)).toEqual([1, 1.5, 3, 4, 4.5]);
+    expect(steps.map(step => step.units)).toEqual([1, 1.5, 3, 4]);
   });
 
-  it('ends on the session own number, whatever the blocks float to', () => {
+  it('rounds the units on the way and ends on the session own number', () => {
     // Ten drinks of 1.2 units add up to 11.999..., and the session says 12.
     const numbers = night(Array.from({length: 10}, (): NightDrink => ['wine']));
     const {steps} = timelineOf(numbers);
@@ -100,11 +99,32 @@ describe('getSessionReplayTimeline', () => {
       numbers.drinkBlocks.reduce((sum, block) => sum + block.units, 0),
     ).not.toBe(12);
     expect(numbers.units).toBe(12);
-    // On the way to a whole number the steps are whole (1.2 is 1, 3.6 is 4).
     expect(steps.map(step => step.units)).toEqual([
-      1, 2, 4, 5, 6, 7, 8, 10, 11, 12,
+      1.2, 2.4, 3.6, 4.8, 6, 7.2, 8.4, 9.6, 10.8, 12,
     ]);
     expect(steps.at(-1)?.units).toBe(numbers.units);
+  });
+
+  it('shows what has landed, never more: every half on the way to a whole number', () => {
+    // Ten small beers of half a unit. The number moves with every one of them.
+    const numbers = night(
+      Array.from({length: 10}, (): NightDrink => ['small_beer']),
+    );
+
+    expect(numbers.units).toBe(5);
+    expect(timelineOf(numbers).steps.map(step => step.units)).toEqual([
+      0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5,
+    ]);
+  });
+
+  it('brings half a count with half a drink', () => {
+    // Half a beer, half a beer, a wine: the beer count reads 0.5 and then 1.
+    const numbers = night([['beer', 0.5], ['beer', 0.5], ['wine']]);
+
+    expect(numbers.drinkCounts.at(0)).toEqual({key: 'beer', count: 1});
+    expect(timelineOf(numbers).steps.map(step => step.counts.at(0))).toEqual([
+      0.5, 1, 1,
+    ]);
   });
 
   it('brings a type in with its first block and counts it up with each', () => {
@@ -289,94 +309,6 @@ describe('isSameSessionReplayFrame', () => {
     // Another drink of a type the number doesn't tell apart.
     const counts = {...at(640), counts: [1, 2]};
     expect(isSameSessionReplayFrame(at(640), counts)).toBe(false);
-  });
-});
-
-describe('the numbers on the way', () => {
-  /** How wide a number is written: a figure counts 1, the point less. */
-  const widthOf = (value: number) => {
-    const text = String(value);
-    const figures = text.replace(/\D/g, '').length;
-    return figures + (text.length - figures) / 2;
-  };
-  const unitsOf = (numbers: SessionNumbers) =>
-    timelineOf(numbers).steps.map(step => step.units);
-
-  it('have no more decimals than the number they settle on', () => {
-    // Five wines of 1.2 units land as 1.2, 2.4, 3.6, 4.8 and 6.
-    const wines = night(Array.from({length: 5}, (): NightDrink => ['wine']));
-
-    expect(wines.units).toBe(6);
-    expect(unitsOf(wines)).toEqual([1, 2, 4, 5, 6]);
-  });
-
-  it('keep the decimals of a number that settles with some', () => {
-    // 1, 2.2 and 3.2.
-    expect(unitsOf(night([['beer'], ['wine'], ['beer']]))).toEqual([
-      1, 2.2, 3.2,
-    ]);
-  });
-
-  it('round a half up', () => {
-    // 1, 2, 3 and 3.5 on the way to 5.
-    const numbers = night([
-      ['beer'],
-      ['beer'],
-      ['beer'],
-      ['small_beer'],
-      ['wine', 1.25],
-    ]);
-
-    // The wine is a whole one and a quarter of one: 4.7, then 5.
-    expect(numbers.units).toBe(5);
-    expect(unitsOf(numbers)).toEqual([1, 2, 3, 4, 5, 5]);
-  });
-
-  it('never go back, and never pass the settled number', () => {
-    // Nine beers and a half, a beer, a beer, a small one: 9.5, 10.5, 11.5, 12.
-    const numbers = night([['beer', 9.5], ['beer'], ['beer'], ['small_beer']]);
-    const units = unitsOf(numbers);
-
-    expect(numbers.units).toBe(12);
-    expect(units.slice(-5)).toEqual([9, 10, 11, 12, 12]);
-    units.forEach((value, index) => {
-      expect(value).toBeGreaterThanOrEqual(index === 0 ? 0 : units[index - 1]);
-      expect(value).toBeLessThanOrEqual(numbers.units);
-    });
-  });
-
-  it('are never written wider than the settled number, nor is any count', () => {
-    const nights: SessionNumbers[] = [
-      night(Array.from({length: 5}, (): NightDrink => ['wine'])),
-      night([['beer', 9.5], ['beer'], ['beer'], ['small_beer']]),
-      night([['beer', 3.5], ['wine'], ['beer'], ['small_beer']]),
-      night([['beer', 0.5], ['beer', 0.5], ['wine', 2.25], ['beer']]),
-      night([['small_beer'], ['small_beer'], ['wine', 12]]),
-      beers(16),
-    ];
-
-    nights.forEach(numbers => {
-      const settledCounts = numbers.drinkCounts.map(({count}) => count);
-      timelineOf(numbers).steps.forEach(step => {
-        expect(widthOf(step.units)).toBeLessThanOrEqual(widthOf(numbers.units));
-        step.counts.forEach((count, type) => {
-          expect(count).toBeLessThanOrEqual(settledCounts[type]);
-          expect(widthOf(count)).toBeLessThanOrEqual(
-            widthOf(settledCounts[type]),
-          );
-        });
-      });
-    });
-  });
-
-  it('write a count on the way to a whole one whole', () => {
-    // Half a beer, half a beer: the count reads 1 and stays 1.
-    const numbers = night([['beer', 0.5], ['beer', 0.5], ['wine']]);
-
-    expect(numbers.drinkCounts.at(0)).toEqual({key: 'beer', count: 1});
-    expect(timelineOf(numbers).steps.map(step => step.counts.at(0))).toEqual([
-      1, 1, 1,
-    ]);
   });
 });
 

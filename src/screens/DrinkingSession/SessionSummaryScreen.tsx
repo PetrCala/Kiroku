@@ -99,7 +99,11 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
   const {sessionId, ownerID} = route.params;
   const {auth} = useFirebase();
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
+  // Whether the replay was on when this screen opened. A flag that arrives
+  // later mustn't make another page of the one that is open: it has drawn its
+  // night at rest, and a new page would empty it and play.
   const isReplayEnabled = useFeatureFlag('SESSION_REPLAY');
+  const [isKeyedBySession] = useState(isReplayEnabled);
   const isFriendSession =
     isFeedEnabled && !!ownerID && ownerID !== auth.currentUser?.uid;
 
@@ -108,7 +112,7 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
       <FriendSessionSummary
         // Another session is another page: its replay starts from nothing.
         // Without the replay the page is updated in place, as it always was.
-        key={isReplayEnabled ? `${ownerID}/${sessionId}` : undefined}
+        key={isKeyedBySession ? `${ownerID}/${sessionId}` : undefined}
         sessionId={sessionId}
         ownerID={ownerID}
       />

@@ -28,8 +28,8 @@ A screen reader gets nothing new. The number block is hidden from it as before, 
 - **Pace.** Even. Block `i` of `n` starts to land at `i / (n - 1) * (duration - 140)` ms, so the first starts with the play and the last has landed when it ends.
 - **A block landing.** It's uncovered from its left edge over 140 ms, easing out.
 - **A block** is a block of the bar as it's drawn at rest. A drink is one, a half drink is a shorter one, and a night past 48 drinks plays its merged blocks. A drink that counts 0 units has no block, and its count comes in with the next block, or with the last.
-- **The number** on the way is the units landed so far, written with no more decimals than the session's own number has: 3.5 on the way to 5 reads 4, and 3.5 on the way to 6.2 reads 3.5. The drink counts follow the same rule. The last step is the session's own number and counts to the digit.
-- **The row** has the settled layout in every frame. The number and each count have the place of the settled ones, and nothing on the way is written wider than what it settles on, which is what the rule above is for. So the words beside the number never move and the counts never wrap another way, during a play or when it ends. A number with fewer figures than the settled one (2 on the way to 15) stands at the left of its place, with the gap after it.
+- **The number** on the way is the units that have landed, to two decimals like the session's own number. After the first of two wines of 1.5 units it reads 1.5, and ten small beers read 0.5, 1, 1.5 and so on up to 5. A drink count goes the same way, so half a drink brings half. The last step is the session's own number and counts to the digit.
+- **The row** is laid out as the row at rest in every frame. The drink counts have their settled places from the empty frame on and never wrap another way. The number steps from the left edge of its place, and the words beside it follow its width: after 2 on the way to 15 they stand a figure closer, after 4.5 on the way to 6 a little further out. At rest everything is where the page has it without a replay, and no room is kept for anything. The words never lie over a count: in a row whose counts come right up to them, a number on the way that is wider than the settled one (10.5 on the way to 15) leaves the words no room, and for those blocks they aren't shown.
 
 ## 3. When it plays, and what the device keeps
 
@@ -79,8 +79,8 @@ Plain data, worked out once for a play on the JS thread and readable inside a wo
 ```ts
 type SessionReplayStep = {
   at: number; // ms into the play at which this block starts to land
-  units: number; // the number shown from then on; never more than numbers.units, never written wider
-  counts: number[]; // the drink counts shown from then on, in the order of numbers.drinkCounts; 0 means hidden; the same holds for each
+  units: number; // the number shown from then on: the units landed, to two decimals
+  counts: number[]; // the drink counts shown from then on, in the order of numbers.drinkCounts; 0 means hidden; half a drink brings half
 };
 
 type SessionReplayTimeline = {
@@ -93,7 +93,7 @@ getSessionReplayTimeline(numbers: SessionNumbers, lands?: number[]): SessionRepl
 
 - `undefined` means nothing plays: fewer than two blocks, or a blackout.
 - Every "when" is in `at`. Nothing that draws works a time out from an index. Without `lands` the pace is even (§2). A step with its own rhythm passes `lands`, one moment for each block, and changes nothing that draws. A list of another length is ignored.
-- The last step is the settled block exactly: its `units` is `numbers.units` and its `counts` are those of `numbers.drinkCounts`.
+- The last step is the settled block exactly: its `units` is `numbers.units` and its `counts` are those of `numbers.drinkCounts`. The steps before it are rounded to two decimals, like the session's own number.
 - `SessionNumbers` has an optional `blockDrinks`, the drinks each block stands for, because a block alone is units and a colour. `getSessionNumbers` fills it, only the timeline reads it, and numbers without it play with every count whole from the start.
 - A later step adds optional fields to the timeline.
 
@@ -127,7 +127,8 @@ type SessionReplayDrive = {
 
 - **The bar is uncovered by one edge.** The blocks are the ones drawn at rest and don't move. A window around them slides in from the left while they are held in place inside it, so the bar shows up to `getRevealedShare` of its width. That's two moving views however many blocks there are, moved by transforms with no layout, which is what an old phone with 48 blocks needs. The window needs the bar's width, measured once, and shows nothing until it has it. From the end of the play on it lies in its place, moved by nothing, and needs no width. One difference from a view for each block: when blocks land faster than one takes to land (seven or more), what's seen is one front moving along the bar, not several blocks half grown.
 - **The number and the counts step with a render.** Text can't be changed from the UI thread. `SessionReplayNumbers` works the frame out there and has the row drawn again each time it becomes another frame, so a play costs at most one small render for each block. It keeps no clock of its own. Its first frame is where the clock stands when it comes up, so a block that comes up at rest is full from the start. This is the one piece of a play that isn't drawn on the UI thread.
-- **The row has the settled layout in every frame** (§2). The stepping number lies over an unseen copy of the settled number, which keeps its place, and so does each count. A count that hasn't come yet is in its place, unseen. The timeline never holds a number written wider than the one it settles on, so nothing overflows its place. A later step that puts other numbers in a timeline has to keep to that.
+- **The row is laid out as the row at rest in every frame** (§2). An unseen copy of the settled number and the words beside it takes their room, so the counts get exactly the room they have at rest. What's seen lies over that copy from its left edge, in a row of its own: the stepping number and, after it, the words. Each count lies the same way over an unseen copy of the settled count, and a count that hasn't come yet is in its place, unseen. With the settled numbers the seen ones lie exactly on their copies, which is the row at rest. The copies are hidden from screen readers on iOS, Android and the web.
+- **The words give way to the counts.** The row works out the free room between the place of the number with its words and the leftmost count, and the seen number and words may reach that far: right up to the count, never over it. The room comes from sizes alone (how wide the counts' room is and how wide the counts are), because a browser reports a view's layout only when its size changes, and a count that moves when a window is resized keeps its size. Counts on more than one line are taken to fill their room. The words are the second thing in a wrapping line whose first is as high as the row, so when they don't fit after the number they go under it, where nothing is shown. The number itself is never cut. A later step that changes what stands beside the number during a play changes what's seen and leaves the copy as the row at rest.
 - The words beside the number ("units", the duration) keep their settled wording during a play.
 
 ### 4.5 The page's side: one hook
@@ -153,9 +154,9 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 ### 4.6 What a page does
 
-- **One hook for each page instance.** A page that shows another session has to be another instance, so with the flag on `SessionSummaryScreen` keys the friend's page by owner and session.
+- **One hook for each page instance.** A page that shows another session has to be another instance, so `SessionSummaryScreen` keys the friend's page by owner and session when the flag was on as the screen opened. A flag that arrives while a page is open leaves that page the instance it is. It has drawn its night at rest, and the hook starts no play by itself on such a page, so it stays at rest and a tap on the number plays it.
 - **Arriving.** `useReadyAfterScreenTransition`, wired to `ScreenWrapper`'s `onEntryTransitionEnd`, is the navigator's word that the page is in.
-- **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` on a scroll while `isPlaying`, for a scroll that begins without a touch. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
+- **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` when a drag begins (`onScrollBeginDrag`) while `isPlaying`. In a browser, where a wheel or a key scrolls a page with no touch at all, it also listens to every scroll event for as long. On a phone it doesn't: a phone scrolls a page by itself while it comes in (insets, layout), and that must not end a play. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
 - **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and the photo tells by where it landed whether it was meant for the number. `getPressLocationY` (`src/libs/getPressLocationY`) says where, and a phone and a browser need different ways to it. A phone's touch has `locationY`, which on iOS and on Android is its place in the view it landed on, not in the view that handles the press. Here that is the photo's pressable or the image inside it, and the image fills the pressable, so either way it's the place in the photo. Anything put inside the pressable that doesn't fill it would break that. A browser's click has no `locationY`: it's the click's `clientY` less the top of the pressed element. A press with no place, such as a key press, opens the photo.
 
 ### 4.7 Constants
@@ -190,7 +191,7 @@ Defaults nobody has confirmed:
 17. The bar is as high as it was.
 18. A touch or a scroll before the play has begun settles the page, and that session stays unplayed: it plays the next time its page opens.
 19. A page whose storage isn't read within 1,000 ms opens settled, and that session stays unplayed too.
-20. On the way the number and the counts are written with no more decimals than the settled ones (3.5 on the way to 5 reads 4), so that the row can have the settled layout in every frame and nothing in it moves (§2). The spec had the exact units on the way.
+20. During a play the drink counts keep their settled places and the words beside the number follow its width. Where a wider number on the way leaves the words no room before the first count, they aren't shown for those blocks (§2).
 21. A block that has played keeps its drive for the life of the page (§4.4).
 
 ## 6. The flag
@@ -201,4 +202,8 @@ Defaults nobody has confirmed:
 
 Not built: nights played in their own rhythm with a clock, photos stepping in, your own session page, nights had together.
 
-As of 2026-12-28 nothing here has run on a phone or in a browser. What stands behind it is unit tests: the timeline and the frames against the numbers in §2, the hook's reasons not to play, the block and the page with a clock moved by hand. How the motion looks at real speed, Reduce Motion on a device, and the tap on the number over a photo on iOS, Android and the web are all still to be seen.
+As of 2026-12-28 nothing here has run on a phone. It has run in a browser: Chromium against a static build, with the flag forced on for that browser alone. Seen there: the arrival and its timing, the tap, a touch or a scroll during a play and before it, the second open, one drink, the switch, Reduce Motion, flag off, the tap on the number over a photo with a mouse and with a touch, storage read late, the counts keeping their places in every frame of a play, and the block at rest pixel for pixel the same with the flag off, after a play and opened settled. The rule for the room the words get (§4.4) was changed after the last round that measured it, and as it stands only unit tests are behind it.
+
+Still to be seen, all of it on a phone: whether a play starts on arrival, the motion at real speed, the row during a play, a scroll that starts on the number, the tap on the number over a photo, Reduce Motion, and an old Android phone with a long night.
+
+Known: when a touch or a scroll settles the block, the bar is full a frame before the number reads its settled value, because the number takes a render (§4.4).
