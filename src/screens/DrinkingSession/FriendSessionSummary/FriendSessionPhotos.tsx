@@ -1,6 +1,7 @@
 import {Image} from 'expo-image';
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
+import type {GestureResponderEvent} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -19,6 +20,7 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionNumbers} from '@libs/SessionNumbers';
+import type {SessionReplayDrive} from '@libs/SessionReplay';
 import CONST from '@src/CONST';
 
 /** The photo is 400 high on a 375 wide screen, whatever its shape. */
@@ -51,6 +53,15 @@ type FriendSessionPhotosProps = {
   /** The width of the page, which the photo spans */
   width: number;
 
+  /** A play of the session replay, for the number on the photo */
+  replay?: SessionReplayDrive;
+
+  /**
+   * A tap on the number, when the night can be played again. A tap there then
+   * doesn't open the photo. Left out, every tap on a photo opens it.
+   */
+  onNumberPress?: () => void;
+
   /** Opens the viewer at a photo */
   onOpenPhoto: (index: number) => void;
 
@@ -64,11 +75,17 @@ type FriendSessionPhotosProps = {
  * button and the count on it, and the session's number and scale along its
  * bottom. Several photos swipe in place, with dots over the number as on the
  * card; a tap opens the one on screen in the viewer.
+ *
+ * The number lies over the photos and takes no touches, so that a swipe that
+ * begins on it still turns the page. A tap is the photo's in any case, and the
+ * photo tells by where it landed whether it was meant for the number.
  */
 function FriendSessionPhotos({
   photos,
   numbers,
   width,
+  replay,
+  onNumberPress,
   onOpenPhoto,
   onLoadError,
   onBackPress,
@@ -86,6 +103,29 @@ function FriendSessionPhotos({
   const current = Math.min(page, photos.length - 1);
   const height = Math.round(width * HEIGHT_PER_WIDTH);
   const buttonTop = insets.top + BACK_TOP;
+  // How much of the photo's bottom the number and the scale cover. 0 until
+  // they're laid out, and until then no tap counts as theirs.
+  const [numberHeight, setNumberHeight] = useState(0);
+
+  const onPhotoPress = (
+    index: number,
+    event?: GestureResponderEvent | KeyboardEvent,
+  ) => {
+    // A photo fills its page, so the tap's place in whatever it landed on is
+    // its place in the photo. A key press has none and opens the photo.
+    const tapY =
+      event && 'nativeEvent' in event ? event.nativeEvent.locationY : undefined;
+    if (
+      onNumberPress &&
+      numberHeight > 0 &&
+      tapY !== undefined &&
+      tapY >= height - numberHeight
+    ) {
+      onNumberPress();
+      return;
+    }
+    onOpenPhoto(index);
+  };
 
   return (
     <View
@@ -117,7 +157,7 @@ function FriendSessionPhotos({
               count: photos.length,
             })}
             accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={() => onOpenPhoto(index)}
+            onPress={event => onPhotoPress(index, event)}
             style={StyleUtils.getWidthAndHeightStyle(width, height)}
             testID={`friend-session-photo-${index}`}>
             {!!photo.signed && index <= furthest + 1 && (
@@ -158,12 +198,17 @@ function FriendSessionPhotos({
         {/* The page's label says all of this, the blackout included. */}
         <View
           accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants">
+          importantForAccessibility="no-hide-descendants"
+          onLayout={({nativeEvent}) =>
+            setNumberHeight(nativeEvent.layout.height)
+          }
+          testID="friend-session-photo-number">
           <SessionNumberBlock
             numbers={numbers}
             isOnPhoto
             rowStyle={styles.ph4}
             scaleStyle={styles.friendSessionScale}
+            replay={replay}
           />
         </View>
       </View>

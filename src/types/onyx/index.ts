@@ -180,6 +180,7 @@ import type {
   FeedSession,
   SessionFeedSeen,
 } from './SessionFeed';
+import type SessionReplayPlayed from './SessionReplayPlayed';
 import type SessionsPage from './SessionsPage';
 import type UserStatus from './UserStatus';
 import type WaitingProductEvents from './WaitingProductEvents';
@@ -348,6 +349,7 @@ export type {
   NotificationType,
   SessionFeedData,
   SessionFeedSeen,
+  SessionReplayPlayed,
   SessionsPage,
   UserStatus,
   UserStatusList,

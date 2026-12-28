@@ -198,6 +198,12 @@ const CONST = {
     // by itself. Its writes are ops, so read it through
     // `useMorningRecapEnabled` or `isMorningRecapEnabled`.
     MORNING_RECAP: false,
+    // The session replay (docs/session-replay.md): a friend's session page
+    // arrives empty and the night plays once on its number, and the switch for
+    // it in Settings > Preferences. Off in every build, internal ones included,
+    // until it has been seen on a phone, so it is deliberately not in
+    // `INTERNAL_BUILD_FEATURES`. Read it through `useSessionReplay`.
+    SESSION_REPLAY: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -251,6 +257,18 @@ const CONST = {
     // became of it. An answer is good for the day, so this is for the ones that
     // didn't come, and for a phone whose clock is days off the server's.
     READ_RETRY_INTERVAL: 10 * 60 * 1000,
+  },
+  // The session replay (docs/session-replay.md, 4). Times are in ms.
+  SESSION_REPLAY: {
+    // A play takes `PLAY_BASE` and `PLAY_PER_DRINK` for each block of the
+    // strip, and never more than `PLAY_MAX`.
+    PLAY_BASE: 400,
+    PLAY_PER_DRINK: 80,
+    PLAY_MAX: 1400,
+    // One block landing.
+    GROW: 140,
+    // How many played sessions to remember per user, the latest ones.
+    PLAYED_LIMIT: 500,
   },
   // The morning recap (docs/morning-recap.md). Times are in ms.
   MORNING_RECAP: {

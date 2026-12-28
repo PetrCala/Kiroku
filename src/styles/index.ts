@@ -940,6 +940,21 @@ const staticStyles = (theme: ThemeColors) =>
       height: SESSION_SCALE_HEIGHT,
     },
 
+    // The bar during a session replay (docs/session-replay.md, 4.4). The blocks
+    // lie in `sessionNumberScaleBlocks`, as wide as the bar. Around them is a
+    // window that slides in from the left while they are held in place, so it
+    // uncovers them. The frame around both cuts off the part of the window
+    // that is still outside the bar.
+    sessionNumberScaleWindow: {
+      flex: 1,
+      overflow: 'hidden',
+    },
+
+    sessionNumberScaleBlocks: {
+      flex: 1,
+      flexDirection: 'row',
+    },
+
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
     // clipped to the card, because a photo and the scale run to its edges.
     sessionFeedCard: {
