@@ -11,6 +11,7 @@ import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
 import type * as Reanimated from 'react-native-reanimated';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
 import SessionNightSection from '@components/SessionNight';
 import getNightLineLabel from '@components/SessionNight/getNightLineLabel';
 import {
@@ -87,8 +88,10 @@ const {PLAY_MAX} = CONST.SESSION_REPLAY;
 const WIDTH = 300;
 const HIDDEN = {includeHiddenElements: true};
 
-const translate = (key: string, params?: Record<string, unknown>) =>
-  params ? `${key}:${JSON.stringify(params)}` : key;
+const translate = ((key: string, params?: Record<string, unknown>) =>
+  params
+    ? `${key}:${JSON.stringify(params)}`
+    : key) as LocaleContextProps['translate'];
 const hourOf = (night: SessionNight) => (ts: number) =>
   formatNightHour(ts, night.timezone);
 
@@ -124,7 +127,9 @@ function styleOf(testID: string): ViewStyle {
 }
 
 function translateXOf(style: ViewStyle): number | undefined {
-  const transforms = (style.transform ?? []) as Array<Record<string, number>>;
+  const transforms = (style.transform ?? []) as unknown as Array<
+    Record<string, number>
+  >;
   return transforms.find(transform => 'translateX' in transform)?.translateX;
 }
 
