@@ -43,6 +43,8 @@ import {at, PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
+// Whether the device asks for reduced motion.
+const mockMotion = {isReduced: false};
 
 jest.mock('react-native-reanimated', () => {
   const {useRef} = jest.requireActual<typeof React>('react');
@@ -54,7 +56,7 @@ jest.mock('react-native-reanimated', () => {
     // The library's mock hands out a new shared value on every render.
     useSharedValue: (initial: unknown) =>
       useRef(reanimated.useSharedValue(initial)).current,
-    useReducedMotion: () => false,
+    useReducedMotion: () => mockMotion.isReduced,
     // The library's mock is at the end at once. This one stays at the start
     // until the test lets the play land.
     withTiming: (
@@ -645,6 +647,7 @@ beforeAll(() => Onyx.init({keys: ONYXKEYS}));
 beforeEach(async () => {
   jest.clearAllMocks();
   mockPlays.length = 0;
+  mockMotion.isReduced = false;
   mockPage.arrive = undefined;
   mockPlatform.isBrowser = false;
   mockPreferences = PREFERENCES;
@@ -1290,6 +1293,41 @@ describe('a timed night', () => {
 
     expect(screen.queryByTestId('session-night-line')).toBeNull();
     expect(drive()?.timeline.night).toBeUndefined();
+  });
+
+  it('has "The night" with Reduce Motion, standing still', async () => {
+    mockMotion.isReduced = true;
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line')).toBeTruthy();
+    expect(line()?.replay).toBeUndefined();
+    expect(mockPlays).toHaveLength(0);
+  });
+
+  it('has "The night" for a session that comes in after the page opened, and plays it', async () => {
+    mockSessions = undefined;
+    const showSession = await renderPage();
+    await arrive();
+    expect(screen.queryByTestId('session-night-line')).toBeNull();
+
+    mockSessions = {[SESSION_ID]: TIMED};
+    await showSession(SESSION_ID);
+
+    expect(screen.getByTestId('session-night-line')).toBeTruthy();
+    expect(mockPlays).toHaveLength(1);
+    expect(drive()?.timeline.night?.groups).toHaveLength(7);
+    expect(line()?.replay).toBe(drive());
+  });
+
+  it('keeps "The night" when the flag goes off while the page is open', async () => {
+    await renderPage();
+    await arrive();
+    expect(mockPlays).toHaveLength(1);
+    await setFlags({SESSION_REPLAY: false});
+
+    expect(screen.getByTestId('session-night-line')).toBeTruthy();
+    expect(line()?.replay).toBeUndefined();
   });
 
   it('has no "The night" with the replay off, on the page it was', async () => {

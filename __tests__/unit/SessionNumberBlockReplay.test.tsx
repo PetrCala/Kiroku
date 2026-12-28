@@ -978,6 +978,24 @@ describe("a timed night's clock", () => {
     ).toBe(durationText);
   });
 
+  it('stands in the words that give way to the counts on a crowded row', () => {
+    renderTimed(0);
+    const words = screen.getByTestId('session-number-words');
+
+    // In the same wrapping line as the units, so it goes out of sight with
+    // them when the room before the first count runs out.
+    expect(within(words).getByTestId('session-number-clock')).toBeTruthy();
+    expect(
+      within(words).getByText(
+        `sessionNumbers.units:${JSON.stringify({unitCount: NUMBERS.units})}`,
+        HIDDEN,
+      ),
+    ).toBeTruthy();
+    expect(StyleSheet.flatten(words.props.style as ViewStyle)).toEqual(
+      expect.objectContaining({flexWrap: 'wrap', overflow: 'hidden'}),
+    );
+  });
+
   it('leaves the kept place to the duration, so the row is laid out as at rest', () => {
     renderTimed(0);
     const hold = screen.getByTestId('session-number-lead-hold', HIDDEN);

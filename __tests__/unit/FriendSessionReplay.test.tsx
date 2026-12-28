@@ -23,6 +23,7 @@ import useFriendPreferences from '@hooks/useFriendPreferences';
 import useFriendProfile from '@hooks/useFriendProfile';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import type GetPressLocationY from '@libs/getPressLocationY/types';
+import {setSessionReplayAutoplay} from '@userActions/SessionReplay';
 import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -32,6 +33,8 @@ import {at, PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
+// Whether the device asks for reduced motion.
+const mockMotion = {isReduced: false};
 
 jest.mock('react-native-reanimated', () => {
   const {useRef} = jest.requireActual<typeof React>('react');
@@ -43,7 +46,7 @@ jest.mock('react-native-reanimated', () => {
     // The library's mock hands out a new shared value on every render.
     useSharedValue: (initial: unknown) =>
       useRef(reanimated.useSharedValue(initial)).current,
-    useReducedMotion: () => false,
+    useReducedMotion: () => mockMotion.isReduced,
     // The library's mock is at the end at once. This one stays at the start
     // until the test lets the play land.
     withTiming: (
@@ -474,6 +477,7 @@ beforeAll(() => Onyx.init({keys: ONYXKEYS}));
 beforeEach(async () => {
   jest.clearAllMocks();
   mockPlays.length = 0;
+  mockMotion.isReduced = false;
   mockPage.arrive = undefined;
   mockPressLocation.isInBrowser = false;
   mockPlatform.isBrowser = false;
@@ -1007,5 +1011,57 @@ describe('a timed night', () => {
     await setFlag(true);
 
     expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+  });
+
+  it('keeps "The night" when the flag goes off while the page is open, standing still', async () => {
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+    expect(mockPlays).toHaveLength(1);
+    await setFlag(false);
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(drive()).toBeUndefined();
+  });
+
+  it('has "The night" for a session that comes in after the page opened, and plays it', async () => {
+    await renderPage();
+    await arrive();
+    expect(screen.queryByTestId('session-night-line', HIDDEN)).toBeNull();
+
+    await seedSession(TIMED);
+    await settleTurns(3);
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockPlays).toHaveLength(1);
+    expect(drive()?.timeline.night?.groups).toHaveLength(7);
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBe(drive());
+  });
+
+  it('has "The night" with Reduce Motion, standing still', async () => {
+    mockMotion.isReduced = true;
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(mockPlays).toHaveLength(0);
+  });
+
+  it('has "The night" with the switch off, standing still', async () => {
+    await act(async () => {
+      setSessionReplayAutoplay(false);
+      await Promise.resolve();
+    });
+    await settleTurns(3);
+    await seedSession(TIMED);
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line', HIDDEN)).toBeTruthy();
+    expect(mockNightLine.mock.calls.at(-1)?.[0].replay).toBeUndefined();
+    expect(mockPlays).toHaveLength(0);
   });
 });

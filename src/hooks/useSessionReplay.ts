@@ -179,8 +179,16 @@ function useSessionReplay({
 
   // A play keeps the numbers it began with. When they change under it, or it
   // may no longer play, it's over and the page rests on what is there now.
+  // On a timed night the times count too: a drink's time, or the night
+  // being timed at all, change its rhythm and its clock (and "The night"
+  // shows the new one), so the play ends when its timeline would be another.
+  // A plain night's timeline is the same for the same numbers.
   const isOver =
-    !!play && (!canReplay || !numbers || !drawsTheSame(play.numbers, numbers));
+    !!play &&
+    (!canReplay ||
+      !numbers ||
+      !drawsTheSame(play.numbers, numbers) ||
+      !isEqual(play.timeline, timeline));
   const running = play && !isOver ? play : undefined;
 
   if (numbers && timeline && isWaiting && isReady && isDeviceRead) {
