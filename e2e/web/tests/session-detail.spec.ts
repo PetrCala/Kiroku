@@ -94,10 +94,8 @@ test.describe('session detail page', () => {
     const photoTile = gallery.getByRole('button', {name: 'Photo 1 of 1'});
     await expect(photoTile).toBeVisible();
 
-    // And it paints the bytes that were served. react-native-web draws a loaded
-    // `Image` as a background-image and emits an `<img>` alongside it for the
-    // browser's own image affordances, so that element existing INSIDE the tile
-    // means the served PNG decoded rather than the tile merely being laid out.
+    // And it paints the bytes that were served: `expo-image` puts them on an
+    // `<img>` inside the tile, and takes it away again if they can't be drawn.
     await expect(photoTile.locator('img')).toHaveAttribute(
       'src',
       /^data:image\/png/,
