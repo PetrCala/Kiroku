@@ -60,7 +60,7 @@ Flag ONLY when ALL of these are true:
 
 - The import is type-only (`import type {ThemeColors} from '@styles/theme/types'`) — typing references don't bind to a specific theme variant
 - The file is the style system itself defining or composing themes and styles
-- The file is `src/libs/SessionColorPalettes.ts`, which builds the palettes a user can pick from the ones in `colors.ts`
+- The file is `src/libs/SessionColorPalettes.ts` or `src/libs/Statistics/drinkKeyMeta.ts`, which read `colors.ts` outside React
 - The file is a generated module or build script that doesn't run inside the React tree
 
 **Search Patterns** (hints for reviewers):

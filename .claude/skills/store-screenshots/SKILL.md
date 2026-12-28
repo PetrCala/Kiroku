@@ -105,7 +105,7 @@ Omit `--from` to ingest a local `fastlane/screenshots/ios` capture; the mapper
 auto-descends into a nested `fastlane/screenshots/ios` subfolder if the artifact
 still has one. It renames `01_Home.png → 01-home.png`, remaps `cs-CZ → cs`, reads
 the `iPhone 17 Pro Max` master, and skips captures with no manifest entry (e.g.
-`05_Settings`).
+`07_Settings`).
 
 ### 3. Frame: render the store-sized images and stage the upload folders
 
@@ -184,6 +184,8 @@ supply) also pushes those text files, so edit the files, not the console.
 - **Which screens get captured** (add Statistics, an alcohol-free streak, etc.):
   edit the UI tests (`ios/KirokuUITests/ScreenshotTests.swift` and
   `android/app/src/androidTest/.../ScreenshotTest.kt`) and the `snapshot` fields in
-  the config together, then re-capture. The config currently maps the 4 screens we
-  already capture (Home, LiveSession, DayOverview, Profile); `05_Settings` is
-  captured but intentionally unmapped.
+  the config together, then re-capture. The config maps the six iOS
+  captures (`01_Home`, `06_Friends`, `02_LiveSession`, `03_DayOverview`,
+  `04_Statistics`, `05_AlcoholFree`) plus the watch shot; `07_Settings` is
+  captured but intentionally unmapped. The Android test still captures an older
+  set (`04_Profile`, `05_Settings`).

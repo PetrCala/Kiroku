@@ -30,6 +30,8 @@ What happens to a queued write that fails depends on why it failed ([`Sequential
 - No response, a 5xx, 408, 425 or 429: the request stays queued and is retried.
 - Any other 4xx: the server rejected this payload for good, so the request is dropped and its `failureData` is applied.
 
+A refusal is otherwise silent. Pass `refusalError` to have the user told.
+
 `successData` is applied when the server accepts a request, `failureData` when it refuses it, and `finallyData` can replace both when they'd be identical. The `onyx` skill has [code examples](../../.claude/skills/onyx/offline-patterns.md).
 
 When connectivity returns, or the app comes back to the foreground, [`Reconnect`](../../src/libs/actions/Reconnect.ts) fetches the updates the client missed.
@@ -48,7 +50,7 @@ Queue the request and carry on as if it had succeeded.
 
 **How:** `API.write()` with `optimisticData`.
 
-**Example:** changing the username (`SET_USERNAME` in [`actions/User.ts`](../../src/libs/actions/User.ts)).
+**Example:** changing the display name (`changeDisplayName` in [`actions/User.ts`](../../src/libs/actions/User.ts)).
 
 ### B: optimistic with feedback
 
@@ -81,7 +83,7 @@ The part of the screen that depends on the server doesn't work offline.
 
 **Use when** stale data would be wrong to show and there's no form. This is the last resort.
 
-**How:** Kiroku has no full-page blocking component. Read `isOffline` from `useNetwork()`, skip the request, and show [`OfflineIndicator`](../../src/components/OfflineIndicator.tsx).
+**How:** Kiroku has no full-page blocking component. Read `isOffline` from `useNetwork()`, skip the request, and say so, with a notice or [`OfflineIndicator`](../../src/components/OfflineIndicator.tsx).
 
 **Example:** friend search.
 

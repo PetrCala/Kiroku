@@ -1,5 +1,7 @@
 # Optimistic Patterns Code Examples
 
+The command names and fields show the shape only. Don't expect to find them in the code.
+
 ## Pattern A: Optimistic Without Feedback
 
 No `successData`/`failureData` — fire and forget.

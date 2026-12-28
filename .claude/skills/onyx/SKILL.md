@@ -65,11 +65,12 @@ For code examples of each pattern (A/B, loading state, `finallyData`), see [offl
 ### 1. Subscribe to Specific Collection Members
 
 ```typescript
-// BAD: re-renders on any report change
+// BAD: re-renders on any session change
 const [allSessions] = useOnyx(ONYXKEYS.COLLECTION.DRINKING_SESSION);
-const mySession = allSessions[`session_${sessionID}`];
+const mySession =
+  allSessions?.[`${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`];
 
-// GOOD: re-renders only when this report changes
+// GOOD: re-renders only when this session changes
 const [mySession] = useOnyx(
   `${ONYXKEYS.COLLECTION.DRINKING_SESSION}${sessionID}`,
 );
@@ -78,25 +79,27 @@ const [mySession] = useOnyx(
 ### 2. Use Selectors to Narrow Re-renders
 
 ```typescript
-const accountIDSelector = (account: Account) => account?.accountID;
-const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {selector: accountIDSelector});
+const emailSelector = (session: OnyxEntry<Session>) => session?.email;
+const [email] = useOnyx(ONYXKEYS.SESSION, {selector: emailSelector});
 ```
 
-`useOnyx` caches by selector reference — a new function reference on every render bypasses the cache and causes unnecessary re-renders. Prefer pure selectors defined in `src/selectors/` over inline functions. If a selector must be defined inside a component, ensure referential stability: React Compiler handles this automatically, but in components that are not compiled, wrap the selector in `useMemo`.
+`useOnyx` caches by selector reference: a new function reference on every render bypasses the cache and causes unnecessary re-renders. Prefer pure selectors defined at module level over inline functions. If a selector must be defined inside a component, ensure referential stability: React Compiler handles this automatically, but in components that are not compiled, wrap the selector in `useMemo`.
 
 ```typescript
 // BAD: new function reference on every render defeats caching
-const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {
-  selector: account => account?.accountID,
+const [email] = useOnyx(ONYXKEYS.SESSION, {
+  selector: session => session?.email,
 });
 
 // GOOD: stable reference defined outside the component
-// src/selectors/accountSelectors.ts
-const selectAccountID = (account: Account) => account?.accountID;
+const selectEmail = (session: OnyxEntry<Session>) => session?.email;
 
 // GOOD: stable reference via useMemo (for non-React-Compiler components)
-const selector = useMemo(() => (account: Account) => account?.accountID, []);
-const [accountID] = useOnyx(ONYXKEYS.ACCOUNT, {selector});
+const selector = useMemo(
+  () => (session: OnyxEntry<Session>) => session?.email,
+  [],
+);
+const [email] = useOnyx(ONYXKEYS.SESSION, {selector});
 ```
 
 For `skipCacheCheck` (large objects) and batch collection update patterns, see <https://github.com/Expensify/react-native-onyx/blob/main/README.md>.
@@ -109,11 +112,11 @@ For `skipCacheCheck` (large objects) and batch collection update patterns, see <
 
 ```typescript
 // BAD: merge may execute before set resolves
-Onyx.set(ONYXKEYS.ACCOUNT, null);
-Onyx.merge(ONYXKEYS.ACCOUNT, {validated: true});
+Onyx.set(ONYXKEYS.SESSION, null);
+Onyx.merge(ONYXKEYS.SESSION, {loading: false});
 
 // GOOD: use one operation
-Onyx.set(ONYXKEYS.ACCOUNT, {validated: true});
+Onyx.set(ONYXKEYS.SESSION, {loading: false});
 ```
 
 ## Common Tasks Quick Reference
@@ -123,7 +126,7 @@ Onyx.set(ONYXKEYS.ACCOUNT, {validated: true});
 Onyx.merge(ONYXKEYS.NETWORK, {isOffline: true});
 
 // Delete data
-Onyx.set(ONYXKEYS.ACCOUNT, null);
+Onyx.set(ONYXKEYS.SESSION, null);
 
 // Subscribe in component
 const [data] = useOnyx(ONYXKEYS.SOME_KEY);
@@ -152,5 +155,4 @@ API.write('SomeCommand', params, {optimisticData, successData, failureData});
 - [offline-patterns.md](offline-patterns.md) - Code examples for each optimistic update pattern
 - <https://github.com/PetrCala/Kiroku/blob/master/src/ONYXKEYS.ts> - All Onyx key definitions
 - <https://github.com/PetrCala/Kiroku/tree/master/src/libs/actions> - Action files that update Onyx
-- <https://github.com/PetrCala/Kiroku/blob/master/src/hooks/useOnyx.ts> - useOnyx hook implementation
 - <https://github.com/PetrCala/Kiroku/tree/master/src/types/onyx> - TypeScript types for Onyx data

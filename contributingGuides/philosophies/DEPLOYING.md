@@ -2,41 +2,29 @@
 
 This guide describes the Kiroku release cycle and how to operate it. It is adapted from Expensify's deploy philosophy and simplified for Kiroku.
 
-## Terminology
-
-- **`master`** - Source branch for merged application changes.
-- **`staging`** - Release-candidate branch. A push to this branch deploys to closed/internal beta environments.
-- **`production`** - Approved release branch. A push to this branch submits iOS for App Store review and starts a 1% staged rollout on Google Play production, which the nightly Android Rollout Bumper ramps to 100% over a week unless Crashlytics stops it.
-- **StagingDeployCash** - GitHub issue label for the current staging deploy checklist.
-- **DeployBlockerCash** - GitHub issue label for a blocker that prevents promotion from staging to production.
-- **LockCashDeploys** - GitHub issue label that freezes staging while QA is in progress.
-- **Cherry pick (CP)** - Deploying a specific already-merged PR directly to `staging` or `production`.
-
-## Release Environments
-
-Kiroku uses the same branch-promotion idea as Expensify:
+## Branches and environments
 
 ```text
 master -> staging -> production
 ```
 
-For Kiroku, the environments mean:
+- `master`: merged code, not necessarily in a tester-facing build yet.
+- `staging`: the release candidate. A push deploys to iOS TestFlight internal testing and Google Play internal testing.
+- `production`: the approved release. A push submits iOS for App Store review and starts a 1% staged rollout on Google Play production, which the nightly Android Rollout Bumper ramps to 100% over a week unless Crashlytics stops it. Play's open-testing track no longer gets new builds; its testers receive the production build once it's newer than what they have.
 
-- `master`: code has merged, but it is not necessarily in a tester-facing build yet.
-- `staging`: iOS TestFlight internal testing and Android closed beta.
-- `production`: the App Store (submitted for review) and Google Play production (a 1% staged rollout, ramped nightly by the Android Rollout Bumper). Play's open-testing track no longer gets new builds; its testers receive the production build once it's newer than what they have.
+GitHub Releases are release records and artifact holders. Branch pushes own deployment. A push to `staging` or `production` also deploys the web app (`deployWeb.yml`).
 
-GitHub Releases are release records and artifact holders. Branch pushes own deployment.
+The issue labels: `StagingDeployCash` is the staging deploy checklist, `DeployBlockerCash` blocks promotion, `🔐 LockCashDeploys 🔐` freezes staging while QA is in progress.
 
 ## Core Rules
 
 ### All code must go to staging before production
 
-New code is first deployed to the closed/internal beta environments from `staging`. It is promoted to `production` only after the staging deploy checklist is approved.
+New code goes to the internal test tracks from `staging` first. It's promoted to `production` only after the staging deploy checklist is approved. The production deploy builds nothing: it ships the builds staging uploaded.
 
 ### Pull requests should deploy to staging automatically
 
-When a PR is merged to `master`, CI runs. If CI passes and staging is not locked, the release workflow bumps the build version, promotes `master -> staging`, and deploys to the internal/closed beta environments.
+When a PR is merged to `master`, CI runs. If CI passes and staging is not locked, the release workflow bumps the build version, promotes `master -> staging`, and deploys to the internal test tracks.
 
 If staging is locked, the PR remains on `master` and is deferred until the next staging cycle.
 
@@ -46,41 +34,26 @@ Staging deploys run one at a time. A push to `staging` during a deploy waits for
 
 ### StagingDeployCash tracks the release candidate
 
-Every staging release candidate is represented by one open GitHub issue labeled `StagingDeployCash`:
-
-https://github.com/PetrCala/Kiroku/issues?q=is%3Aopen+is%3Aissue+label%3AStagingDeployCash
-
-The checklist issue should contain:
-
-- release version
-- `production...staging` compare link
-- PRs included in the release
-- deploy blockers
-- smoke-test checks for iOS internal testing and Android closed beta
-- crash/status checks
-- final approval through a `:shipit:` comment
+Every staging release candidate is one open issue labeled [`StagingDeployCash`](https://github.com/PetrCala/Kiroku/issues?q=is%3Aopen+is%3Aissue+label%3AStagingDeployCash). A staging deploy creates it, or updates it and keeps what's ticked. It lists the version, the `production...staging` compare link, the included PRs, the deploy blockers and the checks to tick.
 
 ### Lock staging while validating a candidate
 
-Add the `🔐 LockCashDeploys 🔐` label to the open `StagingDeployCash` issue when you want to freeze the current staging candidate.
-
-While locked, new PRs can still merge to `master`, but they will not automatically deploy to `staging`. They will be picked up after the current release cycle finishes.
+Add the `🔐 LockCashDeploys 🔐` label to the open checklist to freeze the candidate. The lock workflow waits for running staging deploys to finish, then comments that QA can begin. While locked, PRs still merge to `master` but don't deploy. They go out with the next cycle.
 
 ### Deploy blockers prevent production promotion
 
-If staging has a severe issue that is not present in production, create or identify the issue and add the `DeployBlockerCash` label.
-
-Deploy blockers are added to the open staging checklist. Production promotion should not proceed until blockers are resolved or explicitly checked off.
+If staging has a severe issue that production doesn't, create or find the GitHub issue and label it `DeployBlockerCash`. It's added to the checklist. Don't close the checklist until the blocker is resolved or explicitly checked off.
 
 ### Production is triggered by closing StagingDeployCash
 
-When the staging candidate is ready:
+1. Verify the iOS and Android builds.
+2. Check all PRs, blockers and verification boxes.
+3. Add a final comment starting with `:shipit:`.
+4. Close the issue.
 
-1. Check all required checklist boxes.
-2. Add a final comment starting with `:shipit:`.
-3. Close the `StagingDeployCash` issue.
+`finishReleaseCycle` reopens the issue if the person closing it lacks write access, a box is unchecked or the last comment isn't `:shipit:`. Otherwise it promotes `staging -> production`, bumps `PATCH` on `master` and starts the next staging cycle.
 
-Closing a valid checklist promotes `staging -> production`, which triggers the production deploy. The release workflow then creates a new patch version on `master` and starts the next staging cycle.
+iOS is submitted with automatic release off and phased release on. An approved version waits as Pending Developer Release until you release it in App Store Connect, and then ramps over Apple's 7 days.
 
 ### Versioning follows Expensify's model
 
@@ -152,62 +125,13 @@ node scripts/asc.mjs build-status --build 1.0.1.20
 
 ## Day-To-Day Release Flow
 
-### I want an internal iOS or closed Android build
-
-Merge a PR to `master`.
-
-If checks pass and staging is unlocked, the workflows automatically:
-
-1. bump the build version
-2. promote `master -> staging`
-3. deploy iOS to TestFlight internal testing
-4. deploy Android to closed beta
-5. create or update the `StagingDeployCash` issue
-
-The web app is deployed too: a push to `staging` or `production` also runs `deployWeb.yml`.
-
-### I want to freeze the current staging candidate
-
-Open the current `StagingDeployCash` issue and add:
-
-```text
-🔐 LockCashDeploys 🔐
-```
-
-The lock workflow waits for active staging deploys to finish, then comments that internal QA can begin.
-
-### I found a blocker on staging
-
-Create or reuse a GitHub issue, label it:
-
-```text
-DeployBlockerCash
-```
-
-The deploy checklist should be updated with the blocker. Do not close the checklist until the blocker is resolved or explicitly accepted.
-
-### I want to promote to production
-
-Use the open `StagingDeployCash` issue:
-
-1. Verify iOS and Android builds.
-2. Check all PRs, blockers, and verification boxes.
-3. Add a final `:shipit:` comment.
-4. Close the issue.
-
-If validation passes, the workflows promote `staging -> production`.
-
 ### I need a hotfix or cherry-pick
 
-Trigger the [cherryPick workflow](../../.github/workflows/cherryPick.yml) manually from the GitHub Actions UI:
+Run the [cherryPick workflow](../../.github/workflows/cherryPick.yml) (**Actions → Cherry-pick a pull request → Run workflow**) with the URL of the merged PR and the target, `staging` or `production`. You need write access.
 
-1. Go to **Actions → Cherry-pick a pull request → Run workflow**.
-2. Paste the full URL of the already-merged PR.
-3. Choose `staging` or `production` as the target.
+It bumps the version on `master` (`BUILD` for staging, `PATCH` for production), cherry-picks the bump and the PR's merge commit onto the target, pushes it, labels the PR `CP Staging` or `CP Production` and notifies Discord. If the PR doesn't apply cleanly, it opens a conflict-resolution PR against the target with instructions instead. After a clean production cherry-pick it bumps `PATCH` again and cherry-picks that to `staging`, so staging stays ahead of the stores.
 
-The workflow bumps the version, cherry-picks the PR, and pushes the target branch, which triggers the normal branch-driven deploy. If there are conflicts, it opens a conflict-resolution PR instead and notifies Discord.
-
-For a **production** cherry-pick, the workflow also automatically bumps staging to the next patch version afterwards, so staging stays ahead of the App Store / Play Store version.
+**A cherry-pick straight to `production` can't ship to the stores as the workflows stand:** the production deploy builds nothing, and no staging deploy has built the new version. Cherry-pick to `staging` and promote with the checklist.
 
 ### I want to ship Android to Play production on its own
 
@@ -217,11 +141,11 @@ For a **production** cherry-pick, the workflow also automatically bumps staging 
 node scripts/play.mjs promote --version-code 1001000008
 ```
 
-#### Why `:shipit:` has to wait while iOS is in review
+#### While iOS is in review
 
-Closing the `StagingDeployCash` issue with `:shipit:` pushes `production`, and the same deploy runs `fastlane ios production`. That lane calls `deliver` with a newer build number and `reject_if_possible: true`, which **pulls back any iOS version that's waiting for or in App Review** and resubmits. Review then starts again from scratch.
+`:shipit:` doesn't withdraw a version from App Review. The iOS lane first runs `node scripts/asc.mjs submit-gate`, and skips the submission with a warning if Apple already has this version, another version is in flight, or any review submission is open. Android and the rest of the deploy carry on. The skipped build stays in TestFlight, and nothing submits it later by itself. To supersede a version in review, withdraw it in App Store Connect and re-run the deploy. `node scripts/asc.mjs status` shows the iOS state.
 
-So while an iOS version is in review (for example one submitted by hand with `node scripts/asc.mjs submit`), don't close the checklist. Ship Android with the steps below, and resume the normal `:shipit:` cycle once iOS is approved. Check the iOS state with `node scripts/asc.mjs status`.
+To ship only Android, leave the checklist open and use the steps below.
 
 #### Steps
 
@@ -229,7 +153,8 @@ So while an iOS version is in review (for example one submitted by hand with `no
 2. **Write the release notes.** Put one file per Play language in `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs-CZ.txt`), each 500 characters at most. The `release-notes` skill drafts them against the last Play production (or open-testing) release. `promote` picks this folder up by version; `--notes-dir <dir>` overrides it.
 3. **Dry run.** `node scripts/play.mjs promote --version-code <code>` (the code, `1001000008`, or the version it decodes to, `1.0.0-8`) opens an edit, sets the production release, has Play validate it, prints what the track would hold, and throws the edit away. It checks that the code is on internal and fails on notes over the limit.
 4. **Ship.** Run the same command with `--yes` to commit the edit. For a staged rollout, add `--rollout 0.01` (1% of users, where `:shipit:` starts); the nightly bumper takes it from there, or run it again with a higher fraction, or without `--rollout` for everyone.
-5. **Publish if Managed publishing is on.** Committed changes go to Google review, and with Managed publishing on they're held after review until you click publish in Play Console under **Publishing overview**. A first production release can take several days to review.
+
+**`--yes` is the point of no return.** Managed publishing is off in Play Console, so a committed production change goes live by itself once Google's review passes. There is no publish button to hold it with, whether it was committed by hand or by the production deploy.
 
 #### Ramping a staged rollout
 
@@ -305,7 +230,7 @@ node scripts/play.mjs promote --version-code 1.0.0-9 --rollout 0.01 --yes
 node scripts/play.mjs promote --version-code 1.0.0-9 --rollout 0.5 --yes
 ```
 
-Both `ramp` and a `promote` ramp keep the notes already on the release unless that version's notes folder exists. Drop `--yes` for a dry run first. With Managed publishing on, each committed change waits under **Publishing overview** until you publish it.
+Both `ramp` and a `promote` ramp keep the notes already on the release unless that version's notes folder exists. Drop `--yes` for a dry run first.
 
 #### Play access without a key
 
@@ -328,132 +253,19 @@ Review text is untrusted input. Don't paste it into commands or into this public
 
 ## Key GitHub Workflows
 
-### preDeploy
+| Workflow                | Runs                                        | Does                                                                                                |
+| ----------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `preDeploy`             | push to `master`                            | CI, lock and app-change checks, `BUILD` bump, `master -> staging`, comment on PRs the lock deferred |
+| `createNewVersion`      | called by others, or by hand                | bumps `BUILD`, `PATCH`, `MINOR` or `MAJOR` and updates the native version files                     |
+| `updateProtectedBranch` | called by others                            | force-pushes `staging` from `master`, or `production` from `staging`                                |
+| `deploy`                | push to `staging` or `production`           | GitHub release, iOS and Android; on staging also the checklist                                      |
+| `lockDeploys`           | lock label added to the checklist           | see [locking](#lock-staging-while-validating-a-candidate)                                           |
+| `finishReleaseCycle`    | checklist closed                            | see [production](#production-is-triggered-by-closing-stagingdeploycash)                             |
+| `cherryPick`            | by hand                                     | see [hotfix](#i-need-a-hotfix-or-cherry-pick)                                                       |
+| `androidRolloutBumper`  | midnight UTC daily, or by hand              | see [ramping](#ramping-a-staged-rollout)                                                            |
+| `testBuild`             | `Ready To Build` labels on a PR, or by hand | ad-hoc builds to test before merge; not part of the release cycle                                   |
 
-Runs after code is pushed to `master`.
-
-Responsibilities:
-
-- run CI gates
-- check whether staging is locked
-- check whether the merged PR changes the app
-- create a new `BUILD` version when deployable
-- promote `master -> staging`
-- comment on deferred PRs when staging is locked
-
-### createNewVersion
-
-Creates the next app version and updates native version files.
-
-Inputs:
-
-- `BUILD`
-- `PATCH`
-- `MINOR`
-- `MAJOR`
-
-Normal release cycles mostly use `BUILD` and `PATCH`.
-
-### updateProtectedBranch
-
-Reusable branch-promotion workflow.
-
-Behavior:
-
-- `TARGET_BRANCH=staging`: force-update `staging` from `master`
-- `TARGET_BRANCH=production`: force-update `production` from `staging`
-
-### deploy
-
-Runs on pushes to `staging` or `production`.
-
-On `staging`:
-
-- build/upload iOS to TestFlight internal testing
-- build/upload Android to closed beta
-- create or update the staging GitHub prerelease/artifacts
-- create or update the deploy checklist
-
-On `production`:
-
-- submit the iOS build (already on TestFlight from staging) for App Store review
-- ask Crashlytics about the previous Play production rollout and complete it unless the gate blocks, then promote Android from internal to Play production as a 1% staged rollout
-- create or update the production GitHub release/artifacts
-
-A production deploy that fails in `prep`, and a failed production web deploy (`deployWeb.yml`), post to the `#alerts` Discord channel. See [Failure alerts](../../.github/workflows/README.md#failure-alerts).
-
-### createDeployChecklist
-
-Creates or updates the `StagingDeployCash` issue for the current staging release candidate.
-
-If a checklist is open, it updates that checklist and preserves checked state. If the latest checklist is closed, it creates a new one.
-
-### androidRolloutBumper
-
-Runs at midnight UTC every day (and on demand).
-
-Behavior (see [Ramping a staged rollout](#ramping-a-staged-rollout)):
-
-- read the Play production track, and do nothing when no rollout is in progress or it is halted
-- ask Crashlytics about the build rolling out (`node scripts/crashlytics.mjs gate`)
-- on a pass, move it one step up the 1, 2, 5, 10, 20, 50, 100% curve (`node scripts/play.mjs ramp --yes`)
-- on a block, halt it and open a deploy blocker
-- when Crashlytics can't be read, leave it where it is
-- announce a block, an unreadable gate or a failure in Discord
-- `DRY_RUN` reports what it would do and changes nothing
-
-### lockDeploys
-
-Runs when the `🔐 LockCashDeploys 🔐` label is added to the open `StagingDeployCash` issue.
-
-Behavior:
-
-- wait for active staging deploys to finish
-- comment that internal QA can begin
-- keep staging frozen until the issue is unlocked or completed
-
-### finishReleaseCycle
-
-Runs when a `StagingDeployCash` issue is closed.
-
-Behavior:
-
-- validate deployer permission
-- require all checkboxes to be checked
-- require the final `:shipit:` comment
-- reopen the issue if validation fails
-- promote `staging -> production` if validation succeeds
-- create a new `PATCH` version and start the next staging cycle
-
-### cherryPick
-
-Manual `workflow_dispatch` for deploying a specific already-merged PR directly to `staging` or `production`, bypassing the normal release cycle.
-
-**Inputs:**
-
-| Input              | Required | Description                                     |
-| ------------------ | -------- | ----------------------------------------------- |
-| `PULL_REQUEST_URL` | Yes      | Full URL of the merged Kiroku PR to cherry-pick |
-| `TARGET`           | Yes      | `staging` or `production`                       |
-
-**What it does:**
-
-1. Validates the actor has write/admin access and the PR is merged into `PetrCala/Kiroku`.
-2. Creates a new version via `createNewVersion`:
-   - `TARGET=staging` → `BUILD` bump (e.g. `0.3.11-5 → 0.3.11-6`)
-   - `TARGET=production` → `PATCH` bump (e.g. `0.3.11-6 → 0.3.12-0`)
-3. Cherry-picks the version bump commit and the PR's merge commit onto the target branch.
-4. Pushes the target branch, triggering the normal `deploy` workflow.
-5. Labels the original PR `CP Staging` or `CP Production`.
-6. Notifies Discord on success, conflict, or failure.
-
-**Conflict handling:** if the cherry-pick cannot be applied cleanly, the workflow creates a conflict-resolution branch and opens a PR against the target branch with step-by-step manual resolution instructions. Discord is notified with a link to the conflict PR.
-
-**Post-production staging sync:** after a successful production cherry-pick, the workflow automatically performs a second `PATCH` bump on `master` and cherry-picks it to `staging`. This keeps staging's version strictly higher than production, which is required to submit new builds to the App Store and Play Store.
-
-### testBuild
-
-Builds ad-hoc PR apps for manual testing before merge. This is separate from the release cycle.
+On `production`, `deploy` submits the build already on TestFlight to App Store review, completes the previous Play rollout unless [the gate](#ramping-a-staged-rollout) blocks, and promotes Android from internal at 1%. A newer push cancels a running production deploy. A production deploy that fails in `prep`, and a failed production web deploy, post to the `#alerts` Discord channel ([Failure alerts](../../.github/workflows/README.md#failure-alerts)).
 
 ## Local Production Builds
 

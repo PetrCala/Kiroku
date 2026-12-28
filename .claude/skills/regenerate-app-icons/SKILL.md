@@ -85,7 +85,7 @@ translate inside the vector XML.
 | ------------------------------------------------------------- | ---------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
 | `mipmap-*/ic_launcher.png` (legacy launcher, per density)     | 48dp             | 100%         | Pre-Android-8 launchers don't apply masks; the PNG is the icon                                                                |
 | `drawable/ic_launcher_foreground.xml` (vector, per flavor)    | 108dp viewport   | inner 60%    | Launcher applies its mask shape; corners outside the 66dp safe zone may be clipped                                            |
-| `@color/ic_launcher_background` (resource, shared)            | n/a              | n/a          | Solid `BRAND_BG` from `values/ic_launcher_background.xml`                                                                     |
+| `@color/ic_launcher_background` (resource, shared)            | n/a              | n/a          | White (`brandIconBg`), from `values/ic_launcher_background.xml`                                                               |
 | `drawable/ic_launcher_monochrome.png` (single PNG, prod only) | 432px (xxxhdpi)  | inner 60%    | Themed-icons silhouette; Android scales the single PNG down per density                                                       |
 | `bootsplash_logo.png` (per density)                           | 288dp            | inner ~37%   | react-native-bootsplash default; matches Android 12+ `windowSplashScreenAnimatedIcon` and stays inside the 192dp visible area |
 
@@ -105,7 +105,7 @@ alongside the art (matching the raster pipeline's behavior).
 Android 13+'s **Settings → Wallpaper & style → Themed icons** replaces the
 adaptive foreground with a tinted silhouette derived from the `<monochrome>`
 layer. If we included it on the `development` / `staging` / `adhoc`
-adaptive-icon XMLs, all four builds would render the same tinted K when
+adaptive-icon XMLs, all four builds would render the same tinted silhouette when
 Themed Icons is enabled — erasing the corner badge that distinguishes them.
 Only prod includes the layer; flavor variants fall back to standard
 colored adaptive rendering on themed devices.
@@ -168,7 +168,7 @@ SVG, committing). The script itself is idempotent and safe to re-run.
 
    Expected output ends with `Done. All icons generated successfully.` and
    takes a few seconds. If you see `Cannot find module 'sharp'`, run
-   `npm install` first — `sharp` is a devDependency.
+   `bun install` first; `sharp` is a devDependency.
 
 3. **Inspect the diff.** Use `git status --short` to see what changed. Expect
    to see:
@@ -195,6 +195,7 @@ ios/kiroku/Images.xcassets/AppIcon.appiconset/AppIcon~ios-marketing.png`
            assets/images/app-logo-splash.svg \
            assets/images/app-logo-silhouette.svg \
            assets/images/app-logo--*.svg \
+           assets/images/app-logo.png \
            ios/kiroku/Images.xcassets/ \
            android/app/src/ \
            web/
@@ -301,10 +302,8 @@ generator after editing; you may also need to `git rm` the orphaned files.
 - The user wants to edit individual SVG icons inside `assets/images/` that
   aren't the app logo (e.g. `KirokuIcons` UI glyphs). Those are not part of
   the generation pipeline.
-- The user wants to change the splash-screen background color. That's
-  `yellowStrong` in `src/styles/theme/colors.ts` + `node
-scripts/sync-brand-colors.mjs` (see "Backdrop color sync"), not a direct
-  icon-script edit — though you should rerun the generator afterwards.
+- The user wants to change the splash-screen background color. See "Backdrop
+  color sync".
 - The user wants to change the app's display name. That's `INFOPLIST_KEY_CFBundleDisplayName`
   in the pbxproj and `app_name` in Android resources — nothing to do with icons.
 

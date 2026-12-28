@@ -9,7 +9,7 @@ title: Pick the most specific semantic token for the role
 
 Theme tokens carry semantic meaning beyond color. Picking a generic token (`appColor`, `text`) when a role-specific one exists (`success`, `textError`) loses the intent and silently breaks when the design system changes one without the other. Pick the most specific token whose name matches the role of the surface being colored.
 
-The canonical list of valid token names is the `ThemeColors` type in [`src/styles/theme/types.ts`](src/styles/theme/types.ts); active values are in [`src/styles/theme/themes/light.ts`](src/styles/theme/themes/light.ts) and [`src/styles/theme/themes/dark.ts`](src/styles/theme/themes/dark.ts). The table below covers the tokens that are easy to confuse — when in doubt, prefer the role-named token over the generic one.
+The canonical list of valid token names is the `ThemeColors` type in [`src/styles/theme/types.ts`](../../../../src/styles/theme/types.ts); active values are in [`src/styles/theme/themes/light.ts`](../../../../src/styles/theme/themes/light.ts) and [`src/styles/theme/themes/dark.ts`](../../../../src/styles/theme/themes/dark.ts). The table below covers the tokens that are easy to confuse. When in doubt, prefer the role-named token over the generic one.
 
 ### Incorrect
 
@@ -42,14 +42,13 @@ A component that knows the role picks the token itself: `<Button danger text="De
 | `textError`                                   | `danger`                    | Inline form-validation message                                             |
 | `link` / `linkHover`                          | `appColor`, `text`          | Inline hyperlink in body copy                                              |
 | `cardBG`                                      | `appBG`                     | Surface of a card or tile                                                  |
-| `modalBackground`                             | `appBG`                     | Surface of a modal or sheet                                                |
 | `componentBG`                                 | `cardBG`                    | Inputs, list items, generic component surface                              |
-| `appBG`                                       | `modalBackground`, `cardBG` | Full-screen page background                                                |
-| `border`                                      | `borderFocus`               | Default 1px divider — `borderFocus` is for focus rings only                |
+| `appBG`                                       | `cardBG`                    | Full-screen page background                                                |
+| `border`                                      | `borderFocus`               | Default 1px divider; `borderFocus` is for focus rings only                 |
 | `borderLighter`                               | `border`                    | Subtle divider inside a card                                               |
-| `iconMenu`                                    | `icon`, `appLogo`           | Navigation menu icon (brand-tinted)                                        |
-| `appLogo`                                     | `icon`, `iconMenu`          | Tint passed to `<KirokuLogo />` / brand mark                               |
+| `iconMenu`                                    | `icon`                      | Navigation menu icon (brand-tinted)                                        |
 | `textSupporting`                              | `text`                      | Helper / caption / less-important copy                                     |
+| `textOnBrand`                                 | `textLight`, `textReversed` | Text on the brand yellow, which is the same in both themes                 |
 | `textReversed`                                | `textDark`, `textLight`     | Text on a surface that flips theme                                         |
 | `placeholderText`                             | `textSupporting`            | TextInput placeholder                                                      |
 | `hoverComponentBG`                            | `buttonHoveredBG`           | Hover state on a non-button component                                      |
@@ -60,8 +59,8 @@ A component that knows the role picks the token itself: `<Button danger text="De
 
 If no existing token fits, add a new semantic key:
 
-1. Add the key to `ThemeColors` in [`src/styles/theme/types.ts`](src/styles/theme/types.ts).
-2. Provide a value in **both** [`src/styles/theme/themes/light.ts`](src/styles/theme/themes/light.ts) and [`src/styles/theme/themes/dark.ts`](src/styles/theme/themes/dark.ts). Reference an existing palette entry from `colors.ts` — don't add a new raw hex unless the palette genuinely lacks the shade.
+1. Add the key to `ThemeColors` in [`src/styles/theme/types.ts`](../../../../src/styles/theme/types.ts).
+2. Provide a value in **both** [`src/styles/theme/themes/light.ts`](../../../../src/styles/theme/themes/light.ts) and [`src/styles/theme/themes/dark.ts`](../../../../src/styles/theme/themes/dark.ts). Reference a palette entry from `colors.ts`, and add the shade there first if the palette lacks it.
 
 ---
 
@@ -83,4 +82,4 @@ Flag ONLY when ALL of these are true:
 - `theme.appColor` in contexts that look like buttons, banners, or error states
 - `theme.text` in contexts that look like form validation / error copy
 - `theme.danger` outside destructive-action contexts
-- `theme.appBG` inside modals, cards, or list items
+- `theme.appBG` inside cards or list items

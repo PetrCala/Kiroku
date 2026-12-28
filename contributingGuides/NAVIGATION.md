@@ -25,7 +25,7 @@ The signed-in root stack contains:
 - `RightModalNavigator`: the right-hand panel, with a stack each for drinking sessions, profiles, settings, social screens and the notification list
 - `SessionsCalendarNavigator` and `DayOverviewNavigator`
 - `OnboardingModalNavigator`, which is always mounted. `OnboardingGuard` opens it.
-- The "not found", add-friend and shared session join screens
+- The "not found" screen, and the screens that invites and links open: adding a friend, joining a session or a group, nearby matching
 
 ## Navigating
 

@@ -19,7 +19,7 @@
 
 Nothing here compiles `ios/kiroku/WatchBridge.*`, the phone's side of the connection, although a change to it starts the run. Put the `Ready To Build - iOS` label on the pull request for that.
 
-The jobs run side by side, so a run takes as long as the slower UI job: the first boot of its simulator and then the tests, which is about 15 minutes with 39 of them. A job in which no test ran fails.
+The jobs run side by side, so a run takes as long as the slower UI job: the first boot of its simulator and then the tests, which is about 15 minutes. A job in which no test ran fails.
 
 The watch app jobs build the shared `Kiroku Watch App` scheme from `kiroku.xcodeproj`. The watch targets have no pods, so there's no `npm install` or `pod install`, and nothing is cached. Signing is "to run locally", so no certificate or secret is involved.
 

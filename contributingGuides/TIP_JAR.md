@@ -221,7 +221,7 @@ It never prints it.
 
 **The App Store shared secret is not part of this.** RevenueCat labels that
 field "(Legacy)": it is a StoreKit 1 mechanism, and the SDK here (RevenueCat
-5.72.0 via `react-native-purchases` 10) runs StoreKit 2, which validates with
+5.106.0 via `react-native-purchases` 10) runs StoreKit 2, which validates with
 the account-level In-App Purchase Key instead. Leave the field empty unless a
 sandbox purchase actually fails validation, and fill it by hand if it ever
 comes to that.
@@ -257,12 +257,12 @@ The **first** time, the products must be submitted **attached to a binary**:
 selected in the version's In-App Purchases section before submitting.
 Products submitted on their own sit in "Waiting for Review" indefinitely.
 
-Note that `scripts/asc.mjs submit` currently submits app-only (that is
-correct while the supporter subscriptions stay parked). The release that
-carries the tip jar needs the three tip products added to the review
-submission; extend `asc.mjs submit` for that release rather than submitting
-by hand. The supporter subscriptions stay parked and unattached regardless:
-they must not ride along until the v1.1 in-app subscription flow ships.
+`node scripts/asc.mjs submit --iaps <ids> --yes` submits the version with the
+products attached (see
+[DEPLOYING.md](philosophies/DEPLOYING.md#while-ios-is-in-review) for how the
+production deploy stays off an open submission). The supporter subscriptions
+stay parked and unattached: they must not ride along until the v1.1 in-app
+subscription flow ships.
 
 ### 6. Testing once approved
 

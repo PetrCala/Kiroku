@@ -52,14 +52,10 @@ month that is already badly shaped is exactly what must not survive. Note
 `seedTestSessions` is not a substitute; it flags 12% of sessions as blackouts
 and itemises double-digit drink counts, both of which the contract forbids.
 
-The 2026-07 set is the cautionary tale. It was captured from an account showing
-a friend list of seven people each labelled "1h sober" / "2Y sober", a month
-totalling 84.5 units with single days of 33.2 and 23.5, and a session summary
-itemising 33 drinks. App Review rejected that version under Guideline 1.4
-(Physical Harm) for being "marketed as a blood alcohol content calculator", and
-a published screenshot of per-person sobriety timers is the most plausible thing
-a reviewer read that way. Screenshots are not decoration here; they are the
-evidence a reviewer judges the app on.
+Screenshots are the evidence a reviewer judges the app on. App Review rejected a
+version under Guideline 1.4 (Physical Harm) as "marketed as a blood alcohol
+content calculator" when its shots showed per-person sobriety timers, very high
+unit totals and a session of 33 drinks.
 
 ---
 
@@ -80,30 +76,18 @@ evidence a reviewer judges the app on.
      skipped, and if none of them have any, the newest day that does is used.
 
      List the **oldest** session day first. The day overview is an ascending
-     list that centres whichever day it opens, and it cannot centre its first
-     row, so the oldest day clamps to the top of the list. Opening a later day
-     centres it instead and leaves the 40% bottom spacer exposed underneath:
-     opening the newest of four August sessions measured 43% blank, opening
-     the oldest measured 30% and showed all four session cards.
+     list that can't centre its first row, so the oldest day sits at the top.
+     A later day is centred, which leaves the bottom of the screen blank.
 
    - `dump_a11y`: log the full accessibility tree for every screen. Turn this
      on whenever a selector broke.
    - `fail_slow`: keep going after a build or launch error.
 
-3. Budget two to three hours per dispatch, and remember a capture is two
-   dispatches (`en-only` and `cs-only`). **Run them one after the other, never
-   at the same time.** Both sign into the same demo account, and step 02 opens
-   a live session on it: on 2026-09-08 two concurrent dispatches produced an
-   `In session / Resume` banner across the other run's Home hero shot, and the
-   second run's step 02 resumed the first run's empty session instead of
-   starting its own. The run now discards its session when it finishes, but
-   two runs overlapping still share one account's state.
-   Measured on 2026-08-17 with `phone-only`: ~6 minutes of setup, ~1h40m to
-   build the scheme (the app, every pod, and the embedded watch target) before
-   a single screenshot is taken, ~10 minutes to link, install, boot and launch,
-   then under 2 minutes to shoot all seven. Runner variance between two
-   identical dispatches was ~17 minutes, and the slowest phone job so far took
-   2h51m, hence the 180-minute cap on the job.
+3. Budget two to three hours per dispatch (the job is capped at 180 minutes,
+   and building the scheme takes most of it). A capture is two dispatches
+   (`en-only` and `cs-only`). **Run them one after the other, never at the same
+   time.** Both sign into the same demo account and step 02 opens a live session
+   on it, so one run picks up or photographs the other's session.
 4. When the run finishes, download the `ios-screenshots-<sha>` artifact from
    the workflow summary page. PNGs are organized as
    `ios/<locale>/<device>/*.png`.
@@ -113,15 +97,10 @@ evidence a reviewer judges the app on.
 
 ### Why a green UI test is not the signal
 
-The UI test never asserts. A step that cannot reach its screen records a
-`[capture-miss]` line and moves on, for two reasons:
-
-- A missed step must never publish the WRONG screen. The 2026-07 set shipped
-  three shots that were really Statistics screens under other filenames,
-  because the helpers tapped optimistically and `snapshot()` captured whatever
-  was still on screen. Now a step that cannot reach its screen takes no
-  screenshot at all.
-- One broken selector must not hide the other five, given the round trip.
+The UI test never asserts. A step that can't reach its screen records a
+`[capture-miss]` line and takes no screenshot. That way the wrong screen is never
+published under another shot's filename, and one broken selector doesn't hide
+the other shots.
 
 `scripts/verify-captured-screenshots.mjs` is the gate instead. It runs as a
 workflow step, compares the PNGs on disk against the shot manifest in
@@ -130,28 +109,17 @@ or suspiciously small. Run it yourself with `npm run verify-screenshots`.
 
 When it fails, grep the fastlane log artifact for `[capture-miss]`.
 
-A second gate covers the one failure that verification cannot see. The app's UI
-language is an in-app preference, not the device locale, so a non-English
-capture depends on the test walking Settings > Preferences > Language. When that
-navigation misses, every screenshot comes out in English, and nothing else
-notices: the files exist, they are full size, and no check can read what
-language a PNG is in. On 2026-09-08 a complete `cs-CZ` capture came out in
-English on a green run, from a single `[capture-miss] switchLocale: Settings tab
-did not open`. The **Fail if the locale switch was missed** step now fails any
-non-`en-only` dispatch that logs it.
+A second gate covers what that check can't see. The app's UI language is an
+in-app preference, not the device locale, so a Czech capture depends on the test
+walking Settings > Preferences > Language. If that misses, every shot comes out
+in English at full size. The **Fail if the locale switch was missed** step fails
+any non-`en-only` dispatch that logs `[capture-miss] switchLocale`.
 
-The cause is a race, not a broken selector. `logIn()` returns as soon as the
-Home Screen testID enters the tree, which is well before the account's sessions
-have hydrated into Onyx, and the locale switch is the very first thing that runs
-after it. The same `openSettings()` call succeeds every time at step 07, once
-the app has settled. `switchLocaleIfNeeded()` now waits for a day cell to report
-sessions and retries the tap three times; the retries are logged as
-`[capture-retry] switchLocale`, and seeing attempt 1 fail there is normal.
-
-A stale live session was the first suspect and turned out not to be the cause:
-the failure reproduced on an account with no ongoing session. It is still worth
-clearing (it puts an "In session / Resume" banner on the Home hero shot), which
-`kiroku-cli seedDemoSession` now does.
+The switch runs right after login, before the account's sessions have loaded, so
+`switchLocaleIfNeeded()` waits for a day with sessions and retries. A
+`[capture-retry] switchLocale` for attempt 1 is normal. A live session left open
+on the account puts an "In session / Resume" banner on the Home shot;
+`kiroku-cli seedDemoSession` clears it.
 
 ### Required GitHub secrets
 
@@ -159,7 +127,7 @@ clearing (it puts an "In session / Resume" banner on the Home hero shot), which
 | --------------------- | ------------------------------------------------- |
 | `APPLE_DEMO_EMAIL`    | Demo account login (App Store Review credentials) |
 | `APPLE_DEMO_PASSWORD` | Demo account password                             |
-| `PROD_ENV_FILE`       | Contents of `.env.production`                     |
+| `PRODUCTION_ENV_FILE` | Contents of `.env.production`                     |
 
 `KIROKU_DEMO_EMAIL` / `KIROKU_DEMO_PASSWORD` (used inside the UI test) are
 aliased from `APPLE_DEMO_*` in the workflow, so you only need one set.
@@ -187,7 +155,7 @@ time, so nothing leaks back into the repo.
 
 ### Why we generate the target instead of committing it
 
-Adding a UI Testing Bundle target via Xcode's UI in Xcode 26:
+Adding a UI Testing Bundle target via Xcode's UI (Xcode 26 or later):
 
 - Bumps `ios/kiroku.xcodeproj/project.pbxproj` to `objectVersion = 70`.
 - Restructures the file using `PBXFileSystemSynchronizedRootGroup` (Xcode
@@ -412,56 +380,25 @@ are documented but not yet wired into CI:
    bundle exec fastlane android screenshots
    ```
 
-An Android CI job (using `reactivecircus/android-emulator-runner`) is a
-planned follow-up; see the TODO at the bottom of `screenshots.yml`.
+An Android CI job isn't built. It needs the setup above on `master` first; see
+the TODO at the bottom of `screenshots.yml`.
 
 ---
 
-## Known gaps the first run will surface
+## Known gaps
 
-The UI test code in
-[`ios/KirokuUITests/ScreenshotTests.swift`](../ios/KirokuUITests/ScreenshotTests.swift)
-and
-[`android/app/src/androidTest/.../ScreenshotTest.kt`](../android/app/src/androidTest/java/com/alcohol_tracker/screenshots/ScreenshotTest.kt)
-makes a few assumptions that may need adjustment after the first run:
+The UI tests are
+[`ScreenshotTests.swift`](../ios/KirokuUITests/ScreenshotTests.swift) (iOS) and
+[`ScreenshotTest.kt`](../android/app/src/androidTest/java/com/alcohol_tracker/screenshots/ScreenshotTest.kt)
+(Android).
 
-- **Inputs lack `testID`s.** The login fields are matched by `firstMatch` on
-  text/secure text fields. If a future screen change reorders them, login
-  breaks. Long-term fix: add `testID="loginEmail"` / `testID="loginPassword"`
-  on the inputs in `src/screens/SignUp/AuthScreen.tsx`.
-
-- **Bottom tab bar buttons lack `testID`s.** Matched by their localized
-  labels (`"Start"`, `"Settings"`, `"Nastavení"`…). If translations change
-  in [`src/languages/en.ts`](../src/languages/en.ts) or
-  [`src/languages/cs_cz.ts`](../src/languages/cs_cz.ts), update the matcher
-  arrays in the test files to match.
-
-- **Submit button labels.** Same story, matched on `"Log In"` /
-  `"Přihlásit se"`. Update if the strings change.
-
-- **Calendar day cells.** The test taps the first element with the
-  accessibility identifier `DayMarking`. If your demo account has no recorded
-  sessions in the current month, this selector will fail; see the
-  prerequisite at the top of this doc.
-
-- **In-app locale switch flow.** The test navigates
-  Settings → Preferences → Language → (Czech/English). If the menu structure
-  changes, update `switchLocaleIfNeeded()` in both test files.
-
----
-
-## What this doesn't include (yet)
-
-- **Android CI job**: the `android :screenshots` lane works locally but
-  needs the Gradle setup + AVD wiring + manifest permission landed on master
-  before it can be lifted into CI. Follow-up.
-- **`frameit` device bezels**: uncomment the line in the iOS lane once
-  you've installed it (`bundle exec fastlane frameit setup`).
-- **Auto-upload to App Store Connect / Play Console**: both lanes currently
-  stop after capturing PNGs. Wiring them into the existing `production`
-  lanes via `deliver` / `supply` with `skip_screenshots: false` is the
-  natural next step once you trust the output.
-- **Underlying `kirokuTests` `SWIFT_VERSION` fix**: the workaround lives in
-  `fastlane/Snapfile` (`xcargs("SWIFT_VERSION=5.0")`). The root-cause fix
-  belongs in a separate PR that edits the `kirokuTests` target in
-  `ios/kiroku.xcodeproj`.
+- **Inputs lack `testID`s.** The login fields are matched as the first text and
+  secure fields. The fix is `testID`s on the inputs in
+  `src/screens/SignUp/AuthScreen.tsx`.
+- **Buttons are matched by their labels** (tabs, the login button, the language
+  menu). If the strings in `en.ts` or `cs_cz.ts` change, update the matchers.
+- **The Android test is behind the app.** It opens a day by the description
+  `DayMarking`, which the app doesn't set, and its shot names don't match the
+  manifest.
+- **`SWIFT_VERSION`:** `fastlane/Snapfile` passes `SWIFT_VERSION=5.0` because the
+  `kirokuTests` target sets none.

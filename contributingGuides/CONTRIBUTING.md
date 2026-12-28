@@ -18,7 +18,7 @@ Contributors talk in our [Discord](https://discord.gg/PjvUFkuwMv). You can also 
 All code changes go through a pull request.
 
 1. Fork the repository and create a branch.
-2. Make your change. If you add user-facing text, add the English strings to `src/languages/en.ts` only.
+2. Make your change. If you add user-facing text, add the English strings to `src/languages/en.ts`, then fill the other locales with the `translate` skill. A unit test fails while a locale lacks a key.
 3. Open a pull request against `master` and fill in the template, including the manual tests you ran. Don't target `staging` or `production`; those are handled by the [release process](philosophies/DEPLOYING.md).
 4. GitHub requests a review from the code owner automatically.
 5. These checks must pass before a merge:

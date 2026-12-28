@@ -7,7 +7,7 @@ title: Use the correct loading indicator based on navigation context
 
 ### Reasoning
 
-If loading hangs, users need an escape route. When navigation (back button, close) is visible alongside the loader, users can escape - use `ActivityIndicator`. When no navigation is visible, users are trapped - use `FullscreenLoadingIndicator` with `shouldUseGoBackButton={true}` which shows an emergency "Go Back" button after timeout. This prop is being migrated to become default, so set it explicitly for now.
+If loading hangs, users need an escape route. `FullscreenLoadingIndicator` is absolutely positioned over its whole parent and has no way out of its own, so it can cover the navigation (back button, close). When navigation belongs on the screen, keep it visible and use `ActivityIndicator` under it. When there is none, use `FullscreenLoadingIndicator` rather than building a fullscreen loader by hand.
 
 ### Incorrect
 
@@ -17,11 +17,6 @@ If loading hangs, users need an escape route. When navigation (back button, clos
   <HeaderWithBackButton title="Settings" />
   <FullscreenLoadingIndicator />
 </ScreenWrapper>;
-
-// No navigation, missing shouldUseGoBackButton - user trapped if loading hangs
-function ValidateLoginPage() {
-  return <FullscreenLoadingIndicator />;
-}
 
 // ActivityIndicator as sole content without navigation - use FullscreenLoadingIndicator
 function AuthLoadingPage() {
@@ -41,15 +36,15 @@ function AuthLoadingPage() {
 ### Correct
 
 ```tsx
-// No navigation in return - FullscreenLoadingIndicator with shouldUseGoBackButton
+// No navigation on this screen
 function ValidateLoginPage() {
-  return <FullscreenLoadingIndicator shouldUseGoBackButton />;
+  return <FullscreenLoadingIndicator />;
 }
 
-// Loader and navigation in DIFFERENT returns - OK to use FullscreenLoadingIndicator
+// Loader and navigation in DIFFERENT returns: OK
 function SettingsPage() {
   if (isLoading) {
-    return <FullscreenLoadingIndicator shouldUseGoBackButton />;
+    return <FullscreenLoadingIndicator />;
   }
   return (
     <ScreenWrapper>
@@ -88,15 +83,13 @@ function SettingsPage() {
 Flag ONLY when ANY of these patterns is found:
 
 - `FullscreenLoadingIndicator` and `HeaderWithBackButton` (or other navigation like close button) are **both under the same JSX tree** (not separated by conditionals)
-- `FullscreenLoadingIndicator` without `shouldUseGoBackButton` prop when **no navigation component** (e.g., `HeaderWithBackButton`, close button) **is rendered in the same return statement or conditional branch**
 - `ActivityIndicator` as the **sole/main screen content** (flex:1 container, early return) without any navigation component (e.g., `HeaderWithBackButton`, close button) **in the same return statement or conditional branch**
 
 **DO NOT flag if:**
 
 **For `FullscreenLoadingIndicator`:**
 
-- Visibility is controlled by `FullScreenLoaderContext`
-- Navigation visible in different conditional branches (separate return statement) AND has `shouldUseGoBackButton={true}`
+- The loader and the navigation are in different conditional branches (separate return statements)
 
 **For `ActivityIndicator`:**
 

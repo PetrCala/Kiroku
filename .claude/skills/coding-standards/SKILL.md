@@ -16,6 +16,7 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 | Consistency          | `CONSISTENCY-*`          | Platform checks, magic values, unused props, ESLint discipline        |
 | Clean React Patterns | `CLEAN-REACT-PATTERNS-*` | Composition, component ownership, state structure                     |
 | Styling              | `STYLING-*`              | Theme tokens, brand color sync, no inline styles, reuse before adding |
+| UI                   | `UI-*`                   | Loading indicators                                                    |
 
 ## Quick Reference
 
@@ -23,7 +24,7 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 
 - [PERF-1](rules/perf-1-no-spread-in-renderitem.md) — No spread in renderItem
 - [PERF-2](rules/perf-2-early-return.md) — Return early before expensive work
-- [PERF-3](rules/perf-3-onyx-list-item-provider.md) — Use OnyxListItemProvider in renderItem
+- [PERF-3](rules/perf-3-onyx-list-item-provider.md): No useOnyx for shared data in each list item
 - [PERF-5](rules/perf-5-shallow-comparison.md) — Shallow over deep comparisons
 - [PERF-6](rules/perf-6-derive-state-from-props.md) — Derive state from props
 - [PERF-7](rules/perf-7-reset-via-key-prop.md) — Reset via key prop
@@ -63,6 +64,10 @@ Coding standards for the Kiroku app. Each standard is a standalone file in `rule
 - [STYLING-4](rules/styling-4-brand-color-sync.md) — Brand color edits go through the sync script
 - [STYLING-5](rules/styling-5-no-inline-styles.md): Do not use inline style objects
 - [STYLING-6](rules/styling-6-reuse-existing-styles.md): Reuse an existing style or StyleUtils helper before adding one
+
+### UI
+
+- [UI-1](rules/ui-1-correct-loading-indicator.md): Use the correct loading indicator for the navigation context
 
 How styles are organized, and how to fix a failing lint rule: [`contributingGuides/STYLING.md`](../../../contributingGuides/STYLING.md).
 
