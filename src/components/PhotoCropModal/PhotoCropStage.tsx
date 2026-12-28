@@ -31,6 +31,13 @@ import {getDraggedOffset, getMaskPath, getWheelZoom} from './cropGeometry';
 /** How long a double tap's zoom, or the way back from past an edge, takes. */
 const SETTLE_MS = 220;
 
+/**
+ * A drag counts once the finger has moved this far. Anything shorter can be a
+ * tap that slipped, and a drag ending right after a double tap would stop its
+ * zoom.
+ */
+const PAN_START_DISTANCE = 10;
+
 /** The longest gap between the two taps of a double tap. */
 const DOUBLE_TAP_MS = 250;
 
@@ -175,7 +182,7 @@ function PhotoCropStage({
       });
 
     const pan = Gesture.Pan()
-      .minDistance(1)
+      .minDistance(PAN_START_DISTANCE)
       .withTestId('photo-crop-pan')
       // Moves the photo by each step rather than to a place, so a finger that
       // stays down after a pinch carries on from where the pinch left it.
