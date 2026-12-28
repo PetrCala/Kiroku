@@ -8,8 +8,6 @@ import type {ErrorMapping} from './types';
  * If ever more data has to be kept about each error, the values here can be extended into a full-fledged object.
  */
 const ERROR_MAPPING: ErrorMapping = {
-  [ERRORS.STORAGE.OBJECT_NOT_FOUND]: 'errors.storage.objectNotFound',
-  [ERRORS.STORAGE.UNAUTHORIZED]: 'errors.storage.unauthorized',
   [ERRORS.AUTH.ACCOUNT_CREATION_LIMIT_EXCEEDED]:
     'errors.auth.accountCreationLimitExceeded',
   [ERRORS.AUTH.ACCOUNT_DELETION_FAILED]: 'errors.auth.accountDeletionFailed',
@@ -42,7 +40,6 @@ const ERROR_MAPPING: ErrorMapping = {
   [ERRORS.DATABASE.USER_CREATION_FAILED]: 'errors.database.userCreationFailed',
   [ERRORS.HOME_SCREEN.TITLE]: 'errors.homeScreen.title',
   [ERRORS.HOME_SCREEN.NO_LIVE_SESSION]: 'errors.homeScreen.noLiveSession',
-  [ERRORS.IMAGE_UPLOAD.FETCH_FAILED]: 'errors.imageUpload.fetchFailed',
   [ERRORS.IMAGE_UPLOAD.UPLOAD_FAILED]: 'errors.imageUpload.uploadFailed',
   [ERRORS.IMAGE_UPLOAD.CHOICE_FAILED]: 'errors.imageUpload.choiceFailed',
   [ERRORS.ONYX.GENERIC]: 'errors.onyx.generic',

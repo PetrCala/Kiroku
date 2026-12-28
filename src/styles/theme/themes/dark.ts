@@ -55,7 +55,6 @@ const darkTheme = {
   textReversed: colors.productLight900,
   textMutedReversed: colors.productDark700,
   textError: colors.red,
-  offline: colors.productDark700,
   cardBG: colors.productDark200,
   chartInk: colors.productDark750,
   chartComparison: colors.productDark650,

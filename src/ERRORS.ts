@@ -2,7 +2,7 @@ import type DeepValueOf from './types/utils/DeepValueOf';
 
 /**
  * A centralized object defining all known error keys used in the application.
- * This object categorizes errors based on their domain (e.g., STORAGE, AUTH, DATABASE)
+ * This object categorizes errors based on their domain (e.g., AUTH, DATABASE)
  * and provides a consistent reference for error handling throughout the codebase.
  *
  * Usage:
@@ -10,10 +10,6 @@ import type DeepValueOf from './types/utils/DeepValueOf';
  * - Update or extend this object as new error categories or keys are introduced.
  */
 const ERRORS = {
-  STORAGE: {
-    OBJECT_NOT_FOUND: 'storage/object-not-found',
-    UNAUTHORIZED: 'storage/unauthorized',
-  },
   AUTH: {
     ACCOUNT_CREATION_LIMIT_EXCEEDED: 'auth/account-creation-limit-exceeded',
     ACCOUNT_DELETION_FAILED: 'user/account-deletion-failed',
@@ -52,7 +48,6 @@ const ERRORS = {
     NO_LIVE_SESSION: 'home-screen/no-live-session',
   },
   IMAGE_UPLOAD: {
-    FETCH_FAILED: 'image-upload/fetch-failed',
     UPLOAD_FAILED: 'image-upload/upload-failed',
     CHOICE_FAILED: 'image-upload/choice-failed',
   },

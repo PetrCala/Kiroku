@@ -19,14 +19,12 @@ import * as DeviceCapabilities from '@libs/DeviceCapabilities';
 import getButtonState from '@libs/getButtonState';
 import getPlatform from '@libs/getPlatform';
 import type {MaybePhraseKey} from '@libs/Localize';
-import type {AvatarSource} from '@libs/UserUtils';
 import variables from '@styles/variables';
 import * as Session from '@userActions/Session';
 import CONST from '@src/CONST';
 import type IconAsset from '@src/types/utils/IconAsset';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
 import * as KirokuIcons from './Icon/KirokuIcons';
-import Avatar from './Avatar';
 import Badge from './Badge';
 import FormHelpMessage from './FormHelpMessage';
 import Hoverable from './Hoverable';
@@ -38,17 +36,11 @@ import SelectCircle from './SelectCircle';
 import Text from './Text';
 
 type IconProps = {
-  /** Flag to choose between avatar image or an icon */
+  /** What kind of image `icon` is */
   iconType?: typeof CONST.ICON_TYPE_ICON;
 
   /** Icon to display on the left side of component */
   icon: IconAsset;
-};
-
-type AvatarProps = {
-  iconType?: typeof CONST.ICON_TYPE_AVATAR;
-
-  icon: AvatarSource;
 };
 
 type NoIcon = {
@@ -110,9 +102,6 @@ type MenuItemBaseProps = {
 
   /** Any additional styles to pass to the icon container. */
   iconStyles?: StyleProp<ViewStyle>;
-
-  /** A fallback avatar icon to display when there is an error on loading avatar from remote URL. */
-  fallbackIcon?: IconAsset;
 
   /** An icon to display under the main item */
   furtherDetailsIcon?: IconAsset;
@@ -182,17 +171,11 @@ type MenuItemBaseProps = {
   /** Whether this item is selected */
   isSelected?: boolean;
 
-  /** Prop to represent the size of the avatar images to be shown */
-  avatarSize?: ValueOf<typeof CONST.AVATAR_SIZE>;
-
   /** Used to truncate the text with an ellipsis after computing the text layout */
   numberOfLinesTitle?: number;
 
   /** Used to truncate the description with an ellipsis after computing the text layout */
   numberOfLinesDescription?: number;
-
-  /**  Whether we should use small avatar subscript sizing the for menu item */
-  isSmallAvatarSubscriptMenu?: boolean;
 
   /** The type of brick road indicator to show. */
   brickRoadIndicator?: ValueOf<typeof CONST.BRICK_ROAD_INDICATOR_STATUS>;
@@ -234,7 +217,7 @@ type MenuItemBaseProps = {
   testID?: string;
 };
 
-type MenuItemProps = (IconProps | AvatarProps | NoIcon) & MenuItemBaseProps;
+type MenuItemProps = (IconProps | NoIcon) & MenuItemBaseProps;
 
 function MenuItem(
   {
@@ -259,7 +242,6 @@ function MenuItem(
     iconWidth,
     iconHeight,
     iconStyles,
-    fallbackIcon = KirokuIcons.UserIcon,
     shouldShowTitleIcon = false,
     titleIcon,
     shouldShowRightIcon = false,
@@ -284,8 +266,6 @@ function MenuItem(
     shouldShowRightComponent = false,
     shouldUseRowFlexDirection = false,
     rightComponent,
-    avatarSize = CONST.AVATAR_SIZE.DEFAULT,
-    isSmallAvatarSubscriptMenu = false,
     brickRoadIndicator,
     shouldGreyOutWhenDisabled = true,
     shouldUseDefaultCursorWhenDisabled = false,
@@ -328,11 +308,7 @@ function MenuItem(
       styles.flexShrink1,
       styles.popoverMenuText,
       // eslint-disable-next-line no-nested-ternary
-      shouldPutLeftPaddingWhenNoIcon || icon
-        ? avatarSize === CONST.AVATAR_SIZE.SMALL
-          ? styles.ml2
-          : styles.ml3
-        : {},
+      shouldPutLeftPaddingWhenNoIcon || icon ? styles.ml3 : {},
       shouldShowBasicTitle ? {} : styles.textStrong,
       numberOfLinesTitle !== 1 ? styles.preWrap : styles.pre,
       interactive && disabled ? styles.userSelectNone : {},
@@ -476,54 +452,34 @@ function MenuItem(
                         styles.cursorDisabled,
                     ]}>
                     {!icon && shouldPutLeftPaddingWhenNoIcon && (
-                      <View
-                        style={[
-                          styles.popoverMenuIcon,
-                          iconStyles,
-                          StyleUtils.getAvatarWidthStyle(avatarSize),
-                        ]}
-                      />
+                      <View style={[styles.popoverMenuIcon, iconStyles]} />
                     )}
                     {icon && (
-                      <View
-                        style={[
-                          styles.popoverMenuIcon,
-                          iconStyles,
-                          StyleUtils.getAvatarWidthStyle(avatarSize),
-                        ]}>
-                        {typeof icon !== 'string' &&
-                          iconType === CONST.ICON_TYPE_ICON && (
-                            <Icon
-                              contentFit={contentFit}
-                              hovered={isHovered}
-                              pressed={pressed}
-                              src={icon}
-                              width={iconWidth}
-                              height={iconHeight}
-                              fill={
-                                displayInDefaultIconColor
-                                  ? undefined
-                                  : (iconFill ??
-                                    StyleUtils.getIconFillColor(
-                                      getButtonState(
-                                        focused || isHovered,
-                                        pressed,
-                                        success,
-                                        disabled,
-                                        interactive,
-                                      ),
-                                      true,
-                                      isPaneMenu,
-                                    ))
-                              }
-                            />
-                          )}
-                        {iconType === CONST.ICON_TYPE_AVATAR && (
-                          <Avatar
-                            imageStyles={[styles.alignSelfCenter]}
-                            source={icon as AvatarSource}
-                            fallbackIcon={fallbackIcon}
-                            size={avatarSize}
+                      <View style={[styles.popoverMenuIcon, iconStyles]}>
+                        {iconType === CONST.ICON_TYPE_ICON && (
+                          <Icon
+                            contentFit={contentFit}
+                            hovered={isHovered}
+                            pressed={pressed}
+                            src={icon}
+                            width={iconWidth}
+                            height={iconHeight}
+                            fill={
+                              displayInDefaultIconColor
+                                ? undefined
+                                : (iconFill ??
+                                  StyleUtils.getIconFillColor(
+                                    getButtonState(
+                                      focused || isHovered,
+                                      pressed,
+                                      success,
+                                      disabled,
+                                      interactive,
+                                    ),
+                                    true,
+                                    isPaneMenu,
+                                  ))
+                            }
                           />
                         )}
                       </View>
@@ -555,9 +511,7 @@ function MenuItem(
                       style={[
                         styles.justifyContentCenter,
                         styles.flex1,
-                        StyleUtils.getMenuItemTextContainerStyle(
-                          isSmallAvatarSubscriptMenu,
-                        ),
+                        StyleUtils.getMenuItemTextContainerStyle(),
                         shouldUseRowFlexDirection && [
                           styles.flexRow,
                           styles.justifyContentBetween,
@@ -729,5 +683,5 @@ function MenuItem(
 
 MenuItem.displayName = 'MenuItem';
 
-export type {AvatarProps, IconProps, MenuItemBaseProps, MenuItemProps, NoIcon};
+export type {IconProps, MenuItemBaseProps, MenuItemProps, NoIcon};
 export default forwardRef(MenuItem);

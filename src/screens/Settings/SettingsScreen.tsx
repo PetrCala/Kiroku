@@ -40,7 +40,6 @@ type MenuData = {
   action?: () => void;
   link?: string | (() => Promise<string>);
   iconStyles?: StyleProp<ViewStyle>;
-  fallbackIcon?: IconAsset;
   title?: string;
   shouldShowRightIcon?: boolean;
   iconRight?: IconAsset;
@@ -258,7 +257,6 @@ function SettingsScreen() {
                   }
                 })}
                 iconStyles={item.iconStyles}
-                fallbackIcon={item.fallbackIcon}
                 ref={popoverAnchor}
                 hoverAndPressStyle={styles.hoveredComponentBG}
                 shouldBlockSelection={!!item.link}

@@ -1,9 +1,7 @@
 import Onyx from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import CONST from '@src/CONST';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
-import type IconAsset from '@src/types/utils/IconAsset';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {User} from 'firebase/auth';
 import type {UserDataList, UserPrivateData} from '@src/types/onyx/UserData';
@@ -15,62 +13,6 @@ Onyx.connect({
     appUpdateDismissed = val;
   },
 });
-
-type AvatarSource = IconAsset | string;
-
-/**
- * Helper method to return the default avatar associated with the given userID
- * @param [userID]
- * @returns
- */
-function getDefaultAvatar(
-  userID: UserID = '-1',
-  avatarURL?: string,
-): IconAsset {
-  if (userID === '-1') {
-    return KirokuIcons.UserIcon;
-  }
-
-  return {uri: avatarURL ?? ''};
-}
-
-/**
- * Given a user's avatar path, returns true if user doesn't have an avatar or if URL points to a default avatar
- * @param avatarSource - the avatar source from user's personalDetails
- */
-function isDefaultAvatar(
-  avatarSource?: AvatarSource,
-): avatarSource is string | undefined {
-  if (typeof avatarSource === 'string') {
-    if (
-      avatarSource.includes('images/avatars/avatar_') ||
-      avatarSource.includes('images/avatars/default-avatar_') ||
-      avatarSource.includes('images/avatars/user/default')
-    ) {
-      return true;
-    }
-  }
-
-  if (!avatarSource) {
-    // If source is undefined, we should also use a default avatar
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * Provided an avatar source, if source is a default avatar, return the associated SVG.
- * Otherwise, return the URL or SVG pointing to the user-uploaded avatar.
- *
- * @param avatarSource - the avatar source from user's personalDetails
- * @param userID - the userID of the user
- */
-function getAvatar(avatarSource?: AvatarSource, userID?: UserID): AvatarSource {
-  return isDefaultAvatar(avatarSource)
-    ? getDefaultAvatar(userID, avatarSource)
-    : avatarSource;
-}
 
 /**
  * Non-production-only session bypass for the mandatory email-verification modal.
@@ -160,13 +102,9 @@ function shouldShowUpdateModal(
 }
 
 export {
-  getAvatar,
   getCurrentUserSupporterStatus,
-  getDefaultAvatar,
   getUserIsSupporter,
-  isDefaultAvatar,
   setDevBypassEmailVerification,
   shouldShowVerifyEmailModal,
   shouldShowUpdateModal,
 };
-export type {AvatarSource};

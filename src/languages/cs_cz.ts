@@ -557,14 +557,6 @@ export default {
       title: 'Je vyžadován přístup k fotoaparátu',
       message: 'Tato aplikace potřebuje přístup k vaší kameře pro focení.',
     },
-    read_photos: {
-      title: 'Je vyžadován přístup k fotografiím',
-      message: 'Tato aplikace potřebuje přístup k vašim fotografiím.',
-    },
-    write_photos: {
-      title: 'Je vyžadován přístup k úpravě fotografií',
-      message: 'Tato aplikace potřebuje oprávnění k ukládání fotografií.',
-    },
     notifications: {
       title: 'Je vyžadován přístup k oznámením',
       message:
@@ -3617,17 +3609,6 @@ export default {
     refresh: 'Obnovit',
   },
   errors: {
-    storage: {
-      objectNotFound: {
-        title: 'Objekt nenalezen',
-        message:
-          'Požadovaný objekt nebyl nalezen. Zkontrolujte údaje a zkuste to znovu.',
-      },
-      unauthorized: {
-        title: 'Neoprávněný přístup',
-        message: 'Nemáte potřebná oprávnění k provedení této akce.',
-      },
-    },
     auth: {
       accountDeletionFailed: {
         title: 'Nepodařilo se smazat účet',
@@ -3771,10 +3752,6 @@ export default {
       },
     },
     imageUpload: {
-      fetchFailed: {
-        title: 'Nahrání obrázku selhalo',
-        message: 'Nepodařilo se načíst obrázek. Zkuste to prosím znovu.',
-      },
       uploadFailed: {
         title: 'Nahrání obrázku selhalo',
         message:

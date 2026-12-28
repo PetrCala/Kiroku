@@ -34,45 +34,10 @@ import getCardStyles from './cardStyles';
 import createTooltipStyleUtils from './generators/TooltipStyleUtils';
 import type {
   AllStyles,
-  AvatarSizeName,
-  AvatarSizeValue,
-  AvatarStyle,
   ButtonStateName,
   ParsableStyle,
   TextColorStyle,
-  SVGAvatarColorStyle,
 } from './types';
-
-const avatarBorderSizes: Partial<Record<AvatarSizeName, number>> = {
-  [CONST.AVATAR_SIZE.SMALL_SUBSCRIPT]: variables.componentBorderRadiusSmall,
-  [CONST.AVATAR_SIZE.MID_SUBSCRIPT]: variables.componentBorderRadiusSmall,
-  [CONST.AVATAR_SIZE.SUBSCRIPT]: variables.componentBorderRadiusMedium,
-  [CONST.AVATAR_SIZE.SMALLER]: variables.componentBorderRadiusMedium,
-  [CONST.AVATAR_SIZE.SMALL]: variables.componentBorderRadiusMedium,
-  [CONST.AVATAR_SIZE.HEADER]: variables.componentBorderRadiusMedium,
-  [CONST.AVATAR_SIZE.DEFAULT]: variables.componentBorderRadiusNormal,
-  [CONST.AVATAR_SIZE.MEDIUM]: variables.componentBorderRadiusLarge,
-  [CONST.AVATAR_SIZE.LARGE]: variables.componentBorderRadiusLarge,
-  [CONST.AVATAR_SIZE.XLARGE]: variables.componentBorderRadiusLarge,
-  [CONST.AVATAR_SIZE.LARGE_BORDERED]: variables.componentBorderRadiusRounded,
-  [CONST.AVATAR_SIZE.SMALL_NORMAL]: variables.componentBorderRadiusMedium,
-};
-
-const avatarSizes: Record<AvatarSizeName, AvatarSizeValue> = {
-  [CONST.AVATAR_SIZE.DEFAULT]: variables.avatarSizeNormal,
-  [CONST.AVATAR_SIZE.SMALL_SUBSCRIPT]: variables.avatarSizeSmallSubscript,
-  [CONST.AVATAR_SIZE.MID_SUBSCRIPT]: variables.avatarSizeMidSubscript,
-  [CONST.AVATAR_SIZE.SUBSCRIPT]: variables.avatarSizeSubscript,
-  [CONST.AVATAR_SIZE.SMALL]: variables.avatarSizeSmall,
-  [CONST.AVATAR_SIZE.SMALLER]: variables.avatarSizeSmaller,
-  [CONST.AVATAR_SIZE.LARGE]: variables.avatarSizeLarge,
-  [CONST.AVATAR_SIZE.XLARGE]: variables.avatarSizeXLarge,
-  [CONST.AVATAR_SIZE.MEDIUM]: variables.avatarSizeMedium,
-  [CONST.AVATAR_SIZE.LARGE_BORDERED]: variables.avatarSizeLargeBordered,
-  [CONST.AVATAR_SIZE.HEADER]: variables.avatarSizeHeader,
-  [CONST.AVATAR_SIZE.MENTION_ICON]: variables.avatarSizeMentionIcon,
-  [CONST.AVATAR_SIZE.SMALL_NORMAL]: variables.avatarSizeSmallNormal,
-};
 
 /**
  * Converts a color in hexadecimal notation into RGB notation.
@@ -174,55 +139,6 @@ function extractValuesFromRGB(color: string): number[] | null {
   }
 
   return null;
-}
-
-/**
- * Return the style size from an avatar size constant
- */
-function getAvatarSize(size: AvatarSizeName): number {
-  return avatarSizes[size];
-}
-
-/**
- * Return the width style from an avatar size constant
- */
-function getAvatarWidthStyle(size: AvatarSizeName): ViewStyle {
-  const avatarSize = getAvatarSize(size);
-  return {
-    width: avatarSize,
-  };
-}
-
-/**
- * Return the border radius for an avatar
- */
-function getAvatarBorderRadius(size: AvatarSizeName, type?: string): ViewStyle {
-  if (type === CONST.ICON_TYPE_AVATAR) {
-    return {borderRadius: avatarBorderSizes[size]};
-  }
-
-  // Default to rounded border
-  return {borderRadius: variables.buttonBorderRadius};
-}
-
-/**
- * Return the border style for an avatar
- */
-function getAvatarBorderStyle(size: AvatarSizeName, type: string): ViewStyle {
-  return {
-    overflow: 'hidden',
-    ...getAvatarBorderRadius(size, type),
-  };
-}
-
-/**
- * Helper method to return formatted backgroundColor and fill styles
- */
-function getBackgroundColorAndFill(
-  backgroundColor: string,
-  fill: string,
-): SVGAvatarColorStyle {
-  return {backgroundColor, fill};
 }
 
 type SafeAreaPadding = {
@@ -791,15 +707,11 @@ function getDirectionStyle(
 }
 
 /**
- * Returns the text container styles for menu items depending on if the menu item container a small avatar
+ * Returns the text container styles for menu items, which give every row its minimum height
  */
-function getMenuItemTextContainerStyle(
-  isSmallAvatarSubscriptMenu: boolean,
-): ViewStyle {
+function getMenuItemTextContainerStyle(): ViewStyle {
   return {
-    minHeight: isSmallAvatarSubscriptMenu
-      ? variables.avatarSizeSubscript
-      : variables.componentSizeNormal,
+    minHeight: variables.componentSizeNormal,
   };
 }
 
@@ -825,9 +737,6 @@ function getCheckboxPressableStyle(borderRadius = 6): ViewStyle {
 
 const staticStyleUtils = {
   combineStyles,
-  getAvatarBorderStyle,
-  getAvatarSize,
-  getAvatarWidthStyle,
   getBackgroundColorStyle,
   getBackgroundColorWithOpacityStyle,
   getColorWithOpacity,
@@ -849,7 +758,6 @@ const staticStyleUtils = {
   getMinimumHeight,
   getMaximumHeight,
   getMaximumWidth,
-  getBackgroundColorAndFill,
   getBorderColorStyle,
   getCheckboxPressableStyle,
   getColorStyle,
@@ -928,19 +836,6 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
         maxHeight -
         styles.textInputMultilineContainer.paddingTop -
         styles.textInputContainer.borderBottomWidth,
-    };
-  },
-
-  /**
-   * Return the style from an avatar size constant
-   */
-  getAvatarStyle: (size: AvatarSizeName): AvatarStyle => {
-    const avatarSize = getAvatarSize(size);
-    return {
-      height: avatarSize,
-      width: avatarSize,
-      borderRadius: avatarSize,
-      backgroundColor: theme.offline,
     };
   },
 
@@ -1323,4 +1218,4 @@ const DefaultStyleUtils = createStyleUtils(defaultTheme, defaultStyles);
 
 export default createStyleUtils;
 export {DefaultStyleUtils};
-export type {StyleUtilsType, AvatarSizeName};
+export type {StyleUtilsType};

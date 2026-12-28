@@ -459,14 +459,6 @@ export default {
       title: 'Camera Access Required',
       message: 'This app needs access to your camera for taking pictures.',
     },
-    read_photos: {
-      title: 'Access to Photos Required',
-      message: 'This app requires access to your photos to function properly.',
-    },
-    write_photos: {
-      title: 'Write Photos Access Required',
-      message: 'This app needs access to write photos to your device.',
-    },
     notifications: {
       title: 'Notification Access Required',
       message: 'This app needs access to send notifications to your device.',
@@ -3639,18 +3631,6 @@ export default {
     refresh: 'Refresh',
   },
   errors: {
-    storage: {
-      objectNotFound: {
-        title: 'Object Not Found',
-        message:
-          'The requested object could not be found. Please check the details and try again.',
-      },
-      unauthorized: {
-        title: 'Unauthorized Access',
-        message:
-          'You do not have the necessary permissions to perform this action.',
-      },
-    },
     auth: {
       accountDeletionFailed: {
         title: 'Account Deletion Failed',
@@ -3799,10 +3779,6 @@ export default {
       },
     },
     imageUpload: {
-      fetchFailed: {
-        title: 'Image Upload Failed',
-        message: 'Could not fetch the image. Please try again.',
-      },
       uploadFailed: {
         title: 'Image Upload Failed',
         message: 'There was an error uploading your image. Please try again.',
