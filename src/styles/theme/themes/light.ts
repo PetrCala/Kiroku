@@ -54,7 +54,6 @@ const lightTheme = {
   textReversed: colors.productDark900,
   textMutedReversed: colors.productLight700,
   textError: colors.red,
-  offline: colors.productLight700,
   cardBG: colors.productLight200,
   chartInk: colors.productLight750,
   chartComparison: colors.productLight650,

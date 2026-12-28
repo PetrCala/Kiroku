@@ -1,4 +1,3 @@
-// SinglePermissionHandler.js
 import {check, checkNotifications} from 'react-native-permissions';
 import type {Permission} from 'react-native-permissions';
 import getPlatform from '@libs/getPlatform';

@@ -422,24 +422,6 @@ const CONST = {
     SMALL: 'small',
     LARGE: 'large',
   },
-  AVATAR_SIZE: {
-    XLARGE: 'xlarge',
-    LARGE: 'large',
-    MEDIUM: 'medium',
-    DEFAULT: 'default',
-    SMALL: 'small',
-    SMALLER: 'smaller',
-    SUBSCRIPT: 'subscript',
-    SMALL_SUBSCRIPT: 'small-subscript',
-    MID_SUBSCRIPT: 'mid-subscript',
-    LARGE_BORDERED: 'large-bordered',
-    HEADER: 'header',
-    MENTION_ICON: 'mention-icon',
-    SMALL_NORMAL: 'small-normal',
-  },
-  AVATAR_ROW_SIZE: {
-    DEFAULT: 4,
-  },
   BROWSER: {
     SAFARI: 'safari',
     OTHER: 'other',
@@ -908,7 +890,6 @@ const CONST = {
   LANGUAGES: ['en', 'cs_cz'],
 
   ICON_TYPE_ICON: 'icon',
-  ICON_TYPE_AVATAR: 'avatar',
   INVALID_CHARS: ['.', '#', '$', '[', ']'],
   JSON_CODE: {
     BAD_REQUEST: 400,

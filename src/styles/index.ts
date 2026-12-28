@@ -843,10 +843,6 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.componentSizeNormal,
     },
 
-    noBorderRadius: {
-      borderRadius: 0,
-    },
-
     noBorder: {
       borderWidth: 0,
       borderTopWidth: 0,

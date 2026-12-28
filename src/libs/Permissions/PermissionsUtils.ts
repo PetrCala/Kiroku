@@ -24,9 +24,4 @@ const permissionIsDenied = (status: GeneralPermissionStatus) => {
   return deniedStatuses.some(deniedStatus => deniedStatus === status);
 };
 
-const AndroidFilePermissions = [
-  PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE,
-  PermissionsAndroid.PERMISSIONS.WRITE_EXTERNAL_STORAGE,
-];
-
-export {permissionIsGranted, permissionIsDenied, AndroidFilePermissions};
+export {permissionIsGranted, permissionIsDenied};

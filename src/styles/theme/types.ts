@@ -60,7 +60,6 @@ type ThemeColors = {
   textReversed: Color;
   textMutedReversed: Color;
   textError: Color;
-  offline: Color;
   cardBG: Color;
   /** Marks of a chart that don't stand for a session colour. At least 3:1 on `cardBG`, and so is the next one. */
   chartInk: Color;

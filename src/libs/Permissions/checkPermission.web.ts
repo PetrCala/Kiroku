@@ -5,7 +5,7 @@ import type {PermissionKey} from './types';
  * we answer from the browser's own permission surfaces instead:
  *  - location → the Permissions API (`navigator.permissions`) when available.
  *  - notifications → the Notification API's current grant.
- *  - photo/camera reads → always granted: the web pickers (`<input type=file>`,
+ *  - camera → always granted: the web pickers (`<input type=file>`,
  *    getUserMedia) drive their own prompts at use time, so there is nothing to
  *    pre-check.
  *
@@ -37,8 +37,8 @@ async function checkPermission(
     );
   }
 
-  // read_photos / write_photos / camera: the browser prompts inline when the
-  // picker is opened, so there is no separate grant to verify here.
+  // camera: the browser prompts inline when the picker is opened, so there is
+  // no separate grant to verify here.
   return true;
 }
 

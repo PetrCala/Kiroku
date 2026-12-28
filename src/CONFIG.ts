@@ -76,7 +76,6 @@ const kirokuURLRoot = useNgrok && ngrokURL ? ngrokURL : kirokuComWithProxy;
 const TEST_HOST = '127.0.0.1';
 const TEST_AUTH_PORT = 9099;
 const TEST_REALTIME_DATABASE_PORT = 9001;
-const TEST_STORAGE_BUCKET_PORT = 9199;
 
 export default {
   APP_NAME: 'kiroku',
@@ -151,6 +150,5 @@ export default {
     AUTH_URL: `http://${TEST_HOST}:${TEST_AUTH_PORT}`,
     AUTH_PORT: TEST_AUTH_PORT,
     DATABASE_PORT: TEST_REALTIME_DATABASE_PORT,
-    STORAGE_BUCKET_PORT: TEST_STORAGE_BUCKET_PORT,
   },
 } as const;

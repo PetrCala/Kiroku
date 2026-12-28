@@ -21,7 +21,6 @@ const mockRequest = jest.fn();
 const mockRequestMultiple = jest.fn();
 jest.mock('react-native', () => ({
   Linking: {openSettings: jest.fn()},
-  Platform: {OS: 'ios', Version: '18.0'},
   PermissionsAndroid: {
     request: (...args: unknown[]): unknown => mockRequest(...args),
     requestMultiple: (...args: unknown[]): unknown =>
@@ -32,8 +31,6 @@ jest.mock('react-native', () => ({
       NEVER_ASK_AGAIN: 'never_ask_again',
     },
     PERMISSIONS: {
-      READ_EXTERNAL_STORAGE: 'android.permission.READ_EXTERNAL_STORAGE',
-      WRITE_EXTERNAL_STORAGE: 'android.permission.WRITE_EXTERNAL_STORAGE',
       ACCESS_FINE_LOCATION: 'android.permission.ACCESS_FINE_LOCATION',
       ACCESS_COARSE_LOCATION: 'android.permission.ACCESS_COARSE_LOCATION',
     },
@@ -47,6 +44,12 @@ jest.mock('@src/CONST', () => ({
 jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
   default: jest.fn(() => 'ios'),
+}));
+
+const mockWarn = jest.fn();
+jest.mock('@libs/Log', () => ({
+  __esModule: true,
+  default: {warn: (...args: unknown[]): unknown => mockWarn(...args)},
 }));
 
 jest.mock('@libs/Localize', () => ({
@@ -127,5 +130,9 @@ describe('requestPermission for the location on Android', () => {
   it('counts a request that throws as a denial', async () => {
     mockRequestMultiple.mockRejectedValue(new Error('no activity'));
     await expect(requestPermission('location')).resolves.toBe(false);
+    expect(mockWarn).toHaveBeenCalledWith(
+      'Failed to request the location permission',
+      {error: 'no activity'},
+    );
   });
 });
