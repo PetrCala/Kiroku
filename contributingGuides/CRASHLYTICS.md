@@ -74,9 +74,9 @@ That login can also write to the project. The script never does, but an unattend
 
 The script never falls back to the CLI login in a job: it stops if either variable is defined but empty, or if `CI` is set and neither is.
 
-### One-time setup for the rollout bumper
+### The rollout bumper's access
 
-The bumper and the production deploy sign in as the account they already use for Play, `fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com`, through Workload Identity Federation. One access token, with the `androidpublisher` and `cloud-platform` scopes, goes to `play.mjs` as `PLAY_ACCESS_TOKEN` and to this script as `CRASHLYTICS_ACCESS_TOKEN`, so there is no new account, key or secret. That account needs one role on `alcohol-tracker-db`, where the Crashlytics API is already enabled:
+The bumper and the production deploy sign in as the account they already use for Play, `fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com`, through Workload Identity Federation. One access token, with the `androidpublisher` and `cloud-platform` scopes, goes to `play.mjs` as `PLAY_ACCESS_TOKEN` and to this script as `CRASHLYTICS_ACCESS_TOKEN`, so there is no new account, key or secret. That account holds one role for this on `alcohol-tracker-db`, where the Crashlytics API is enabled. To grant it again:
 
 ```bash
 gcloud projects add-iam-policy-binding alcohol-tracker-db --member="serviceAccount:fastlane-kiroku@alcohol-tracker-db.iam.gserviceaccount.com" --role="roles/firebasecrashlytics.viewer" --condition=None
@@ -84,13 +84,13 @@ gcloud projects add-iam-policy-binding alcohol-tracker-db --member="serviceAccou
 
 In the console that is **IAM & Admin → IAM → Grant access**, role **Firebase Crashlytics Viewer**. The role also allows reading the project's Cloud Logging views.
 
-Then check it. The run summary should show a verdict, not "Crashlytics could not be read". Until this has passed once, treat the service account route as untested:
+The role is in place. To check the route after a change, run this and look for a verdict in the run summary, not "Crashlytics could not be read":
 
 ```bash
 gh workflow run androidRolloutBumper.yml -f DRY_RUN=true -f VERSION_CODE=1001000202
 ```
 
-Until the role is granted, the bumper can't read Crashlytics, so it doesn't step a rollout and says so every night. The production deploy still completes the previous rollout, with a warning in its run.
+Without the role the bumper can't read Crashlytics, so it doesn't step a rollout and says so every night. The production deploy still completes the previous rollout, with a warning in its run.
 
 ### Quota of the CLI login
 

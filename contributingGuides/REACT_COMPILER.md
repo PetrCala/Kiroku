@@ -1,14 +1,10 @@
 # React Compiler
 
-## What is the React Compiler?
-
-[React Compiler](https://react.dev/learn/react-compiler) is a tool designed to enhance the performance of React applications by automatically memoizing components that lack optimizations.
-
-React Compiler is enabled in both the webpack (web) and metro (mobile) build pipelines via `babel-plugin-react-compiler`. The plugin options live in a single shared module (`config/babel/reactCompilerConfig.js`) that is consumed by both `babel.config.js` and the compliance check script below.
+[React Compiler](https://react.dev/learn/react-compiler) memoizes components and hooks automatically. It's on in both the webpack (web) and Metro (mobile) builds through `babel-plugin-react-compiler`. `config/babel/reactCompilerConfig.js` holds the options, shared by `babel.config.js` and the compliance check.
 
 ## React Compiler CI check
 
-A CI check runs on every PR that modifies `.ts` or `.tsx` files. It uses `@babel/core`'s `transformSync` with `babel-plugin-react-compiler` to check whether each changed file's components and hooks compile successfully.
+The check runs on pull requests that change more than docs, over the changed `.ts` and `.tsx` files.
 
 ### What the CI check enforces
 
@@ -54,146 +50,33 @@ npm run react-compiler-compliance-check check --verbose src/components/
 
 - `--verbose` -- Show detailed output including skipped files and files that compiled successfully.
 - `--remote <name>` -- Git remote name for the base branch (default: `origin`).
+- `--offline` -- Don't fetch; compare with the local base branch ref.
 
 ## How to fix a particular problem?
 
-Below are the most common failures and approaches to fix them:
+### A ref from a custom hook: `This value cannot be modified`
 
-### New `ref` produces `Mutating a value returned from a function whose return value should not be mutated`
-
-If you encounter this error, you need to add the `Ref` postfix to the variable name. For example:
+Give the variable the `Ref` suffix, so the compiler treats it as a ref:
 
 ```diff
--const rerender = useRef();
-+const rerenderRef = useRef()
+-const rerender = useCustomRef();
++const rerenderRef = useCustomRef();
 ```
 
-### New `SharedValue` produces `Mutating a value returned from a function whose return value should not be mutated`
+### A `SharedValue`: `This value cannot be modified`
 
-If you added a modification to `SharedValue`, you'll likely encounter this error. You can ignore this error for now because the current `react-native-reanimated` API is not compatible with `react-compiler` rules. Once [this PR](https://github.com/software-mansion/react-native-reanimated/pull/6312) is merged, we'll rewrite the code to be compatible with `react-compiler`. Until then, you can ignore this error.
+Don't assign to `.value`. Use Reanimated's `.set()` and `.get()`:
+
+```diff
+-progress.value = 1;
++progress.set(1);
+```
 
 ### Existing manual memoization could not be preserved. [...]
 
-These types of errors usually occur when the calls to `useMemo` that were made manually are too complex for react-compiler to understand. React compiler is still experimental so unfortunately this can happen.
+A manual `useMemo` or `useCallback` is something the compiler can't follow.
 
-Some specific cases of this error are described below.
-
-#### The inferred dependencies did not match the manually specified dependencies
-
-This usually happens when a dependency used inside a hook is omitted. Try including the missing dependencies.
-
-Please be aware that `react-compiler` struggles with memoization of nested fields, i. e.:
-
-```ts
-// ❌ such code triggers the error
-const selectedQboAccountName = useMemo(
-  () =>
-    qboAccountOptions?.find(({id}) => id === qboConfig?.reimbursementAccountID)
-      ?.name,
-  [qboAccountOptions, qboConfig?.reimbursementAccountID],
-);
-
-// ✅ this code can be compiled successfully
-const reimbursementAccountID = qboConfig?.reimbursementAccountID;
-const selectedQboAccountName = useMemo(
-  () => qboAccountOptions?.find(({id}) => id === reimbursementAccountID)?.name,
-  [qboAccountOptions, reimbursementAccountID],
-);
-// 👍 also new version of the code creates a variable for a repeated code
-// which is great because it reduces the amount of the duplicated code
-```
-
-#### This value may be mutated later, which could cause the value to change unexpectedly
-
-This usually happens when the value returned from `useMemo` is later passed to some other function, and `react-compiler` doesn't know if the value will stay stable or be mutated.
-
-```ts
-// ❌ such code triggers the error
-const myResult = useMemo(
-  () => SearchUtils.buildSearchQueryJSON(foobar),
-  [foobar],
-);
-// [...] some other code
-const betterQuery = Utils.improveQuery(myResult);
-
-// ✅ this code can be compiled successfully
-const {myResult, betterQuery} = useMemo(() => {
-  const result = SearchUtils.buildSearchQueryJSON(foobar);
-
-  return {
-    myResult: result,
-    betterQuery: Utils.improveQuery(result),
-  };
-}, [foobar]);
-```
-
-### `Invalid nesting in program blocks or scopes`
-
-Such error may happen if we have a nested memoization, i. e.:
-
-```tsx
-const qboToggleSettingItems = [
-  {
-    onToggle: () => console.log('Hello world!'),
-    subscribedSetting: CONST.QUICKBOOKS_CONFIG.ENABLED,
-  },
-];
-
-return (
-  <Container>
-    {qboToggleSettingItems.map(item => (
-      <ToggleSettingOptionRow
-        onToggle={item.onToggle}
-        // ❌ such code triggers the error - `qboConfig?.pendingFields` is an external variable from the closure
-        // so this code is pretty complicated for `react-compiler` optimizations
-        pendingAction={settingsPendingAction(
-          [item.subscribedSetting],
-          qboConfig?.pendingFields,
-        )}
-        // ❌ such code triggers the error - `qboConfig` is an external variable from the closure
-        errors={ErrorUtils.getLatestErrorField(
-          qboConfig,
-          item.subscribedSetting,
-        )}
-      />
-    ))}
-  </Container>
-);
-```
-
-And below is a corrected version of the code:
-
-```tsx
-const qboToggleSettingItems = [
-  {
-    onToggle: () => console.log('Hello world!'),
-    subscribedSetting: CONST.QUICKBOOKS_CONFIG.ENABLED,
-    // 👇 calculate variables and memoize `qboToggleSettingItems` object (done by `react-compiler`)
-    errors: ErrorUtils.getLatestErrorField(
-      qboConfig,
-      CONST.QUICKBOOKS_CONFIG.ENABLED,
-    ),
-    pendingAction: settingsPendingAction(
-      [CONST.QUICKBOOKS_CONFIG.ENABLED],
-      qboConfig?.pendingFields,
-    ),
-  },
-];
-
-return (
-  <Container>
-    {qboToggleSettingItems.map(item => (
-      <ToggleSettingOptionRow
-        onToggle={item.onToggle}
-        // ✅ we depend only on `qboToggleSettingItems`, no more complex closures, so everything is fine
-        pendingAction={item.pendingAction}
-        // ✅ we depend only on `qboToggleSettingItems`, no more complex closures, so everything is fine
-        errors={item.errors}
-      />
-    ))}
-  </Container>
-);
-```
+If the inferred dependencies don't match the ones you listed, add the missing ones.
 
 ### `Unexpected terminal kind optional for ternary test block`
 

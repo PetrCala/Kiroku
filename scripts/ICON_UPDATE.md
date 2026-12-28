@@ -6,19 +6,6 @@ Whenever you want to change the icon, follow the steps below.
 
 ---
 
-## TL;DR for an AI agent
-
-> The masters are built from parametric geometry: edit
-> `assets/design/mascot/build-masters.mjs`, run it to refresh the three SVGs in
-> `assets/images/` (`app-logo.svg`, `app-logo-splash.svg`, `app-logo-silhouette.svg`),
-> then run `npm run generate-icons`. Verify nothing unexpected changed with
-> `git status`, then commit. No other manual edits are needed for production /
-> dev / adhoc / staging — the script handles every output. If the in-app logo
-> art changed shape, mirror it into
-> `src/components/KirokuLogo/logoShapes.ts` (a unit test locks the parity).
-
----
-
 ## 1. Files involved
 
 ### Sources of truth
@@ -64,7 +51,7 @@ See [Color model](#color-model) for the per-surface table.
 | Android adaptive XML           | `android/app/src/{main,development,staging,adhoc}/res/mipmap-anydpi-v26/ic_launcher.xml` (prod includes `<monochrome>`; flavors omit it)                                    |
 | Android boot splash            | `android/app/src/{main,development,staging,adhoc}/res/drawable-*/bootsplash_logo.png`                                                                                       |
 | Android notifications          | `android/app/src/main/res/drawable-*/ic_notification.png`                                                                                                                   |
-| In-app SVG logos               | `assets/images/app-logo--{prod,dev,staging,adhoc}.svg` (used by [`src/components/KirokuLogo.tsx`](../src/components/KirokuLogo.tsx))                                        |
+| Web boot splash logos          | `assets/images/app-logo--{prod,dev,staging,adhoc}.svg` (inlined by [`webpack.common.ts`](../config/webpack/webpack.common.ts))                                              |
 | Web                            | `web/{favicon.png,apple-touch-icon.png,og-preview-image.png}`                                                                                                               |
 | Web manifest                   | `web/manifest.json` (created on first run only; preserved on subsequent runs)                                                                                               |
 | Brand raster (README)          | `assets/images/app-logo.png` (1024×1024 mascot on the white icon field; embedded by the GitHub README)                                                                      |
@@ -78,7 +65,7 @@ tinted silhouette derived from `<monochrome>`. Production opts in; the
 from their adaptive XML.
 
 If we included it on the flavor variants, enabling Themed Icons would erase
-the corner badge — every build would render the same tinted K, making it
+the corner badge: every build would render the same tinted mascot, making it
 impossible to tell dev / staging / adhoc apart on the launcher. Dropping the
 layer keeps the colored adaptive rendering on themed devices instead.
 
@@ -126,8 +113,8 @@ npm run generate-icons
 
 # 3. Check what changed.
 git status --short
-git add assets/images/app-logo.svg
-git add assets/images/app-logo--*.svg
+git add assets/design/mascot/
+git add assets/images/app-logo*
 git add ios/kiroku/Images.xcassets/
 git add android/app/src/
 git add web/
@@ -150,18 +137,18 @@ backdrop** and renders the chip master, which carries its own white field. The
 one single-color exception is the silhouette master, used where the OS tints
 art through its alpha channel:
 
-| Surface                                     | Source                  | Background                                                             |
-| ------------------------------------------- | ----------------------- | ---------------------------------------------------------------------- |
-| iOS app icons                               | mascot, full color      | baked `ICON_BG` white (Apple requires opaque)                          |
-| iOS boot splash                             | chip master             | transparent — storyboard view bg provides the brand yellow             |
-| Android legacy launcher (`ic_launcher.png`) | mascot, full color      | baked `ICON_BG` white                                                  |
-| Android adaptive foreground (vector XML)    | mascot, full color      | transparent (vector keeps per-path fills)                              |
-| Android adaptive background                 | —                       | solid `ICON_BG` white via `@color/ic_launcher_background`              |
-| Android themed-icon monochrome (prod only)  | silhouette (face holes) | transparent (OS tints when Themed Icons is enabled)                    |
-| Android boot splash                         | chip master             | transparent — `bootsplash_background` provides the brand yellow        |
-| Android notification icons                  | silhouette (face holes) | transparent (system tints)                                             |
-| Web favicon / apple-touch / og-preview      | mascot, full color      | baked `ICON_BG` white                                                  |
-| Splash `app-logo--*.svg`                    | chip master             | rendered as-is (no theme tinting) on web splash + Android splash hider |
+| Surface                                     | Source                  | Background                                                     |
+| ------------------------------------------- | ----------------------- | -------------------------------------------------------------- |
+| iOS app icons                               | mascot, full color      | baked `ICON_BG` white (Apple requires opaque)                  |
+| iOS boot splash                             | chip master             | transparent; storyboard view bg provides the brand yellow      |
+| Android legacy launcher (`ic_launcher.png`) | mascot, full color      | baked `ICON_BG` white                                          |
+| Android adaptive foreground (vector XML)    | mascot, full color      | transparent (vector keeps per-path fills)                      |
+| Android adaptive background                 | n/a                     | solid `ICON_BG` white via `@color/ic_launcher_background`      |
+| Android themed-icon monochrome (prod only)  | silhouette (face holes) | transparent (OS tints when Themed Icons is enabled)            |
+| Android boot splash                         | chip master             | transparent; `bootsplash_background` provides the brand yellow |
+| Android notification icons                  | silhouette (face holes) | transparent (system tints)                                     |
+| Web favicon / apple-touch / og-preview      | mascot, full color      | baked `ICON_BG` white                                          |
+| Web boot splash (`app-logo--*.svg`)         | chip master             | rendered as-is (no theme tinting)                              |
 
 #### If you change a backdrop color
 
@@ -243,8 +230,7 @@ The `staging` flavor is already declared in `build.gradle`. To build it you
 need:
 
 1. A `.env.staging` file at the repo root (same shape as `.env.development`).
-2. (Optional) Staging-specific Firebase config at `android/app/src/staging/google-services.json`.
-   If not provided, the staging flavor falls back to `android/app/src/main/google-services.json`.
+2. Firebase config for the flavor at `android/app/src/staging/google-services.json`.
 
 Then:
 
@@ -252,18 +238,15 @@ Then:
 ./gradlew installStagingDebug    # or installStagingRelease
 ```
 
-### Per-variant boot splash (currently disabled)
+### Per-variant boot splash
 
-The splash storyboard / Android `bootsplash.xml` always render the production
-splash. If you want each variant to flash its own badged logo at launch:
+Android flavors show their own badged splash logo. The iOS storyboard always
+shows the production one. To change that:
 
 - **iOS:** in `ios/kiroku/BootSplash.storyboard`, change the image reference
   from `BootSplashLogo` to a build-setting variable, and wire the variable up
   per configuration. (Apple's recommended pattern is to use a build-setting
   driven `INFOPLIST_KEY_*` or to ship multiple storyboards.)
-- **Android:** add density-specific `bootsplash_logo.png` to each variant's
-  source set. The script already does this, so per-variant splashes already
-  work on Android — no further action needed.
 
 ---
 
@@ -295,14 +278,3 @@ paths, or extend `svgToVectorDrawable()` to handle the new construct.
 **Xcode shows an "Asset Catalog Compiler" warning about missing iPad sizes.**
 The script generates the full iPad icon set. If you see this warning, run
 `npm run generate-icons` again — Xcode caches asset catalog state.
-
-**`xUnique` rewrote `project.pbxproj` and the `ASSETCATALOG_COMPILER_APPICON_NAME`
-edits got reordered.** That is fine — the values themselves should still be
-correct. Verify with:
-
-```bash
-grep "ASSETCATALOG_COMPILER_APPICON_NAME" ios/kiroku.xcodeproj/project.pbxproj
-```
-
-You should see one `AppIcon`, two `AppIconDev`, two `AppIconAdHoc` (plus
-matching entries for the Tests / Watch App targets).

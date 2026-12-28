@@ -12,8 +12,8 @@ Actions are pinned to a full commit SHA with the version in a trailing comment (
 
 Key GitHub Actions workflows:
 
-- `deploy.yml`: Production deployment
-- `preDeploy.yml`: Staging deployment
+- `preDeploy.yml`: runs on every merge to `master` and updates `staging`
+- `deploy.yml`: runs on pushes to `staging` and `production` and releases from them ([DEPLOYING](../../contributingGuides/philosophies/DEPLOYING.md))
 - `testBuild.yml`: PR test builds
 - `warmAndroidCache.yml`, `seedIosCompileCache.yml`: fill the compile caches that Android and iOS builds restore
 - `test.yml`: Unit tests

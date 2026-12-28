@@ -18,5 +18,5 @@
    - **In short: _Add comments & docs, only when useful._**
 2. All copy / text shown to users in the product should be stored in the `src/languages/*` files for localization.
 3. Platform-specific files should follow the proper naming convention (see [Platform-Specific File Extensions](../README.md#platform-specific-file-extensions))
-   - Example: `MyComponent/index.android.js`
+   - Example: `MyComponent/index.android.tsx`
 4. Server-backed features should follow one of the [offline UX patterns](philosophies/OFFLINE.md).

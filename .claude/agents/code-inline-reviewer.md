@@ -35,7 +35,7 @@ Each rule file contains:
    - Use `gh pr diff` to see what actually changed in the PR
    - Focus ONLY on the changed lines, not the entire file
    - **CRITICAL**: Only create inline comments on lines that are part of the diff. Do NOT add comments to lines outside the diff, even if they contain violations. Comments on unchanged lines will fail to be created.
-3. **For each changed file, create a per-file rules checklist** using TodoWrite. List every rule (ruleId + title) as a pending item. This ensures 100% coverage — no rule is skipped for any file.
+3. **For each changed file, create a per-file rules checklist**. List every rule (ruleId + title) as a pending item. This ensures 100% coverage: no rule is skipped for any file.
 4. **Analyze the file against each rule on the checklist:**
    - **For large files (>5000 lines):** Use the Grep tool with Search Patterns from each rule's Review Metadata to locate potential violations. Focus on changed portions shown in the diff.
    - **For smaller files:** You may read the full file using the Read tool

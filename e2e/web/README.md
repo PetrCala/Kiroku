@@ -177,8 +177,7 @@ Android emulator tests (see [`../native/README.md`](../native/README.md)).
   `npm run test:e2e:web:ui` opens the Playwright UI runner.
 - **Point at a deployed build:** set `PLAYWRIGHT_BASE_URL` to a PR preview-channel
   URL (or a live site) and the suite runs against that instead of a local server.
-  This is the same knob CI uses, and the same one to use for agent-driven
-  verification (`preview_navigate` / Claude-in-Chrome) against a preview channel.
+  This is the same knob CI uses.
 - **CI:** the `playwright` job in `.github/workflows/deployWeb.yml` runs this
   against the PR preview channel when a PR is labeled `Ready To Build - Web`,
   and `.github/workflows/webCanary.yml` runs it against app-dev.kiroku.cz after
