@@ -289,7 +289,7 @@ Until you say yes, the section has no numbers, only an offer:
 ### 6.5 How it's counted
 
 - **A day counts as logged** when the drinks of the sessions that may be counted add up to more than 0 of the owner's units, as in Statistics. Deleted drinks and empty sessions count for nothing.
-- A session is filed under the day it started, in the session's own time zone, else in its owner's, as in the calendar.
+- A session is filed under the day it started, in the session's own time zone, else in its owner's, as in the calendar. One logged live before its owner's day start hour counts on the day before ([`day-boundary.md`](./day-boundary.md)).
 - **Private sessions aren't counted**, also not in your own row, so you see what others see. The note under the list says so: "Days with nothing logged. Private sessions aren't counted."
 - **Today isn't counted** until it's over, so nobody's evening is a free day at noon. Which month is current and which days are over goes by the reader's time zone, for every row.
 - So a number here can differ from the month card on a profile, which includes today and, for yourself, private sessions.
@@ -319,48 +319,15 @@ Built on the notification system ([`notifications.md`](./notifications.md)). Its
 
 ## 8. Contract
 
-The server side is in `kiroku-api`. Every route is under `/v1/groups`, needs a signed-in user unless it says otherwise, and answers in the usual envelope with `onyxData`.
+The server side is in `kiroku-api`. Every route is under `/v1/groups`, needs a signed-in user unless it says otherwise, and answers in the usual envelope with `onyxData`. Bodies, responses, who may call, refusals and rate limits are in [the API reference](https://github.com/PetrCala/kiroku-api/blob/master/docs/api/reference.md#groups-buildgroupsrouter). This section has what the app builds on.
 
 ### 8.1 Stored
 
-```ts
-// groups/{groupId}: the one source of truth. Changed only in a transaction on this path.
-type GroupDoc = {
-  name: string;
-  icon: string; // a key such as "fox", /^[a-z][a-z0-9_]{0,23}$/. The app maps it to an emoji
-  created_at: number;
-  members_can_invite?: false; // absent means true
-  invite_code?: string;
-  members: Record<
-    UserID,
-    {
-      role: 'owner' | 'admin' | 'member';
-      joined_at: number;
-      shares_month_at?: number; // when they agreed to compare. Absent means they don't
-    }
-  >;
-  invites?: Record<UserID, {invited_by: UserID; invited_at: number}>;
-  sessions?: Record<DrinkingSessionId, {host_id: UserID; added_at: number}>; // one per host, ten at most
-};
+The app never reads the stored shape: all of it is closed to clients in the database rules. It's in [`types.ts`](https://github.com/PetrCala/kiroku-api/blob/master/src/lib/groups/types.ts). `groups/{groupId}` is the one source of truth, and `user_groups/{uid}` is an index that follows it. That has its own root, not `users/{uid}`, because a write that arrives just after an account was wiped would leave a stub there that blocks signing up again. Creating and joining need a finished account.
 
-// group_invite_codes/{code}: groupId. Trusted only while the group's invite_code points back
-// user_groups/{uid}/groups/{groupId}: joined_at
-// user_groups/{uid}/invites/{groupId}: {name, icon, invited_by, invited_at}
-// user_groups/{uid}/removed_from/{groupId}: when (closes the link to them)
-// user_groups/{uid}/declined/{groupId}: when (no push for 30 days)
-// user_groups/{uid}/consents/{groupId}: {agreed_at, stopped_at?, version: 1}
-// user_groups/{uid}/seen_at: last GET /v1/groups
-```
-
-- **The group decides, the per-person index follows.** The index entry is written **before** the membership transaction and taken back if that's refused. On leaving it's deleted **after**, in a transaction on that one value that only deletes the `joined_at` it removed. So the index always holds at least the real memberships, and a late delete can't take a newer one. `invites` does the same with `invited_at`. `removed_from` is written before the removal.
-- **A read repairs**: an index entry without a membership is dropped.
-- **Nobody who left is named in a group.** Leaving or being removed takes the invites somebody sent and the sessions they put on the page with them.
-- **Its own root, not `users/{uid}`**, because a write that arrives just after an account was wiped would leave a stub there that blocks signing up again. Creating and joining need a finished account.
-- **40 members at most**, checked in the join's transaction. An invite can be sent while members and pending invites are under 40. It lapses after 30 days and is dropped by the next change or read.
-- **20 groups per person** is checked before the join. Two joins at the same moment can pass it, and that's accepted.
-- Pruning in a read is a transaction too. A plain write to a group deleted meanwhile would leave a stub.
-- Ids: a push id, `/^[A-Za-z0-9_-]{20}$/`. Code: 10 characters in the friend invite code's alphabet, `/^[2-9a-kmnp-z]{10}$/`. Name: trimmed, one line, control and format characters stripped, 1 to 30 code points, through `containsProfanity`.
-- All of it is closed to clients in the database rules.
+- **40 members at most.** An invite can be sent while members and pending invites are under 40. It lapses after 30 days.
+- **20 groups per person.** Two joins at the same moment can pass it, and that's accepted.
+- Group ids are push ids the app makes, `/^[A-Za-z0-9_-]{20}$/`. Codes are 10 characters in the friend invite code's alphabet, `/^[2-9a-kmnp-z]{10}$/`. Icon keys match `/^[a-z][a-z0-9_]{0,23}$/`. A name is 1 to 30 code points, trimmed to one line, and checked for profanity.
 
 ### 8.2 On the wire
 
@@ -412,46 +379,44 @@ type Group = {
 - **A group is shown only if `groupList` has it.** A `groups_{id}` without a `name` counts as not loaded: a change can land before the first read, or after the group was left.
 - The app reads `GET /v1/groups` at app open, on reconnect, and when the Friends tab gets focus, at most once a minute. Then it removes every `groups_`, `groupFeed_` and `groupMonths_` whose id isn't in the answer. On a 404 for one group it reads the list again.
 - The page reads its group on focus, and every 60 seconds while a session is on. Somebody joining that session isn't announced to the group.
-- **One filter for reads and changes alike.** Every user id sent to a reader goes through it: `members`, `member_profiles`, `invites` (both the invited and `invited_by`), `sessions`, `people`. Banned people, and people blocked in either direction with the reader, never go out. A change naming somebody isn't sent to a member who has a block with them.
+- Banned people, and people blocked in either direction with the reader, are never named to them, in reads and in changes alike.
+- Nobody who left is named. Leaving or being removed takes the invites they sent or were sent and the sessions they put on the page with them.
 - A profile of somebody who's only invited goes to readers who see that invite, and to nobody else.
 - A change reaches the other members as a small `merge`. Somebody who's no longer in it gets `null` for `groups_{id}`, `groupFeed_{id}`, `groupMonths_{id}` and their `groupList` entry. Somebody who may no longer see all invites gets the others as `null`.
 
 ### 8.3 Routes
 
-| Route                                  | Body                                  | Who                          | Does                                                                                                                                                                                                                                                                                                                                                  |
-| -------------------------------------- | ------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /`                                |                                       |                              | `set groupList`. Stamps `seen_at`.                                                                                                                                                                                                                                                                                                                    |
-| `POST /`                               | `{group_id, name, icon}`              |                              | Creates. The app makes the id, so sending it twice creates one group. An id that isn't the caller's is a 409.                                                                                                                                                                                                                                         |
-| `GET /{id}`                            |                                       | member                       | `set groups_{id}`. Checks which sessions are still on.                                                                                                                                                                                                                                                                                                |
-| `POST /{id}/update`                    | `{name?, icon?, members_can_invite?}` | admin, owner                 | Also updates the pending invites' name and icon. Switching `members_can_invite` off resets the code.                                                                                                                                                                                                                                                  |
-| `POST /{id}/delete`                    |                                       | owner                        | Ends the group for everyone, with its code and invites.                                                                                                                                                                                                                                                                                               |
-| `GET /{id}/code`                       |                                       | who may invite               | Sidecar `groupCode: {code}`. Made on first use. Never stored in Onyx.                                                                                                                                                                                                                                                                                 |
-| `POST /{id}/code/reset`                |                                       | admin, owner                 | A new code. The old one stops at once.                                                                                                                                                                                                                                                                                                                |
-| `POST /{id}/invites`                   | `{user_ids}` (1 to 39)                | who may invite               | Sidecar `groupInvites: Record<uid, 'invited' \| 'already_invited' \| 'already_member' \| 'unable'>`. `unable` covers: not a mutual friend, a block with any member, banned, no account, removed (unless an admin invites). A member who isn't an admin gets `already_invited` only for their own invite or a mutual friend's, and `unable` otherwise. |
-| `POST /{id}/invites/withdraw`          | `{user_id}`                           | inviter, admin, owner        | For anybody else it's a 200 that changes nothing, whether or not there's an invite, so nobody can find out who's been invited.                                                                                                                                                                                                                        |
-| `GET /{id}/invite`                     |                                       | the invited person           | Sidecar `groupPreview`, as for a signed-in code.                                                                                                                                                                                                                                                                                                      |
-| `POST /{id}/invites/respond`           | `{accept}`                            | the invited person           | Joins, or drops the invite. Accepting into a full group is a 409 `full`, and the invite stays.                                                                                                                                                                                                                                                        |
-| `GET /code/{code}`                     |                                       | anyone, signed out too       | Sidecar `groupPreview: {name, icon}`.                                                                                                                                                                                                                                                                                                                 |
-| `GET /code/{code}/preview`             |                                       | signed in                    | Sidecar `groupPreview: {name, icon, member_count, friend_ids, group_id?}`. `group_id` only for a member. The count is after the reader's own filter.                                                                                                                                                                                                  |
-| `POST /join`                           | `{code}`                              |                              | Joining a group you're in already succeeds.                                                                                                                                                                                                                                                                                                           |
-| `POST /{id}/leave`                     | `{successor_id?}`                     | member                       | Without a successor the server picks (§5.2). The last one out ends the group.                                                                                                                                                                                                                                                                         |
-| `POST /{id}/members/remove`            | `{user_id}`                           | by §5.2                      |                                                                                                                                                                                                                                                                                                                                                       |
-| `POST /{id}/members/role`              | `{user_id, role}`                     | owner                        | `owner` hands over, and the old owner becomes an admin.                                                                                                                                                                                                                                                                                               |
-| `POST /{id}/compare`                   | `{share}`                             | member                       | §6.3.                                                                                                                                                                                                                                                                                                                                                 |
-| `GET /{id}/month`                      |                                       | member who compares          | §8.4.                                                                                                                                                                                                                                                                                                                                                 |
-| `GET /{id}/feed?limit=&before=`        |                                       | member                       | As `GET /v1/feed`, over the members who are the caller's friends. Onyx key `groupFeed_{id}`, sidecar `feedPage`.                                                                                                                                                                                                                                      |
-| `POST /{id}/sessions`                  | `{session_id, leave_session_id?}`     | the session's host, a member | Makes the caller's own live session shared if it isn't, gives it a join code, and shows it on the page. Passes on the refusals of sharing.                                                                                                                                                                                                            |
-| `GET /{id}/sessions/{session_id}/code` |                                       | member                       | Sidecar `joinCode`, read when Join is tapped.                                                                                                                                                                                                                                                                                                         |
-| `POST /{id}/report`                    | `{reason, description?}`              | member or invited            | Stored in `reports` with the group's id, its name and icon at that moment, and its owner.                                                                                                                                                                                                                                                             |
+Under `/v1/groups`. The sidecar is what comes beside `onyxData`.
 
-- Creating, joining and accepting answer with `set groups_{id}`, a `merge` of `groupList`, and a sidecar `groupId`.
-- **404**, one body for all: a group the caller isn't in, an unknown id, a code that doesn't work, somebody who was removed, a block, a target who's gone or hidden from the caller.
-- **403**: something the caller's role doesn't allow.
-- **409** with `reason`: `full`, `too_many_groups`, `not_sharing`, `session_not_live`, and what sharing a session answers today. Every 404 reason is checked first.
-- **400**: a bad name, icon or id, with `reason` `name_language` or `name_invalid` for a name. A name that shows nothing is refused.
-- **429** with `Retry-After: 1`: too many changes to one group at the same moment.
+| Route                                  | Body                                  | Onyx key or sidecar                     |
+| -------------------------------------- | ------------------------------------- | --------------------------------------- |
+| `GET /`                                |                                       | `set groupList`                         |
+| `POST /`                               | `{group_id, name, icon}`              | `set groups_{id}`, `groupId`            |
+| `GET /{id}`                            |                                       | `set groups_{id}`                       |
+| `POST /{id}/update`                    | `{name?, icon?, members_can_invite?}` |                                         |
+| `POST /{id}/delete`                    |                                       |                                         |
+| `GET /{id}/code`                       |                                       | `groupCode: {code}`, never in Onyx      |
+| `POST /{id}/code/reset`                |                                       | `groupCode`                             |
+| `POST /{id}/invites`                   | `{user_ids}` (1 to 39)                | `groupInvites`, per person              |
+| `POST /{id}/invites/withdraw`          | `{user_id}`                           |                                         |
+| `GET /{id}/invite`                     |                                       | `groupPreview`                          |
+| `POST /{id}/invites/respond`           | `{accept}`                            | on accept, as creating                  |
+| `GET /code/{code}` (signed out too)    |                                       | `groupPreview: {name, icon}`            |
+| `GET /code/{code}/preview`             |                                       | `groupPreview`, `group_id` for a member |
+| `POST /join`                           | `{code}`                              | as creating                             |
+| `POST /{id}/leave`                     | `{successor_id?}`                     |                                         |
+| `POST /{id}/members/remove`            | `{user_id}`                           |                                         |
+| `POST /{id}/members/role`              | `{user_id, role}`                     |                                         |
+| `POST /{id}/compare`                   | `{share}`                             |                                         |
+| `GET /{id}/month`                      |                                       | `set groupMonths_{id}` (§8.4)           |
+| `GET /{id}/feed?limit=&before=`        |                                       | `groupFeed_{id}`, `feedPage`            |
+| `POST /{id}/sessions`                  | `{session_id, leave_session_id?}`     |                                         |
+| `GET /{id}/sessions/{session_id}/code` |                                       | `joinCode`, read when Join is tapped    |
+| `POST /{id}/report`                    | `{reason, description?}`              |                                         |
+
+- **404**, one body for every reason, so nothing tells a block or a removal from a group that's gone. **403** is something the caller's role doesn't allow.
+- **409** with `reason`: `full`, `too_many_groups`, `not_sharing`, `session_not_live`, `plus_limit` ([`premium.md`](./premium.md)), and what sharing a session answers. **400** for a name has `name_language` or `name_invalid`. **429** comes with `Retry-After`.
 - Doing the same thing twice succeeds and changes nothing.
-- **Limits per person and minute**: create 5, invite 10, join and respond 10, code lookups 20 (and per address), month 20, feed 60, one group 60, the rest 30.
 
 ### 8.4 The month
 
@@ -475,8 +440,7 @@ type GroupMonth = {
 ```
 
 - `people` holds the reader and every member who compares and with whom the friend gate holds **in both directions**: friends, neither hides from the other or from everyone, no block, no ban.
-- One bounded query by `start_time` per person, over both months and a day on each side, 16 at a time. A person's counts are kept in memory for ten minutes, the reader's own never. The gates are read every time.
-- A person whose read fails is left out. It isn't shown as zero.
+- The server keeps a person's counts for ten minutes, the reader's own never. A person whose read fails is left out, not shown as zero.
 - **Whenever somebody loses sight of a row** (switching off, leaving, being removed, a block, hiding), `groupMonths_{id}` is set to `null` for everyone affected, the person who acted included. The app reads it again when the page is open.
 - `own_before` is left out when it would lie before the person's first session. "By this day" stops at the last day of a shorter month.
 
@@ -498,7 +462,7 @@ type GroupMonth = {
 - **`GROUPS` has to be on by default in the build before links are shared with people who don't have the app.** Somebody who's signed out gets no remote flags, only the build's defaults. As long as groups are turned on by a remote override or an experiment, `/g/<code>` tells them that crews aren't available, and the code isn't kept through sign-up. So the order is: the build with the default on, on the web and in the stores, and only then links to people outside the app. Until then, links are for people who are signed in and have the flag.
 - The start button, the live sessions and the chips also need `SHARED_SESSIONS`.
 - The feed on the group's page also needs `SESSION_FEED`.
-- The API has no flag. It goes to production before a build that needs it.
+- The API has no flag.
 - The link also needs the iOS association file (web deploy) and the Android manifest entry (native build).
 
 ---
@@ -561,7 +525,7 @@ English is written here, Czech goes through the translation rules, with vykání
 - **Muting one group.** Only invites push now, so there's nothing to mute yet.
 - **Approving people who come through the link**, if links leak in practice.
 - **Telling members that a group was deleted.**
-- **An admin command** in `kiroku-cli` to rename or delete a reported group. Needed before the flag goes on for everyone.
+- **Comparing statistics** (sessions, drinks and kinds, over any period), each person choosing days only or amounts. The server half is built ([kiroku-api#292](https://github.com/PetrCala/kiroku-api/pull/292), with its decisions to confirm). Nothing in the app calls it.
 
 ---
 

@@ -294,31 +294,16 @@ Everything uses what's there: `SessionInvitesCard` for the card, the join screen
 - **Screen:** the photo, the title, one short paragraph, and the buttons fixed at the bottom, stacked.
 - **Slim line on Home:** one line of small supporting text with a location mark at its left and "Turn off" at its right. No card behind it.
 
-### Texts
-
-| Where                 | English                                                                                                          | Czech                                                                                                                 |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Name                  | Nearby friends                                                                                                   | Přátelé poblíž                                                                                                        |
-| Card, title | Kuba might be nearby | Kuba je možná poblízku |
-| Card, second line | Start a shared session? | Spojit relace? |
-| Push | A friend might be nearby / You both have a session running. Open Kiroku to see who. | Někdo z přátel je možná poblízku / Oběma vám běží relace. Kdo to je, uvidíte v Kiroku. |
-| Asked | Tomas / Would like to join | Tomas / Chce se přidat |
-| Buttons | Join · Open · Invite Kuba · Ask to join · Let Tomas in · Not now · Dismiss · Stop matching with Kuba | Připojit se · Otevřít · Pozvat · Požádat o připojení · Pustit dál · Teď ne · Zavřít · Přestat upozorňovat |
-| Beside the switch | Your phone sends Kiroku a square of the map about 800 m wide, never your exact spot. It's deleted when your session ends. Works on one device at a time. | Telefon odesílá do Kiroku čtverec mapy široký asi 800 m, nikdy přesné místo. Po skončení relace se smaže. Funkce běží vždy jen na jednom zařízení. |
-| Home line | Nearby friends is on · 4 friends · Turn off | Přátelé poblíž: zapnuto · 4 přátelé · Vypnout |
-
-The final wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
+The strings are in `src/languages`. Wording goes through the glossary and copy rules in `contributingGuides/COPY_VOICE.md`. Czech avoids verbs and cases that need a person's gender or an inflected name where it can.
 
 ---
 
 ## 7. Stores and privacy texts
 
-No new dependency and no new permission: `expo-location`, both Android location permissions and the iOS permission are in the app for location per drink. The iOS permission text changes, because today it speaks only about drinks.
+No new dependency and no new permission: `expo-location`, both Android location permissions and the iOS permission are in the app for location per drink. The iOS permission text and `PrivacyInfo.xcprivacy` (Coarse Location beside Precise) already cover both uses. Still to do, by hand:
 
 | Where                         | Change                                                                                                                                                                                              |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| iOS permission text, en + cs  | Covers both uses, each only when turned on. In this PR.                                                                                                                                              |
-| `PrivacyInfo.xcprivacy`       | Coarse Location added beside Precise: linked, app functionality, no tracking. In this PR.                                                                                                           |
 | App Store privacy label       | Add Coarse Location with the same answers. By hand, before the flag goes on in a store build.                                                                                                       |
 | Play, Data safety             | Approximate location: collected, optional, app functionality, not "processed ephemerally" (it's kept until the session ends, or for 3 hours). By hand.                                                                 |
 | Play, content rating          | "Shares precise location with other users" stays **No**: friends get "might be nearby", never a location.                                                                                           |
@@ -326,17 +311,16 @@ No new dependency and no new permission: `expo-location`, both Android location 
 | kiroku.cz/privacy             | Needs a paragraph: what is sent, to whom it's shown, for how long. Before the flag goes on.                                                                                                          |
 | Review notes, both stores     | How to see it with two accounts; that it's off by default, deleted with the session, and reaches only people whose session is already running.                                                       |
 
-**Android asks for both precise and approximate together.** Asking for precise alone, as the app does today, can be ignored by Android 12. This PR changes the shared permission helper, so location per drink gets the fix too.
+**Android asks for both precise and approximate together.** Android 12 can ignore a request for precise alone, so the shared permission helper asks for both, for location per drink too.
 
 ---
 
 ## 8. Turning it on
 
-1. The API goes to production first. Nothing calls it.
-2. `SHARED_SESSIONS` is on for the same people. Without it this flag does nothing.
-3. Two phones, one evening: the square size, the 30 minutes, and what basements do.
-4. The store forms and the privacy page (§7).
-5. `NEARBY_FRIENDS` in the remote config. Setting it to `false` there stops the server too.
+1. `SHARED_SESSIONS` is on for the same people. Without it this flag does nothing.
+2. Two phones, one evening: the square size, the 30 minutes, and what basements do.
+3. The store forms and the privacy page (§7).
+4. `NEARBY_FRIENDS` in the remote config. Setting it to `false` there stops the server too.
 
 ---
 

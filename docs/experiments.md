@@ -6,8 +6,6 @@ Three pieces that let Kiroku try a change on some accounts and find out honestly
 2. **Product events**: a short, closed list of things that happen in the app and that the server can't see for itself.
 3. **The analysis skill**: `.claude/skills/product-analysis`, which pulls data read-only, filters it, and reads out an experiment together with what it could and couldn't have detected.
 
-What there was before: a flag was on or off for everybody on a build (`contributingGuides/FEATURE_FLAGS.md`), with no way to give it to one account in ten. A remote `true` also switches the flag on in every older build that knows its name, finished or not. Nothing counted what happens in the app; Crashlytics and Performance only say whether it crashed or was slow.
-
 ---
 
 ## 1. Decisions
@@ -304,7 +302,7 @@ Only what was known at the end counts: a session logged after the end is left ou
 ## 7. What to run first
 
 1. **`AA_CHECK`**: a flag that changes nothing. Half on, half off, for two weeks. It shows that the split, the counting and the readout agree before anything depends on them. A sound setup still gives a false "better" or "worse" about once in 13 tries (5% from the main outcome, 2.5% from the safety checks), so one alarm there means running it again, not taking the thing apart. It's the only flag added here besides the two switches.
-2. **The Home feed** (`SESSION_FEED`) was meant to go out as a staged rollout with a holdout. It's on for everyone since 1.0.5 instead. An experiment can still take it away from a control group, and the exposure hook is in place. It's social, so read it as a check for harm.
+2. **The Home feed** (`SESSION_FEED`). It's on for everyone, but an experiment can still take it away from a control group, and the exposure hook is in place. It's social, so read it as a check for harm.
 
 How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready list and shouldn't be: taking it away again leaves half the sessions in the other form.
 
@@ -325,8 +323,8 @@ How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready lis
 1. **Do we collect product events at all?** The experiments work without them. Proposal: yes, once the policy text is out, because "is the first drink still quick to add" can't be measured any other way.
 2. **Consent: off until switched on** (§4). The alternative, on until switched off, gives far more data and, as read here, isn't allowed.
 3. **180 days** for product events.
-4. **When `EXPERIMENTS` goes on for store installs.** Proposal: a one-line change of the default in the release after this one, then `AA_CHECK`. No remote override needed.
-5. **The Home feed as the first real rollout**, with a tenth held back for four weeks.
+4. **When `EXPERIMENTS` goes on for store installs.** Proposal: a one-line change of the default in a release, then `AA_CHECK`. No remote override needed.
+5. **The Home feed as the first real experiment** (§7), with a tenth held back for four weeks. It's already on for everyone, so this means taking it from them.
 6. **The main outcome is "weeks with something logged".** It rewards keeping a log. It doesn't reward drinking on more days, because a week counts once. What it can't rule out is somebody drinking in a week they otherwise wouldn't have, which is why drinks per logged night and per week are printed next to it.
 7. **No "better" while a quarter more drinks per logged night can't be ruled out** (§6.2). Stricter than usual on purpose: a real gain will more often read "can't tell", the more so the fewer people take part.
 8. **The English and Czech texts** of the switch (§4).
@@ -339,17 +337,13 @@ Items 9 to 12 were confirmed on 2026-12-27. Items 1 to 8 are still open.
 
 ---
 
-## 10. Proposed next: what else to record, and where
+## 10. More to record: confirmed, partly built
 
-Confirmed on 2026-12-27 (items 9 to 12 of §9), and not built yet. The list that the app, the server and the scripts hold is still §3.1. Nothing below is on it until a PR adds it in every place `contributingGuides/FEATURE_FLAGS.md` lists.
+Confirmed on 2026-12-27 (items 9 to 12 of §9). The server facts (§10.4) are built. The four events and the card aren't: the list that the app, the server and the scripts hold is still §3.1, and nothing below is on it until a PR adds it in every place `contributingGuides/FEATURE_FLAGS.md` lists.
 
-The question behind this section: large social apps record a great deal of what people do in them. How much of that should Kiroku do, without measuring screens that are about to change?
+### 10.1 How much to record
 
-### 10.1 What to take from large apps
-
-They record every card shown and every tap for two reasons. A ranking model is fed by it, and with millions of accounts a change of one in a hundred shows up. Neither holds here: the feed isn't ranked (§8), and §5 says how big a difference has to be before groups of Kiroku's size show it. A count per button would be too small to read, and it would break with every redesign.
-
-What's worth taking is how they keep it in order: one closed list, each event named after what the person set out to do, and a question written next to each. §3 already works that way.
+Large apps record every card and tap to feed a ranking model and to detect changes of one in a hundred. Neither holds here: the feed isn't ranked (§8), and a count per button would be too small to read (§5) and would break with every redesign. What's worth taking is the order: one closed list, each event named after what the person set out to do, with a question written next to each.
 
 ### 10.2 Where a fact goes
 
@@ -371,24 +365,17 @@ On top of §3.1's "a question the server can't answer":
 - **Twelve at most.** A thirteenth replaces one, and an event that no readout has used for two releases comes off the list.
 - **Nothing inside a flow whose design is still moving.** Which control somebody used, how far they scrolled, how long a screen stayed open: a device test or watching five people answers that sooner (§5). The times across a flow, from opening it to the first drink and to the end, hold whatever the flow looks like.
 
-### 10.4 Server facts to add first
+### 10.4 Server facts
 
-They cover everybody, so they come before any new event. All three are changes in kiroku-api.
+kiroku-api keeps these for everybody, so no event is needed for them:
 
-| Fact                                      | Today                                                                                                                                                          | Proposal                                                                                                                                            | What it answers                                                                         |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| App version, platform and kind of install | The server's request line has the route, the status, the time taken and the hashed account. Version and platform come with product events, so from few people. | The app sends the three in a header with every request, and the request line records them.                                                          | Which builds are still in use, and whether iOS and Android differ, for every account.   |
-| When a friendship began                   | Stored as `true`, with no date.                                                                                                                                | The date is kept wherever a friendship is made (a request accepted, an invite redeemed, a shared session joined), beside the value old builds read. | Whether people with friends keep their log longer. That needs to know which came first. |
-| A push that was sent                      | Only a failed send leaves a line.                                                                                                                              | One line for each push sent, with its type and the hashed account.                                                                                  | How many pushes of each type go out, to set against how many are opened (§10.5).        |
-
-- The version and platform are something the service needs to answer a request correctly and to find a fault, which is why they're read here as needing no consent. They still need their sentence in the privacy policy. This is a reading, not legal advice (§4).
-- Request lines are kept for Cloud Logging's default of 30 days. That's enough for "which builds are in use". A question about a longer time needs the lines copied to a bucket of their own, as in §3.4.
-- The date of a friendship is the service's own record, like the friendship. It's erased with the account.
-- Which session was deleted used to be lost. The update log keeps it now, for as long as the entry stays among the newest it holds, so it isn't in this table.
+- **App version, platform and kind of install** on every request line, from the `X-Kiroku-Client` header. They're read as needing no consent, because the service needs them to answer correctly and find faults (a reading, not legal advice, §4). The privacy policy names them. Request lines are kept 30 days; a question about a longer time needs them copied to a bucket of their own, as in §3.4.
+- **When a friendship was made, and how** (`friendship_dates`). It's erased with the account.
+- **A line for each push sent** (`push_sent`), with its type.
 
 ### 10.5 Four more events
 
-For what the app is being built around now: the feed, and what friends see of each other.
+For the feed, and what friends see of each other.
 
 | Event            | Properties                                                                               | The question                                                                           | The decision it would change                                    |
 | ---------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -407,7 +394,7 @@ That makes ten of the twelve.
 
 ### 10.6 Asking once
 
-The switch (§4) is in Settings > Privacy. Most people never open that screen, so events would come from very few. The setting has to start off (§4), which leaves asking as the only way to hear from more people.
+The switch (§4) is in Settings > Privacy, which most people never open. It has to start off, so asking is the only way to hear from more people.
 
 - **One card, once.** The title and description of the switch, and two buttons of the same weight. A no is final: the card never comes back. The switch in Settings stays the way to change one's mind, either way.
 - **Never in the way of logging.** On Home, after a session has been saved. Never while a session is running, never over the logging screen, and not in the same visit as the push question or the feed's first-time screen.
@@ -416,9 +403,9 @@ The switch (§4) is in Settings > Privacy. Most people never open that screen, s
 - **Only while `PRODUCT_EVENTS` is on**, so it reaches nobody before the policy text (§4).
 - It's built like the push question: a stored "has been shown" and an action that takes the answer.
 
-Consent has to be as easy to refuse as to give, which is what the equal buttons and the single asking are for. A reading, not legal advice.
+Consent has to be as easy to refuse as to give, hence the equal buttons and the single asking. A reading, not legal advice.
 
-**The description has to cover what's sent.** §4's text names the parts of the app somebody opens and the timing of logging. It says nothing about notifications, which two of the events in §10.5 are about. With them it would read as below. A yes covers what the text said when it was given, so the list of events is settled before the first person is asked, even if some are built later. A kind of event the text doesn't cover means asking again.
+**The description has to cover what's sent.** §4's text says nothing about notifications, which two of the events in §10.5 are about. With them it would read as below. A yes covers what the text said when it was given, so the list of events is settled before the first person is asked, even if some are built later. A kind of event the text doesn't cover means asking again.
 
 |             | English                                                                                                                                                                                                                  | Czech                                                                                                                                                                                                                |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -428,10 +415,7 @@ Consent has to be as easy to refuse as to give, which is what the equal buttons 
 
 ### 10.7 The order
 
-1. **The three server facts.** Everybody is covered, and the only thing they wait for is the policy sentence about the header.
-2. **The list of events settled** (§10.5), built or not, because the texts name what's sent.
-3. **The policy text, the store answers and the switch's description** (§4, §10.6), naming the header and every event on the list.
-4. **`PRODUCT_EVENTS` on**, with the events that are built and the card.
-5. **Any event still to build**, the server first: it drops what it doesn't know (§3.3).
-
-Each step is one PR, or one in each repo.
+1. **The list of events settled** (§10.5), built or not, because the texts name what's sent.
+2. **The policy text, the store answers and the switch's description** (§4, §10.6), naming every event on the list.
+3. **`PRODUCT_EVENTS` on**, with the events that are built and the card.
+4. **Any event still to build**, the server first: it drops what it doesn't know (§3.3).
