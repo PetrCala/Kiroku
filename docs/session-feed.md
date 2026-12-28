@@ -332,7 +332,7 @@ No picture area, no icon standing in for one.
 - The drinks in a `Section` as on the summary page: radius 20, padding 20, the title, 12, then rows with a 20 pt icon, a gap of 12, the name and the count, 12 apart. The summary page's row of three stats would repeat what's on top, so it's left out.
 - 12, then "Report this session", a row 52 high, radius 20, with a 20 pt `Info`. It opens the report screen with the session's id, which starts on a "session" reason ("Inappropriate session", **proposal**) and sends the id with that reason, harassment and "something else". If the server can't find the session, the report is filed against the person.
 
-Your own sessions use the summary page instead. Its photos open in the viewer too.
+Your own sessions use the summary page instead. Its photos open in the viewer too. With the session replay on, that page opens with this top as well, under its own header and with everything for managing the session below it (docs/session-replay.md, 1.1).
 
 ### 8.8 The viewer
 

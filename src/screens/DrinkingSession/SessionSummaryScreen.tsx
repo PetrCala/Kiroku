@@ -58,6 +58,8 @@ import SessionMenu from '@components/SessionMenu';
 import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
+import SessionPhotoViewer from '@components/SessionPhotoViewer';
+import getFeedCardLabel from '@components/SessionFeed/getFeedCardLabel';
 import SessionOpRejectionToast from '@components/DrinkingSessionWindow/SessionOpRejectionToast';
 import SessionCompanions from '@components/JoinedSession/SessionCompanions';
 import SharedSessionPeople from '@components/SharedSession/SharedSessionPeople';
@@ -70,6 +72,12 @@ import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import {getSessionNumbers} from '@libs/SessionNumbers';
 import FriendSessionSummary from './FriendSessionSummary';
+import getViewerPhotos from './SessionPageTop/getViewerPhotos';
+import SessionPageNumber from './SessionPageTop/SessionPageNumber';
+import SessionPagePhotos from './SessionPageTop/SessionPagePhotos';
+import useSessionPageReplay from './SessionPageTop/useSessionPageReplay';
+import useSessionPageWidth from './SessionPageTop/useSessionPageWidth';
+import useOwnSessionPhotos from './useOwnSessionPhotos';
 
 type MenuData = {
   titleKey?: TranslationPaths;
@@ -101,9 +109,10 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
   const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   // Whether the replay was on when this screen opened. A flag that arrives
   // later mustn't make another page of the one that is open: it has drawn its
-  // night at rest, and a new page would empty it and play.
+  // night at rest, and a new page would empty it and play. Your own page keeps
+  // the top it opened with for the same reason.
   const isReplayEnabled = useFeatureFlag('SESSION_REPLAY');
-  const [isKeyedBySession] = useState(isReplayEnabled);
+  const [wasReplayOnAtOpen] = useState(isReplayEnabled);
   const isFriendSession =
     isFeedEnabled && !!ownerID && ownerID !== auth.currentUser?.uid;
 
@@ -112,21 +121,45 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
       <FriendSessionSummary
         // Another session is another page: its replay starts from nothing.
         // Without the replay the page is updated in place, as it always was.
-        key={isKeyedBySession ? `${ownerID}/${sessionId}` : undefined}
+        key={wasReplayOnAtOpen ? `${ownerID}/${sessionId}` : undefined}
         sessionId={sessionId}
         ownerID={ownerID}
       />
     );
   }
-  return <OwnSessionSummary sessionId={sessionId} />;
+  return (
+    <OwnSessionSummary
+      // As on a friend's page: another session is another page, and its
+      // replay starts from nothing.
+      key={wasReplayOnAtOpen ? sessionId : undefined}
+      sessionId={sessionId}
+      hasReplayTop={wasReplayOnAtOpen}
+    />
+  );
 }
 
 type OwnSessionSummaryProps = {
   sessionId: DrinkingSessionId;
+
+  /**
+   * Whether the page opens with the top a friend's session page has, on which
+   * the night plays (docs/session-replay.md, 1 and 4.6): the replay's flag as
+   * it was when the screen opened. Without it the page is the one it always
+   * was, with its row of three stats.
+   */
+  hasReplayTop: boolean;
 };
 
-/** The signed-in user's own session, which they can edit. */
-function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
+/**
+ * The signed-in user's own session, which they can edit.
+ *
+ * With the session replay on, its top is the one a friend's session page has
+ * (`SessionPageTop`): the photo with the number on it, or the number and the
+ * scale under the name. They say what the row of three stats said, so they
+ * take its place, and the night plays on them the first time the session is
+ * opened on a device. Everything for managing the session stays where it was.
+ */
+function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   const preferences = useCurrentUserPreferences();
   const drinkingSessionData = useCurrentUserDrinkingSessions();
   /** The user's own drink order, the one the live card's quick-add row uses. */
@@ -138,6 +171,11 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const [session, setSession] = useState<DrinkingSession>(
     DSUtils.extractSessionOrEmpty(sessionId, drinkingSessionData),
   );
+  // Whether `session` is the user's session, and not the empty one that
+  // stands in until theirs is on the device.
+  const [isSessionLoaded, setIsSessionLoaded] = useState(
+    () => !!drinkingSessionData?.[sessionId],
+  );
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const isFocused = useIsFocused();
   const {auth} = useFirebase();
@@ -145,16 +183,50 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
   const palette = useResolvedPalette(preferences);
   const dayStartHour = useOwnDayStartHour();
   const [now] = useState(() => Date.now());
+  const userID = auth.currentUser?.uid ?? '';
+  // The session's number and scale, as the feed card draws them.
+  const numbers = useMemo(
+    () =>
+      isFeedEnabled || hasReplayTop
+        ? getSessionNumbers(session, {
+            preferences,
+            palette,
+            ownerID: userID,
+            now,
+          })
+        : undefined,
+    [isFeedEnabled, hasReplayTop, session, preferences, palette, userID, now],
+  );
   // With the feed on, a tap on a photo opens it in the viewer, which shows the
   // session's number over it, as the feed card does.
-  const viewerNumbers = isFeedEnabled
-    ? getSessionNumbers(session, {
-        preferences,
-        palette,
-        ownerID: auth.currentUser?.uid ?? '',
-        now,
-      })
-    : undefined;
+  const viewerNumbers = isFeedEnabled ? numbers : undefined;
+  // With the replay on, they are the top of the page.
+  const topNumbers = hasReplayTop ? numbers : undefined;
+  const {
+    photos: topPhotos,
+    urls: photoUrls,
+    onLoadError: onTopPhotoLoadError,
+  } = useOwnSessionPhotos(sessionId, session.photos, hasReplayTop);
+  const hasTopPhotos = topPhotos.length > 0;
+  const topViewerPhotos = useMemo(
+    () => getViewerPhotos(topPhotos),
+    [topPhotos],
+  );
+  const [topViewerIndex, setTopViewerIndex] = useState<number | null>(null);
+  const pageWidth = useSessionPageWidth();
+  // The night plays once the page is in and has the user's session and their
+  // preferences: drawn without them every drink would count 0 units.
+  const {
+    drive,
+    onNumberPress,
+    onTouchStart,
+    scrollProps,
+    onEntryTransitionEnd,
+  } = useSessionPageReplay({
+    sessionId,
+    ownerID: userID,
+    numbers: isSessionLoaded && preferences && userID ? topNumbers : undefined,
+  });
   // Drinks info
   const totalUnits = DSUtils.calculateTotalUnits(
     session,
@@ -378,12 +450,49 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
       return;
     }
     setSession(newSession);
+    setIsSessionLoaded(true);
   }, [sessionId, drinkingSessionData]);
 
-  return (
-    <ScreenWrapper
-      shouldShowOfflineIndicator={false}
-      testID={SessionSummaryScreen.displayName}>
+  const dayLine = wasLiveSession
+    ? `${sessionDay} · ${DSUtils.getLocalizedSessionStart(session, dayStartHour)}`
+    : sessionDay;
+
+  /** What the session was and when: the same lines under either top. */
+  const titleLines = (
+    <>
+      <Text
+        style={styles.textHeadlineH2}
+        numberOfLines={2}
+        testID="session-detail-name">
+        {sessionName}
+      </Text>
+      <Text style={[styles.textSupporting, styles.mt1]}>{dayLine}</Text>
+      {formerMemberNotice ? (
+        <Text
+          style={[styles.textSupporting, styles.textAlignCenter, styles.mt1]}
+          testID="session-membership-notice">
+          {formerMemberNotice}
+        </Text>
+      ) : null}
+    </>
+  );
+
+  // The number block and the scale are hidden from screen readers, so the
+  // lines above them say the numbers, the blackout included.
+  const topLabel = topNumbers
+    ? [
+        getFeedCardLabel(
+          {sessionName, day: dayLine, isPrivate: false, numbers: topNumbers},
+          translate,
+        ),
+        formerMemberNotice,
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : undefined;
+
+  const page = (
+    <>
       <HeaderWithBackButton
         onBackButtonPress={onBackPress}
         customRightButton={
@@ -422,80 +531,110 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           isVisible={isFocused}
         />
       ) : null}
-      <ScrollView>
-        {/* Header: what the session was and when. */}
-        <View style={[styles.pb4, styles.alignItemsCenter, styles.ph5]}>
-          <Text
-            style={styles.textHeadlineH2}
-            numberOfLines={2}
-            testID="session-detail-name">
-            {sessionName}
-          </Text>
-          <Text style={[styles.textSupporting, styles.mt1]}>
-            {wasLiveSession
-              ? `${sessionDay} · ${DSUtils.getLocalizedSessionStart(session, dayStartHour)}`
-              : sessionDay}
-          </Text>
-          {formerMemberNotice ? (
-            <Text
+      <ScrollView
+        onScrollBeginDrag={scrollProps.onScrollBeginDrag}
+        onScroll={scrollProps.onScroll}
+        scrollEventThrottle={scrollProps.scrollEventThrottle}
+        testID={hasReplayTop ? 'own-session-scroll' : undefined}>
+        {topNumbers ? (
+          <>
+            {hasTopPhotos ? (
+              <SessionPagePhotos
+                testID="own-session"
+                photos={topPhotos}
+                numbers={topNumbers}
+                width={pageWidth}
+                replay={drive}
+                onNumberPress={onNumberPress}
+                onOpenPhoto={setTopViewerIndex}
+                onLoadError={photo => onTopPhotoLoadError(photo.id)}
+              />
+            ) : null}
+            {/* What the session was and when, under the photo or above the
+                  number. */}
+            <View
+              accessible
+              accessibilityLabel={topLabel}
               style={[
-                styles.textSupporting,
-                styles.textAlignCenter,
-                styles.mt1,
+                styles.alignItemsCenter,
+                styles.ph5,
+                hasTopPhotos && styles.pt4,
               ]}
-              testID="session-membership-notice">
-              {formerMemberNotice}
-            </Text>
-          ) : null}
-        </View>
-        {/* The three numbers that describe the session, read at a glance. */}
-        <View
-          style={[
-            styles.flexRow,
-            styles.justifyContentBetween,
-            styles.ph5,
-            styles.pb4,
-          ]}>
-          {[
-            {
-              key: 'duration',
-              label: translate('sessionSummaryScreen.statsSection.duration'),
-              value: sessionDuration,
-              shouldHide: !wasLiveSession,
-            },
-            {
-              key: 'units',
-              label: translate('sessionSummaryScreen.generalSection.units'),
-              value: totalUnits.toString(),
-            },
-            {
-              key: 'drinks',
-              label: translate('sessionSummaryScreen.statsSection.drinks'),
-              value: totalDrinks.toString(),
-            },
-          ]
-            .filter(stat => !stat.shouldHide)
-            .map(stat => (
-              <View
-                key={stat.key}
-                style={[styles.flex1, styles.alignItemsCenter]}>
-                <Text
-                  style={styles.textHeadlineH2}
-                  testID={`session-stat-${stat.key}`}>
-                  {stat.value}
-                </Text>
-                <Text style={[styles.textLabelSupporting, styles.mt1]}>
-                  {stat.label}
-                </Text>
-              </View>
-            ))}
-        </View>
+              testID="own-session-summary">
+              {titleLines}
+            </View>
+            {hasTopPhotos ? null : (
+              // Without a photo the number closes the top of the page, the
+              // scale running edge to edge as it does under a photo.
+              <SessionPageNumber
+                testID="own-session"
+                numbers={topNumbers}
+                replay={drive}
+                onPress={onNumberPress}
+                style={styles.mt3}
+              />
+            )}
+            <View style={styles.sessionPageTopGap} />
+          </>
+        ) : (
+          <>
+            {/* Header: what the session was and when. */}
+            <View style={[styles.pb4, styles.alignItemsCenter, styles.ph5]}>
+              {titleLines}
+            </View>
+            {/* The three numbers that describe the session, read at a
+                  glance. */}
+            <View
+              style={[
+                styles.flexRow,
+                styles.justifyContentBetween,
+                styles.ph5,
+                styles.pb4,
+              ]}>
+              {[
+                {
+                  key: 'duration',
+                  label: translate(
+                    'sessionSummaryScreen.statsSection.duration',
+                  ),
+                  value: sessionDuration,
+                  shouldHide: !wasLiveSession,
+                },
+                {
+                  key: 'units',
+                  label: translate('sessionSummaryScreen.generalSection.units'),
+                  value: totalUnits.toString(),
+                },
+                {
+                  key: 'drinks',
+                  label: translate('sessionSummaryScreen.statsSection.drinks'),
+                  value: totalDrinks.toString(),
+                },
+              ]
+                .filter(stat => !stat.shouldHide)
+                .map(stat => (
+                  <View
+                    key={stat.key}
+                    style={[styles.flex1, styles.alignItemsCenter]}>
+                    <Text
+                      style={styles.textHeadlineH2}
+                      testID={`session-stat-${stat.key}`}>
+                      {stat.value}
+                    </Text>
+                    <Text style={[styles.textLabelSupporting, styles.mt1]}>
+                      {stat.label}
+                    </Text>
+                  </View>
+                ))}
+            </View>
+          </>
+        )}
         {/* Below the hero the page reads as a stack of cards, the way the
-            rest of the app groups content: one card per thing the session
-            has, so a long session doesn't scroll as one undivided run. */}
+              rest of the app groups content: one card per thing the session
+              has, so a long session doesn't scroll as one undivided run. */}
         <MenuItemGroup>
           {/* The photos read from the session record itself, so they arrive
-              with the rest of it and the calendar sees the same map. */}
+                with the rest of it and the calendar sees the same map. */}
           {!isShared || hasPhotos ? (
             <Section
               title={translate('sessionPhotos.title')}
@@ -506,6 +645,7 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
                 photos={session.photos}
                 canChangePhotos={!isShared}
                 viewerNumbers={viewerNumbers}
+                photoUrls={photoUrls}
               />
             </Section>
           ) : null}
@@ -516,8 +656,8 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           {/* Who the user was with, each with a session of their own. */}
           <SessionCompanions sessionId={sessionId} session={session} />
           {/* What was drunk, per type, straight off the entries. One row per
-              type: the counts line up in a column, so they can be compared,
-              and seven types still read as a list rather than a ragged wrap. */}
+                type: the counts line up in a column, so they can be compared,
+                and seven types still read as a list rather than a ragged wrap. */}
           {drinkBreakdown.length > 0 ? (
             <Section
               title={translate('sessionSummaryScreen.drinksSection.title')}
@@ -614,6 +754,27 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
           success
         />
       </BottomActionBar>
+    </>
+  );
+
+  return (
+    <ScreenWrapper
+      shouldShowOfflineIndicator={false}
+      onEntryTransitionEnd={hasReplayTop ? onEntryTransitionEnd : undefined}
+      testID={SessionSummaryScreen.displayName}>
+      {hasReplayTop ? (
+        // Sees every touch on the page and takes none of them: a touch ends a
+        // play, and then does what it would have done. Where the night can't
+        // be played it has nothing to do and is only a box.
+        <View
+          style={styles.flex1}
+          onStartShouldSetResponderCapture={onTouchStart}
+          testID="own-session-page">
+          {page}
+        </View>
+      ) : (
+        page
+      )}
       <SessionMenu
         sessionId={sessionId}
         session={session}
@@ -622,6 +783,19 @@ function OwnSessionSummary({sessionId}: OwnSessionSummaryProps) {
         isOnSessionPage
         onBeforeDelete={closeModal}
       />
+      {/* A photo on top, opened. Outside the view that looks at the page's
+          touches, as the menu is. */}
+      {topNumbers && topViewerIndex !== null ? (
+        <SessionPhotoViewer
+          photos={topViewerPhotos}
+          initialIndex={topViewerIndex}
+          sessionId={sessionId}
+          canRemove={!isShared}
+          numbers={topNumbers}
+          onPhotoLoadError={onTopPhotoLoadError}
+          onClose={() => setTopViewerIndex(null)}
+        />
+      ) : null}
     </ScreenWrapper>
   );
 }

@@ -27,13 +27,16 @@ import CONST from '@src/CONST';
 /** The photo is 400 high on a 375 wide screen, whatever its shape. */
 const HEIGHT_PER_WIDTH = 400 / 375;
 
-/** The round back button on the photo, under the status bar. */
+/** The round back button on a photo that runs up under the status bar. */
 const BACK_SIZE = 44;
 const BACK_ICON_SIZE = 20;
 const BACK_TOP = 6;
 const BACK_OPACITY = 0.6;
 
-/** The count, level with the back button's middle. */
+/**
+ * The count, level with the back button's middle. Without the button it keeps
+ * that distance from the photo's top.
+ */
 const COUNT_HEIGHT = 24;
 const COUNT_OPACITY = 0.72;
 
@@ -44,7 +47,13 @@ const SHADE_STOPS = [
 ];
 const SCROLL_EVENT_THROTTLE = 16;
 
-type FriendSessionPhotosProps = {
+type SessionPagePhotosProps = {
+  /**
+   * What the test ids of its parts begin with: the page's own word, so that
+   * each page's tests find their own photo.
+   */
+  testID: string;
+
   /** The session's photos, oldest first, at least one */
   photos: FeedPhoto[];
 
@@ -67,21 +76,32 @@ type FriendSessionPhotosProps = {
   onOpenPhoto: (index: number) => void;
 
   onLoadError: (photo: FeedPhoto) => void;
-  onBackPress: () => void;
+
+  /**
+   * Goes back, from a round button on the photo. For a page whose photo runs
+   * up under the status bar and so has no header. Left out, the photo lies
+   * under the page's own header: no button, and nothing kept clear of the
+   * status bar.
+   */
+  onBackPress?: () => void;
 };
 
 /**
- * The top of a friend's session page when it has photos (docs/session-feed.md,
- * 8.7): the photo edge to edge, up under the status bar, with a round back
- * button and the count on it, and the session's number and scale along its
- * bottom. Several photos swipe in place, with dots over the number as on the
- * card; a tap opens the one on screen in the viewer.
+ * The top of a session page when the session has photos (docs/session-feed.md,
+ * 8.7): the photo edge to edge with the count on it, and the session's number
+ * and scale along its bottom. Several photos swipe in place, with dots over
+ * the number as on the card; a tap opens the one on screen in the viewer.
+ *
+ * A friend's page runs it up under the status bar with a round back button on
+ * it (`onBackPress`). Your own page keeps its header, and the photo starts
+ * under that.
  *
  * The number lies over the photos and takes no touches, so that a swipe that
  * begins on it still turns the page. A tap is the photo's in any case, and the
  * photo tells by where it landed whether it was meant for the number.
  */
-function FriendSessionPhotos({
+function SessionPagePhotos({
+  testID,
   photos,
   numbers,
   width,
@@ -90,7 +110,7 @@ function FriendSessionPhotos({
   onOpenPhoto,
   onLoadError,
   onBackPress,
-}: FriendSessionPhotosProps) {
+}: SessionPagePhotosProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
@@ -103,7 +123,7 @@ function FriendSessionPhotos({
   // A photo that was removed may have been the one on screen.
   const current = Math.min(page, photos.length - 1);
   const height = Math.round(width * HEIGHT_PER_WIDTH);
-  const buttonTop = insets.top + BACK_TOP;
+  const buttonTop = (onBackPress ? insets.top : 0) + BACK_TOP;
   // How much of the photo's bottom the number and the scale cover. 0 until
   // they're laid out, and until then no tap counts as theirs.
   const [numberHeight, setNumberHeight] = useState(0);
@@ -128,7 +148,7 @@ function FriendSessionPhotos({
         styles.skeletonBG,
         StyleUtils.getWidthAndHeightStyle(width, height),
       ]}
-      testID="friend-session-photos">
+      testID={`${testID}-photos`}>
       <ScrollView
         horizontal
         pagingEnabled
@@ -154,7 +174,7 @@ function FriendSessionPhotos({
             accessibilityRole={CONST.ROLE.BUTTON}
             onPress={event => onPhotoPress(index, event)}
             style={StyleUtils.getWidthAndHeightStyle(width, height)}
-            testID={`friend-session-photo-${index}`}>
+            testID={`${testID}-photo-${index}`}>
             {!!photo.signed && index <= furthest + 1 && (
               <Image
                 // The path outlives the url, so a photo seen once still shows
@@ -173,7 +193,7 @@ function FriendSessionPhotos({
         style={[
           styles.pAbsolute,
           styles.pointerEventsNone,
-          styles.friendSessionPhotosShade,
+          styles.sessionPagePhotosShade,
         ]}>
         {/* Behind the number, not around it: on iOS a gradient's own padding
             moves its children down twice, which put the number below the
@@ -188,7 +208,7 @@ function FriendSessionPhotos({
         <SessionPhotoDots
           count={photos.length}
           current={current}
-          testID="friend-session-photo-dots"
+          testID={`${testID}-photo-dots`}
         />
         {/* The page's label says all of this, the blackout included. */}
         <View
@@ -197,40 +217,42 @@ function FriendSessionPhotos({
           onLayout={({nativeEvent}) =>
             setNumberHeight(nativeEvent.layout.height)
           }
-          testID="friend-session-photo-number">
+          testID={`${testID}-photo-number`}>
           <SessionNumberBlock
             numbers={numbers}
             isOnPhoto
             rowStyle={styles.ph4}
-            scaleStyle={styles.friendSessionScale}
+            scaleStyle={styles.sessionPageScale}
             replay={replay}
           />
         </View>
       </View>
-      <PressableWithFeedback
-        accessibilityLabel={translate('common.back')}
-        accessibilityRole={CONST.ROLE.BUTTON}
-        onPress={onBackPress}
-        style={[
-          styles.pAbsolute,
-          styles.alignItemsCenter,
-          styles.justifyContentCenter,
-          styles.friendSessionPhotosBack,
-          StyleUtils.getTop(buttonTop),
-          StyleUtils.getCircleStyle(BACK_SIZE),
-          StyleUtils.getBackgroundColorWithOpacityStyle(
-            theme.photoScrim,
-            BACK_OPACITY,
-          ),
-        ]}
-        testID="friend-session-back">
-        <Icon
-          src={KirokuIcons.BackArrow}
-          width={BACK_ICON_SIZE}
-          height={BACK_ICON_SIZE}
-          fill={theme.white}
-        />
-      </PressableWithFeedback>
+      {onBackPress ? (
+        <PressableWithFeedback
+          accessibilityLabel={translate('common.back')}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={onBackPress}
+          style={[
+            styles.pAbsolute,
+            styles.alignItemsCenter,
+            styles.justifyContentCenter,
+            styles.sessionPagePhotosBack,
+            StyleUtils.getTop(buttonTop),
+            StyleUtils.getCircleStyle(BACK_SIZE),
+            StyleUtils.getBackgroundColorWithOpacityStyle(
+              theme.photoScrim,
+              BACK_OPACITY,
+            ),
+          ]}
+          testID={`${testID}-back`}>
+          <Icon
+            src={KirokuIcons.BackArrow}
+            width={BACK_ICON_SIZE}
+            height={BACK_ICON_SIZE}
+            fill={theme.white}
+          />
+        </PressableWithFeedback>
+      ) : null}
       {photos.length > 1 ? (
         <PressableWithFeedback
           accessibilityLabel={translate('sessionPhotos.photo', {
@@ -242,7 +264,7 @@ function FriendSessionPhotos({
           style={[
             styles.pAbsolute,
             styles.justifyContentCenter,
-            styles.friendSessionPhotosCount,
+            styles.sessionPagePhotosCount,
             StyleUtils.getTop(buttonTop + (BACK_SIZE - COUNT_HEIGHT) / 2),
             StyleUtils.getHeight(COUNT_HEIGHT),
             StyleUtils.getBackgroundColorWithOpacityStyle(
@@ -250,7 +272,7 @@ function FriendSessionPhotos({
               COUNT_OPACITY,
             ),
           ]}
-          testID="friend-session-photo-count">
+          testID={`${testID}-photo-count`}>
           <Text
             style={[styles.textLabel, styles.textStrong, styles.textOnPhoto]}>
             {`${current + 1}/${photos.length}`}
@@ -261,6 +283,7 @@ function FriendSessionPhotos({
   );
 }
 
-FriendSessionPhotos.displayName = 'FriendSessionPhotos';
+SessionPagePhotos.displayName = 'SessionPagePhotos';
 
-export default FriendSessionPhotos;
+export default SessionPagePhotos;
+export type {SessionPagePhotosProps};

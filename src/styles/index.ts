@@ -1123,29 +1123,30 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // The shade reaches this far above the number row, from the photo's bottom.
-    friendSessionPhotosShade: {
+    sessionPagePhotosShade: {
       left: 0,
       right: 0,
       bottom: 0,
       paddingTop: 72,
     },
 
-    friendSessionPhotosBack: {
+    sessionPagePhotosBack: {
       left: 8,
     },
 
-    friendSessionPhotosCount: {
+    sessionPagePhotosCount: {
       right: 16,
       paddingHorizontal: 10,
       borderRadius: 12,
     },
 
-    friendSessionScale: {
+    sessionPageScale: {
       marginTop: 10,
     },
 
-    // The gap before the drinks, and between the drinks and the report row.
-    friendSessionDrinksGap: {
+    // The gap under the top of a session page, before what the page goes on
+    // with: a friend's drinks, the cards of your own.
+    sessionPageTopGap: {
       height: 20,
     },
 

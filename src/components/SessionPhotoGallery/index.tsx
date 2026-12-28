@@ -33,6 +33,7 @@ import type {
   SessionPhotos,
 } from '@src/types/onyx';
 import useSessionPhotoUrls from './useSessionPhotoUrls';
+import type {SessionPhotoUrls} from './useSessionPhotoUrls';
 
 const ACTION_ICON_SIZE = 16;
 const STATUS_ICON_SIZE = 24;
@@ -56,6 +57,14 @@ type SessionPhotoGalleryProps = {
    * it and holds the remove action. Without it, the tap removes the photo.
    */
   viewerNumbers?: SessionNumbers;
+
+  /**
+   * The photos' urls, from `useSessionPhotoUrls`, when whoever shows the
+   * gallery has asked for them already: a session page that shows the same
+   * photos on top. The gallery then asks for none. Left out, it asks for them
+   * itself.
+   */
+  photoUrls?: SessionPhotoUrls;
 };
 
 type UploadTileProps = {
@@ -202,6 +211,7 @@ function SessionPhotoGallery({
   photos,
   canChangePhotos = true,
   viewerNumbers,
+  photoUrls,
 }: SessionPhotoGalleryProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -219,12 +229,17 @@ function SessionPhotoGallery({
   // still gets its own.
   const failedUrls = useRef(new Set<string>());
   const opensViewer = !!viewerNumbers;
+  // With no session to ask for, the hook fetches nothing.
+  const ownPhotoUrls = useSessionPhotoUrls(
+    photoUrls ? undefined : sessionId,
+    photos,
+  );
   const {
     photos: signedPhotos,
     isLoading,
     hasError,
     refresh,
-  } = useSessionPhotoUrls(sessionId, photos);
+  } = photoUrls ?? ownPhotoUrls;
   const uploads = useSessionPhotoUploads(sessionId);
 
   // Oldest first, so the gallery reads in the order the night happened.

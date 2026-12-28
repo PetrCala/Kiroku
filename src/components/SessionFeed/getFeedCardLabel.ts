@@ -4,19 +4,19 @@ import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {FeedItemDescription} from './describeFeedItem';
 
-type FeedCardLabelParams = Pick<FeedItemDescription, 'ownerName'> &
-  Partial<Pick<FeedItemDescription, 'sessionName' | 'day'>> & {
-    isPrivate: boolean;
+type FeedCardLabelParams = Partial<FeedItemDescription> & {
+  isPrivate: boolean;
 
-    /** Where they stand, when it isn't just "Live" or nothing */
-    state?: string;
-    caption?: string;
-    numbers: SessionNumbers;
-  };
+  /** Where they stand, when it isn't just "Live" or nothing */
+  state?: string;
+  caption?: string;
+  numbers: SessionNumbers;
+};
 
 /**
  * What a screen reader says for a whole card, or for somebody's row on a joint
- * one, which has no name, day or caption of its own. It's the only place a
+ * one, which has no name, day or caption of its own, or for the top of the
+ * reader's own session page, which names nobody. It's the only place a
  * blackout is put in words, because the scale that shows it is hidden from
  * screen readers.
  */

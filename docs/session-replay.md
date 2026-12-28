@@ -1,16 +1,16 @@
 # Session replay
 
-A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it.
+A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it. Your own session page has the same top and plays the same way (§1.1).
 
-Two things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. And **photos step through the night**, which is a later step and isn't built. Everything else in this file is a default nobody has confirmed yet, listed in §5.
+Three things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night**, which is a later step and isn't built. And **your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
 
 Flag: `SESSION_REPLAY`, off in every build, internal ones included (§6). It has no server half.
 
-This is the first of four steps. It plays every night at an even pace, on a friend's session page only. The later steps (your own session page, nights with real times, photos) build on the contract in §4.
+Two of four steps are built. Every night plays at an even pace, on a friend's session page and on your own. The later steps (nights with real times, photos) build on the contract in §4.
 
 ## 1. What the user gets
 
-1. A friend's session page whose night can play arrives with the number at 0, the bar empty and the drink counts hidden. The rest of the page is there as it is today: the name, the photo, the list of drinks.
+1. A session page whose night can play arrives with the number at 0, the bar empty and the drink counts hidden. The rest of the page is there as it is today: the name, the photo, the list of drinks.
 2. Once the page is in and has its data, the blocks land from the left, in the order and the colours the bar already has. The number shows the units of every block that has started to land. A drink type's count appears with its first block and goes up with each.
 3. Then it rests and nothing moves again. The end of a play is the page as it is today.
 4. A tap on the number of a page at rest plays the night again, from empty.
@@ -21,6 +21,22 @@ This is the first of four steps. It plays every night at an even pace, on a frie
 The page never waits for the replay and never plays on its loading spinner. Two units and twenty get the same motion. There's no effect at the end, no sound and no haptics.
 
 A screen reader gets nothing new. The number block is hidden from it as before, and the page's label says the settled numbers.
+
+### 1.1 Your own session page
+
+With the flag on, your own session page opens with the top a friend's page has, and the night plays on it by the same rules.
+
+- **The number and the bar stand where the row of three stats stood.** They say what the row said: how long, how many units, and the drinks, by type where the row had one total. The bar runs edge to edge under the number, as on a friend's page.
+- **A session with photos has the photo on top with the number on it**: the same pager, dots, shade and count. A tap on a photo opens it in the viewer, where your own photo can be removed as it can from the photo section.
+- **The page's own header stays**, with back, edit and the menu where they are. The photo starts under it and has no round back button. The count sits 16 from the photo's top, which is where a friend's page has it under the status bar.
+- **The name and the day stay centred**, above the number or under the photo, with the notice for a session you're no longer in. There's no avatar row.
+- **Everything for managing the session stays**: the photo section with its tiles, add and remove, the people you were with, the drinks, the note, the details and Confirm. So a session with photos shows them twice, large on top and as tiles where they're managed.
+- **The top shows the photos that are on the session.** One that is still uploading shows in the photo section only, until it's there.
+- **A screen reader** hears the numbers in one label with the name and the day, since the number block is hidden from it here too.
+
+The top comes with the flag, not with the switch: with the switch off the page has the new top and nothing plays on it. It is the flag as it was when the screen opened. A flag that arrives while the page is open leaves it the page it is, with its row of stats, and the new top comes the next time the page opens.
+
+A session that is still running and a shared one get the top too. A shared session shows your own drinks on it, as the row of stats did.
 
 ## 2. How a play goes
 
@@ -60,6 +76,8 @@ Both values are read from storage, and storage can answer late. Whether a sessio
 - If they aren't read 1,000 ms after the page opened (`CONST.SCREEN_TRANSITION_END_TIMEOUT`, the wait a page gives its own arrival), the page opens settled, without a play.
 
 Once a block has been drawn at rest it never starts by itself, so storage or a flag that arrives late can't empty it.
+
+Your own page waits for your session and your preferences the way a friend's page waits for theirs: until both are on the device nothing begins, and drawn without preferences every drink would count 0 units. Right after you end or save a session and land on its page, it plays, because that is the first time the session's page opens on the device.
 
 ## 4. The contract for the later steps
 
@@ -144,7 +162,7 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 ```
 
 - It knows nothing about the page that calls it.
-- It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself.
+- It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself. One thing is read beside it: whether your own page has the new top at all is the flag as `SessionSummaryScreen` read it when the screen opened (§1.1). Whether anything plays on that top is the hook's word alone.
 - `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then, if storage has been read (§3).
 - `drive` is there from the block's first frame when the session is going to play by itself, and stays for the life of the page: at rest its clock stands at the end (§4.1). A session that opens settled has no drive until its night is played, so the block of such a page changes over to the driven views on a tap, never under a scroll. The drive goes when the night can no longer be played: the flag, the switch, Reduce Motion or the night itself changed while the page was open.
 - `isPlaying` is true while the block isn't at rest: empty and waiting for the page or for storage, or filling.
@@ -154,10 +172,13 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 ### 4.6 What a page does
 
-- **One hook for each page instance.** A page that shows another session has to be another instance, so `SessionSummaryScreen` keys the friend's page by owner and session when the flag was on as the screen opened. A flag that arrives while a page is open leaves that page the instance it is. It has drawn its night at rest, and the hook starts no play by itself on such a page, so it stays at rest and a tap on the number plays it.
+- **One top, two pages.** `src/screens/DrinkingSession/SessionPageTop/` holds what a friend's page and your own share. `useSessionPageReplay` is everything in this section but the first point: arriving, the hook of §4.5, the touches and the scroll. `SessionPagePhotos` is the photo with the number on it, and `SessionPageNumber` the number under the name. A later step that changes the top changes it there, once. Each page keeps what is its own: its header, where the name stands, and where its photos come from.
+- **One hook for each page instance.** A page that shows another session has to be another instance, so `SessionSummaryScreen` keys the friend's page by owner and session, and your own page by session, when the flag was on as the screen opened. A flag that arrives while a friend's page is open leaves that page the instance it is. It has drawn its night at rest, and the hook starts no play by itself on such a page, so it stays at rest and a tap on the number plays it. Your own page keeps the top it opened with (§1.1).
 - **Arriving.** `useReadyAfterScreenTransition`, wired to `ScreenWrapper`'s `onEntryTransitionEnd`, is the navigator's word that the page is in.
-- **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` when a drag begins (`onScrollBeginDrag`) while `isPlaying`. In a browser, where a wheel or a key scrolls a page with no touch at all, it also listens to every scroll event for as long. On a phone it doesn't: a phone scrolls a page by itself while it comes in (insets, layout), and that must not end a play. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
+- **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. On your own page that view holds the header with edit and the menu, the scroll view and Confirm, so a touch on any of them ends a play and then does what it would have done. The session menu and the photo viewer are outside it, as the viewer is on a friend's page. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` when a drag begins (`onScrollBeginDrag`) while `isPlaying`. In a browser, where a wheel or a key scrolls a page with no touch at all, it also listens to every scroll event for as long. On a phone it doesn't: a phone scrolls a page by itself while it comes in (insets, layout), and that must not end a play. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
 - **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and the photo tells by where it landed whether it was meant for the number. `getPressLocationY` (`src/libs/getPressLocationY`) says where, and a phone and a browser need different ways to it. A phone's touch has `locationY`, which on iOS and on Android is its place in the view it landed on, not in the view that handles the press. Here that is the photo's pressable or the image inside it, and the image fills the pressable, so either way it's the place in the photo. Anything put inside the pressable that doesn't fill it would break that. A browser's click has no `locationY`: it's the click's `clientY` less the top of the pressed element. A press with no place, such as a key press, opens the photo.
+- **Your own photos.** A friend's photos come signed with the feed. Your own are records on the session, and their urls have to be asked for. `useOwnSessionPhotos` asks once and hands the answer to the photo section (`photoUrls` of `SessionPhotoGallery`), so the page makes one request for the top and the tiles together. Until it's answered, the top uses a url one of Home's cards got for the same photo, so a page opened from the feed has its photo from the first frame. With the flag off the page asks for nothing and the photo section asks for itself, as it always did.
+- **The photo's width** is the page's (`useSessionPageWidth`). On a phone that's the window, and in a browser too, where a wide window draws the app in a 480 frame and reports that width. Only a native screen wider than 800 opens the page in a side pane, and there the hook gives the pane's width. Your own page uses it. A friend's page still takes the window's width, as it did before this step, so on such a screen its photo is sized to the window. Nobody has seen either page on one.
 
 ### 4.7 Constants
 
@@ -169,6 +190,7 @@ Decided by Petr on 2026-12-28:
 
 - Forward only. No rewind before the play.
 - Photos step through the night. Not built yet.
+- Your own session page may take the friend's page's top and the replay. How the top sits on that page wasn't part of it: defaults 22 to 31.
 
 Defaults nobody has confirmed:
 
@@ -193,17 +215,29 @@ Defaults nobody has confirmed:
 19. A page whose storage isn't read within 1,000 ms opens settled, and that session stays unplayed too.
 20. During a play the drink counts keep their settled places and the words beside the number follow its width. Where a wider number on the way leaves the words no room before the first count, they aren't shown for those blocks (§2).
 21. A block that has played keeps its drive for the life of the page (§4.4).
+22. On your own page the standard header stays above the photo, with back, edit and the menu where they are, and the photo has no round back button. A friend's page runs the photo up under the status bar; doing that here would need edit and the menu drawn again on the photo.
+23. The photo section stays below with its tiles, so photos show twice on a page that has them.
+24. Your own page has no avatar row. The name and the day stay centred, above the number or under the photo.
+25. The new top comes with the flag, not with the switch. The switch only stops the play.
+26. A session that is still running, or a shared one, gets the top too, and plays by the same rules.
+27. Right after you end or save a session and land on its page, it plays.
+28. The number and the bar take the place of the three stats with nothing added. The row had the drinks as one total, and the number block has them by type, so the total isn't on the page as one figure any more.
+29. Your own page keeps the top it opened with. A flag that arrives while it's open changes nothing until the page is opened again.
+30. On your own page the count sits 16 from the photo's top.
+31. With the replay on, a photo on top opens in the viewer whether the feed is on or not. The tiles below still follow the feed's flag.
 
 ## 6. The flag
 
-`SESSION_REPLAY` in `CONST.FEATURES`, `false`, and deliberately not in `CONST.INTERNAL_BUILD_FEATURES`. With it off a friend's session page is the page it was, and the switch isn't in Preferences. `contributingGuides/FEATURE_FLAGS.md` says how a flag is turned on for one environment.
+`SESSION_REPLAY` in `CONST.FEATURES`, `false`, and deliberately not in `CONST.INTERNAL_BUILD_FEATURES`. With it off a friend's session page is the page it was, your own session page is too, with its row of three stats, and the switch isn't in Preferences. `contributingGuides/FEATURE_FLAGS.md` says how a flag is turned on for one environment.
 
 ## 7. Not built, not checked
 
-Not built: nights played in their own rhythm with a clock, photos stepping in, your own session page, nights had together.
+Not built: nights played in their own rhythm with a clock, photos stepping in, nights had together.
 
 As of 2026-12-28 nothing here has run on a phone. It has run in a browser: Chromium against a static build, with the flag forced on for that browser alone. Seen there: the arrival and its timing, the tap, a touch or a scroll during a play and before it, the second open, one drink, the switch, Reduce Motion, flag off, the tap on the number over a photo with a mouse and with a touch, storage read late, the counts keeping their places in every frame of a play, and the block at rest pixel for pixel the same with the flag off, after a play and opened settled. The rule for the room the words get (§4.4) was changed after the last round that measured it, and as it stands only unit tests are behind it.
 
-Still to be seen, all of it on a phone: whether a play starts on arrival, the motion at real speed, the row during a play, a scroll that starts on the number, the tap on the number over a photo, Reduce Motion, and an old Android phone with a long night.
+Your own page ran in the same kind of browser on 2026-12-28, with sessions and photos faked in that browser alone. Seen there, flag on: the number and the bar where the row of stats stood, the photo on top under the header with the count and the dots, a lone photo without them, the arrival and the play, on the photo too, the tap on the number with a mouse and with a touch, the second open, one drink, a long night, Reduce Motion, a cold load of the page's address, light and dark, and a wide window. A touch during a play ended it and still did its job on the menu, edit, a photo tile and Confirm, and a wheel scroll ended it. The add tile opened the picker, and a tap on the photo opened the viewer. The page asked for its photos' urls once per open. Flag off: the row of three stats, with and without photos. Not seen in a browser: a running session, a shared one, the page right after a session is ended or saved, the switch turned off, a photo removed from the viewer, and an upload; unit tests are what's behind those.
+
+Still to be seen, all of it on a phone: whether a play starts on arrival, the motion at real speed, the row during a play, a scroll that starts on the number, the tap on the number over a photo, Reduce Motion, and an old Android phone with a long night. On your own page also: the photo under the header on a screen with a notch, the touches on edit, the menu, the tiles and Confirm during a play, and the page right after ending a session.
 
 Known: when a touch or a scroll settles the block, the bar is full a frame before the number reads its settled value, because the number takes a render (§4.4).
