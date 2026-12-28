@@ -33,16 +33,20 @@ jest.mock('@context/global/FirebaseContext', () => ({
   useFirebase: () => ({auth: {currentUser: {uid: 'me'}}}),
 }));
 
+/** How many friend's pages have been made, each one counted once. */
+let mockFriendPages = 0;
 jest.mock('@screens/DrinkingSession/FriendSessionSummary', () => {
+  const {useState} = jest.requireActual<typeof React>('react');
   const {Text} = require('react-native') as {
     Text: React.ComponentType<{children?: React.ReactNode; testID?: string}>;
   };
-  return {
-    __esModule: true,
-    default: ({ownerID}: {ownerID: string}) => (
-      <Text testID="friend-page">{ownerID}</Text>
-    ),
-  };
+  function FriendPage({ownerID}: {ownerID: string}) {
+    useState(() => {
+      mockFriendPages += 1;
+    });
+    return <Text testID="friend-page">{ownerID}</Text>;
+  }
+  return {__esModule: true, default: FriendPage};
 });
 
 // The user's own page as it is today; only which page opens matters here.
@@ -211,8 +215,32 @@ function renderRoute(params: Props['route']['params']) {
   );
 }
 
+/** The screen with one session, and a way to hand it another in place. */
+function renderRouteInPlace(params: Props['route']['params']) {
+  const routeOf = (next: Props['route']['params']) =>
+    ({
+      key: 'summary',
+      name: SCREENS.DRINKING_SESSION.SUMMARY,
+      params: next,
+    }) as Props['route'];
+  const view = render(
+    <SessionSummaryScreen
+      route={routeOf(params)}
+      navigation={{} as Props['navigation']}
+    />,
+  );
+  return (next: Props['route']['params']) =>
+    view.rerender(
+      <SessionSummaryScreen
+        route={routeOf(next)}
+        navigation={{} as Props['navigation']}
+      />,
+    );
+}
+
 beforeEach(() => {
   mockedFlag.mockReturnValue(false);
+  mockFriendPages = 0;
   mockGallery.mockClear();
   mockMenuItem.mockClear();
   mockSession = SOLO_SESSION;
@@ -302,6 +330,43 @@ describe('which page opens', () => {
 
     expect(screen.getByTestId('Session Summary Screen')).toBeTruthy();
     expect(screen.queryByTestId('friend-page')).toBeNull();
+  });
+});
+
+describe("a friend's page handed another session in place", () => {
+  const turnOn = (...flags: Array<keyof typeof CONST.FEATURES>) =>
+    mockedFlag.mockImplementation(flag => flags.includes(flag));
+
+  it('is the same page updated while the replay is off, as it always was', () => {
+    turnOn('SESSION_FEED');
+    const showSession = renderRouteInPlace({
+      sessionId: 's1',
+      ownerID: 'friend-1',
+    });
+
+    showSession({sessionId: 's2', ownerID: 'friend-1'});
+    showSession({sessionId: 's2', ownerID: 'friend-2'});
+
+    expect(screen.getByTestId('friend-page').props.children).toBe('friend-2');
+    expect(mockFriendPages).toBe(1);
+  });
+
+  it('is a new page while the replay is on, so its replay starts from nothing', () => {
+    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    const showSession = renderRouteInPlace({
+      sessionId: 's1',
+      ownerID: 'friend-1',
+    });
+
+    showSession({sessionId: 's2', ownerID: 'friend-1'});
+    expect(mockFriendPages).toBe(2);
+
+    showSession({sessionId: 's2', ownerID: 'friend-2'});
+    expect(mockFriendPages).toBe(3);
+
+    // The same session again is the same page.
+    showSession({sessionId: 's2', ownerID: 'friend-2'});
+    expect(mockFriendPages).toBe(3);
   });
 });
 

@@ -18,6 +18,7 @@ import type {
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
 import {markSessionReplayPlayed} from '@userActions/SessionReplay';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -34,7 +35,7 @@ type UseSessionReplayParams = {
 
   /**
    * The page's word that the session and its owner's preferences are there and
-   * the page has arrived. The clock starts then.
+   * the page has arrived. The clock starts then, once storage has been read.
    */
   isReady: boolean;
 };
@@ -42,11 +43,16 @@ type UseSessionReplayParams = {
 type SessionReplay = {
   /**
    * What the number block draws a play from. There from the block's first
-   * frame when the session is going to play by itself, and gone at rest.
+   * frame when the session is going to play by itself, and kept from then on:
+   * at rest its clock stands at the end, which draws the block at rest. A
+   * session that opens settled has none until its night is played.
    */
   drive: SessionReplayDrive | undefined;
 
-  /** While the clock runs. Not yet while the page is arriving. */
+  /**
+   * While the block isn't at rest: empty and waiting, for the page to arrive
+   * or for storage to be read, or filling. A touch or a scroll ends it.
+   */
   isPlaying: boolean;
 
   /**
@@ -59,9 +65,19 @@ type SessionReplay = {
   /** Plays from empty on a page at rest. Does nothing otherwise. */
   replay: () => void;
 
-  /** Ends a play in its end state at once. Does nothing without one. */
+  /**
+   * Puts the block at rest at once: a play ends in its end state, and one
+   * that was still waiting never starts, and isn't remembered as played. Does
+   * nothing on a page at rest.
+   */
   finish: () => void;
 };
+
+/**
+ * Where the clock of a block at rest stands: at or past the end of every play,
+ * however long, so whatever draws from it draws the settled night.
+ */
+const REST = CONST.SESSION_REPLAY.PLAY_MAX;
 
 /** One play of a night. */
 type Play = {
@@ -92,10 +108,12 @@ function drawsTheSame(a: SessionNumbers, b: SessionNumbers): boolean {
  * reduced motion, a night with nothing to play, and for the play that starts
  * by itself a session that was played on this device before.
  *
- * Whether it plays is settled before the block first draws. While that still
- * hangs on something being read from storage the block stays empty, so a full
- * strip is never drawn before a play. Once the block has been drawn at rest it
- * never starts by itself.
+ * Whether it plays is settled before it starts. The switch and the list of
+ * played sessions come from storage, and until both are read the block stays
+ * empty and no play begins. If they aren't read by the time a page gives up
+ * waiting for its own arrival, the page opens settled. Empty and then full is
+ * the worst that shows; full and then empty never does. Once the block has
+ * been drawn at rest it never starts by itself.
  */
 function useSessionReplay({
   sessionId,
@@ -109,32 +127,41 @@ function useSessionReplay({
     FeatureFlags.subscribe,
     FeatureFlags.getAccountID,
   );
-  const [isAutoplayOn] = useOnyx(ONYXKEYS.SESSION_REPLAY_AUTOPLAY, {
+  const [isAutoplayOn, autoplayRead] = useOnyx(
+    ONYXKEYS.SESSION_REPLAY_AUTOPLAY,
+    {canBeMissing: true},
+  );
+  const [playedByUser, playedRead] = useOnyx(ONYXKEYS.SESSION_REPLAY_PLAYED, {
     canBeMissing: true,
   });
-  const [playedByUser] = useOnyx(ONYXKEYS.SESSION_REPLAY_PLAYED, {
-    canBeMissing: true,
-  });
+  // The switch, the list of played sessions, and whose list it is.
+  const isDeviceRead =
+    autoplayRead.status !== 'loading' &&
+    playedRead.status !== 'loading' &&
+    userID !== undefined;
 
-  // Milliseconds since the play began. It stands at 0 until one does.
+  // Milliseconds since the play began. It stands at 0 until one does, and at
+  // `REST` once the block rests.
   const time = useSharedValue(0);
   const [play, setPlay] = useState<Play>();
   // Whether it's closed that the session plays by itself: it has, or the
-  // block has been drawn at rest.
-  const [isAutoplaySettled, setIsAutoplaySettled] = useState(false);
+  // block has been put at rest.
+  const [isSettled, setIsSettled] = useState(false);
+  // Whether the block has been given a drive. It keeps it from then on.
+  const [hasDrive, setHasDrive] = useState(false);
+  const [didDeviceWaitRunOut, setDidDeviceWaitRunOut] = useState(false);
 
   const timeline = useMemo(
     () => (numbers ? getSessionReplayTimeline(numbers) : undefined),
     [numbers],
   );
+  // Until the switch is read it counts as on, which keeps the block empty.
   const canReplay =
     isEnabled && !isReducedMotion && isAutoplayOn !== false && !!timeline;
   const itemId = getFeedItemId(ownerID, sessionId);
   const wasPlayed = !!userID && playedByUser?.[userID]?.[itemId] !== undefined;
-  // The switch and the list of played sessions come from storage. Until they
-  // have, the switch counts as on and the session as not played, which keeps
-  // the block empty and never shows a full strip that then empties.
-  const mayAutoplay = !isAutoplaySettled && !play && canReplay && !wasPlayed;
+  // The block is empty and a play may still start by itself.
+  const isWaiting = !isSettled && !play && canReplay && !wasPlayed;
 
   // A play keeps the numbers it began with. When they change under it, or it
   // may no longer play, it's over and the page rests on what is there now.
@@ -142,14 +169,33 @@ function useSessionReplay({
     !!play && (!canReplay || !numbers || !drawsTheSame(play.numbers, numbers));
   const running = play && !isOver ? play : undefined;
 
-  if (numbers && timeline && mayAutoplay && isReady) {
+  if (numbers && timeline && isWaiting && isReady && isDeviceRead) {
     setPlay({timeline, numbers});
-    setIsAutoplaySettled(true);
-  } else if (numbers && !mayAutoplay && !isAutoplaySettled) {
-    setIsAutoplaySettled(true);
+    setIsSettled(true);
+  } else if (
+    numbers &&
+    !isSettled &&
+    (!isWaiting || (didDeviceWaitRunOut && !isDeviceRead))
+  ) {
+    setIsSettled(true);
   } else if (isOver) {
     setPlay(undefined);
   }
+  if (!hasDrive && (isWaiting || running)) {
+    setHasDrive(true);
+  }
+
+  // How long the switch and the list may take to be read.
+  useEffect(() => {
+    if (!isEnabled || isDeviceRead) {
+      return undefined;
+    }
+    const timeout = setTimeout(
+      () => setDidDeviceWaitRunOut(true),
+      CONST.SCREEN_TRANSITION_END_TIMEOUT,
+    );
+    return () => clearTimeout(timeout);
+  }, [isEnabled, isDeviceRead]);
 
   useEffect(() => {
     if (!play) {
@@ -174,6 +220,16 @@ function useSessionReplay({
     return () => cancelAnimation(time);
   }, [play, time]);
 
+  // At rest the clock stands past the end of any play, so a block that keeps
+  // its drive draws the settled night whatever its numbers become.
+  const isAtRest = isSettled && !play;
+  useEffect(() => {
+    if (!isAtRest) {
+      return;
+    }
+    time.set(REST);
+  }, [isAtRest, time]);
+
   // A session is marked when its play starts, whoever started it.
   useEffect(() => {
     if (!play || !userID) {
@@ -182,15 +238,16 @@ function useSessionReplay({
     markSessionReplayPlayed(userID, itemId);
   }, [play, userID, itemId]);
 
-  const shownTimeline =
-    running?.timeline ?? (mayAutoplay ? timeline : undefined);
+  const shownTimeline = running?.timeline ?? timeline;
+  const isDriven = canReplay && (hasDrive || isWaiting || !!running);
   const drive = useMemo(
-    () => (shownTimeline ? {time, timeline: shownTimeline} : undefined),
-    [time, shownTimeline],
+    () =>
+      isDriven && shownTimeline ? {time, timeline: shownTimeline} : undefined,
+    [isDriven, time, shownTimeline],
   );
 
   const replay = () => {
-    if (play || !isAutoplaySettled || !canReplay || !numbers || !timeline) {
+    if (play || !isSettled || !canReplay || !numbers || !timeline) {
       return;
     }
     // Back to empty before anything draws from the clock again.
@@ -199,17 +256,26 @@ function useSessionReplay({
   };
 
   const finish = () => {
-    if (!running) {
+    if (running) {
+      cancelAnimation(time);
+      time.set(REST);
+      setPlay(undefined);
       return;
     }
-    cancelAnimation(time);
-    // The end of the clock is the block at rest, for whatever still draws
-    // from it in this frame.
-    time.set(running.timeline.duration);
-    setPlay(undefined);
+    if (isWaiting) {
+      // It never began, so it isn't remembered as played.
+      time.set(REST);
+      setIsSettled(true);
+    }
   };
 
-  return {drive, isPlaying: !!running, canReplay, replay, finish};
+  return {
+    drive,
+    isPlaying: !!running || isWaiting,
+    canReplay,
+    replay,
+    finish,
+  };
 }
 
 export default useSessionReplay;

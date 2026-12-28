@@ -14,7 +14,7 @@ This is the first of four steps. It plays every night at an even pace, on a frie
 2. Once the page is in and has its data, the blocks land from the left, in the order and the colours the bar already has. The number shows the units of every block that has started to land. A drink type's count appears with its first block and goes up with each.
 3. Then it rests and nothing moves again. The end of a play is the page as it is today.
 4. A tap on the number of a page at rest plays the night again, from empty.
-5. Any other touch, or a scroll, during a play ends it at once in its end state. The touch still does what it would have done: a button is pressed, the page scrolls, back closes the page.
+5. Any other touch, or a scroll, puts the block at rest at once. A play ends in its end state, and one that hasn't begun yet, because the page is still coming in, never does. The touch still does what it would have done: a button is pressed, the page scrolls, back closes the page.
 6. It plays by itself the first time a session is opened on a device, from every way into the page. After that the page opens settled and only the tap plays it.
 7. A switch in Settings, Preferences: "Replay sessions when I open them", on until somebody turns it off.
 
@@ -28,7 +28,8 @@ A screen reader gets nothing new. The number block is hidden from it as before, 
 - **Pace.** Even. Block `i` of `n` starts to land at `i / (n - 1) * (duration - 140)` ms, so the first starts with the play and the last has landed when it ends.
 - **A block landing.** It's uncovered from its left edge over 140 ms, easing out.
 - **A block** is a block of the bar as it's drawn at rest. A drink is one, a half drink is a shorter one, and a night past 48 drinks plays its merged blocks. A drink that counts 0 units has no block, and its count comes in with the next block, or with the last.
-- **The number** on the way is the units landed so far, rounded to two decimals like the session's own. The last step is the session's own number and counts to the digit.
+- **The number** on the way is the units landed so far, written with no more decimals than the session's own number has: 3.5 on the way to 5 reads 4, and 3.5 on the way to 6.2 reads 3.5. The drink counts follow the same rule. The last step is the session's own number and counts to the digit.
+- **The row** has the settled layout in every frame. The number and each count have the place of the settled ones, and nothing on the way is written wider than what it settles on, which is what the rule above is for. So the words beside the number never move and the counts never wrap another way, during a play or when it ends. A number with fewer figures than the settled one (2 on the way to 15) stands at the left of its place, with the gap after it.
 
 ## 3. When it plays, and what the device keeps
 
@@ -50,9 +51,15 @@ Two values are kept on the device. Neither is sent anywhere.
 | `SESSION_REPLAY_PLAYED`   | The sessions that have played, for each signed-in user, named the way the feed names its items, each with the time. The latest 500 a user (`PLAYED_LIMIT`) are remembered | Dropped, like the feed's list |
 | `SESSION_REPLAY_AUTOPLAY` | The switch. Missing means on                                                                                                                                              | Kept, like the theme          |
 
-A session is marked when its play starts, whoever started it, so a play that a touch cut short doesn't come back by itself. A session that falls off the end of the list would play once more.
+A session is marked when its play starts, whoever started it, so a play that a touch cut short doesn't come back by itself. A session whose play never started, because a touch settled the page first or storage answered too late, isn't marked and plays the next time its page opens. A session that falls off the end of the list would play once more.
 
-Both values are read from storage, and storage can answer late. Until it has, the switch counts as on and the session as not played, and the block stays empty. So a full bar is never drawn and then emptied. The price is that a session played before shows an empty block for the moment before storage answers, and plays again if the page is in before storage has answered at all. Once a block has been drawn at rest it never starts by itself, so a flag that arrives late can't empty it either.
+Both values are read from storage, and storage can answer late. Whether a session plays is settled before its play starts:
+
+- Until both are read, and the app knows who is signed in, the block stays empty and nothing begins, even when the page is in. The block is empty and not full during this wait because the other order is the one that must never show: a full bar that then empties to play.
+- When they're read, the session plays, or the block fills in at once because the session was played before or the switch is off. So a session played before can show an empty block for the moment before storage answers. That is the worst that shows.
+- If they aren't read 1,000 ms after the page opened (`CONST.SCREEN_TRANSITION_END_TIMEOUT`, the wait a page gives its own arrival), the page opens settled, without a play.
+
+Once a block has been drawn at rest it never starts by itself, so storage or a flag that arrives late can't empty it.
 
 ## 4. The contract for the later steps
 
@@ -62,6 +69,7 @@ Both values are read from storage, and storage can answer late. Until it has, th
 
 - It runs evenly on the UI thread from 0 to `timeline.duration`. Easing belongs to what is drawn from it.
 - It stands at 0 while the page is arriving or loading. That's the empty frame.
+- At rest it stands at `PLAY_MAX`, which is at or past the end of every timeline. Whatever draws from it then draws the settled night, also when the night under it changes.
 - Everything a play moves is drawn from this one value. No piece keeps a timer or an animation of its own. A later step adds things that read the clock, never a second clock.
 
 ### 4.2 One timeline
@@ -71,8 +79,8 @@ Plain data, worked out once for a play on the JS thread and readable inside a wo
 ```ts
 type SessionReplayStep = {
   at: number; // ms into the play at which this block starts to land
-  units: number; // the number shown from then on
-  counts: number[]; // the drink counts shown from then on, in the order of numbers.drinkCounts; 0 means hidden
+  units: number; // the number shown from then on; never more than numbers.units, never written wider
+  counts: number[]; // the drink counts shown from then on, in the order of numbers.drinkCounts; 0 means hidden; the same holds for each
 };
 
 type SessionReplayTimeline = {
@@ -95,12 +103,14 @@ All four are worklets with no React in them, in the same file.
 
 ```ts
 getSessionReplayFrame(time, timeline): {landed: number; units: number; counts: number[]};
+isSameSessionReplayFrame(a, b): boolean;
 getBlockGrowth(time, timeline, index): number; // 0 to 1, eased out over 140 ms from the block's `at`
-getLandedCount(time, timeline): number; // the frame's `landed` alone
-getRevealedShare(time, timeline, shares): number; // each block's share of the bar times its growth, added up
+getRevealedShare(time, timeline, shares): number; // each block's share of the bar times its growth, added up; 1 from the end on
 ```
 
-`landed` is how many blocks have started to land, and the number and the counts are those of the last one that has. A block has started once its `at` has passed, so at `time` 0 nothing has and the frame is empty. At `time >= duration` the frame is the settled block and every block is whole.
+`landed` is how many blocks have started to land, and the number and the counts are those of the last one that has. A block has started once its `at` has passed, so at `time` 0 nothing has and the frame is empty. At `time >= duration` the frame is the settled block, every block is whole and the bar is uncovered whole.
+
+**What the number row shows comes through `getSessionReplayFrame` and nowhere else.** `SessionReplayNumbers` calls it on the UI thread and hands the frame it returns to the row. A step that changes what a frame holds changes this function, `isSameSessionReplayFrame` and what the row draws from a frame, and nothing between them.
 
 ### 4.4 Drawing
 
@@ -111,10 +121,13 @@ type SessionReplayDrive = {
 };
 ```
 
-`SessionNumberBlock` and the bar under it (`SessionScale`) take an optional `replay?: SessionReplayDrive`. Without it they draw what they always drew, with the same output and the same test ids, and pay nothing. The feed card, the photo viewer and the joined rows never pass it. With it they draw the frame at `time`. The last frame is the block at rest, so dropping the drive when a play ends changes nothing on screen.
+`SessionNumberBlock` and the bar under it (`SessionScale`) take an optional `replay?: SessionReplayDrive`. Without it they draw what they always drew, with the same output and the same test ids, and pay nothing. The feed card, the photo viewer and the joined rows never pass it. With it they draw the frame at `time`.
 
-- **The bar is uncovered by one edge.** The blocks are the ones drawn at rest and don't move. A window around them slides in from the left while they are held in place inside it, so the bar shows up to `getRevealedShare` of its width. That's two moving views however many blocks there are, moved by transforms with no layout, which is what an old phone with 48 blocks needs. The window needs the bar's width, measured once, and shows nothing until it has it. One difference from a view for each block: when blocks land faster than one takes to land (seven or more), what's seen is one front moving along the bar, not several blocks half grown.
-- **The number and the counts step with a render.** Text can't be changed from the UI thread. `SessionReplayNumbers` watches the clock there and has the row drawn again each time a block starts to land, so a play costs at most one small render for each block. It keeps no clock of its own. This is the one piece of a play that isn't drawn on the UI thread.
+**With the clock at the end, the same views draw the block at rest**: the same number, counts and blocks, laid out as a block without a drive lays them out. So a page keeps the drive when a play ends (§4.5), and the end of a play replaces no view. A view replaced under a finger can cut a scroll short, which is why.
+
+- **The bar is uncovered by one edge.** The blocks are the ones drawn at rest and don't move. A window around them slides in from the left while they are held in place inside it, so the bar shows up to `getRevealedShare` of its width. That's two moving views however many blocks there are, moved by transforms with no layout, which is what an old phone with 48 blocks needs. The window needs the bar's width, measured once, and shows nothing until it has it. From the end of the play on it lies in its place, moved by nothing, and needs no width. One difference from a view for each block: when blocks land faster than one takes to land (seven or more), what's seen is one front moving along the bar, not several blocks half grown.
+- **The number and the counts step with a render.** Text can't be changed from the UI thread. `SessionReplayNumbers` works the frame out there and has the row drawn again each time it becomes another frame, so a play costs at most one small render for each block. It keeps no clock of its own. Its first frame is where the clock stands when it comes up, so a block that comes up at rest is full from the start. This is the one piece of a play that isn't drawn on the UI thread.
+- **The row has the settled layout in every frame** (§2). The stepping number lies over an unseen copy of the settled number, which keeps its place, and so does each count. A count that hasn't come yet is in its place, unseen. The timeline never holds a number written wider than the one it settles on, so nothing overflows its place. A later step that puts other numbers in a timeline has to keep to that.
 - The words beside the number ("units", the duration) keep their settled wording during a play.
 
 ### 4.5 The page's side: one hook
@@ -131,22 +144,23 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 - It knows nothing about the page that calls it.
 - It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself.
-- `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then.
-- `drive` is there from the block's first frame when the session is going to play by itself, and gone at rest. `isPlaying` is true only while the clock runs.
+- `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then, if storage has been read (§3).
+- `drive` is there from the block's first frame when the session is going to play by itself, and stays for the life of the page: at rest its clock stands at the end (§4.1). A session that opens settled has no drive until its night is played, so the block of such a page changes over to the driven views on a tap, never under a scroll. The drive goes when the night can no longer be played: the flag, the switch, Reduce Motion or the night itself changed while the page was open.
+- `isPlaying` is true while the block isn't at rest: empty and waiting for the page or for storage, or filling.
 - `canReplay` says whether a tap can play the night on this device at all. A page offers the tap only then.
-- `replay()` plays from empty on a page at rest, whether the session played before or not. `finish()` ends a play in its end state at once. Each does nothing when there's nothing to do.
+- `replay()` plays from empty on a page at rest, whether the session played before or not. `finish()` puts the block at rest at once: a play ends in its end state, and one that was still waiting never starts and isn't marked as played. Each does nothing when there's nothing to do.
 - A play keeps the numbers it began with. When they change under it (a live session gets a drink), the play is over and the page rests on the new numbers.
 
 ### 4.6 What a page does
 
-- **One hook for each page instance.** A page that shows another session has to be another instance, so `SessionSummaryScreen` keys the friend's page by owner and session.
+- **One hook for each page instance.** A page that shows another session has to be another instance, so with the flag on `SessionSummaryScreen` keys the friend's page by owner and session.
 - **Arriving.** `useReadyAfterScreenTransition`, wired to `ScreenWrapper`'s `onEntryTransitionEnd`, is the navigator's word that the page is in.
-- **Touches.** A view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. The scroll view calls `finish()` on a scroll during a play, for a scroll that begins without a touch. A tap on the number calls `replay()`, unless that same touch has just ended a play.
-- **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and the photo tells by where it landed whether it was meant for the number. A press with no place, such as a key press, opens the photo.
+- **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` on a scroll while `isPlaying`, for a scroll that begins without a touch. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
+- **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and the photo tells by where it landed whether it was meant for the number. `getPressLocationY` (`src/libs/getPressLocationY`) says where, and a phone and a browser need different ways to it. A phone's touch has `locationY`, which on iOS and on Android is its place in the view it landed on, not in the view that handles the press. Here that is the photo's pressable or the image inside it, and the image fills the pressable, so either way it's the place in the photo. Anything put inside the pressable that doesn't fill it would break that. A browser's click has no `locationY`: it's the click's `clientY` less the top of the pressed element. A press with no place, such as a key press, opens the photo.
 
 ### 4.7 Constants
 
-`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. The bar's height is the one it always had.
+`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. `PLAY_MAX` is also where the clock rests. The wait for storage is `CONST.SCREEN_TRANSITION_END_TIMEOUT`, 1,000 ms. The bar's height is the one it always had.
 
 ## 5. What's decided and what isn't
 
@@ -174,6 +188,10 @@ Defaults nobody has confirmed:
 15. The bar is uncovered by one edge, and the number steps with a render for each block (§4.4).
 16. The flag is off on internal installs too until the replay has been seen on a phone.
 17. The bar is as high as it was.
+18. A touch or a scroll before the play has begun settles the page, and that session stays unplayed: it plays the next time its page opens.
+19. A page whose storage isn't read within 1,000 ms opens settled, and that session stays unplayed too.
+20. On the way the number and the counts are written with no more decimals than the settled ones (3.5 on the way to 5 reads 4), so that the row can have the settled layout in every frame and nothing in it moves (§2). The spec had the exact units on the way.
+21. A block that has played keeps its drive for the life of the page (§4.4).
 
 ## 6. The flag
 

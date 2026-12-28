@@ -1,8 +1,10 @@
 /**
  * `useSessionReplay` (docs/session-replay.md, 3 and 4.5): when a session's
- * night plays by itself, every reason it doesn't, and what `replay()` and
- * `finish()` do. The clock is held at its start here until a test lets the play
- * land, so a play can be looked at while it runs.
+ * night plays by itself, every reason it doesn't, what `replay()` and
+ * `finish()` do, and that a block keeps its drive once it has one. The clock is
+ * held at its start here until a test lets the play land, so a play can be
+ * looked at while it runs. What the hook does while storage is still being
+ * read is in useSessionReplayStorage.test.ts.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import type React from 'react';
@@ -70,6 +72,8 @@ const ITEM_ID = getFeedItemId(OWNER, SESSION_ID);
 
 /** Three beers: three blocks, a play of 640 ms. */
 const THREE = beers(3);
+/** Where the clock of a block at rest stands: past the end of any play. */
+const REST = CONST.SESSION_REPLAY.PLAY_MAX;
 
 function readPlayed(): Promise<SessionReplayPlayed | undefined> {
   return new Promise(resolve => {
@@ -159,6 +163,17 @@ afterEach(() => {
 });
 
 describe('useSessionReplay', () => {
+  type Result = ReturnType<typeof useSessionReplay>;
+
+  /**
+   * The block is at rest: nothing runs or waits, and a drive it has kept
+   * stands at the end. A block that never had one has none.
+   */
+  function expectAtRest(result: Result) {
+    expect(result.isPlaying).toBe(false);
+    expect(result.drive?.time.get() ?? REST).toBe(REST);
+  }
+
   it('is off in every build until somebody turns the flag on', () => {
     expect(CONST.FEATURES.SESSION_REPLAY).toBe(false);
     expect(Object.keys(CONST.INTERNAL_BUILD_FEATURES)).not.toContain(
@@ -173,7 +188,7 @@ describe('useSessionReplay', () => {
       // The block is drawn from the clock at 0 from its first frame.
       expect(view.result.current.drive?.time.get()).toBe(0);
       expect(view.result.current.drive?.timeline.duration).toBe(640);
-      expect(view.result.current.isPlaying).toBe(false);
+      expect(view.result.current.isPlaying).toBe(true);
       expect(view.result.current.canReplay).toBe(true);
       expect(mockPlays).toHaveLength(0);
 
@@ -185,8 +200,7 @@ describe('useSessionReplay', () => {
 
       await land();
 
-      expect(view.result.current.isPlaying).toBe(false);
-      expect(view.result.current.drive).toBeUndefined();
+      expectAtRest(view.result.current);
       expect(mockPlays).toHaveLength(1);
     });
 
@@ -201,13 +215,17 @@ describe('useSessionReplay', () => {
       });
     });
 
-    it('keeps the same clock and timeline through a play', async () => {
+    it('keeps one drive from the empty frame to the block at rest', async () => {
       const view = await render({isReady: false});
       const held = view.result.current.drive;
 
       await view.update({isReady: true});
-
       expect(view.result.current.drive).toBe(held);
+
+      // The same views go on drawing the block when the play has ended.
+      await land();
+      expect(view.result.current.drive).toBe(held);
+      expect(held?.time.get()).toBe(REST);
     });
 
     it('remembers on the device that the session was played, for this user', async () => {
@@ -228,6 +246,7 @@ describe('useSessionReplay', () => {
 
       expect(view.result.current.drive).toBeUndefined();
       expect(view.result.current.canReplay).toBe(false);
+      expect(view.result.current.isPlaying).toBe(false);
 
       await view.update({numbers: THREE, isReady: true});
 
@@ -290,8 +309,7 @@ describe('useSessionReplay', () => {
 
       const view = await render();
 
-      expect(view.result.current.drive).toBeUndefined();
-      expect(view.result.current.isPlaying).toBe(false);
+      expectAtRest(view.result.current);
       expect(mockPlays).toHaveLength(0);
       // A tap on the number still plays it.
       expect(view.result.current.canReplay).toBe(true);
@@ -313,13 +331,16 @@ describe('useSessionReplay', () => {
 
     it('by itself, when it turns out played while the page still arrives', async () => {
       const view = await render({isReady: false});
-      expect(view.result.current.drive).toBeDefined();
+      const held = view.result.current.drive;
+      expect(held?.time.get()).toBe(0);
 
       await setPlayed();
       await view.update({isReady: true});
 
-      expect(view.result.current.drive).toBeUndefined();
-      expect(view.result.current.isPlaying).toBe(false);
+      // Empty, then full: the block keeps its drive and rests.
+      expect(view.result.current.drive?.time).toBe(held?.time);
+      expectAtRest(view.result.current);
+      expect(held?.time.get()).toBe(REST);
       expect(mockPlays).toHaveLength(0);
     });
   });
@@ -330,6 +351,7 @@ describe('useSessionReplay', () => {
     const view = await render();
 
     expect(view.result.current.isPlaying).toBe(true);
+    expect(mockPlays).toHaveLength(1);
     expect((await readPlayed())?.[ME]?.[ITEM_ID]).toBeDefined();
   });
 
@@ -337,7 +359,7 @@ describe('useSessionReplay', () => {
     it('plays a page at rest again, from empty', async () => {
       const view = await render();
       await land();
-      expect(view.result.current.drive).toBeUndefined();
+      expectAtRest(view.result.current);
 
       act(() => view.result.current.replay());
       await settleTurns(3);
@@ -349,8 +371,7 @@ describe('useSessionReplay', () => {
 
       await land();
 
-      expect(view.result.current.isPlaying).toBe(false);
-      expect(view.result.current.drive).toBeUndefined();
+      expectAtRest(view.result.current);
     });
 
     it('plays a session that opened settled', async () => {
@@ -361,6 +382,7 @@ describe('useSessionReplay', () => {
       await settleTurns(3);
 
       expect(view.result.current.isPlaying).toBe(true);
+      expect(view.result.current.drive?.time.get()).toBe(0);
       expect(mockPlays).toHaveLength(1);
       // The first time it played is the one that is kept.
       expect((await readPlayed())?.[ME]?.[ITEM_ID]).toBe(1);
@@ -383,7 +405,7 @@ describe('useSessionReplay', () => {
       act(() => view.result.current.replay());
       await settleTurns(3);
 
-      expect(view.result.current.isPlaying).toBe(false);
+      expect(view.result.current.drive?.time.get()).toBe(0);
       expect(mockPlays).toHaveLength(0);
     });
   });
@@ -396,10 +418,10 @@ describe('useSessionReplay', () => {
 
       act(() => view.result.current.finish());
 
-      expect(view.result.current.isPlaying).toBe(false);
-      expect(view.result.current.drive).toBeUndefined();
-      // Whatever still draws from the clock in this frame draws the end.
-      expect(time?.get()).toBe(640);
+      expectAtRest(view.result.current);
+      // Whatever draws from the clock draws the end from this frame on.
+      expect(time?.get()).toBe(REST);
+      expect(view.result.current.drive?.time).toBe(time);
       expect(mockCancelAnimation).toHaveBeenCalledWith(time);
     });
 
@@ -410,8 +432,7 @@ describe('useSessionReplay', () => {
 
       act(() => view.result.current.finish());
 
-      expect(view.result.current.isPlaying).toBe(false);
-      expect(view.result.current.drive).toBeUndefined();
+      expectAtRest(view.result.current);
       expect(mockCancelAnimation).toHaveBeenCalledTimes(cancelled);
     });
 
@@ -436,18 +457,44 @@ describe('useSessionReplay', () => {
       await land(mockPlays.at(0));
 
       expect(view.result.current.isPlaying).toBe(true);
+      expect(view.result.current.drive?.time.get()).toBe(0);
+    });
+
+    it('settles a page that still waits, and the night stays unplayed', async () => {
+      const view = await render({isReady: false});
+      const time = view.result.current.drive?.time;
+      expect(view.result.current.isPlaying).toBe(true);
+
+      act(() => view.result.current.finish());
+
+      expectAtRest(view.result.current);
+      expect(time?.get()).toBe(REST);
+
+      // The page arriving afterwards starts nothing.
+      await view.update({isReady: true});
+
+      expectAtRest(view.result.current);
+      expect(mockPlays).toHaveLength(0);
+      // It never began, so the next time the page opens it plays.
+      expect((await readPlayed())?.[ME]).toBeUndefined();
+
+      // And a tap plays it now.
+      act(() => view.result.current.replay());
+      await settleTurns(3);
+      expect(mockPlays).toHaveLength(1);
+      expect((await readPlayed())?.[ME]?.[ITEM_ID]).toBeDefined();
     });
   });
 
   describe('a play that something changes under', () => {
-    it('ends when the night gets another drink', async () => {
+    it('ends when the night gets another drink, and rests on the new night', async () => {
       const view = await render();
       expect(view.result.current.isPlaying).toBe(true);
 
       await view.update({numbers: beers(4)});
 
-      expect(view.result.current.isPlaying).toBe(false);
-      expect(view.result.current.drive).toBeUndefined();
+      expectAtRest(view.result.current);
+      expect(view.result.current.drive?.timeline.steps).toHaveLength(4);
       expect(mockPlays).toHaveLength(1);
     });
 
@@ -480,6 +527,32 @@ describe('useSessionReplay', () => {
 
       expect(view.result.current.isPlaying).toBe(false);
       expect(view.result.current.drive).toBeUndefined();
+    });
+  });
+
+  describe('a block at rest that keeps its drive', () => {
+    it('draws a longer night whole when one comes in', async () => {
+      const view = await render();
+      await land();
+      const time = view.result.current.drive?.time;
+
+      // Five blocks play for 800 ms, longer than the play that has ended.
+      await view.update({numbers: beers(5)});
+
+      expect(view.result.current.drive?.time).toBe(time);
+      expect(view.result.current.drive?.timeline.duration).toBe(800);
+      expectAtRest(view.result.current);
+      expect(mockPlays).toHaveLength(1);
+    });
+
+    it('gives the drive up when the night can no longer be played', async () => {
+      const view = await render();
+      await land();
+
+      await view.update({numbers: beers(1)});
+
+      expect(view.result.current.drive).toBeUndefined();
+      expect(view.result.current.canReplay).toBe(false);
     });
   });
 });

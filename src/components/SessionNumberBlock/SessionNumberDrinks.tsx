@@ -48,6 +48,11 @@ function SessionNumberDrinks({
   const StyleUtils = useStyleUtils();
   const {translate} = useLocalize();
   const color = isOnPhoto ? theme.white : theme.textSupporting;
+  const countStyle = [
+    styles.mutedTextLabel,
+    styles.sessionSummaryTallyText,
+    StyleUtils.getTextColorStyle(color),
+  ];
 
   return (
     <View style={[styles.sessionNumberDrinks, style]}>
@@ -78,14 +83,22 @@ function SessionNumberDrinks({
                 fill={color}
               />
             )}
-            <Text
-              style={[
-                styles.mutedTextLabel,
-                styles.sessionSummaryTallyText,
-                StyleUtils.getTextColorStyle(color),
-              ]}>
-              {shownCount}
-            </Text>
+            {shownCounts ? (
+              <View>
+                <Text
+                  style={[countStyle, styles.opacity0]}
+                  testID={`session-number-drink-${key}-hold`}>
+                  {count}
+                </Text>
+                <Text
+                  style={[countStyle, styles.sessionNumberStepped]}
+                  testID={`session-number-drink-${key}-count`}>
+                  {shownCount}
+                </Text>
+              </View>
+            ) : (
+              <Text style={countStyle}>{count}</Text>
+            )}
           </View>
         );
       })}

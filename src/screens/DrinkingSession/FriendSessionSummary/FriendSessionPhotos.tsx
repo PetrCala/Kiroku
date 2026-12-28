@@ -1,7 +1,6 @@
 import {Image} from 'expo-image';
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
-import type {GestureResponderEvent} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -19,6 +18,8 @@ import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
+import getPressLocationY from '@libs/getPressLocationY';
+import type {PressEvent} from '@libs/getPressLocationY/types';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
 import CONST from '@src/CONST';
@@ -107,20 +108,14 @@ function FriendSessionPhotos({
   // they're laid out, and until then no tap counts as theirs.
   const [numberHeight, setNumberHeight] = useState(0);
 
-  const onPhotoPress = (
-    index: number,
-    event?: GestureResponderEvent | KeyboardEvent,
-  ) => {
-    // A photo fills its page, so the tap's place in whatever it landed on is
-    // its place in the photo. A key press has none and opens the photo.
+  const onPhotoPress = (index: number, event?: PressEvent) => {
+    // Asked only while a tap on the number is offered. A touch says where it
+    // landed in the view it landed on: the photo's pressable or the image
+    // inside it. The image fills the pressable, so either way that is its
+    // place in the photo. A press with no place opens the photo.
     const tapY =
-      event && 'nativeEvent' in event ? event.nativeEvent.locationY : undefined;
-    if (
-      onNumberPress &&
-      numberHeight > 0 &&
-      tapY !== undefined &&
-      tapY >= height - numberHeight
-    ) {
+      onNumberPress && numberHeight > 0 ? getPressLocationY(event) : undefined;
+    if (onNumberPress && tapY !== undefined && tapY >= height - numberHeight) {
       onNumberPress();
       return;
     }
