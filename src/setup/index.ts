@@ -70,6 +70,10 @@ export default function () {
   // from a previous session would open those gates before `openApp` runs.
   App.resetBootstrapStateForColdLaunch();
 
+  // Have the stored feed in memory before Home mounts. Read by Home itself, it
+  // comes just after what is above it, and the cards come in on their own.
+  Onyx.connectWithoutView({key: ONYXKEYS.SESSION_FEED, callback: () => {}});
+
   // TestFlight and Play internal installs report the staging environment, and
   // they read their flag defaults from `CONST.INTERNAL_BUILD_FEATURES`; the
   // store install of the same binary doesn't. Until this answers, every

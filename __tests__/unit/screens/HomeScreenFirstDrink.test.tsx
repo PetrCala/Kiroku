@@ -11,6 +11,11 @@ import HomeScreen from '@screens/HomeScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
 
 let mockIsEnabled = true;
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
   default: (flag: string) => flag === 'FIRST_RUN_SETUP' && mockIsEnabled,

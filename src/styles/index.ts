@@ -1282,6 +1282,14 @@ const staticStyles = (theme: ThemeColors) =>
       height: 16,
     },
 
+    // Over the content that takes its place, while it fades out.
+    skeletonHandoverFading: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+    },
+
     // Level with the start button on the other side, and never as far as it.
     sessionFeedFloatingButtonContainer: {
       position: 'absolute',

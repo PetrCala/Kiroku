@@ -19,6 +19,11 @@ import type {ProfileList, UserStatusList} from '@src/types/onyx';
 import type {UserArray} from '@src/types/onyx/OnyxCommon';
 
 let mockIsFocused = true;
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
   useIsFocused: () => mockIsFocused,
@@ -77,6 +82,10 @@ const mockRendered: {
   overviews: Record<string, OverviewProps>;
 } = {rows: null, items: [], headers: [], skeletons: 0, overviews: {}};
 
+jest.mock('@components/Skeleton', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Social/FriendRowSkeleton', () => ({
   __esModule: true,
   default: () => {
@@ -110,12 +119,16 @@ jest.mock('@components/FlatList', () => ({
   default: (props: {
     data: ListItem[];
     renderItem: (info: {item: ListItem; index: number}) => React.ReactNode;
+    ListHeaderComponent: React.ReactNode;
   }) => {
     mockRendered.items = props.data.map(item => item.type);
     mockRendered.rows = props.data.flatMap(item =>
       item.userID ? [item.userID] : [],
     );
-    return props.data.map((item, index) => props.renderItem({item, index}));
+    return [
+      props.ListHeaderComponent,
+      ...props.data.map((item, index) => props.renderItem({item, index})),
+    ];
   },
 }));
 
@@ -276,7 +289,7 @@ describe('UserListComponent visit order', () => {
       listElement({users: USERS, ranks: {}, noProfiles: true, isLoading: true}),
     );
     expect(mockRendered.skeletons).toBeGreaterThan(0);
-    expect(mockRendered.rows).toBeNull();
+    expect(mockRendered.rows).toEqual([]);
 
     // The read lands: this is the order the visit keeps.
     list.rerender(listElement({users: USERS, ranks: RANKS}));

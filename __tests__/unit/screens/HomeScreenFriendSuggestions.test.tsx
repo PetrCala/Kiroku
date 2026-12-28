@@ -13,6 +13,11 @@ import HomeScreen from '@screens/HomeScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession} from '@src/types/onyx';
 
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
   default: (callback: () => void) => callback(),

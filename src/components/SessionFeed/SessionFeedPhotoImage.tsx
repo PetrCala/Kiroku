@@ -6,6 +6,20 @@ import pickFeedPhotoFile from './pickFeedPhotoFile';
 import type {FeedPhotoFile} from './pickFeedPhotoFile';
 import type {FeedPhoto} from './useFeedPhotos';
 
+/** A photo fades in over its placeholder. */
+const FADE_IN = {
+  duration: 200,
+  effect: 'cross-dissolve',
+  timing: 'ease-out',
+} as const;
+
+/**
+ * The files that were on screen since the app started. expo-image fades a photo
+ * in every time it's mounted, even from memory, and a card that scrolls back in
+ * mounts its photos again. These are just there.
+ */
+const shownFiles = new Set<string>();
+
 type SessionFeedPhotoImageProps = {
   /** The storage path of the photo's own file */
   path: string;
@@ -48,6 +62,8 @@ function SessionFeedPhotoImage({
     pixelRatio: PixelRatio.get(),
     failedCardUrl,
   });
+  // As it was at first: the file is about to be one of them.
+  const [wasShown] = useState(() => shownFiles.has(file.cacheKey));
 
   return (
     <Image
@@ -56,8 +72,17 @@ function SessionFeedPhotoImage({
       source={{uri: file.url, cacheKey: file.cacheKey}}
       contentFit="cover"
       cachePolicy="memory-disk"
+      transition={wasShown ? null : FADE_IN}
+      // Every photo has an image of its own (the card keys them), so this only
+      // makes sure that none dissolves from another card's.
+      recyclingKey={path}
       style={styles.flex1}
-      onLoad={file.isCard ? () => onCardFileLoad(file) : undefined}
+      onLoad={() => {
+        shownFiles.add(file.cacheKey);
+        if (file.isCard) {
+          onCardFileLoad(file);
+        }
+      }}
       onError={() => {
         if (file.isCard) {
           setFailedCardUrl(file.url);

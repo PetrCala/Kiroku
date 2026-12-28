@@ -101,7 +101,7 @@ function HomeBannerSkeleton() {
   const styles = useThemeStyles();
   return (
     <View style={styles.mt2}>
-      <Skeleton height={64} radius={12} />
+      <Skeleton height={63} radius={12} />
     </View>
   );
 }

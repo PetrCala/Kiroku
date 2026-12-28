@@ -45,6 +45,11 @@ function mockValue(value: unknown) {
   return {__esModule: true, default: () => value};
 }
 
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 jest.mock('@components/PlusAds/PlusFeedCard', () => {
   const {View} = jest.requireActual<{View: React.ElementType}>('react-native');
   return {
@@ -290,7 +295,13 @@ jest.mock('@components/SupporterBadge', () => ({
 }));
 jest.mock('@components/Text', () => mockPassThrough());
 jest.mock('@components/TipJarPromptCard', () => mockNothing());
-jest.mock('@screens/HomeScreenSkeleton', () => mockNothing());
+jest.mock('@screens/HomeScreenSkeleton', () => ({
+  __esModule: true,
+  default: () => {
+    mockRenders.push('header skeleton');
+    return null;
+  },
+}));
 
 // The card of the live session reads the sessions too. When it begins to while
 // Onyx still writes the new one, everybody is left without them for a moment
@@ -580,6 +591,8 @@ describe.each([
 
   // What the feed renders by itself was counted with Home and the feed as they
   // were before Kiroku Plus.
+  // Home that puts its content up anew shows its skeletons meanwhile, and
+  // fading them out takes the feed two more.
   it('everything is as it was, with the plan off', async () => {
     await openHome(false);
     expect(readAds()).toEqual({card: 0, feed: 0});
@@ -595,7 +608,7 @@ describe.each([
       counts.push([step, takeRenders()]);
     }
     expect(counts).toEqual([
-      ['the tap', {feed: isRebuilt ? 4 : 2}],
+      ['the tap', {feed: isRebuilt ? 6 : 2}],
       ["the session's screen", {feed: 2}],
       ['two drinks', {feed: 2}],
       ['a minute', {}],
@@ -603,6 +616,17 @@ describe.each([
     setFocus(true);
     expect(takeRenders().feed).toBe(1);
   });
+});
+
+it('keeps its header while the sessions are gone for a moment', async () => {
+  isHomeRebuilt = true;
+  await openHome(false);
+  takeRenders();
+  await tapLive();
+  const renders = takeRenders();
+  // More than the two of a start that leaves the content in place.
+  expect(renders.feed).toBeGreaterThan(2);
+  expect(renders).not.toHaveProperty('header skeleton');
 });
 
 it('brings the ads back once the session was called off', async () => {

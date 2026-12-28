@@ -306,7 +306,7 @@ function MonthlyOverviewCardSkeleton() {
   const styles = useThemeStyles();
   return (
     <View style={styles.mv2}>
-      <Skeleton height={110} radius={12} />
+      <Skeleton height={108} radius={12} />
     </View>
   );
 }

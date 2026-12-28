@@ -110,6 +110,10 @@ jest.mock('react-native-reanimated', () => ({
   __esModule: true,
   runOnJS: (callback: unknown) => callback,
 }));
+jest.mock('@components/SkeletonHandover', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
 jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithFeedback: () => null,

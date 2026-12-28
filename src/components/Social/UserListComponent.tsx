@@ -13,6 +13,9 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {View} from 'react-native';
 import FlatList from '@components/FlatList';
 import {PressableWithFeedback} from '@components/Pressable';
+import HandoverContent from '@components/SkeletonHandover/HandoverContent';
+import HandoverSkeleton from '@components/SkeletonHandover/HandoverSkeleton';
+import useSkeletonHandover from '@components/SkeletonHandover/useSkeletonHandover';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useFriendsOpenRows, {FIRST_SCREEN_ROWS} from '@hooks/useFriendsOpenRows';
 import useLocalize from '@hooks/useLocalize';
@@ -22,7 +25,7 @@ import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import FriendListSectionHeader from './FriendListSectionHeader';
 import FriendOfflineFeedback from './FriendOfflineFeedback';
-import FriendRowSkeleton from './FriendRowSkeleton';
+import FriendListSkeleton from './FriendListSkeleton';
 import UserOverview from './UserOverview';
 
 /** Upper bound on cold-load placeholder rows: enough to fill a tall phone
@@ -212,6 +215,7 @@ function UserListComponent({
   const displayUserArray = orderedArray.slice(0, currentLoadSize);
   const displayedLive = displayUserArray.slice(0, sections.live.length);
   const displayedRest = displayUserArray.slice(sections.live.length);
+  const {phase, onFaded} = useSkeletonHandover(!!isLoading);
   const {settleAvatar} = useFriendsOpenRows({
     isLoading: !!isLoading,
     displayedUserIDs: displayUserArray,
@@ -271,7 +275,7 @@ function UserListComponent({
     Navigation.navigate(ROUTES.PROFILE.getRoute(userID));
   };
 
-  const renderItem = ({item}: ListRenderItemInfo<FriendListItem>) => {
+  const renderRow = (item: FriendListItem) => {
     if (item.type === 'liveHeader') {
       return (
         <FriendListSectionHeader
@@ -345,32 +349,25 @@ function UserListComponent({
     );
   };
 
-  if (isLoading) {
-    // Cold load with nothing saved: hold row-shaped skeletons until the first
-    // read lands. One skeleton per known friend, bounded to a screenful.
-    const skeletonCount = Math.min(
-      Math.max(fullUserArray.length, 1),
-      initialLoadSize,
-      MAX_SKELETON_ROWS,
-    );
-    return (
-      <View
-        style={[styles.flex1, styles.pt1]}
-        accessibilityLabel={translate('common.loading')}>
-        {listHeaderComponent}
-        {Array.from({length: skeletonCount}, (_, index) => (
-          // Static placeholder list: index keys are stable here.
-          // eslint-disable-next-line react/no-array-index-key
-          <FriendRowSkeleton key={`friend-row-skeleton-${index}`} />
-        ))}
-      </View>
-    );
-  }
+  const renderItem = ({item}: ListRenderItemInfo<FriendListItem>) => (
+    <HandoverContent phase={phase}>{renderRow(item)}</HandoverContent>
+  );
+
+  // Cold load with nothing saved: hold row-shaped skeletons until the first
+  // read lands. One skeleton per known friend, bounded to a screenful, under
+  // the heading that a list with anyone in it opens with.
+  const skeletonCount = Math.min(
+    Math.max(fullUserArray.length, 1),
+    initialLoadSize,
+    MAX_SKELETON_ROWS,
+  );
 
   return (
     <FlatList
-      accessibilityLabel={translate('friendListScreen.userList')}
-      data={items}
+      accessibilityLabel={
+        isLoading ? undefined : translate('friendListScreen.userList')
+      }
+      data={isLoading ? [] : items}
       renderItem={renderItem}
       keyExtractor={item => item.key}
       style={[]}
@@ -380,9 +377,37 @@ function UserListComponent({
       contentContainerStyle={[styles.pt1, styles.flexGrow1]}
       onEndReached={loadMoreUsers}
       onEndReachedThreshold={0.75}
-      ListHeaderComponent={listHeaderComponent}
-      ListFooterComponent={listFooterComponent}
-      ListEmptyComponent={emptyListComponent}
+      ListHeaderComponent={
+        <>
+          {listHeaderComponent}
+          {/* Ends where the first row starts, so the skeleton that fades out
+              over the rows hangs from here. */}
+          <View>
+            {phase !== 'done' && (
+              <HandoverSkeleton
+                phase={phase}
+                onFaded={onFaded}
+                testID="friend-list-skeleton">
+                <FriendListSkeleton rowCount={skeletonCount} />
+              </HandoverSkeleton>
+            )}
+          </View>
+        </>
+      }
+      // Above the rows, for that skeleton.
+      ListHeaderComponentStyle={styles.zIndex1}
+      ListFooterComponent={
+        isLoading || !listFooterComponent ? undefined : (
+          <HandoverContent phase={phase}>{listFooterComponent}</HandoverContent>
+        )
+      }
+      ListEmptyComponent={
+        isLoading || !emptyListComponent ? undefined : (
+          <HandoverContent phase={phase} style={styles.flexGrow1}>
+            {emptyListComponent}
+          </HandoverContent>
+        )
+      }
     />
   );
 }

@@ -17,6 +17,11 @@ import HomeScreen from '@screens/HomeScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type Experiment from '@src/types/onyx/Experiment';
 
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
 jest.mock('react-native-onyx/dist/batch', () => ({
