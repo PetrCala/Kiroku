@@ -113,6 +113,9 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   // How the size and strength bar on the session screen was left. A layout
   // choice with no user data, there again when the same person signs back in.
   ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
+  // "Replay sessions when I open them" (docs/session-replay.md, 3). A choice
+  // about motion on this device with no user data, like the theme.
+  ONYXKEYS.SESSION_REPLAY_AUTOPLAY,
   // The one key here about an account, on purpose: what somebody turned off in
   // nearby friends that the server hasn't confirmed. Sign-out drops the request
   // that says so, and without this their position would be shared again after

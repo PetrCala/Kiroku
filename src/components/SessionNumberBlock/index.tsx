@@ -8,8 +8,10 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
+import type {SessionReplayDrive} from '@libs/SessionReplay';
 import SessionNumberDrinks from './SessionNumberDrinks';
 import SessionNumberScale from './SessionNumberScale';
+import SessionReplayNumbers from './SessionReplayNumbers';
 
 type SessionNumberBlockProps = {
   /** What to draw, from `getSessionNumbers`. */
@@ -35,6 +37,14 @@ type SessionNumberBlockProps = {
    * bar's corners off, so the outline has to follow them.
    */
   cardRadius?: number;
+
+  /**
+   * A play of the session replay (docs/session-replay.md, 4.4), from
+   * `useSessionReplay`. With it the block draws the night as far as the play
+   * has got: the number, the drink counts and the bar. The words beside the
+   * number stay as they are at rest. Left out, it's the block at rest.
+   */
+  replay?: SessionReplayDrive;
 };
 
 /**
@@ -45,6 +55,9 @@ type SessionNumberBlockProps = {
  * The feed card, the session page and the photo viewer all draw it, each with
  * its own spacing. The bar is hidden from screen readers, so a blackout has
  * to be said by whatever labels the card or the page.
+ *
+ * A session page can play the night on it (`replay`). The last frame of a play
+ * is the block at rest.
  */
 function SessionNumberBlock({
   numbers,
@@ -53,6 +66,7 @@ function SessionNumberBlock({
   rowStyle,
   scaleStyle,
   cardRadius,
+  replay,
 }: SessionNumberBlockProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -68,35 +82,52 @@ function SessionNumberBlock({
     ),
   ];
 
+  // The row with a number and counts of its own choosing: the session's at
+  // rest, and what a play has reached during one.
+  const renderRow = (shownUnits: number, shownCounts?: number[]) => (
+    <View style={[styles.sessionNumberRow, rowStyle]}>
+      <Text
+        style={[styles.sessionSummaryUnits, isOnPhoto && styles.textOnPhoto]}
+        testID="session-number-units">
+        {shownUnits}
+      </Text>
+      <View style={[styles.flexShrink0, styles.ml2]}>
+        <Text style={supportingTextStyle} numberOfLines={1}>
+          {translate('sessionNumbers.units', {unitCount: units})}
+        </Text>
+        {duration === undefined ? null : (
+          <Text
+            style={supportingTextStyle}
+            numberOfLines={1}
+            testID="session-number-duration">
+            {duration}
+          </Text>
+        )}
+      </View>
+      <SessionNumberDrinks
+        drinkCounts={drinkCounts}
+        shownCounts={shownCounts}
+        isOnPhoto={isOnPhoto}
+      />
+    </View>
+  );
+
   return (
     <View>
-      <View style={[styles.sessionNumberRow, rowStyle]}>
-        <Text
-          style={[styles.sessionSummaryUnits, isOnPhoto && styles.textOnPhoto]}
-          testID="session-number-units">
-          {units}
-        </Text>
-        <View style={[styles.flexShrink0, styles.ml2]}>
-          <Text style={supportingTextStyle} numberOfLines={1}>
-            {translate('sessionNumbers.units', {unitCount: units})}
-          </Text>
-          {duration === undefined ? null : (
-            <Text
-              style={supportingTextStyle}
-              numberOfLines={1}
-              testID="session-number-duration">
-              {duration}
-            </Text>
-          )}
-        </View>
-        <SessionNumberDrinks drinkCounts={drinkCounts} isOnPhoto={isOnPhoto} />
-      </View>
+      {replay ? (
+        <SessionReplayNumbers replay={replay}>
+          {frame => renderRow(frame.units, frame.counts)}
+        </SessionReplayNumbers>
+      ) : (
+        renderRow(units)
+      )}
       <SessionNumberScale
         numbers={numbers}
         isOnPhoto={isOnPhoto}
         surfaceColor={surfaceColor}
         style={scaleStyle}
         cardRadius={cardRadius}
+        replay={replay}
       />
     </View>
   );

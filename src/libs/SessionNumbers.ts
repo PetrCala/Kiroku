@@ -34,6 +34,13 @@ type SessionDrinkBlock = {
 };
 
 /**
+ * The drinks one block of the scale stands for, by type. A block that was
+ * merged from neighbours holds all of theirs, and a drink that counts 0 units
+ * and has no block goes with the next block, or with the last one.
+ */
+type SessionBlockDrinks = Partial<Record<DrinkKey, number>>;
+
+/**
  * Above this many drinks, neighbours of one colour become one block. The gaps
  * between more of them would leave nothing to see, and each one is a view.
  */
@@ -60,6 +67,14 @@ type SessionNumbers = {
 
   /** The night drink by drink, in the order it was drunk. */
   drinkBlocks: SessionDrinkBlock[];
+
+  /**
+   * The drinks each block stands for, one entry per block of `drinkBlocks`.
+   * Together they hold every drink of `drinkCounts`. Only the session replay
+   * reads it (docs/session-replay.md, 4.2), to count the drinks up as the
+   * blocks land.
+   */
+  blockDrinks?: SessionBlockDrinks[];
 };
 
 type GetSessionNumbersOptions = {
@@ -130,42 +145,78 @@ function countDrinks(entries: SessionEntryWithId[]): SessionDrinkCount[] {
   })).filter(({count}) => count > 0);
 }
 
+/** Adds drinks of one type to what a block stands for. */
+function addBlockDrinks(
+  drinks: SessionBlockDrinks,
+  key: DrinkKey,
+  count: number,
+): void {
+  // eslint-disable-next-line no-param-reassign -- the block's own tally, built up drink by drink
+  drinks[key] = (drinks[key] ?? 0) + count;
+}
+
 /**
  * The night drink by drink, from entries already sorted by time. An entry of
  * count 3 is three blocks, half a drink is a block half as wide, and a drink
  * that counts 0 units has none. The colour is that of the total so far, rounded
  * like the session's own, so the last block always has the session's colour.
+ *
+ * `blockDrinks` says which drinks each block stands for.
  */
 function getDrinkBlocks(
   entries: ReadonlyArray<Pick<SessionEntryWithId, 'key' | 'count'>>,
   getColor: (units: number) => string,
   drinksToUnits: DrinksToUnits | undefined,
-): SessionDrinkBlock[] {
-  const drinks = entries
-    .map(({key, count}) => ({
-      count,
-      unitsEach: entryUnits({key, count: 1}, drinksToUnits),
-    }))
-    .filter(({unitsEach}) => unitsEach > 0);
-  const drinkCount = drinks.reduce((sum, {count}) => sum + Math.ceil(count), 0);
+): {blocks: SessionDrinkBlock[]; blockDrinks: SessionBlockDrinks[]} {
+  const drinks = entries.map(({key, count}) => ({
+    key,
+    count,
+    unitsEach: entryUnits({key, count: 1}, drinksToUnits),
+  }));
+  const drinkCount = drinks.reduce(
+    (sum, {count, unitsEach}) => (unitsEach > 0 ? sum + Math.ceil(count) : sum),
+    0,
+  );
   const isMerged = drinkCount > MAX_SINGLE_DRINK_BLOCKS;
 
   const blocks: SessionDrinkBlock[] = [];
+  const blockDrinks: SessionBlockDrinks[] = [];
+  // The drinks without a block that the next block takes along.
+  let waiting: Array<{key: DrinkKey; count: number}> = [];
   let total = 0;
-  for (const {count, unitsEach} of drinks) {
-    for (let left = count; left > 0; left -= 1) {
-      const units = unitsEach * Math.min(1, left);
-      total += units;
-      const color = getColor(roundToTwoDecimalPlaces(total));
-      const previous = blocks.at(-1);
-      if (isMerged && previous?.color === color) {
-        previous.units += units;
-      } else {
-        blocks.push({units, color});
+  for (const {key, count, unitsEach} of drinks) {
+    if (!(unitsEach > 0)) {
+      waiting.push({key, count});
+    } else {
+      for (let left = count; left > 0; left -= 1) {
+        const share = Math.min(1, left);
+        const units = unitsEach * share;
+        total += units;
+        const color = getColor(roundToTwoDecimalPlaces(total));
+        const previous = blocks.at(-1);
+        const previousDrinks = blockDrinks.at(-1);
+        if (isMerged && previous?.color === color && previousDrinks) {
+          previous.units += units;
+          addBlockDrinks(previousDrinks, key, share);
+        } else {
+          const own: SessionBlockDrinks = {};
+          waiting.forEach(drink => addBlockDrinks(own, drink.key, drink.count));
+          waiting = [];
+          addBlockDrinks(own, key, share);
+          blocks.push({units, color});
+          blockDrinks.push(own);
+        }
       }
     }
   }
-  return blocks;
+  // Whatever came after the last block goes with it.
+  const lastDrinks = blockDrinks.at(-1);
+  if (lastDrinks) {
+    waiting.forEach(drink =>
+      addBlockDrinks(lastDrinks, drink.key, drink.count),
+    );
+  }
+  return {blocks, blockDrinks};
 }
 
 /** A session's numbers for `SessionNumberBlock`, v2 and legacy alike. */
@@ -183,6 +234,12 @@ function getSessionNumbers(
       ? resolvePalette(palette).black
       : convertUnitsToColors(unitsSoFar, preferences?.units_to_colors, palette);
 
+  const {blocks, blockDrinks} = getDrinkBlocks(
+    entries,
+    getColor,
+    preferences?.drinks_to_units,
+  );
+
   return {
     units,
     unitsColor: getColor(units),
@@ -190,17 +247,15 @@ function getSessionNumbers(
     isLive: isSessionLive(session, now),
     durationMs: getKnownDuration(session, now),
     drinkCounts: countDrinks(entries),
-    drinkBlocks: getDrinkBlocks(
-      entries,
-      getColor,
-      preferences?.drinks_to_units,
-    ),
+    drinkBlocks: blocks,
+    blockDrinks,
   };
 }
 
 export {countDrinks, getSessionNumbers, isSessionLive, MAX_SINGLE_DRINK_BLOCKS};
 export type {
   SessionNumbers,
+  SessionBlockDrinks,
   SessionDrinkBlock,
   SessionDrinkCount,
   GetSessionNumbersOptions,

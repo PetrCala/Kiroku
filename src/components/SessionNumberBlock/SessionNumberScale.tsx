@@ -2,6 +2,7 @@ import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import SessionScale from '@components/SessionScale';
 import type {SessionNumbers} from '@libs/SessionNumbers';
+import type {SessionReplayDrive} from '@libs/SessionReplay';
 
 type SessionNumberScaleProps = {
   /** What to draw, from `getSessionNumbers`. */
@@ -26,6 +27,9 @@ type SessionNumberScaleProps = {
    * bar's corners off, so the outline has to follow them.
    */
   cardRadius?: number;
+
+  /** A play of the session replay. Left out, it's the bar at rest. */
+  replay?: SessionReplayDrive;
 };
 
 /**
@@ -42,6 +46,7 @@ function SessionNumberScale({
   surfaceColor,
   style,
   cardRadius,
+  replay,
 }: SessionNumberScaleProps) {
   const {units, unitsColor, isBlackout, drinkBlocks} = numbers;
 
@@ -53,6 +58,7 @@ function SessionNumberScale({
       isOnPhoto={isOnPhoto}
       surfaceColor={surfaceColor}
       cardRadius={cardRadius}
+      replay={replay}
       style={style}
     />
   );

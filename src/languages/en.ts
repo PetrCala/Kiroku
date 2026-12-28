@@ -726,6 +726,11 @@ export default {
       title: 'General',
       firstDayOfWeek: 'First day of the week',
     },
+    sessionReplay: {
+      label: 'Replay sessions when I open them',
+      description:
+        'The first time you open a session, its night plays back drink by drink. Saved on this device only.',
+    },
     drinksAndUnitsSection: {
       title: 'Drinks and Units',
       description:

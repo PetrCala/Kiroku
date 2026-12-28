@@ -26,6 +26,7 @@ import {
   DEFAULT_PALETTE_ID,
   getPaletteIdFromColors,
 } from '@libs/SessionColorPalettes';
+import SessionReplayRow from './SessionReplayRow';
 
 type MenuData = {
   title?: string;
@@ -39,6 +40,9 @@ type Menu = {
   sectionTranslationKey: TranslationPaths;
   subtitle?: string;
   items: MenuData[];
+
+  /** What closes the section, after its items */
+  footer?: React.ReactNode;
 };
 
 type PreferencesScreenProps = StackScreenProps<
@@ -53,6 +57,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
   const {singleExecution} = useSingleExecution();
   const preferences = useCurrentUserPreferences();
   const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
+  const isSessionReplayEnabled = useFeatureFlag('SESSION_REPLAY');
   const waitForNavigate = useWaitForNavigation();
 
   // const handleFirstDayOfWeekToggle = (value: boolean) => {
@@ -82,8 +87,9 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
           pageRoute: ROUTES.SETTINGS_THEME,
         },
       ],
+      footer: isSessionReplayEnabled ? <SessionReplayRow /> : undefined,
     }),
-    [translate, preferences?.theme, preferredLocale],
+    [translate, preferences?.theme, preferredLocale, isSessionReplayEnabled],
   ); // Check whether preferred locale does not cause infinite re-render
 
   // A defined palette that matches no preset means the custom slot is active
@@ -173,6 +179,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
               })}
             />
           ))}
+          {menuItemsData.footer}
         </>
       </Section>
     ),

@@ -20,6 +20,13 @@ type SessionNumberDrinksProps = {
   /** The counts by type, from `getSessionNumbers`. */
   drinkCounts: SessionNumbers['drinkCounts'];
 
+  /**
+   * What each count reads during a session replay (docs/session-replay.md,
+   * 4.4), in the order of `drinkCounts`. A type at 0 keeps its place and isn't
+   * seen. Left out, every count is its own.
+   */
+  shownCounts?: number[];
+
   /** Whether they lie on a photo, where they're white in both themes. */
   isOnPhoto?: boolean;
 
@@ -32,6 +39,7 @@ type SessionNumberDrinksProps = {
  */
 function SessionNumberDrinks({
   drinkCounts,
+  shownCounts,
   isOnPhoto = false,
   style,
 }: SessionNumberDrinksProps) {
@@ -43,7 +51,8 @@ function SessionNumberDrinks({
 
   return (
     <View style={[styles.sessionNumberDrinks, style]}>
-      {drinkCounts.map(({key, count}) => {
+      {drinkCounts.map(({key, count}, index) => {
+        const shownCount = shownCounts ? (shownCounts.at(index) ?? 0) : count;
         const icon = DrinkData.find(drink => drink.key === key)?.icon;
         const iconSize =
           key === CONST.DRINKS.KEYS.SMALL_BEER
@@ -56,7 +65,10 @@ function SessionNumberDrinks({
             accessibilityLabel={`${translate(
               findDrinkNameTranslationKey(key),
             )} ${translate('liveSessionScreen.entryMultiplier', {count})}`}
-            style={styles.sessionNumberDrink}
+            style={[
+              styles.sessionNumberDrink,
+              shownCount === 0 && styles.opacity0,
+            ]}
             testID={`session-number-drink-${key}`}>
             {!!icon && (
               <Icon
@@ -72,7 +84,7 @@ function SessionNumberDrinks({
                 styles.sessionSummaryTallyText,
                 StyleUtils.getTextColorStyle(color),
               ]}>
-              {count}
+              {shownCount}
             </Text>
           </View>
         );

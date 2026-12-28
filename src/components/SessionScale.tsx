@@ -1,11 +1,19 @@
 import React from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+} from 'react-native-reanimated';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getVisibleSwatchEdge} from '@libs/SessionColorPalettes';
 import type {SessionDrinkBlock} from '@libs/SessionNumbers';
+import {getRevealedShare} from '@libs/SessionReplay';
+import type {SessionReplayDrive} from '@libs/SessionReplay';
 
 // 12 units fill the bar, and a longer night fills it with its own total, so the
 // blocks always fit.
@@ -56,6 +64,65 @@ function ScalePiece({
 
 ScalePiece.displayName = 'ScalePiece';
 
+type ScaleRevealProps = {
+  replay: SessionReplayDrive;
+
+  /** Each block's share of the bar's width, in the blocks' order */
+  shares: number[];
+
+  /** The blocks, as the bar at rest draws them */
+  children: ReactNode;
+};
+
+/**
+ * The blocks during a session replay (docs/session-replay.md, 4.4), shown as
+ * far as the night has landed. The blocks themselves don't move: a window
+ * around them slides in from the left and they are held in place inside it, so
+ * each one is uncovered from its left edge. That takes two moving views,
+ * however many blocks there are, and no layout.
+ *
+ * At the end of the play the window lies over all of them, which is the bar at
+ * rest.
+ */
+function ScaleReveal({replay, shares, children}: ScaleRevealProps) {
+  const styles = useThemeStyles();
+  const {time, timeline} = replay;
+  // The bar's width in points. Until it's known nothing shows, which is also
+  // what a play begins with.
+  const width = useSharedValue(0);
+  // How far the window still is from its place, in whole points, so that the
+  // blocks stay on the pixels they have at rest.
+  const offset = useDerivedValue(() =>
+    Math.round(
+      width.get() * (1 - getRevealedShare(time.get(), timeline, shares)),
+    ),
+  );
+  const windowStyle = useAnimatedStyle(() => ({
+    opacity: width.get() > 0 ? 1 : 0,
+    transform: [{translateX: -offset.get()}],
+  }));
+  const blocksStyle = useAnimatedStyle(() => ({
+    transform: [{translateX: offset.get()}],
+  }));
+
+  return (
+    <View
+      style={styles.sessionNumberScaleWindow}
+      onLayout={({nativeEvent}) => width.set(nativeEvent.layout.width)}
+      testID="session-number-scale-reveal">
+      <Animated.View
+        style={[styles.sessionNumberScaleWindow, windowStyle]}
+        testID="session-number-scale-window">
+        <Animated.View style={[styles.sessionNumberScaleBlocks, blocksStyle]}>
+          {children}
+        </Animated.View>
+      </Animated.View>
+    </View>
+  );
+}
+
+ScaleReveal.displayName = 'ScaleReveal';
+
 type SessionScaleProps = {
   /** The drinks, in the order they were drunk. */
   blocks: SessionDrinkBlock[];
@@ -83,6 +150,13 @@ type SessionScaleProps = {
    */
   cardRadius?: number;
 
+  /**
+   * A play of the session replay (docs/session-replay.md, 4.4). With it the
+   * bar shows the night as far as it has landed. Left out, it's the bar at
+   * rest. A blackout has nothing to play and ignores it.
+   */
+  replay?: SessionReplayDrive;
+
   style?: StyleProp<ViewStyle>;
 };
 
@@ -98,6 +172,7 @@ function SessionScale({
   isOnPhoto = false,
   surfaceColor,
   cardRadius = 0,
+  replay,
   style,
 }: SessionScaleProps) {
   const styles = useThemeStyles();
@@ -113,6 +188,55 @@ function SessionScale({
   const scaleUnits = Math.max(FULL_SCALE_UNITS, units);
   const isFull = units >= FULL_SCALE_UNITS;
   const lastBlock = blocks.length - 1;
+
+  let content: ReactNode;
+  if (blackoutColor) {
+    content = (
+      <ScalePiece
+        color={blackoutColor}
+        edge={getEdge(blackoutColor)}
+        leftRadius={cardRadius}
+        rightRadius={cardRadius}
+        testID="session-number-blackout"
+        fillTestID="session-number-blackout-fill"
+      />
+    );
+  } else {
+    const pieces = blocks.map((block, index) => {
+      // The last block of a full bar reaches the card's edge, with no gap
+      // and the card's corner.
+      const isAtRightEdge = isFull && index === lastBlock;
+      return (
+        <View
+          // A block holds no state, so its place is key enough.
+          // eslint-disable-next-line react/no-array-index-key
+          key={index}
+          style={styles.sessionNumberBlock(
+            block.units / scaleUnits,
+            !isAtRightEdge,
+          )}
+          testID={`session-number-block-${index}`}>
+          <ScalePiece
+            color={block.color}
+            edge={getEdge(block.color)}
+            leftRadius={index === 0 ? cardRadius : 0}
+            rightRadius={isAtRightEdge ? cardRadius : 0}
+            testID={`session-number-block-${index}-edge`}
+            fillTestID={`session-number-block-${index}-fill`}
+          />
+        </View>
+      );
+    });
+    content = replay ? (
+      <ScaleReveal
+        replay={replay}
+        shares={blocks.map(block => block.units / scaleUnits)}>
+        {pieces}
+      </ScaleReveal>
+    ) : (
+      pieces
+    );
+  }
 
   return (
     <View
@@ -131,42 +255,7 @@ function SessionScale({
         style,
       ]}
       testID="session-number-scale">
-      {blackoutColor ? (
-        <ScalePiece
-          color={blackoutColor}
-          edge={getEdge(blackoutColor)}
-          leftRadius={cardRadius}
-          rightRadius={cardRadius}
-          testID="session-number-blackout"
-          fillTestID="session-number-blackout-fill"
-        />
-      ) : (
-        blocks.map((block, index) => {
-          // The last block of a full bar reaches the card's edge, with no
-          // gap and the card's corner.
-          const isAtRightEdge = isFull && index === lastBlock;
-          return (
-            <View
-              // A block holds no state, so its place is key enough.
-              // eslint-disable-next-line react/no-array-index-key
-              key={index}
-              style={styles.sessionNumberBlock(
-                block.units / scaleUnits,
-                !isAtRightEdge,
-              )}
-              testID={`session-number-block-${index}`}>
-              <ScalePiece
-                color={block.color}
-                edge={getEdge(block.color)}
-                leftRadius={index === 0 ? cardRadius : 0}
-                rightRadius={isAtRightEdge ? cardRadius : 0}
-                testID={`session-number-block-${index}-edge`}
-                fillTestID={`session-number-block-${index}-fill`}
-              />
-            </View>
-          );
-        })
-      )}
+      {content}
     </View>
   );
 }

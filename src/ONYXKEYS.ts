@@ -249,6 +249,19 @@ const ONYXKEYS = {
   SESSION_FEED_SEEN: 'sessionFeedSeen',
 
   /**
+   * Per signed-in user, the sessions whose replay has started on this device
+   * and when (docs/session-replay.md, 3). A session in here opens settled.
+   * Named the way the feed names its items. Never leaves the device.
+   */
+  SESSION_REPLAY_PLAYED: 'sessionReplayPlayed',
+
+  /**
+   * "Replay sessions when I open them" in Settings > Preferences. Missing
+   * means on. Device-level, survives sign-out (see KEYS_TO_PRESERVE).
+   */
+  SESSION_REPLAY_AUTOPLAY: 'sessionReplayAutoplay',
+
+  /**
    * The user's groups and the invites waiting for them (`GET /v1/groups`). A
    * group that isn't in here isn't shown, whatever `COLLECTION.GROUP` holds.
    */
@@ -572,6 +585,8 @@ type OnyxValuesMapping = {
   [ONYXKEYS.SESSIONS_STORED_UPDATE_RANGES]: Record<string, number>;
   [ONYXKEYS.SESSION_FEED]: OnyxTypes.SessionFeedData;
   [ONYXKEYS.SESSION_FEED_SEEN]: OnyxTypes.SessionFeedSeen;
+  [ONYXKEYS.SESSION_REPLAY_PLAYED]: OnyxTypes.SessionReplayPlayed;
+  [ONYXKEYS.SESSION_REPLAY_AUTOPLAY]: boolean;
   [ONYXKEYS.GROUP_LIST]: OnyxTypes.GroupList;
   [ONYXKEYS.GROUP_MONTH_OFFERS_FOLDED]: Record<OnyxTypes.GroupID, true>;
   [ONYXKEYS.NOTIFICATIONS]: OnyxTypes.NotificationsData;

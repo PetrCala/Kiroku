@@ -103,7 +103,14 @@ function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
     isFeedEnabled && !!ownerID && ownerID !== auth.currentUser?.uid;
 
   if (isFriendSession) {
-    return <FriendSessionSummary sessionId={sessionId} ownerID={ownerID} />;
+    return (
+      <FriendSessionSummary
+        // Another session is another page: its replay starts from nothing.
+        key={`${ownerID}/${sessionId}`}
+        sessionId={sessionId}
+        ownerID={ownerID}
+      />
+    );
   }
   return <OwnSessionSummary sessionId={sessionId} />;
 }

@@ -832,6 +832,11 @@ export default {
       title: 'Obecné',
       firstDayOfWeek: 'První den v týdnu',
     },
+    sessionReplay: {
+      label: 'Přehrávat relace, když je otevřu',
+      description:
+        'Když relaci otevřete poprvé, večer se přehraje drink po drinku. Uloženo jen v tomto zařízení.',
+    },
     drinksAndUnitsSection: {
       title: 'Drinky a jednotky',
       description:

@@ -94,6 +94,15 @@ jest.mock('react-native-fs', () => ({
   CachesDirectoryPath: jest.fn(),
 }));
 
+// Reanimated's mock loads worklets, whose native part isn't there in a test.
+// The session's number block draws through Reanimated, so every test that
+// renders a card or a session page gets here.
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
+
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<typeof Animated>('react-native-reanimated/mock'),
   createAnimatedPropAdapter: jest.fn,
