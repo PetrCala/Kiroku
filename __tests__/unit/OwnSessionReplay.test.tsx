@@ -300,7 +300,19 @@ jest.mock('@components/Switch', () => ({
   default: () => null,
 }));
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
-jest.mock('expo-image', () => ({Image: () => null}));
+type ImageProps = {source: {uri: string}; onError?: () => void};
+jest.mock('expo-image', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<Record<string, unknown>>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    // The one image on the page: the photo section and the viewer are mocked.
+    Image: ({source, onError}: ImageProps) => (
+      <View testID="top-image" source={source} onError={onError} />
+    ),
+  };
+});
 
 // A phone, and for the tests that say so a browser. The platform is asked for
 // while modules load, before anything in this file is set, so the mock keeps
@@ -1066,34 +1078,73 @@ describe('with the replay on, a session with photos', () => {
     expect(viewer?.numbers.units).toBe(3);
   });
 
-  it('fetches the urls again once for a photo that will not load, then has the number under the name', async () => {
+  describe('that will not load', () => {
     const gone = {...PHOTO_ONE, path: 'p/gone.jpg'};
     const answerWith = (url: string) =>
       mockedUseUrls.mockReturnValue({
         ...FETCHED,
         photos: {g1: {...gone, url, expires_at: 2e12}},
       });
-    const failOnTop = () =>
-      act(() => mockViewer.mock.lastCall?.[0].onPhotoLoadError?.('g1'));
-    mockSessions = {[SESSION_ID]: {...SESSION, photos: {g1: gone}}};
-    answerWith('https://signed/gone-1');
-    const showSession = await renderPage();
-    await tapPhotoAt(1);
+    beforeEach(() => {
+      mockSessions = {[SESSION_ID]: {...SESSION, photos: {g1: gone}}};
+      answerWith('https://signed/gone-1');
+    });
 
-    failOnTop();
-    failOnTop();
+    it('fetches the urls again once, then has the number under the name', async () => {
+      const showSession = await renderPage();
 
-    // The photo keeps its place for the fresh url.
-    expect(refreshUrls).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('own-session-photos')).toBeTruthy();
+      fireEvent(screen.getByTestId('top-image'), 'error');
+      fireEvent(screen.getByTestId('top-image'), 'error');
 
-    answerWith('https://signed/gone-2');
-    await showSession(SESSION_ID);
-    failOnTop();
+      // The photo keeps its place for the fresh url.
+      expect(refreshUrls).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('own-session-photos')).toBeTruthy();
 
-    expect(refreshUrls).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('own-session-photos')).toBeNull();
-    expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
+      answerWith('https://signed/gone-2');
+      await showSession(SESSION_ID);
+      fireEvent(screen.getByTestId('top-image'), 'error');
+
+      expect(refreshUrls).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('own-session-photos')).toBeNull();
+      expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
+    });
+
+    it('counts a url that fails in the viewer too once, and leaves the viewer nothing to show', async () => {
+      const showSession = await renderPage();
+      await tapPhotoAt(1);
+      const failInViewer = () =>
+        act(() => mockViewer.mock.lastCall?.[0].onPhotoLoadError?.('g1'));
+
+      fireEvent(screen.getByTestId('top-image'), 'error');
+      failInViewer();
+      expect(refreshUrls).toHaveBeenCalledTimes(1);
+
+      answerWith('https://signed/gone-2');
+      await showSession(SESSION_ID);
+      failInViewer();
+
+      // The viewer closes by itself once it has no photo.
+      expect(mockViewer.mock.lastCall?.[0].photos).toEqual([]);
+      act(() => mockViewer.mock.lastCall?.[0].onClose());
+      mockViewer.mockClear();
+      await showSession(SESSION_ID);
+      expect(mockViewer).not.toHaveBeenCalled();
+      expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
+    });
+
+    it('leaves the photo section as it was when asking again fails', async () => {
+      const showSession = await renderPage();
+      const before = mockGallery.mock.lastCall?.[0].photoUrls;
+      fireEvent(screen.getByTestId('top-image'), 'error');
+
+      mockedUseUrls.mockReturnValue({...NOT_FETCHED, hasError: true});
+      await showSession(SESSION_ID);
+
+      expect(screen.queryByTestId('own-session-photos')).toBeNull();
+      const after = mockGallery.mock.lastCall?.[0].photoUrls;
+      expect(after?.photos).toBe(before?.photos);
+      expect(after?.hasError).toBe(false);
+    });
   });
 
   it('shows the photo section too while the urls are on their way', async () => {
