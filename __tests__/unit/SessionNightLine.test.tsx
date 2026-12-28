@@ -349,7 +349,7 @@ describe('the night the clocks go back', () => {
     ]);
   });
 
-  it('says the hour told twice as one, never "02:00 to 02:00"', () => {
+  it('says the hour told twice as one where the line runs past it', () => {
     const label = getNightLineLabel(night, hourOf(night), translate);
 
     expect(label.split('. ')).toEqual([

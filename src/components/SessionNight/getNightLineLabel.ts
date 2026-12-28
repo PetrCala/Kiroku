@@ -12,8 +12,10 @@ const HOUR = 60 * 60 * 1000;
  * for the hours that had any. "From 20:00 to 02:00. 20:00 to 21:00: 2 drinks.
  * 23:00 to 00:00: 3 drinks". Like the picture, it says no time for a single
  * drink, and a group of drinks counts in the hour of its first one, where its
- * mark stands. The night the clocks go back has one hour twice, and both are
- * said as one: "02:00 to 03:00", never "02:00 to 02:00".
+ * mark stands. The night the clocks go back has one hour twice, and where the
+ * line runs past it both are said as one: "02:00 to 03:00". A line that is
+ * only that hour still says "02:00 to 02:00", which is rare enough to leave
+ * (docs/session-replay.md, 7).
  *
  * @param formatHour - the label of a whole hour, "21:00"
  */

@@ -357,6 +357,16 @@ describe('getNightLands: the rhythm', () => {
     }
   });
 
+  it('keeps drinks at one time a burst at the floor, short of the end', () => {
+    const times = [at('20:00'), at('20:00'), at('20:00')];
+    const {duration, lands: own} = lands(times);
+
+    // The gaps don't fill the play, so the last isn't moved to its end.
+    expect(duration - GROW).toBeGreaterThan(2 * MIN_GAP);
+    expect(own).toEqual([0, MIN_GAP, 2 * MIN_GAP]);
+    expect(own).toEqual(prototypeSpread(times, duration - GROW));
+  });
+
   it('keeps every gap at the floor or more, the first at 0 and the last at the end', () => {
     const times = PUB_QUIZ.map(([, clock]) => at(clock));
     const {duration, lands: own} = lands(times);
@@ -581,6 +591,67 @@ describe('getNightReplayTimeline: the night in the timeline', () => {
       expect(moment).toBeLessThanOrEqual(span);
     });
     expect(getSessionReplayClock(span, timeline)).toBe(at('23:00'));
+  });
+
+  it('starts at a first drink and ends at a last one that have no block', () => {
+    // An 'other' of 0 units either side of three beers.
+    const session = timedSession([
+      ['other', '20:00'],
+      ['beer', '21:00'],
+      ['beer', '21:30'],
+      ['beer', '22:00'],
+      ['other', '23:30'],
+    ]);
+    const timeline = timelineOf(session);
+    const span = timeline.duration - GROW;
+    const anchors = ['20:00', '21:00', '21:30', '22:00', '23:30'].map(at);
+    const lands = getNightLands(anchors, timeline.duration);
+
+    expect(numbersOf(session).blockTimes).toEqual(anchors.slice(1, 4));
+    expect(lands?.at(0)).toBe(0);
+    expect(lands?.at(-1)).toBe(span);
+    // The beers land where they stand in the night, the two ends aside.
+    expect(timeline.steps.map(({at: land}) => land)).toEqual(
+      lands?.slice(1, 4),
+    );
+    expect(timeline.steps[0].at).toBeGreaterThan(0);
+    expect(timeline.steps[2].at).toBeLessThan(span);
+    expect(timeline.night?.groups.map(({at: moment}) => moment)).toEqual(lands);
+    expect(timeline.night?.toAt).toBe(span);
+    expect(getSessionReplayClock(0, timeline)).toBe(at('20:00'));
+    expect(getSessionReplayClock(span, timeline)).toBe(at('23:30'));
+  });
+
+  it('lands evenly with a first drink that has no block, where its gap leaves no room', () => {
+    // 28 beers land in rhythm by themselves. An 'other' of 0 units before
+    // them is a 29th moment, and 28 gaps of 45 ms fill the longest play, so
+    // they land evenly, the first a gap after the start.
+    const beerTimes = Array.from(
+      {length: 28},
+      (_, index) => at('20:30') + index * 5 * MINUTE,
+    );
+    const session = timedSession([
+      ['other', '20:00'],
+      ...beerTimes.map(
+        ts => ['beer', new Date(ts).toISOString().slice(11, 16)] as TimedDrink,
+      ),
+    ]);
+    const timeline = timelineOf(session);
+    const span = timeline.duration - GROW;
+
+    expect(numbersOf(session).blockTimes).toEqual(beerTimes);
+    expect(getNightLands(beerTimes, timeline.duration)).toHaveLength(28);
+    expect(
+      getNightLands([at('20:00'), ...beerTimes], timeline.duration),
+    ).toBeUndefined();
+    timeline.steps.forEach(({at: land}, index) => {
+      expect(land).toBeCloseTo(((index + 1) / 28) * span, 6);
+    });
+    expect(timeline.night?.groups[0].at).toBe(0);
+    expect(getSessionReplayClock(0, timeline)).toBe(at('20:00'));
+    expect(getSessionReplayClock(timeline.steps[0].at, timeline)).toBe(
+      at('20:30'),
+    );
   });
 
   it('gets to the last drink with the last block on a night without a tail', () => {
