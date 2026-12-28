@@ -403,6 +403,7 @@ function getNewFeedItems(
 }
 
 export {
+  compareFeedItems,
   getFeedEntryItems,
   getFeedEntryKey,
   getFeedItemId,

@@ -3,7 +3,8 @@
 /**
  * A wrong password on the two screens that ask for the current one: the message
  * is under that field, what was typed is still there, and no alert comes up.
- * And an account that this platform can't delete says so before asking.
+ * And an account that this platform can't delete says so before asking. Whoever
+ * pays for Kiroku Plus reads there that deleting the account doesn't end it.
  *
  * Runs the real form and Onyx. The text input and what surrounds the form are
  * stubbed.
@@ -19,6 +20,7 @@ import * as CloseAccount from '@userActions/CloseAccount';
 import * as User from '@userActions/User';
 import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
+import type {PlusRecord} from '@src/types/onyx';
 
 type MockReactNative = {
   Pressable: React.ComponentType<Record<string, unknown>>;
@@ -120,7 +122,10 @@ jest.mock('@context/global/FirebaseContext', () => ({
 }));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
-  default: () => ({translate: (key: string) => key}),
+  default: () => ({
+    translate: (key: string, params?: {store?: string}) =>
+      params?.store ? `${key} ${params.store}` : key,
+  }),
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -301,3 +306,54 @@ describe.each(['google.com', 'apple.com'])(
     });
   },
 );
+
+describe('deleting an account that pays for Kiroku Plus', () => {
+  const NOTE = 'plus.member.deleteNote';
+  const DAY = 24 * 60 * 60 * 1000;
+  const openWith = async (record: Partial<PlusRecord>) => {
+    // eslint-disable-next-line rulesdir/prefer-actions-set-data -- the way app open delivers it
+    await Onyx.merge(ONYXKEYS.USER_PRIVATE_DATA, {
+      plus: {
+        status: 'active',
+        since: Date.now() - 40 * DAY,
+        expires_at: Date.now() + 20 * DAY,
+        will_renew: true,
+        store: 'APP_STORE',
+        updated_at: Date.now(),
+        ...record,
+      },
+    });
+    await open(DeleteAccountScreen);
+  };
+
+  // The plan's flag is off in all of these.
+  it.each<[string, Partial<PlusRecord>, string]>([
+    ['the App Store', {}, 'plus.appStore'],
+    ['Google Play', {store: 'PLAY_STORE'}, 'plus.googlePlay'],
+    [
+      'a store that waits for the payment',
+      {status: 'grace_period', expires_at: Date.now() - 10 * DAY},
+      'plus.appStore',
+    ],
+  ])('says before the button that %s goes on', async (_name, record, store) => {
+    await openWith(record);
+    expect(screen.getByText(`${NOTE} ${store}`)).toBeTruthy();
+    const page = JSON.stringify(screen.toJSON());
+    expect(page.indexOf(NOTE)).toBeGreaterThan(page.indexOf(PASSWORD));
+    expect(page.indexOf(NOTE)).toBeLessThan(page.indexOf('submit'));
+  });
+
+  it.each<[string, Partial<PlusRecord>]>([
+    ['after the end', {status: 'expired'}],
+    ['about a gift', {store: 'KIROKU'}],
+  ])('says nothing %s', async (_name, record) => {
+    await openWith(record);
+    expect(screen.queryByText(new RegExp(NOTE))).toBeNull();
+    expect(screen.getByText('submit')).toBeTruthy();
+  });
+
+  it('says nothing to somebody who never had it', async () => {
+    await open(DeleteAccountScreen);
+    expect(screen.queryByText(new RegExp(NOTE))).toBeNull();
+  });
+});

@@ -10,6 +10,7 @@
  * a failed one waits for a retry (without being prepared again) or a discard,
  * and a stored one leaves the list and asks the live session to resync.
  */
+import type * as HttpsErrorModule from '@libs/Errors/HttpsError';
 import type * as SessionPhotoUploadModule from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
 
@@ -139,6 +140,34 @@ it('keeps a failed upload for a retry that does not prepare it again', async () 
   mockUploads[1].resolve();
   await flush();
   expect(statuses()).toEqual([]);
+});
+
+it('says when a photo failed at the limit of Plus, until it is tried again', async () => {
+  Upload.addSessionPhotos('s1', [{uri: 'a'}, {uri: 'b'}]);
+  await flush();
+  // From the same module registry as the upload, or `instanceof` says no.
+  const {default: HttpsError} = require<
+    typeof HttpsErrorModule
+  >('@libs/Errors/HttpsError');
+  mockUploads[0].reject(
+    new HttpsError({
+      message: 'Too many photos',
+      status: '409',
+      data: {reason: 'plus_limit', feature: 'SESSION_PHOTOS', limit: 20},
+    }),
+  );
+  mockUploads[1].reject(new Error('offline'));
+  await flush();
+
+  const [refused, failed] = Upload.getPendingSessionPhotos('s1');
+  expect(refused.limitRefusal).toEqual({feature: 'SESSION_PHOTOS', limit: 20});
+  expect(failed).not.toHaveProperty('limitRefusal');
+
+  Upload.retrySessionPhotoUpload(refused.id);
+  await flush();
+  expect(Upload.getPendingSessionPhotos('s1')[0]).not.toHaveProperty(
+    'limitRefusal',
+  );
 });
 
 it('drops a failed upload when the user gives up on it', async () => {

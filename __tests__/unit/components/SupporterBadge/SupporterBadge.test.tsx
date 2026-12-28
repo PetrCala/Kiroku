@@ -18,6 +18,9 @@ jest.mock('@components/Icon/KirokuIcons', () => ({
   SupporterCoin: 'SupporterCoin',
 }));
 
+// The coin of Kiroku Plus has a test of its own (PlusBannerAndCoin).
+jest.mock('@components/Plus/PlusCoin', () => ({PlusCoinForUser: () => null}));
+
 // Stub the Icon component to a Text node that echoes its width, so we can
 // assert the badge renders an icon and scales by variant without loading the
 // real (ESM) Icon dependencies.

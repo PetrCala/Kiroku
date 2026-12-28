@@ -8,6 +8,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import type {ComponentProps} from 'react';
 import type {GroupState} from '@hooks/useGroup';
+import HttpsError from '@libs/Errors/HttpsError';
 import Navigation from '@libs/Navigation/Navigation';
 import CreateGroupScreen from '@screens/Groups/CreateGroupScreen';
 import EditGroupScreen from '@screens/Groups/EditGroupScreen';
@@ -18,12 +19,17 @@ import ROUTES from '@src/ROUTES';
 import {buildGroup, GROUP_ID, KUBA, ME} from '../../utils/groupFixtures';
 import {buildGroupState} from '../../utils/groupScreenMocks';
 import type {GroupScreenMocks as Mocks} from '../../utils/groupScreenMocks';
+import {buildPlus} from '../../utils/plusFixtures';
+import type {PlusFixtures} from '../../utils/plusFixtures';
 
 let mockAreGroupsEnabled = true;
 /** Whether the user is still on the screen, or has gone on to another one. */
 let mockIsInFront = true;
 let mockIsOffline = false;
 let mockState: GroupState;
+let mockPlus = buildPlus({isPlanOn: false});
+/** The groups they've started. */
+let mockOwnGroupCount = 0;
 
 function mockPart(name: keyof Mocks) {
   return jest.requireActual<Mocks>('../../utils/groupScreenMocks')[name];
@@ -31,6 +37,25 @@ function mockPart(name: keyof Mocks) {
 jest.mock('@react-navigation/native', () => ({
   __esModule: true,
   useNavigation: () => ({isFocused: () => mockIsInFront}),
+  useIsFocused: () => mockIsInFront,
+}));
+jest.mock('@hooks/usePlus', () => ({
+  __esModule: true,
+  default: () => mockPlus,
+}));
+jest.mock(
+  '@components/PlusLimitSheet',
+  () =>
+    jest.requireActual<PlusFixtures>('../../utils/plusFixtures').limitSheetMock,
+);
+jest.mock('@hooks/useGroupList', () => ({
+  __esModule: true,
+  default: () => ({
+    groups: Array.from({length: mockOwnGroupCount}, (_group, index) => ({
+      groupID: `own-${index}`,
+      role: 'owner',
+    })),
+  }),
 }));
 jest.mock('@components/Button', () => mockPart('button'));
 jest.mock('@components/FixedFooter', () => mockPart('frame'));
@@ -105,6 +130,8 @@ beforeEach(() => {
   mockAreGroupsEnabled = true;
   mockIsInFront = true;
   mockIsOffline = false;
+  mockPlus = buildPlus({isPlanOn: false});
+  mockOwnGroupCount = 0;
   mockState = buildGroupState(buildGroup(), KUBA);
   mockedCreate.mockImplementation(({groupID}) => Promise.resolve(groupID));
   mockedUpdate.mockResolvedValue(undefined);
@@ -228,6 +255,54 @@ describe('a new group', () => {
     mockAreGroupsEnabled = false;
     render(<CreateGroupScreen />);
     expect(screen.getByTestId('not-found')).toBeTruthy();
+  });
+});
+
+describe('a new group that takes Kiroku Plus', () => {
+  /** What the server says to one group too many. */
+  const refusal = new HttpsError({
+    message: 'conflict',
+    status: CONST.HTTP_STATUS.CONFLICT.toString(),
+    data: {reason: 'plus_limit', feature: 'OWN_CREWS', limit: 1},
+  });
+
+  beforeEach(() => {
+    mockPlus = buildPlus();
+  });
+
+  it('is not sent when the app knows there is no room', async () => {
+    mockOwnGroupCount = 1;
+    render(<CreateGroupScreen />);
+    typeName('Pivaři');
+    await submit();
+    expect(mockedCreate).not.toHaveBeenCalled();
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent('OWN_CREWS 1');
+    expect(screen.queryByTestId('group-form-error')).toBeNull();
+  });
+
+  it('is made by itself when they come back with Plus', async () => {
+    jest.useFakeTimers();
+    mockedCreate.mockRejectedValueOnce(refusal);
+    const {rerender} = render(<CreateGroupScreen />);
+    typeName('Pivaři');
+    await submit();
+    expect(screen.getByTestId('limit-sheet')).toHaveTextContent('OWN_CREWS 1');
+    expect(screen.queryByTestId('group-form-error')).toBeNull();
+
+    fireEvent.press(screen.getByTestId('limit-see-plus'));
+    mockIsInFront = false;
+    rerender(<CreateGroupScreen />);
+    mockPlus = buildPlus({hasPlus: true});
+    mockIsInFront = true;
+    rerender(<CreateGroupScreen />);
+    await act(async () => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(mockedCreate).toHaveBeenCalledTimes(2);
+    // The same group, so a lost answer can't make two.
+    expect(mockedCreate.mock.calls[1]).toEqual(mockedCreate.mock.calls[0]);
+    expect(mockedReplaceAndOpen).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
   });
 });
 

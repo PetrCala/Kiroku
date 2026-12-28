@@ -21,10 +21,12 @@ import NearbyBanner from '@components/Nearby/NearbyBanner';
 import NearbyManager from '@components/Nearby/NearbyManager';
 import OwnSessionHistorySync from '@components/OwnSessionHistorySync';
 import PushNotificationManager from '@components/PushNotifications/PushNotificationManager';
+import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
 import {AUTH_DATA_INPUTS} from '@libs/BootGate';
+import * as HomeLook from '@libs/Plus/homeLook';
 import * as Pusher from '@libs/Pusher/pusher';
 import * as ApiUtils from '@libs/ApiUtils';
 import kirokuPusherAuthorizer from '@libs/Pusher/kirokuAuthorizer';
@@ -94,6 +96,10 @@ const modalScreenListeners = {
   beforeRemove: () => {
     Modal.setModalVisibility(false);
     Modal.willAlertModalBecomeVisible(false);
+  },
+  // On iOS the screen follows the finger, with Home behind it.
+  gestureStart: () => {
+    HomeLook.peekAtHome();
   },
 };
 
@@ -331,7 +337,9 @@ function AuthScreens() {
       <HeldSessionDeleteSync />
       <HeldDrinkRemovalSync />
       <GroupListSync />
-      <AuthScreensContent />
+      <PlusFullScreenHost>
+        <AuthScreensContent />
+      </PlusFullScreenHost>
       <PushNotificationManager />
       <NearbyManager />
       <NearbyBanner />

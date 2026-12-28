@@ -156,6 +156,11 @@ jest.mock('@components/SessionsCalendar/SessionsCalendarCompactSkeleton', () =>
   mockPart('calendar-skeleton'),
 );
 jest.mock('@components/TipJarPromptCard', () => mockPart());
+jest.mock('@components/PlusAds/HomeTouchArea', () => ({
+  __esModule: true,
+  default: ({children}: {children: React.ReactNode}) => children,
+}));
+jest.mock('@components/PlusAds/PlusHomeCard', () => mockPart());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockPart());
 jest.mock('@components/SessionInvitesCard', () => mockPart());
 jest.mock('@components/Nearby/NearbyCard', () => mockPart());

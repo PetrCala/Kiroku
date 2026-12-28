@@ -158,7 +158,8 @@ export function isApi(url: URL): boolean {
   );
 }
 
-function userIDOf(request: Request): string | undefined {
+/** The account a request was made for, from its token. */
+export function userIDOf(request: Request): string | undefined {
   const token = request.headers().authorization?.replace(/^Bearer /, '');
   const payload = token?.split('.')[1];
   if (!payload) {

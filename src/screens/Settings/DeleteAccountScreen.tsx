@@ -10,6 +10,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import Text from '@components/Text';
 import TextInput from '@components/TextInput';
 import useLocalize from '@hooks/useLocalize';
+import usePlus from '@hooks/usePlus';
 import useThemeStyles from '@hooks/useThemeStyles';
 import isWrongPasswordError from '@libs/isWrongPasswordError';
 import Navigation from '@libs/Navigation/Navigation';
@@ -27,6 +28,7 @@ import INPUT_IDS from '@src/types/form/CloseAccountForm';
 import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import {useFirebase} from '@context/global/FirebaseContext';
 import ERRORS from '@src/ERRORS';
+import {getPlusStore, getStoreName} from './Plus/plusTexts';
 
 type DeleteAccountScreenProps = StackScreenProps<
   SettingsNavigatorParamList,
@@ -38,6 +40,8 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const {auth} = useFirebase();
+  const {paidIn} = usePlus().state;
+  const paidStore = paidIn ? getPlusStore({store: paidIn}) : undefined;
 
   const currentUser = auth?.currentUser;
   const providerId =
@@ -194,6 +198,13 @@ function DeleteAccountScreen({route}: DeleteAccountScreenProps) {
             <Text style={[styles.mt5]}>
               {translate('deleteAccountScreen.confirmWithProviderPrompt', {
                 provider: providerName,
+              })}
+            </Text>
+          )}
+          {!!paidStore && (
+            <Text style={[styles.mt5]} testID="plus-delete-note">
+              {translate('plus.member.deleteNote', {
+                store: getStoreName(paidStore, translate),
               })}
             </Text>
           )}

@@ -6,7 +6,14 @@ import type {
   ViewToken,
 } from '@shopify/flash-list';
 import type {ReactElement} from 'react';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type {
   LayoutRectangle,
   NativeScrollEvent,
@@ -20,6 +27,7 @@ import {useUserData} from '@components/OnyxProvider';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFriendSuggestions from '@hooks/useFriendSuggestions';
+import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useNetwork from '@hooks/useNetwork';
 import useNewFeedItems from '@hooks/useNewFeedItems';
 import useScrollToTopOnTabPress from '@hooks/useScrollToTopOnTabPress';
@@ -30,10 +38,14 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import BackToTopButton from './BackToTopButton';
+import {isFeedAd, placeFeedAds} from './feedAds';
 import getFeedPerson from './getFeedPerson';
 import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
 import openFeedSession from './openFeedSession';
+import SessionFeedAdRow from './SessionFeedAdRow';
+import SessionFeedAds, {NO_SLOTS} from './SessionFeedAds';
+import type {SessionFeedAdsHandle} from './SessionFeedAds';
 import openJoinedPage from './openJoinedPage';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
@@ -45,6 +57,7 @@ import {
   getSuggestionsIndex,
   isSameRange,
   isSessionRow,
+  isSuggestionsRow,
   withSuggestionsRow,
 } from './suggestionsRow';
 import type {HomeFeedRow, RowRange} from './suggestionsRow';
@@ -212,6 +225,22 @@ function SessionFeed({
     readFirstPage().finally(() => setIsPulling(false));
   };
 
+  // Everything above counts cards of sessions. From here on there can be an ad
+  // of our own between two of them. Which ones is up to `SessionFeedAds`.
+  const isPlanOn = useIsPlusPlanOn();
+  const adsRef = useRef<SessionFeedAdsHandle>(null);
+  const [adSlots, setAdSlots] = useState(NO_SLOTS);
+  const feedRows = useMemo(
+    () => placeFeedAds(entries, adSlots),
+    [entries, adSlots],
+  );
+  useLayoutEffect(() => {
+    if (isReady) {
+      return;
+    }
+    adsRef.current?.clear();
+  }, [isReady]);
+
   // With too few sessions the row of suggestions waits for those still on their
   // way, which would push it down.
   const isPlaceKnown =
@@ -233,7 +262,7 @@ function SessionFeed({
     setRangeInView(lastRangeRef.current);
     return () => setRangeInView(undefined);
   }, [areSuggestionsAllowed]);
-  const suggestionsIndex = getSuggestionsIndex(entries.length);
+  const suggestionsIndex = getSuggestionsIndex(feedRows);
   const suggestions = useFriendSuggestions(
     userID,
     areSuggestionsAllowed,
@@ -244,7 +273,7 @@ function SessionFeed({
   );
   const hasSuggestions =
     hasPlaceForSuggestions && suggestions.people.length > 0;
-  const rows = withSuggestionsRow(entries, hasSuggestions);
+  const rows = withSuggestionsRow(feedRows, hasSuggestions);
 
   // Where the feed starts, and how much of Home is in view, to tell whether the
   // first card is on the first screen. It is once its top row fits, which says
@@ -253,6 +282,8 @@ function SessionFeed({
   const [visibleHeight, setVisibleHeight] = useState<number>();
   const [isAtTop, setIsAtTop] = useState(true);
   const hasCards = isReady && entries.length > 0;
+  const isMeasured =
+    hasCards && gap !== undefined && visibleHeight !== undefined;
   // How far that top row is below the screen before any scrolling. Zero or less
   // when it fits.
   const distanceToFeed =
@@ -295,7 +326,7 @@ function SessionFeed({
   }, []);
 
   const renderItem = ({item: entry}: ListRenderItemInfo<HomeFeedRow>) => {
-    if (!isSessionRow(entry)) {
+    if (isSuggestionsRow(entry)) {
       return (
         <FriendSuggestionsRow
           people={suggestions.people}
@@ -303,6 +334,13 @@ function SessionFeed({
           onScrolled={suggestions.onScrolled}
           onUse={suggestions.onUse}
         />
+      );
+    }
+    if (isFeedAd(entry)) {
+      return (
+        <View style={styles.ph4}>
+          <SessionFeedAdRow slot={entry.adSlot} adsRef={adsRef} />
+        </View>
       );
     }
     if (isJoinedFeedItem(entry)) {
@@ -343,6 +381,7 @@ function SessionFeed({
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
       markSeen(viewableItems.map(({item}) => item).filter(isSessionRow));
+      adsRef.current?.noticeRows(viewableItems);
       const range = getRowRange(viewableItems.map(({index}) => index ?? 0));
       const hasMoved = !isSameRange(lastRangeRef.current, range);
       lastRangeRef.current = range;
@@ -404,6 +443,15 @@ function SessionFeed({
         showsVerticalScrollIndicator={false}
         testID="session-feed"
       />
+      {!!isPlanOn && (
+        <SessionFeedAds
+          ref={adsRef}
+          entries={entries}
+          listRef={listRef}
+          isMeasured={isMeasured}
+          setSlots={setAdSlots}
+        />
+      )}
       {!!isFirstCardBelowScreen && newItems.count > 0 && (
         <NewSessionsButton
           newItems={newItems}

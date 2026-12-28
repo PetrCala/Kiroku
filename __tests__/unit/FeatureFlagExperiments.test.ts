@@ -100,7 +100,12 @@ describe('the new flags', () => {
   );
 
   it('are ready for an experiment only where the spec says so', () => {
-    expect(CONST.EXPERIMENT_READY_FLAGS).toEqual(['SESSION_FEED', 'AA_CHECK']);
+    expect(CONST.EXPERIMENT_READY_FLAGS).toEqual([
+      'SESSION_FEED',
+      'AA_CHECK',
+      'KIROKU_PLUS',
+      'KIROKU_PLUS_B',
+    ]);
   });
 });
 

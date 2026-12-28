@@ -1086,16 +1086,22 @@ const createStyleUtils = (theme: ThemeColors, styles: ThemeStyles) => ({
    * what keeps a pale tile on the light ground or a blackout tile on the dark
    * ground from dissolving into it. Unfilled cells keep the same 1px border
    * (transparent) so the corner label sits at the same spot on every day.
+   *
+   * @param size - for a picture of the calendar in another size than its own.
+   *   The corners keep their proportion.
    */
   getSessionsCalendarDayCellStyle: (
     marking: SessionsCalendarMarking | undefined,
     isDimmed: boolean,
+    size: number = variables.sessionsCalendarDaySize,
   ): ViewStyle => {
     const fill = getSessionsCalendarTileFill(marking, theme);
     return {
-      width: variables.sessionsCalendarDaySize,
-      height: variables.sessionsCalendarDaySize,
-      borderRadius: variables.sessionsCalendarTileRadius,
+      width: size,
+      height: size,
+      borderRadius:
+        (size * variables.sessionsCalendarTileRadius) /
+        variables.sessionsCalendarDaySize,
       borderWidth: 1,
       borderColor: fill
         ? mixHex(fill, theme.text, CALENDAR_TILE_EDGE_MIX)

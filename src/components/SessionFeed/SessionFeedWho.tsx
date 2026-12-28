@@ -3,9 +3,12 @@ import {View} from 'react-native';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useThemeStyles from '@hooks/useThemeStyles';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import SessionFeedOwner from './SessionFeedOwner';
 
 type SessionFeedWhoProps = {
+  ownerID: UserID;
+
   photoUrl: string | undefined;
 
   /** The owner's name, or "You" */
@@ -23,6 +26,7 @@ type SessionFeedWhoProps = {
  * it's running or kept private.
  */
 function SessionFeedWho({
+  ownerID,
   photoUrl,
   name,
   description,
@@ -35,7 +39,12 @@ function SessionFeedWho({
     <View style={styles.sessionFeedWho}>
       <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
       <View style={styles.flex1}>
-        <SessionFeedOwner name={name} isLive={isLive} isPrivate={isPrivate} />
+        <SessionFeedOwner
+          ownerID={ownerID}
+          name={name}
+          isLive={isLive}
+          isPrivate={isPrivate}
+        />
         <Text style={styles.mutedTextLabel} numberOfLines={1}>
           {description}
         </Text>

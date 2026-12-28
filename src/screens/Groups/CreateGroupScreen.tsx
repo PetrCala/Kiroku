@@ -1,13 +1,20 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import GroupForm from '@components/Groups/GroupForm';
-import type {GroupFormValues} from '@components/Groups/GroupForm';
+import type {
+  GroupFormHandle,
+  GroupFormValues,
+} from '@components/Groups/GroupForm';
+import {useOwnGroupCount} from '@components/Groups/useCrewLimitSheet';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
+import PlusLimitGate from '@components/PlusLimitSheet/PlusLimitGate';
+import usePlusLimitSheet from '@components/PlusLimitSheet/usePlusLimitSheet';
 import ScreenWrapper from '@components/ScreenWrapper';
 import useGroupsEnabled from '@hooks/useGroupsEnabled';
 import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';
 import {getRandomGroupIcon} from '@libs/GroupUtils';
 import Navigation from '@libs/Navigation/Navigation';
+import getPlusLimitRefusal from '@libs/Plus/refusal';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import {createGroup, generateGroupID} from '@userActions/GroupMembership';
 import ROUTES from '@src/ROUTES';
@@ -26,12 +33,29 @@ function CreateGroupScreen() {
   const [groupID] = useState(generateGroupID);
   const [initialIcon] = useState(() => getRandomGroupIcon());
 
+  const formRef = useRef<GroupFormHandle>(null);
+  const ownGroupCount = useOwnGroupCount(groupID);
+  const {isBlocked, show, sheet} = usePlusLimitSheet('OWN_CREWS');
+
   const create = async ({name, pickedIcon}: GroupFormValues) => {
+    if (isBlocked(ownGroupCount)) {
+      show();
+      return;
+    }
     const createdID = await createGroup({
       name,
       icon: pickedIcon ?? initialIcon,
       groupID,
+    }).catch((error: unknown) => {
+      const refusal = getPlusLimitRefusal(error);
+      if (refusal && show(undefined, refusal.limit)) {
+        return null;
+      }
+      throw error;
     });
+    if (!createdID) {
+      return;
+    }
     // Whoever left meanwhile finds it on the Friends tab.
     if (!isStillInFront()) {
       return;
@@ -52,12 +76,16 @@ function CreateGroupScreen() {
         onBackButtonPress={() => Navigation.goBack()}
       />
       <GroupForm
+        ref={formRef}
         initialName=""
         initialIcon={initialIcon}
         submitText={translate('groups.create.submit')}
         failureText="groups.create.couldNotCreate"
         onSubmit={create}
       />
+      {/* The name and the picture are still there, so it's sent again as it was
+          once there's room. */}
+      <PlusLimitGate sheet={sheet} onGoOn={() => formRef.current?.submit()} />
     </ScreenWrapper>
   );
 }

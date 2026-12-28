@@ -4,7 +4,6 @@ import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import Log from '@libs/Log';
-import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -123,13 +122,4 @@ async function fetchSessionPhotoUrls(
   return response?.photos ?? {};
 }
 
-/**
- * Whether another photo may be added to this session. Mirrors the server's own
- * cap (RFC §9) so the UI hides the add action instead of letting an upload run
- * and fail at finalize.
- */
-function canAddPhoto(photoCount: number): boolean {
-  return photoCount < CONST.SESSION_PHOTO_LIMIT;
-}
-
-export {canAddPhoto, deleteSessionPhoto, fetchSessionPhotoUrls};
+export {deleteSessionPhoto, fetchSessionPhotoUrls};
