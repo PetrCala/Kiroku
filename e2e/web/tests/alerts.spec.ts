@@ -33,8 +33,9 @@ async function openAvatarPicker(page: Page) {
   const homePage = new HomePage(page);
   await homePage.goto();
   await homePage.openOwnProfile();
-  const button = page.getByRole('button', {name: 'Choose a profile photo'});
-  await expect(button).toBeVisible();
+  // By id: a profile with no photo yet gives the empty circle the same name.
+  const button = page.getByTestId('profile-photo-change');
+  await expect(button).toHaveAccessibleName('Choose a profile photo');
   return button;
 }
 

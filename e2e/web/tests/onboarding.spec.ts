@@ -441,8 +441,12 @@ test.describe('Usual drinks in Settings', () => {
 
     await firstRun.saveButton().click();
     await expect(firstRun.saveButton()).toBeHidden();
+    // The app also writes the device's timezone there when the account has
+    // another one, as on CI, so only the saves of the drinks count.
     await expect
-      .poll(() => writesTo(PREFERENCES_PATH))
+      .poll(() =>
+        writesTo(PREFERENCES_PATH).filter(write => 'usual_drinks' in write),
+      )
       .toEqual([
         expect.objectContaining({
           usual_drinks: {
