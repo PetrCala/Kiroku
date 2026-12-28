@@ -56,6 +56,36 @@ describe('getCropRect', () => {
     });
   });
 
+  it('cuts out the part the user chose', () => {
+    const crop = {x: 0.1, y: 0.2, width: 0.3, height: 0.4};
+    expect(getCropRect(4000, 3000, [1, 1], crop)).toEqual({
+      originX: 400,
+      originY: 600,
+      width: 1200,
+      height: 1200,
+    });
+  });
+
+  it('stays square and inside the image however the chosen part rounds', () => {
+    const [srcWidth, srcHeight] = [1333, 999];
+    for (let step = 0; step <= 200; step++) {
+      const size = 999 / (1 + step * 0.015);
+      const crop = {
+        // Hard against the bottom right corner, where rounding up shows.
+        x: 1 - size / srcWidth,
+        y: 1 - size / srcHeight,
+        width: size / srcWidth,
+        height: size / srcHeight,
+      };
+      const rect = getCropRect(srcWidth, srcHeight, [1, 1], crop);
+      expect(rect.width).toBe(rect.height);
+      expect(rect.originX).toBeGreaterThanOrEqual(0);
+      expect(rect.originY).toBeGreaterThanOrEqual(0);
+      expect(rect.originX + rect.width).toBeLessThanOrEqual(srcWidth);
+      expect(rect.originY + rect.height).toBeLessThanOrEqual(srcHeight);
+    }
+  });
+
   it('leaves an image already at the target ratio alone', () => {
     expect(getCropRect(1000, 1000, [1, 1])).toEqual({
       originX: 0,

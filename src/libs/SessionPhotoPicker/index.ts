@@ -12,7 +12,7 @@ const KIND = CONST.IMAGE_UPLOAD_KIND.SESSION;
 
 /** Let the user pick up to `limit` photos from their library. */
 function pickFromLibrary(limit: number): Promise<PickResult> {
-  return PhotoPicker.pickFromLibrary({kind: KIND, limit});
+  return PhotoPicker.pickFromLibrary({limit});
 }
 
 /** Open the camera for one photo. */

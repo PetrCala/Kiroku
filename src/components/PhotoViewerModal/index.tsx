@@ -1,15 +1,9 @@
 import React, {useState} from 'react';
 import type {ReactNode} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
-// The viewer covers everything, the app's own screens and modals included, and
-// draws its own close button, so it takes React Native's modal directly.
-import {Modal} from 'react-native';
-import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import CustomStatusBarAndBackground from '@components/CustomStatusBarAndBackground';
+import PhotoModal from '@components/PhotoModal';
 import SessionPhotoViewerStage from '@components/SessionPhotoViewer/SessionPhotoViewerStage';
 import type {SessionPhotoViewerStageProps} from '@components/SessionPhotoViewer/SessionPhotoViewerStage';
-import ThemeProvider from '@components/ThemeProvider';
-import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import getPlatform from '@libs/getPlatform';
 import CONST from '@src/CONST';
@@ -40,7 +34,6 @@ function PhotoViewerModal({
   onClose,
   ...stageProps
 }: PhotoViewerModalProps) {
-  const styles = useThemeStyles();
   const {windowWidth, windowHeight} = useWindowDimensions();
   // Set when a drag down is let go of to close. The photo then flies off and
   // the viewer fades out by itself, so on iOS the modal goes without a fade of
@@ -68,31 +61,20 @@ function PhotoViewerModal({
   };
 
   return (
-    <Modal
-      visible
-      transparent
+    <PhotoModal
+      onClose={onClose}
       animationType={shouldSkipCloseFade ? 'none' : 'fade'}
-      statusBarTranslucent
-      navigationBarTranslucent
-      supportedOrientations={['portrait', 'portrait-upside-down']}
-      onRequestClose={onClose}
       testID={testID}>
-      {/* The photo is dark behind the status bar in both themes. */}
-      <ThemeProvider theme={CONST.THEME.DARK}>
-        <CustomStatusBarAndBackground isNested />
-      </ThemeProvider>
-      <GestureHandlerRootView style={styles.flex1}>
-        <SessionPhotoViewerStage
-          // eslint-disable-next-line react/jsx-props-no-spreading
-          {...stageProps}
-          stageSize={stageSize}
-          onStageLayout={onStageLayout}
-          onDragCloseStart={() => setIsDraggedAway(true)}
-          onClose={onClose}
-        />
-        {children}
-      </GestureHandlerRootView>
-    </Modal>
+      <SessionPhotoViewerStage
+        // eslint-disable-next-line react/jsx-props-no-spreading
+        {...stageProps}
+        stageSize={stageSize}
+        onStageLayout={onStageLayout}
+        onDragCloseStart={() => setIsDraggedAway(true)}
+        onClose={onClose}
+      />
+      {children}
+    </PhotoModal>
   );
 }
 

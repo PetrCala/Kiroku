@@ -340,6 +340,7 @@ export default {
   },
   imageUpload: {
     chooseProfilePicture: 'Choose a profile picture',
+    moveAndZoom: 'Move and zoom',
   },
   sessionPhotos: {
     title: 'Photos',

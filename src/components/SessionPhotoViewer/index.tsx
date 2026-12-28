@@ -142,10 +142,7 @@ function SessionPhotoViewer({
       testID="session-photo-viewer"
       header={
         <View
-          style={[
-            styles.sessionPhotoViewerBar,
-            StyleUtils.getMarginTop(insets.top),
-          ]}>
+          style={[styles.photoModalBar, StyleUtils.getMarginTop(insets.top)]}>
           <PressableWithFeedback
             accessibilityLabel={translate('common.close')}
             accessibilityRole={CONST.ROLE.BUTTON}

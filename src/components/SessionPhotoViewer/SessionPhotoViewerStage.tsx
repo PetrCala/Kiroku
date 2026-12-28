@@ -80,6 +80,7 @@ type ViewerPageProps = {
   zoom: ZoomState;
   onLoadError?: () => void;
   loadErrorText: string;
+  isRound: boolean;
 };
 
 /** One photo of the strip, fitted whole into the stage. */
@@ -91,6 +92,7 @@ function ViewerPage({
   zoom,
   onLoadError,
   loadErrorText,
+  isRound,
 }: ViewerPageProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -133,6 +135,10 @@ function ViewerPage({
         <Animated.View
           style={[
             StyleUtils.getWidthAndHeightStyle(fitted.width, fitted.height),
+            isRound && [
+              StyleUtils.getCircleStyle(fitted.width),
+              styles.overflowHidden,
+            ],
             photoStyle,
           ]}>
           {!isLoaded && (
@@ -224,6 +230,9 @@ type SessionPhotoViewerStageProps = {
 
   /** What to say when a photo can't be loaded. Defaults to the session's. */
   loadErrorText?: string;
+
+  /** Whether the photos, which are then square, are shown as circles. */
+  isRound?: boolean;
 };
 
 /**
@@ -250,6 +259,7 @@ function SessionPhotoViewerStage({
   footer,
   accessibilityLabel,
   loadErrorText,
+  isRound = false,
 }: SessionPhotoViewerStageProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
@@ -759,6 +769,7 @@ function SessionPhotoViewerStage({
                 loadErrorText={
                   loadErrorText ?? translate('sessionPhotos.error.load')
                 }
+                isRound={isRound}
                 onLoadError={
                   onPhotoLoadError
                     ? () => onPhotoLoadError(photo.id)

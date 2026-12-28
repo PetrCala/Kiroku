@@ -1,4 +1,13 @@
-import type {ImageUploadKind} from '@libs/API/parameters';
+/**
+ * The part of a photo to keep, as shares of its width and height: `x` and `y`
+ * are the top left corner, and `{x: 0, y: 0, width: 1, height: 1}` is all of it.
+ */
+type PhotoCrop = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
 
 /** A photo the user picked or took, before it is prepared for upload. */
 type PickedPhoto = {
@@ -11,6 +20,9 @@ type PickedPhoto = {
   /** Pixel size, when the picker reports it. */
   width?: number;
   height?: number;
+
+  /** The part the user chose. Without one, the middle is kept. */
+  crop?: PhotoCrop;
 };
 
 /** A photo resized and encoded for upload, with the size it actually is. */
@@ -37,11 +49,8 @@ type PickResult = {
 
 /** What the library is opened for. */
 type PickOptions = {
-  /** What the photos are for, which decides whether they are cropped. */
-  kind: ImageUploadKind;
-
   /** The most photos the user can pick at once. */
   limit: number;
 };
 
-export type {PickedPhoto, PickOptions, PickResult, PreparedPhoto};
+export type {PhotoCrop, PickedPhoto, PickOptions, PickResult, PreparedPhoto};

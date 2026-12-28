@@ -12,6 +12,14 @@ Patches are named `<package>+<version>+<NNN>+<short-description>.patch` so `patc
 - **Upstream PR/issue**: 🛑 (long-standing behavior; see e.g. [firebase/firebase-js-sdk#4635](https://github.com/firebase/firebase-js-sdk/issues/4635))
 - **Removable when**: the SDK exposes a way to skip or bound the initialization-time user reload (or emits the persisted user before revalidating).
 
+## `expo-image-picker`
+
+### `expo-image-picker+17.0.8+001+hand-over-after-dismissal.patch`
+
+- **Reason**: On iOS the picker handed the photo over first and closed second. Whoever was waiting for the photo could then open a screen while the picker's sheet was still sliding away, and iOS drops a screen presented at that moment without an error. The profile photo's crop screen (`PhotoCropModal`) opens right after a pick, so it would sometimes not appear. The patch hands the photo over when the sheet has closed. Session photos go through the same code and start loading that much later, a fraction of a second.
+- **Upstream PR/issue**: 🛑 (no tracking issue filed; `main` still had the old order on 2026-12-28)
+- **Removable when**: Expo hands the result over after the dismissal, or nothing opens a modal after a pick.
+
 ## `expo-modules-core`
 
 ### `expo-modules-core+3.0.18+001+disableViewRecycling.patch`

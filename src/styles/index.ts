@@ -4805,12 +4805,33 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.buttonDefaultBG,
     },
 
-    // The photo viewer. The bar at the top holds close, the count and "...".
-    sessionPhotoViewerBar: {
+    // The bar at the top of a full-screen photo, with its close button.
+    photoModalBar: {
       height: 56,
       paddingHorizontal: 8,
       flexDirection: 'row',
       alignItems: 'center',
+    },
+
+    // Black in both themes, as the photo viewer is.
+    photoCrop: {
+      flex: 1,
+      backgroundColor: theme.black,
+    },
+
+    photoCropStage: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+
+    photoCropFooter: {
+      width: '100%',
+      maxWidth: 480,
+      alignSelf: 'center',
+      paddingHorizontal: 20,
+      paddingVertical: 16,
     },
 
     // An icon to tap, with all the room a finger needs.

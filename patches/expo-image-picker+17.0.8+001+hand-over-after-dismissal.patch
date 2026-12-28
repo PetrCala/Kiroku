@@ -1,0 +1,32 @@
+diff --git a/node_modules/expo-image-picker/ios/ImagePickerHandler.swift b/node_modules/expo-image-picker/ios/ImagePickerHandler.swift
+index 476910d..9ff5179 100644
+--- a/node_modules/expo-image-picker/ios/ImagePickerHandler.swift
++++ b/node_modules/expo-image-picker/ios/ImagePickerHandler.swift
+@@ -52,8 +52,10 @@ internal class ImagePickerHandler: NSObject,
+   // MARK: - UIImagePickerControllerDelegate
+ 
+   func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: MediaInfo) {
+-    handlePickedMedia(mediaInfo: info)
+-    picker.dismiss(animated: true)
++    // Only once the picker is gone: iOS drops a screen that's presented while another one is leaving.
++    picker.dismiss(animated: true) {
++      self.handlePickedMedia(mediaInfo: info)
++    }
+   }
+ 
+   func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+@@ -67,10 +69,12 @@ internal class ImagePickerHandler: NSObject,
+     // The PHPickerViewController returns empty collection when canceled
+     if results.isEmpty {
+       handlePickingCancellation()
++      picker.dismiss(animated: true)
+     } else {
+-      handlePickedMedia(selection: results)
++      picker.dismiss(animated: true) {
++        self.handlePickedMedia(selection: results)
++      }
+     }
+-    picker.dismiss(animated: true)
+   }
+ 
+   // MARK: - UIAdaptivePresentationControllerDelegate

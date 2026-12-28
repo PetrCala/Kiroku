@@ -110,6 +110,7 @@ async function preparePhoto(
     image.naturalWidth,
     image.naturalHeight,
     profile.aspectRatio,
+    photo.crop,
   );
   const output = getOutputSize(crop.width, crop.height, profile.outputWidth);
 
