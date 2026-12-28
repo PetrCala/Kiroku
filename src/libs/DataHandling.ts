@@ -382,14 +382,6 @@ const findDrinkNameTranslationKey = (key: DrinkKey): TranslationPaths => {
   return `drinks.${translationKey}` as TranslationPaths;
 };
 
-function toPercentageVerbose(number: number): string {
-  if (number > 1 || number < 0) {
-    throw new Error('A fraction number must be between 0 and 1.');
-  }
-  const percentage = number * 100;
-  return `${percentage.toFixed(2).toString()}%`;
-}
-
 /**
  * Returns an array of keys from the provided object.
  * @param obj - The object to retrieve keys from.
@@ -428,8 +420,5 @@ export {
   getUnitsScaleStep,
   convertUnitsToColors,
   findDrinkNameTranslationKey,
-  toPercentageVerbose,
   objKeys,
 };
-
-// test, getAdjacentMonths, findongoingsession, aggregatesessionsbydays, month entries to colors (move these maybe to a different location), toPercentageVerbose

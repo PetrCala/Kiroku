@@ -47,7 +47,7 @@ flows the web surface can exercise:
 - **Browser popups** (`alerts.spec.ts`): the app's alerts show up as real browser
   dialogs, which react-native-web's own `Alert` would silently drop. Covers a
   success (copying the share link), a raised app error (picking a file that is
-  not an image) and the offline guard on the profile picture. Nothing is written
+  not an image) and the offline guard on the profile photo. Nothing is written
   to the test account.
 - **Remote feature flags** (`feature-flags.spec.ts`): a `config.feature_flags`
   override injected into the app-open response or a simulated Pusher `config`

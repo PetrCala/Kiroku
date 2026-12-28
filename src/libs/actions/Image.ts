@@ -1,4 +1,3 @@
-import {toPercentageVerbose} from '@libs/DataHandling';
 import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import type {ImageUploadKind} from '@libs/API/parameters';
@@ -13,41 +12,17 @@ type UploadImageMeta = {
    * Pixel dimensions of the prepared image, required for `kind: 'session'`.
    * The bytes go straight to the bucket, so the server never sees them and
    * cannot measure them itself; the gallery lays out against these numbers
-   * (RFC §4.2). The picker components report what they actually produced.
+   * (RFC §4.2). `preparePhoto` reports what it actually produced.
    */
   width?: number;
   height?: number;
 };
 
-/**
- * Reports upload progress as a verbose percentage string (e.g. `"42.00%"`), or
- * `null` to reset.
- */
-type UploadProgressCallback = (progress: string | null) => void;
+/** Reports how much of the upload has gone, from 0 to 1. */
+type UploadProgressCallback = (progress: number) => void;
 
-const DEFAULT_CONTENT_TYPE = 'image/jpeg';
-
-/**
- * Derive an image MIME type from a local file URI's extension. The avatar flow
- * always hands us a JPEG (expo-image-manipulator output), but deriving keeps the
- * helper correct for the session-image kinds coming next.
- */
-function getContentTypeFromUri(uri: string): string {
-  const ext = (
-    /\.([a-zA-Z0-9]+)(?:[?#].*)?$/.exec(uri)?.[1] ?? ''
-  ).toLowerCase();
-  switch (ext) {
-    case 'png':
-      return 'image/png';
-    case 'webp':
-      return 'image/webp';
-    case 'heic':
-    case 'heif':
-      return 'image/heic';
-    default:
-      return DEFAULT_CONTENT_TYPE;
-  }
-}
+/** Every picker path encodes the photo it prepares as JPEG. */
+const CONTENT_TYPE = 'image/jpeg';
 
 /**
  * PUT the blob straight to the bucket's presigned URL via XHR. We use XHR (not
@@ -63,17 +38,16 @@ function getContentTypeFromUri(uri: string): string {
 function putBlobToBucket(
   uploadUrl: string,
   blob: Blob,
-  contentType: string,
   onProgress: UploadProgressCallback,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('PUT', uploadUrl);
-    xhr.setRequestHeader('Content-Type', contentType);
+    xhr.setRequestHeader('Content-Type', CONTENT_TYPE);
 
     xhr.upload.onprogress = event => {
-      if (event.lengthComputable) {
-        onProgress(toPercentageVerbose(event.loaded / event.total));
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(Math.min(1, event.loaded / event.total));
       }
     };
 
@@ -81,7 +55,7 @@ function putBlobToBucket(
       if (xhr.status >= 200 && xhr.status < 300) {
         // Guarantee the progress bar reaches 100% even if the last `onprogress`
         // fired short of the total.
-        onProgress(toPercentageVerbose(1));
+        onProgress(1);
         resolve();
       } else {
         reject(new Error(`Image upload failed with status ${xhr.status}`));
@@ -113,7 +87,7 @@ function putBlobToBucket(
  *
  * @param kind Image kind (`avatar` or `session`).
  * @param uri Local URI of the image to upload.
- * @param onProgress Receives a verbose percentage string as the PUT progresses.
+ * @param onProgress Receives the share of the photo sent so far, from 0 to 1.
  * @param meta Extra context: `sessionId` plus the prepared image's dimensions
  *   for session photos.
  */
@@ -127,13 +101,11 @@ async function uploadImage(
     throw new Error('No image URI provided');
   }
 
-  const contentType = getContentTypeFromUri(uri);
-
   // 1. Mint a presigned upload URL (authenticated, via the kiroku-api layer).
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   const uploadUrlResponse = await API.makeRequestWithSideEffects(
     READ_COMMANDS.GET_IMAGE_UPLOAD_URL,
-    {kind, contentType, sessionId: meta?.sessionId},
+    {kind, contentType: CONTENT_TYPE, sessionId: meta?.sessionId},
   );
   if (
     !uploadUrlResponse ||
@@ -146,7 +118,7 @@ async function uploadImage(
 
   // 2. Read the local file and PUT the bytes straight to the bucket.
   const blob = await fetch(uri).then(response => response.blob());
-  await putBlobToBucket(uploadUrl, blob, contentType, onProgress);
+  await putBlobToBucket(uploadUrl, blob, onProgress);
 
   // 3. Finalize: server applies the access policy + persists. The avatar
   // `photo_url` merge rides back in the response's onyxData (applied by

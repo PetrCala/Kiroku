@@ -7,8 +7,9 @@
  * more than the room left; each upload has its own tile with its own retry;
  * offline, the gallery says photos need a connection instead of adding; an
  * empty gallery invites a photo in one line; and a tap on a photo opens the
- * viewer when the page hands over the session's number, or removes or reports
- * the photo as before when it doesn't. And how many fit while Kiroku Plus is on.
+ * viewer when the page hands over the session's number, or asks to remove the
+ * photo when it doesn't. A stored photo is cached by its path, so a fresh url
+ * doesn't download it again. And how many fit while Kiroku Plus is on.
  */
 import React from 'react';
 import {
@@ -23,13 +24,11 @@ import useSessionPhotoUrls from '@components/SessionPhotoGallery/useSessionPhoto
 import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer/types';
 import useNetwork from '@hooks/useNetwork';
 import useSessionPhotoUploads from '@hooks/useSessionPhotoUploads';
-import Navigation from '@libs/Navigation/Navigation';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
 import * as SessionPhotoUpload from '@userActions/SessionPhotoUpload';
 import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
 import CONST from '@src/CONST';
-import ROUTES from '@src/ROUTES';
 import type {SessionPhotos, SignedSessionPhotos} from '@src/types/onyx';
 import {buildPlus} from '../utils/plusFixtures';
 import type {PlusFixtures} from '../utils/plusFixtures';
@@ -121,12 +120,15 @@ jest.mock('@components/Icon', () => {
   return {__esModule: true, default: () => <View testID="icon" />};
 });
 
-jest.mock('@components/Image', () => {
-  const {View} = require('react-native') as {
-    View: React.ComponentType<{testID?: string}>;
-  };
-  return {__esModule: true, default: () => <View testID="image" />};
-});
+type TileImageProps = {
+  source: {uri: string; cacheKey?: string};
+  cachePolicy?: string;
+};
+
+const mockImage = jest.fn<null, [TileImageProps]>(() => null);
+jest.mock('expo-image', () => ({
+  Image: (props: TileImageProps) => mockImage(props),
+}));
 
 jest.mock('@components/ConfirmModal', () => ({
   __esModule: true,
@@ -353,14 +355,6 @@ describe('adding photos', () => {
       screen.getByText('sessionPhotos.limitReached:{"limit":20}'),
     ).toBeTruthy();
   });
-
-  it("cannot add to a friend's session", () => {
-    render(
-      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} ownerID="friend" />,
-    );
-
-    expect(screen.queryByTestId('session-add-photo')).toBeNull();
-  });
 });
 
 describe('with Kiroku Plus on', () => {
@@ -556,7 +550,6 @@ describe('a tap on a photo', () => {
       expect.objectContaining({
         initialIndex: 1,
         sessionId: 's1',
-        ownerID: undefined,
         numbers: NUMBERS,
         photos: [
           expect.objectContaining({id: 'p1', url: SIGNED.p1.url}),
@@ -566,22 +559,6 @@ describe('a tap on a photo', () => {
     );
     // Removing is in the viewer now, not on the tap.
     expect(screen.queryByTestId('remove-confirm')).toBeNull();
-  });
-
-  it("opens a friend's photo too, for the viewer to offer a report", () => {
-    render(
-      <SessionPhotoGallery
-        sessionId="s1"
-        photos={PHOTOS}
-        ownerID="ann"
-        viewerNumbers={NUMBERS}
-      />,
-    );
-    fireEvent.press(tile(1));
-    expect(viewerProps()).toEqual(
-      expect.objectContaining({initialIndex: 0, ownerID: 'ann'}),
-    );
-    expect(Navigation.navigate).not.toHaveBeenCalled();
   });
 
   it('fetches the urls again once per url the viewer cannot load, and closes', () => {
@@ -623,23 +600,25 @@ describe('a tap on a photo', () => {
     expect(screen.queryByTestId('viewer')).toBeNull();
   });
 
-  it('removes or reports the photo as before without the number', () => {
-    const {unmount} = render(
-      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} />,
-    );
+  it('asks to remove the photo without the number', () => {
+    render(<SessionPhotoGallery sessionId="s1" photos={PHOTOS} />);
     expect(screen.getAllByTestId('session-photo-tile-action')).toHaveLength(2);
     fireEvent.press(tile(1));
     expect(screen.getByTestId('remove-confirm')).toBeTruthy();
-    unmount();
-
-    render(
-      <SessionPhotoGallery sessionId="s1" photos={PHOTOS} ownerID="ann" />,
-    );
-    fireEvent.press(tile(2));
-    expect(Navigation.navigate).toHaveBeenCalledWith(
-      ROUTES.PROFILE_REPORT_USER.getRoute('ann', 'b.jpg'),
-    );
     expect(mockViewer).not.toHaveBeenCalled();
+  });
+
+  it('caches each stored photo by its path, not its signed url', () => {
+    render(<SessionPhotoGallery sessionId="s1" photos={PHOTOS} />);
+
+    expect(mockImage.mock.calls.map(([props]) => props)).toEqual(
+      [SIGNED.p1, SIGNED.p2].map(({url, path}) =>
+        expect.objectContaining({
+          source: {uri: url, cacheKey: path},
+          cachePolicy: 'memory-disk',
+        }),
+      ),
+    );
   });
 });
 

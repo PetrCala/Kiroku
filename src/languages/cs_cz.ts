@@ -555,7 +555,7 @@ export default {
     openSettings: 'Otevřít nastavení',
     camera: {
       title: 'Je vyžadován přístup k fotoaparátu',
-      message: 'Tato aplikace potřebuje přístup k vaší kameře pro focení.',
+      message: 'Kiroku potřebuje přístup k fotoaparátu, abyste mohli fotit.',
     },
     notifications: {
       title: 'Je vyžadován přístup k oznámením',
@@ -3753,14 +3753,14 @@ export default {
     },
     imageUpload: {
       uploadFailed: {
-        title: 'Nahrání obrázku selhalo',
+        title: 'Nahrání fotografie selhalo',
         message:
-          'Při nahrávání vašeho obrázku došlo k chybě. Zkuste to prosím znovu.',
+          'Při nahrávání vaší fotografie došlo k chybě. Zkuste to prosím znovu.',
       },
       choiceFailed: {
-        title: 'Výběr obrázku selhal',
+        title: 'Výběr fotografie selhal',
         message:
-          'Při výběru vašeho obrázku došlo k chybě. Zkuste to prosím znovu.',
+          'Při výběru vaší fotografie došlo k chybě. Zkuste to prosím znovu.',
       },
     },
     onyx: {

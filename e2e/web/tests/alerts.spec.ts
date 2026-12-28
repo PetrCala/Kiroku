@@ -33,7 +33,7 @@ async function openAvatarPicker(page: Page) {
   const homePage = new HomePage(page);
   await homePage.goto();
   await homePage.openOwnProfile();
-  const button = page.getByRole('button', {name: 'Choose a profile picture'});
+  const button = page.getByRole('button', {name: 'Choose a profile photo'});
   await expect(button).toBeVisible();
   return button;
 }
@@ -73,7 +73,7 @@ test.describe('browser popups', () => {
     expect(seen).toEqual({
       type: 'alert',
       message:
-        'Image Choice Failed\nThere was an error when selecting your image. Please try again.',
+        'Photo Choice Failed\nThere was an error when selecting your photo. Please try again.',
     });
   });
 

@@ -98,18 +98,6 @@ function removeTask(id: string): void {
   emit(task.sessionId);
 }
 
-/**
- * `uploadImage` reports progress as a percentage string ("42.00%"). The tiles
- * want a fraction.
- */
-function toFraction(progress: string | null): number {
-  const percent = Number.parseFloat(progress ?? '');
-  if (!Number.isFinite(percent)) {
-    return 0;
-  }
-  return Math.min(1, Math.max(0, percent / 100));
-}
-
 /** Start the next waiting photos, up to the number allowed at once. */
 function startWaitingUploads(): void {
   let running = tasks.filter(
@@ -146,8 +134,7 @@ async function uploadTask(id: string): Promise<void> {
     await uploadImage(
       CONST.IMAGE_UPLOAD_KIND.SESSION,
       prepared.uri,
-      progress => {
-        const fraction = toFraction(progress);
+      fraction => {
         // Whole percents only: the tile can't show finer, and each change
         // re-renders the gallery.
         const percent = Math.floor(fraction * 100);
