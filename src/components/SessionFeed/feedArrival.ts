@@ -1,5 +1,7 @@
 import {Easing, ReduceMotion} from 'react-native-reanimated';
 import type {WithTimingConfig} from 'react-native-reanimated';
+import getPlatform from '@libs/getPlatform';
+import CONST from '@src/CONST';
 import {getHomeRowKey, isSessionRow} from './suggestionsRow';
 import type {HomeFeedRow} from './suggestionsRow';
 
@@ -38,6 +40,22 @@ const HIGHLIGHT_FADE_CONFIG: WithTimingConfig = {
  */
 const ARRIVAL_LIFETIME =
   HIGHLIGHT_HOLD + (HIGHLIGHT_FADE_CONFIG.duration ?? 0) + 100;
+
+/**
+ * How far past the screen the list keeps rows mounted. These are the list's own
+ * numbers (FlashList 2.0.3), spelled out because it can't be told to go back to
+ * them once it was given another.
+ */
+const DRAW_DISTANCE = getPlatform() === CONST.PLATFORM.WEB ? 500 : 250;
+
+/**
+ * The same while a card arrives. The list drops the row that the new card
+ * pushes past this distance, and a card on screen that loses its row is gone
+ * at once instead of gliding out. The list may keep as little as 0.6 of the
+ * distance below the screen, so this lets a card of 600 push everything on
+ * screen out of it.
+ */
+const ARRIVAL_DRAW_DISTANCE = 1000;
 
 /**
  * The cards that came between rows that were there, if they are few enough to
@@ -86,8 +104,10 @@ function isFeedTopInView(
 }
 
 export {
+  ARRIVAL_DRAW_DISTANCE,
   ARRIVAL_FADE_DELAY,
   ARRIVAL_LIFETIME,
+  DRAW_DISTANCE,
   getFeedArrival,
   GLIDE_CONFIG,
   HIGHLIGHT_FADE_CONFIG,

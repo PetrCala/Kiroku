@@ -21,7 +21,11 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
-import {ARRIVAL_LIFETIME} from '@components/SessionFeed/feedArrival';
+import {
+  ARRIVAL_DRAW_DISTANCE,
+  ARRIVAL_LIFETIME,
+  DRAW_DISTANCE,
+} from '@components/SessionFeed/feedArrival';
 import {getFeedEntryType} from '@components/SessionFeed/feedList';
 import type {JoinedFeedCardProps} from '@components/SessionFeed/JoinedFeedCard';
 import {
@@ -210,6 +214,7 @@ jest.mock('@shopify/flash-list', () => {
       data,
       renderItem,
       CellRendererComponent: Cell,
+      drawDistance,
       keyExtractor,
       ListHeaderComponent,
       ListFooterComponent,
@@ -231,6 +236,7 @@ jest.mock('@shopify/flash-list', () => {
         style: ViewStyle;
         children: React.ReactNode;
       }>;
+      drawDistance: number;
       keyExtractor: (item: unknown) => string;
       ListHeaderComponent: React.ReactNode;
       ListFooterComponent: React.ReactNode;
@@ -263,7 +269,8 @@ jest.mock('@shopify/flash-list', () => {
           onMomentumScrollEnd={onMomentumScrollEnd}
           onRefresh={onRefresh}
           onViewableItemsChanged={onViewableItemsChanged}
-          maintainVisibleContentPosition={maintainVisibleContentPosition}>
+          maintainVisibleContentPosition={maintainVisibleContentPosition}
+          drawDistance={drawDistance}>
           {ListHeaderComponent}
           {data?.map((item, index) => (
             <ScrollView key={keyExtractor(item)}>
@@ -947,6 +954,9 @@ describe('a session that lands while the feed is in view', () => {
     setFeed({entries: sessionIds.map(makeItem)});
     screen.rerender(feed());
   };
+  /** How far past the screen the list is told to keep rows. */
+  const getDrawDistance = () =>
+    screen.getByTestId('list').props.drawDistance as number;
   /** Home with two cards, the first of them on the screen. */
   const show = (feedY = 100) => {
     setFeed({entries: [makeItem('s1'), makeItem('s2')]});
@@ -975,6 +985,25 @@ describe('a session that lands while the feed is in view', () => {
     // The list has them a row lower. The glide takes them there.
     expect(getTop('card-s1')).toBe(0);
     expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  // The list drops a row that is pushed past what it keeps mounted, and the
+  // card would be gone before it could glide out.
+  it('has the list keep more rows mounted while it lands, and no longer', () => {
+    jest.useFakeTimers();
+    try {
+      show();
+      expect(getDrawDistance()).toBe(DRAW_DISTANCE);
+
+      land('s0', 's1', 's2');
+      expect(getDrawDistance()).toBe(ARRIVAL_DRAW_DISTANCE);
+      expect(0.6 * ARRIVAL_DRAW_DISTANCE).toBeGreaterThanOrEqual(600);
+
+      act(() => jest.advanceTimersByTime(ARRIVAL_LIFETIME));
+      expect(getDrawDistance()).toBe(DRAW_DISTANCE);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('moves only the cards below it', () => {
