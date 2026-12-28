@@ -269,6 +269,10 @@ Known: the photo section's viewer still asks for new urls once for each url that
 
 Known: with the flag off your own page is drawn again when the connection goes or comes back, which it wasn't before, because `useOwnSessionPhotos` listens to the network either way. It shows nothing different and sends nothing.
 
+Timed nights (§8) have run in neither, only in unit tests. Still to be seen: the rhythm, the clock and the line's marker at real speed, a long night on an old Android phone, "The night" in light and dark and in Czech, the clock on a photo, and VoiceOver on the line.
+
+Known: on a timed night whose duration isn't known (a running session past its time), the clock takes a line of its own beside the number during a play, where there's no duration for it to stand in for, and the words sit a little higher for as long.
+
 ## 8. Timed nights
 
 A session that was logged live, with its drinks spread over the evening, plays in the night's own rhythm, shows a clock while it plays, and has a section "The night" on its page. Every other session is a plain night and stays as §1 to §4 have it.
