@@ -5,7 +5,7 @@ import type {PermissionKey} from './types';
  *  - location → Permissions API state is 'prompt'. Without the API we can't
  *    tell, so assume it would prompt.
  *  - notifications → the Notification API's grant is still 'default'.
- *  - photo/camera → false: the web pickers prompt at use time.
+ *  - camera → false: the web pickers prompt at use time.
  *
  * Never rejects.
  */
