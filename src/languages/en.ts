@@ -2039,7 +2039,7 @@ export default {
     soFar: ({duration}: SessionDurationParams) => `${duration} so far`,
   },
   // The line of a timed night on its session page: whole hours, the drinks
-  // between them, never a time for a single drink (docs/session-replay.md, 5).
+  // between them, never a time for a single drink (docs/session-replay.md, 8).
   sessionNight: {
     title: 'The night',
     // A screen reader hears the line as these, one after another.

@@ -9,7 +9,7 @@ import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 
 /**
  * Where everything on the line of a timed night sits (docs/session-replay.md,
- * 5.3), in points from the line's left end. Whole hours along it, the drinks
+ * 8.3), in points from the line's left end. Whole hours along it, the drinks
  * standing at their times and the line in the colours of the levels the night
  * reached. The recap's line is its relative and lends it `getLineX`.
  */
@@ -204,7 +204,14 @@ function getNightLineLayout(
     start: padding,
     end: Math.max(padding, width - padding),
   };
-  const labels = hours.map(ts => formatHour(ts));
+  // The night the clocks go back shows one hour twice. Its second tick has no
+  // label, so the line doesn't say "02:00" twice.
+  const labels = hours.map((ts, index) => {
+    const label = formatHour(ts);
+    return index > 0 && label === formatHour(hours[index - 1])
+      ? undefined
+      : label;
+  });
   const step = getLabelStep(
     labels,
     (axis.end - axis.start) / Math.max(1, hours.length - 1),

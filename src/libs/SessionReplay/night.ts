@@ -11,15 +11,14 @@ import {getSessionReplayTimeline} from '.';
 import type {SessionReplayTimeline} from '.';
 
 /**
- * Timed nights (docs/session-replay.md, 5): a session logged live, with its
+ * Timed nights (docs/session-replay.md, 8): a session logged live, with its
  * drinks spread over the evening, plays in the night's own rhythm, shows a
  * clock while it plays and has a line of its own on its page. Everything a
  * timed night has more than a plain one is worked out here, once, from the
  * session and its numbers.
  */
 
-const {GROW, MIN_GAP, TIMED_MAX_SPAN, TIMED_MIN_GROUPS, TIMED_MIN_SPAN} =
-  CONST.SESSION_REPLAY;
+const {GROW, MIN_GAP, TIMED_MAX_SPAN, TIMED_MIN_SPAN} = CONST.SESSION_REPLAY;
 
 /** Drinks had close together, by the recap's rule: one mark on the line. */
 type SessionNightGroup = {
@@ -116,10 +115,13 @@ function getNightLevels(numbers: SessionNumbers): SessionNightLevel[] {
  *
  * A night is timed when all of these hold:
  * - it was logged live, not entered afterwards, and has its start
- * - its drinks are at least `TIMED_MIN_GROUPS` groups by the recap's rule
- *   (drinks within `GROUP_WINDOW` of the first of their group are one)
  * - from its first drink to its last is at least `TIMED_MIN_SPAN` and at most
  *   `TIMED_MAX_SPAN`
+ *
+ * Its drinks are then at least two groups by the recap's rule, which the
+ * section's marks stand for: a group holds only drinks within `GROUP_WINDOW`
+ * (10 minutes) of its first, so a last drink 30 minutes after the first is in
+ * another group. That's why the groups aren't counted here.
  *
  * Whatever its times are, a session that isn't read as timed is a plain night
  * and nothing more happens to it.
@@ -151,9 +153,6 @@ function getSessionNight(
     return undefined;
   }
   const groups = getRecapGroups(entries);
-  if (groups.length < TIMED_MIN_GROUPS) {
-    return undefined;
-  }
 
   return {
     timezone: getSessionTimezone(session),
@@ -217,8 +216,13 @@ function getNightLands(
 
   const lands = [0];
   gaps.forEach(gap => lands.push((lands.at(-1) ?? 0) + gap));
-  // The sum of the gaps is the span, give or take what floats lose.
-  lands[lands.length - 1] = span;
+  // The sum of the gaps is the span, give or take what floats lose. It's
+  // less when every gap was held, as for blocks all drunk at one time, and
+  // then the burst stays a burst.
+  const last = lands.length - 1;
+  if (Math.abs(lands[last] - span) < 1e-6) {
+    lands[last] = span;
+  }
   return lands;
 }
 
@@ -255,8 +259,14 @@ function getPlayMoment(
  * The play of a timed night: its blocks land in the night's rhythm
  * (`getNightLands`, or evenly where that doesn't fit), and the timeline has
  * the night along with it (`night`): its timezone, its first and last drink,
- * and when the play gets to the last drink and to each of its groups. `undefined` when there's
- * nothing to play, as for a plain night.
+ * and when the play gets to the last drink and to each of its groups.
+ * `undefined` when there's nothing to play, as for a plain night.
+ *
+ * A first drink before the first block's, or a last one after the last
+ * block's, has no block: it counts 0 units, or it's the rest of a merged
+ * block's level. Each is a moment of the rhythm all the same, so the play
+ * starts at the first drink and gets to the last before its end, and the
+ * clock and the marks go through the whole night instead of jumping.
  *
  * Numbers without the blocks' times play as a plain night.
  */
@@ -269,16 +279,23 @@ function getNightReplayTimeline(
   if (!even || times?.length !== even.steps.length) {
     return even;
   }
-  const lands =
-    getNightLands(times, even.duration) ?? even.steps.map(({at}) => at);
+  // The night's moments: its first drink, the blocks and its last drink.
+  const hasHead = night.first < times[0];
+  const hasTail = night.last > (times.at(-1) ?? night.last);
+  const anchorTimes = [
+    ...(hasHead ? [night.first] : []),
+    ...times,
+    ...(hasTail ? [night.last] : []),
+  ];
+  const lastLand = even.duration - GROW;
+  const anchorLands =
+    getNightLands(anchorTimes, even.duration) ??
+    anchorTimes.map(
+      (_, index) => (index / (anchorTimes.length - 1)) * lastLand,
+    );
+  const head = hasHead ? 1 : 0;
+  const lands = anchorLands.slice(head, head + times.length);
   const timeline = getSessionReplayTimeline(numbers, lands) ?? even;
-  // Drinks after the last block's (the rest of a merged block's level, or
-  // drinks that count 0 units) are got to while that block lands, so the
-  // clock and the marks go on to the last drink instead of jumping there.
-  const lastTime = times.at(-1) ?? night.last;
-  const isTail = night.last > lastTime;
-  const anchorTimes = isTail ? [...times, night.last] : times;
-  const anchorLands = isTail ? [...lands, timeline.duration] : lands;
   const momentOf = (ts: Timestamp) =>
     getPlayMoment(ts, anchorTimes, anchorLands);
   return {

@@ -14,21 +14,17 @@ type SessionNightSectionProps = {
   /** The page's play of the night, the one its number block has */
   replay?: SessionReplayDrive;
 
-  /** Whether the hours are told on a 24-hour clock. The app's are. */
-  is24Hour?: boolean;
-
   containerStyles?: StyleProp<ViewStyle>;
 };
 
 /**
- * "The night" on the page of a timed night (docs/session-replay.md, 5.3): a
+ * "The night" on the page of a timed night (docs/session-replay.md, 8.3): a
  * section above the drinks with the night's line. It's there whether or not
  * the night plays, and stays after a play.
  */
 function SessionNightSection({
   night,
   replay,
-  is24Hour,
   containerStyles,
 }: SessionNightSectionProps) {
   const styles = useThemeStyles();
@@ -40,7 +36,7 @@ function SessionNightSection({
       titleStyles={styles.sectionTitleSimple}
       containerStyles={containerStyles}
       childrenStyles={styles.pt3}>
-      <SessionNightLine night={night} replay={replay} is24Hour={is24Hour} />
+      <SessionNightLine night={night} replay={replay} />
     </Section>
   );
 }

@@ -236,7 +236,7 @@ export default {
   recapCapWidth: 3,
 
   // The line of a timed night on its session page (docs/session-replay.md,
-  // 5.3): the drinks' icons above it, the hours under it. From the line's ends
+  // 8.3): the drinks' icons above it, the hours under it. From the line's ends
   // to its first and last hour, and from a mark's middle to its count.
   sessionNightLineHeight: 56,
   sessionNightLinePadding: 16,

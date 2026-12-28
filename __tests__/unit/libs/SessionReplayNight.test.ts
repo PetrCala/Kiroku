@@ -1,5 +1,5 @@
 /**
- * Timed nights (docs/session-replay.md, 5): which sessions are one, when
+ * Timed nights (docs/session-replay.md, 8): which sessions are one, when
  * their blocks land, what the timeline knows of the night, and the clock that
  * runs while one plays. What a plain night does is in SessionReplay.test.ts,
  * and it must not change: the last block here says so.
@@ -8,15 +8,12 @@ import {getRecapGroups} from '@libs/MorningRecap/plan';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {
   getSessionReplayClock,
+  getSessionReplayClockStep,
   getSessionReplayFrame,
   getSessionReplayTimeline,
 } from '@libs/SessionReplay';
 import type {SessionReplayTimeline} from '@libs/SessionReplay';
-import {
-  formatNightHour,
-  formatNightTime,
-  getSessionReplayClockText,
-} from '@libs/SessionReplay/clockText';
+import formatNightTime from '@libs/SessionReplay/clockText';
 import {
   getNightLands,
   getNightReplayTimeline,
@@ -109,27 +106,21 @@ describe('getSessionNight: what makes a night timed', () => {
     expect(nightOf(timedSession(drinks, {type: undefined}))).toBeUndefined();
   });
 
-  it('needs at least two groups by the recap rule of 10 minutes', () => {
-    // A group never spans more than 10 minutes, so 30 minutes from the first
-    // drink to the last always make two. 10 minutes from the first of a group
-    // is still the group.
-    expect(
-      nightOf(
-        timedSession([
-          ['beer', '20:00'],
-          ['beer', '20:10'],
-        ]),
-      ),
-    ).toBeUndefined();
-    // Two groups, but 11 minutes apart is under 30.
-    expect(
-      nightOf(
-        timedSession([
-          ['beer', '20:00'],
-          ['beer', '20:11'],
-        ]),
-      ),
-    ).toBeUndefined();
+  it('has two groups at least on every timed night, since a group spans 10 minutes at most', () => {
+    // The rule doesn't count groups: 30 minutes from the first drink to the
+    // last are never one group. The closest a timed night gets is two.
+    const closest = nightOf(
+      timedSession([
+        ['beer', '20:00'],
+        ['beer', '20:05'],
+        ['beer', '20:10'],
+        ['beer', '20:30'],
+      ]),
+    );
+    expect(closest?.groups.map(({ts}) => ts)).toEqual([
+      at('20:00'),
+      at('20:30'),
+    ]);
     // Drinks every 8 minutes over 40: no gap of 10, yet three groups,
     // since a group counts from its first drink and can't chain.
     const chained = nightOf(
@@ -480,30 +471,116 @@ describe('getNightReplayTimeline: the night in the timeline', () => {
       at('18:00') + 5 * 5 * MINUTE,
       at('18:00') + 10 * 5 * MINUTE,
     ]);
-    expect(timeline.steps.map(({at: land}) => land)).toEqual(
-      getNightLands(numbers.blockTimes ?? [], timeline.duration),
-    );
-
-    // The red level runs from the 11th beer to the 50th. Its block lands at
-    // the 11th, and the play gets to the drinks after it while that block
-    // lands, so the clock goes on to the last drink instead of jumping.
-    const lastLand = timeline.steps.at(-1)?.at ?? NaN;
+    // The red level runs from the 11th beer to the 50th, and its block lands
+    // at the 11th. The 50th is a moment of the rhythm all the same, the last,
+    // so the play gets to the drinks after the block's in their own time and
+    // the clock goes on to the last drink instead of jumping.
     const last = at('18:00') + 49 * 5 * MINUTE;
-    expect(timeline.night?.toAt).toBe(timeline.duration);
+    const span = timeline.duration - GROW;
+    const lands = getNightLands(
+      [...(numbers.blockTimes ?? []), last],
+      timeline.duration,
+    );
+    expect(lands?.at(-1)).toBe(span);
+    expect(timeline.steps.map(({at: land}) => land)).toEqual(
+      lands?.slice(0, 3),
+    );
+    const lastLand = timeline.steps.at(-1)?.at ?? NaN;
+    expect(timeline.night?.toAt).toBe(span);
     const tail = (timeline.night?.groups ?? []).filter(
       ({ts}) => ts > at('18:00') + 10 * 5 * MINUTE,
     );
     expect(tail.length).toBeGreaterThan(5);
     tail.forEach(({at: moment}, index) => {
       expect(moment).toBeGreaterThan(lastLand);
-      expect(moment).toBeLessThanOrEqual(timeline.duration);
+      expect(moment).toBeLessThanOrEqual(span);
       expect(moment).toBeGreaterThan(tail[index - 1]?.at ?? lastLand);
     });
-    const middle = (lastLand + timeline.duration) / 2;
+    const middle = (lastLand + span) / 2;
     expect(getSessionReplayClock(middle, timeline)).toBeCloseTo(
       (at('18:00') + 10 * 5 * MINUTE + last) / 2,
       0,
     );
+  });
+
+  it('starts the play at a first drink that has no block', () => {
+    // The 'other' counts 0 units, so only the beers have blocks.
+    const session = timedSession([
+      ['other', '20:00'],
+      ['beer', '22:00'],
+      ['beer', '22:40'],
+    ]);
+    const numbers = numbersOf(session);
+    const timeline = timelineOf(session);
+    const lands = getNightLands(
+      [at('20:00'), at('22:00'), at('22:40')],
+      timeline.duration,
+    );
+
+    expect(numbers.blockTimes).toEqual([at('22:00'), at('22:40')]);
+    // The first drink is the play's start and isn't a block of its own.
+    expect(timeline.steps).toHaveLength(2);
+    expect(timeline.steps.map(({at: land}) => land)).toEqual(lands?.slice(1));
+    expect(timeline.steps[0].at).toBeGreaterThan(MIN_GAP);
+    expect(timeline.night?.groups.map(({at: moment}) => moment)).toEqual(lands);
+    // The clock opens at 20:00 and gets to 22:00 as the first beer lands.
+    expect(getSessionReplayClock(0, timeline)).toBe(at('20:00'));
+    expect(getSessionReplayClockStep(0, timeline)).toBe(at('20:00'));
+    expect(getSessionReplayClock(timeline.steps[0].at, timeline)).toBe(
+      at('22:00'),
+    );
+    expect(
+      getSessionReplayClock(timeline.steps[0].at / 2, timeline),
+    ).toBeCloseTo(at('21:00'), 0);
+  });
+
+  it('keeps a round at once a burst, with a drink after it', () => {
+    // Three beers at 20:00, and an 'other' of 0 units an hour later.
+    const session = timedSession([
+      ['beer', '20:00'],
+      ['beer', '20:00'],
+      ['beer', '20:00'],
+      ['other', '21:00'],
+    ]);
+    const numbers = numbersOf(session);
+    const timeline = timelineOf(session);
+    const span = timeline.duration - GROW;
+
+    expect(numbers.blockTimes).toEqual([at('20:00'), at('20:00'), at('20:00')]);
+    expect(
+      getNightLands(
+        [at('20:00'), at('20:00'), at('20:00'), at('21:00')],
+        timeline.duration,
+      ),
+    ).toEqual(
+      prototypeSpread(
+        [at('20:00'), at('20:00'), at('20:00'), at('21:00')],
+        span,
+      ),
+    );
+    expect(timeline.steps.map(({at: land}) => land)).toEqual([
+      0,
+      MIN_GAP,
+      2 * MIN_GAP,
+    ]);
+    expect(timeline.night?.toAt).toBe(span);
+  });
+
+  it('gets to a last drink after the last block before the play ends', () => {
+    const session = timedSession([
+      ['beer', '20:00'],
+      ['beer', '21:00'],
+      ['other', '23:00'],
+    ]);
+    const timeline = timelineOf(session);
+    const span = timeline.duration - GROW;
+
+    expect(timeline.night?.toAt).toBe(span);
+    expect(timeline.night?.groups.at(-1)?.at).toBe(span);
+    timeline.night?.groups.forEach(({at: moment}) => {
+      expect(moment).toBeLessThanOrEqual(span);
+    });
+    expect(getSessionReplayClock(span, timeline)).toBe(at('23:00'));
   });
 
   it('gets to the last drink with the last block on a night without a tail', () => {
@@ -584,24 +661,32 @@ describe('the clock of a timed night', () => {
     expect(plain && getSessionReplayClock(100, plain)).toBeUndefined();
   });
 
-  it('goes into the frame in steps of five minutes', () => {
+  it('is shown in steps of five minutes', () => {
     const halfway = (groupAt(1) + groupAt(2)) / 2;
-    const frame = getSessionReplayFrame(halfway, timeline);
     // Halfway from 20:50 to 21:35 is 21:12:30.
-    expect(frame.clock).toBe(at('21:10'));
-    expect((frame.clock ?? 0) % CLOCK_STEP).toBe(0);
-    expect(getSessionReplayFrame(0, timeline).clock).toBe(at('20:05'));
-    expect('clock' in getSessionReplayFrame(timeline.duration, timeline)).toBe(
-      false,
-    );
+    expect(getSessionReplayClockStep(halfway, timeline)).toBe(at('21:10'));
+    expect(
+      (getSessionReplayClockStep(halfway, timeline) ?? 1) % CLOCK_STEP,
+    ).toBe(0);
+    expect(getSessionReplayClockStep(0, timeline)).toBe(at('20:05'));
+    expect(
+      getSessionReplayClockStep(timeline.duration, timeline),
+    ).toBeUndefined();
+  });
+
+  it('is not in the row: its frames are those of a plain night', () => {
+    [0, groupAt(2), timeline.duration - 1, PLAY_MAX].forEach(time => {
+      expect(Object.keys(getSessionReplayFrame(time, timeline)).sort()).toEqual(
+        ['counts', 'landed', 'units'],
+      );
+    });
   });
 
   it('says the time at chosen moments and nothing at rest', () => {
-    const text = (time: number) =>
-      getSessionReplayClockText(
-        getSessionReplayFrame(time, timeline),
-        timeline,
-      );
+    const text = (time: number) => {
+      const clock = getSessionReplayClockStep(time, timeline);
+      return clock === undefined ? undefined : formatNightTime(clock, 'UTC');
+    };
 
     expect(text(0)).toBe('20:05');
     expect(text((groupAt(1) + groupAt(2)) / 2)).toBe('21:10');
@@ -616,30 +701,60 @@ describe('the clock of a timed night', () => {
     const prague = timelineOf(
       timedSession(PUB_QUIZ, {timezone: 'Europe/Prague' as SelectedTimezone}),
     );
-    expect(
-      getSessionReplayClockText(getSessionReplayFrame(0, prague), prague),
-    ).toBe('21:05');
+    const clock = getSessionReplayClockStep(0, prague);
+    expect(prague.night?.timezone).toBe('Europe/Prague');
+    expect(clock && formatNightTime(clock, 'Europe/Prague')).toBe('21:05');
+  });
+
+  it('runs through the night the clocks go back, an hour at a time', () => {
+    // Europe/Prague, 25 October 2026: 03:00 summer time is 02:00 winter time,
+    // so from 00:30 to 03:30 UTC the clock reads 02:30, 02:30, 03:30, 04:30.
+    const day = Date.UTC(2026, 9, 25);
+    const utc = (hours: number) => day + hours * HOUR;
+    const session = timedSession(
+      [
+        ['beer', '20:00'],
+        ['beer', '21:00'],
+      ],
+      {timezone: 'Europe/Prague' as SelectedTimezone},
+    );
+    const entries = Object.values(session.entries ?? {});
+    const shifted = {
+      ...session,
+      start_time: utc(0),
+      end_time: utc(4),
+      entries: Object.fromEntries(
+        [0.5, 1.5, 2.5, 3.5].map((hours, index) => [
+          `e${index}`,
+          {...entries[0], ts: utc(hours), created_at: utc(hours)},
+        ]),
+      ),
+    };
+    const fallBack = timelineOf(shifted);
+    const told = (fallBack.night?.groups ?? []).map(({ts}) =>
+      formatNightTime(ts, 'Europe/Prague'),
+    );
+
+    expect(told).toEqual(['02:30', '02:30', '03:30', '04:30']);
+    // An hour of the night is an hour of the play, whatever the clock reads.
+    const moments = (fallBack.night?.groups ?? []).map(
+      ({at: moment}) => moment,
+    );
+    const waits = moments
+      .slice(1)
+      .map((moment, index) => moment - moments[index]);
+    waits.forEach(wait => expect(wait).toBeCloseTo(waits[0], 6));
   });
 });
 
-describe('formatNightTime and formatNightHour', () => {
-  it('tell 24 hours by default, as the app writes times', () => {
+describe('formatNightTime', () => {
+  it('tells 24 hours, as the app writes times', () => {
     expect(formatNightTime(at('21:35'), 'UTC')).toBe('21:35');
     expect(formatNightTime(at('00:05'), 'UTC')).toBe('00:05');
-    expect(formatNightHour(at('21:00'), 'UTC')).toBe('21:00');
+    expect(formatNightTime(at('21:00'), 'UTC')).toBe('21:00');
   });
 
-  it('tell 12 hours when asked to', () => {
-    expect(formatNightTime(at('21:35'), 'UTC', false)).toBe('9:35 PM');
-    expect(formatNightTime(at('00:05'), 'UTC', false)).toBe('12:05 AM');
-    expect(formatNightTime(at('11:59'), 'UTC', false)).toBe('11:59 AM');
-    expect(formatNightHour(at('12:00') - 24 * HOUR, 'UTC', false)).toBe(
-      '12 PM',
-    );
-    expect(formatNightHour(at('01:00'), 'UTC', false)).toBe('1 AM');
-  });
-
-  it('say nothing for a time that cannot be told', () => {
+  it('says nothing for a time that cannot be told', () => {
     expect(formatNightTime(NaN, 'UTC')).toBeUndefined();
   });
 });

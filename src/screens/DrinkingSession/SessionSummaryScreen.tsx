@@ -218,7 +218,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   // The night plays once the page is in and has the user's session and their
   // preferences: drawn without them every drink would count 0 units. On a
   // timed night it plays in the night's own rhythm, and the page has the
-  // section "The night" (docs/session-replay.md, 5).
+  // section "The night" (docs/session-replay.md, 8).
   const {
     drive,
     night,

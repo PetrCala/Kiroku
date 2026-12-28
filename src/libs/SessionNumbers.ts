@@ -80,7 +80,7 @@ type SessionNumbers = {
    * When each block of `drinkBlocks` was drunk, one per block: the time of its
    * drink, and for a block merged from neighbours the time of the first of
    * them. A drink that counts 0 units has no block, so its time is in none.
-   * Only the session replay reads it (docs/session-replay.md, 5), to land a
+   * Only the session replay reads it (docs/session-replay.md, 8), to land a
    * timed night's blocks in its own rhythm.
    */
   blockTimes?: Timestamp[];

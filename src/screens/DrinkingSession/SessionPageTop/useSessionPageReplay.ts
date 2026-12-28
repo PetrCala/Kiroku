@@ -30,7 +30,7 @@ type UseSessionPageReplayParams = {
 
   /**
    * The session `numbers` were worked out from, for whether its night is timed
-   * (docs/session-replay.md, 5.1). Left out, the night is a plain one.
+   * (docs/session-replay.md, 8.1). Left out, the night is a plain one.
    */
   session?: DrinkingSession;
 
@@ -51,7 +51,7 @@ type SessionPageReplay = {
 
   /**
    * The session's timed night, for the section "The night" above its drinks
-   * (docs/session-replay.md, 5.3). `undefined` on a plain night, while the
+   * (docs/session-replay.md, 8.3). `undefined` on a plain night, while the
    * page has no `numbers`, and when the replay was off as the page opened.
    */
   night: SessionNight | undefined;

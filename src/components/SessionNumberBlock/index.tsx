@@ -9,9 +9,9 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
-import {getSessionReplayClockText} from '@libs/SessionReplay/clockText';
 import SessionNumberDrinks from './SessionNumberDrinks';
 import SessionNumberScale from './SessionNumberScale';
+import SessionReplayClock from './SessionReplayClock';
 import SessionReplayNumbers from './SessionReplayNumbers';
 
 type SessionNumberBlockProps = {
@@ -107,7 +107,7 @@ function SessionNumberBlock({
       : Math.max(0, countsLeft - leadRight);
 
   // The words beside the number. While a timed night plays, the seen ones
-  // have its clock where the duration sits (docs/session-replay.md, 5.2); the
+  // have its clock where the duration sits (docs/session-replay.md, 8.2); the
   // unseen copy keeps the duration, so the row is laid out as at rest.
   const renderWords = (isSeen: boolean, clockText?: string) => {
     let seenTestID: string | undefined;
@@ -176,11 +176,14 @@ function SessionNumberBlock({
               style={styles.sessionNumberSteppedWords}
               testID="session-number-words">
               <View style={styles.sessionNumberSteppedWordsLine} />
-              {renderWords(
-                true,
-                replay
-                  ? getSessionReplayClockText(frame, replay.timeline)
-                  : undefined,
+              {/* A timed night's clock is drawn again by itself, at each
+                  of its steps; the row only when a block lands. */}
+              {replay?.timeline.night ? (
+                <SessionReplayClock replay={replay}>
+                  {clockText => renderWords(true, clockText)}
+                </SessionReplayClock>
+              ) : (
+                renderWords(true)
               )}
             </View>
           </View>

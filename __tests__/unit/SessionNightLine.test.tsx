@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The line of a timed night (docs/session-replay.md, 5.3): where its hours,
+ * The line of a timed night (docs/session-replay.md, 8.3): where its hours,
  * marks and levels sit, what a screen reader hears, and what it draws from
  * the replay's clock during a play and at rest. How it moves can only be seen
  * on a screen.
@@ -29,7 +29,7 @@ import type {
   SessionReplayDrive,
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
-import {formatNightHour} from '@libs/SessionReplay/clockText';
+import formatNightTime from '@libs/SessionReplay/clockText';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
 import type {SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
@@ -93,7 +93,7 @@ const translate = ((key: string, params?: Record<string, unknown>) =>
     ? `${key}:${JSON.stringify(params)}`
     : key) as LocaleContextProps['translate'];
 const hourOf = (night: SessionNight) => (ts: number) =>
-  formatNightHour(ts, night.timezone);
+  formatNightTime(ts, night.timezone);
 
 const PUB_QUIZ_SESSION = timedSession(PUB_QUIZ, {end_time: at('01:10')});
 const PUB_QUIZ_NIGHT = timedNightOf(PUB_QUIZ_SESSION);
@@ -180,7 +180,7 @@ describe('getNightLineHours', () => {
     const {from, hours} = getNightLineHours(kolkata);
 
     expect(from).toBe(at('14:30'));
-    expect(hours.map(ts => formatNightHour(ts, kolkata.timezone))).toEqual([
+    expect(hours.map(ts => formatNightTime(ts, kolkata.timezone))).toEqual([
       '20:00',
       '21:00',
       '22:00',
@@ -309,6 +309,57 @@ describe('getNightLineLayout', () => {
   });
 });
 
+/** A night in Prague over the hour the clocks go back, 25 October 2026. */
+function fallBackNight(): SessionNight {
+  // 00:00 UTC is 02:00 summer time and 01:00 UTC is 02:00 winter time.
+  const utc = (hours: number) => Date.UTC(2026, 9, 25) + hours * 60 * 60 * 1000;
+  const session = timedSession([
+    ['beer', '20:00'],
+    ['beer', '21:00'],
+  ]);
+  const [entry] = Object.values(session.entries ?? {});
+  return timedNightOf({
+    ...session,
+    timezone: 'Europe/Prague',
+    start_time: utc(-0.75),
+    end_time: utc(2),
+    entries: Object.fromEntries(
+      [-0.5, 0.25, 1.25].map((hours, index) => [
+        `e${index}`,
+        {...entry, ts: utc(hours), created_at: utc(hours)},
+      ]),
+    ),
+  });
+}
+
+describe('the night the clocks go back', () => {
+  const night = fallBackNight();
+
+  it('names the hour told twice once on the line, keeping both ticks', () => {
+    const layout = getNightLineLayout(night, WIDTH, hourOf(night));
+
+    expect(
+      layout.hours.map(({ts}) => formatNightTime(ts, night.timezone)),
+    ).toEqual(['01:00', '02:00', '02:00', '03:00']);
+    expect(layout.hours.map(({label}) => label)).toEqual([
+      '01:00',
+      '02:00',
+      undefined,
+      '03:00',
+    ]);
+  });
+
+  it('says the hour told twice as one, never "02:00 to 02:00"', () => {
+    const label = getNightLineLabel(night, hourOf(night), translate);
+
+    expect(label.split('. ')).toEqual([
+      'sessionNight.span:{"from":"01:00","to":"03:00"}',
+      'sessionNight.hour:{"from":"01:00","to":"02:00","drinkCount":1}',
+      'sessionNight.hour:{"from":"02:00","to":"03:00","drinkCount":2}',
+    ]);
+  });
+});
+
 describe('getNightLineLabel', () => {
   it('says the whole hours and the drinks between them', () => {
     const label = getNightLineLabel(
@@ -383,6 +434,25 @@ describe('the line during a play, frame by frame', () => {
     expect(getNightMarkGrowth(timeline.duration, timeline, 6)).toBe(1);
     expect(getNightMarkGrowth(0, timeline, 99)).toBe(1);
   });
+
+  it('brings in a mark the play gets to late whole before the play ends', () => {
+    const late: SessionReplayTimeline = {
+      ...timeline,
+      night: timeline.night && {
+        ...timeline.night,
+        groups: timeline.night.groups.map((group, index) =>
+          index === 6 ? {...group, at: timeline.duration - 20} : group,
+        ),
+      },
+    };
+    const lastStart = timeline.duration - 140;
+
+    expect(getNightMarkGrowth(lastStart, late, 6)).toBe(0);
+    expect(getNightMarkGrowth(lastStart + 70, late, 6)).toBeGreaterThan(0);
+    expect(getNightMarkGrowth(timeline.duration - 1, late, 6)).toBeGreaterThan(
+      0.99,
+    );
+  });
 });
 
 describe('SessionNightLine', () => {
@@ -437,6 +507,37 @@ describe('SessionNightLine', () => {
       getNightMarkerX(time, timeline, layout.axis) ?? NaN,
       9,
     );
+  });
+
+  it("uncovers the levels' colours up to the marker during a play", () => {
+    const time = (groupAtOf(timeline, 2) + groupAtOf(timeline, 3)) / 2;
+    renderLine(PUB_QUIZ_NIGHT, {time: makeClock(time), timeline});
+    const layout = getNightLineLayout(
+      PUB_QUIZ_NIGHT,
+      WIDTH,
+      hourOf(PUB_QUIZ_NIGHT),
+    );
+    const markerX = getNightMarkerX(time, timeline, layout.axis) ?? NaN;
+    const covered = Math.round(WIDTH - markerX);
+
+    expect(covered).toBeGreaterThan(0);
+    expect(covered).toBeLessThan(WIDTH);
+    // The window is moved left by what's covered, and the levels in it back
+    // by as much, so they stay where they are at rest.
+    expect(translateXOf(styleOf('session-night-levels-window'))).toBe(-covered);
+    expect(translateXOf(styleOf('session-night-levels-held'))).toBe(covered);
+  });
+
+  it('leaves the levels where they are at rest, uncovered', () => {
+    renderLine(PUB_QUIZ_NIGHT, {time: makeClock(PLAY_MAX), timeline});
+
+    // Moved by nothing, either way (-0 for the window).
+    expect(
+      Math.abs(translateXOf(styleOf('session-night-levels-window')) ?? NaN),
+    ).toBe(0);
+    expect(
+      Math.abs(translateXOf(styleOf('session-night-levels-held')) ?? NaN),
+    ).toBe(0);
   });
 
   it('draws the line at rest from the clock at the end, with no marker', () => {

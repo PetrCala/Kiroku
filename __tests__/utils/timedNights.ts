@@ -10,7 +10,7 @@ import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {OWNER, PREFERENCES} from './sessionNights';
 
-/** Nights logged live with their drinks at chosen times (docs/session-replay.md, 5). */
+/** Nights logged live with their drinks at chosen times (docs/session-replay.md, 8). */
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;

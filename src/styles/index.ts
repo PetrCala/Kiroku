@@ -978,7 +978,7 @@ const staticStyles = (theme: ThemeColors) =>
       height: '100%',
     },
 
-    // The line of a timed night (docs/session-replay.md, 5.3): the drinks
+    // The line of a timed night (docs/session-replay.md, 8.3): the drinks
     // standing on it, the levels in it and the whole hours under it.
     sessionNightLine: {
       height: variables.sessionNightLineHeight,

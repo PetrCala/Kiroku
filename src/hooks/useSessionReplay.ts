@@ -36,7 +36,7 @@ type UseSessionReplayParams = {
   numbers: SessionNumbers | undefined;
 
   /**
-   * The session's timed night (docs/session-replay.md, 5), worked out from
+   * The session's timed night (docs/session-replay.md, 8), worked out from
    * the same `numbers`. With it the night plays in its own rhythm and has a
    * clock. Left out, it plays evenly.
    */

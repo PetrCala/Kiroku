@@ -103,7 +103,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   // The night plays once the page is in and has something to show, never on
   // the spinner.
   // On a timed night it plays in the night's own rhythm, and the page has the
-  // section "The night" (docs/session-replay.md, 5).
+  // section "The night" (docs/session-replay.md, 8).
   const {
     drive,
     night,

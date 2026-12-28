@@ -12,7 +12,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getVisibleSwatchEdge} from '@libs/SessionColorPalettes';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
-import {formatNightHour} from '@libs/SessionReplay/clockText';
+import formatNightTime from '@libs/SessionReplay/clockText';
 import type {SessionNight} from '@libs/SessionReplay/night';
 import variables from '@styles/variables';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
@@ -106,8 +106,11 @@ function NightLevels({levels, width, axis, replay}: NightLevelsProps) {
   return (
     <View style={styles.sessionNightTrack} testID="session-night-levels">
       <Animated.View
-        style={[StyleSheet.absoluteFill, styles.overflowHidden, windowStyle]}>
-        <Animated.View style={[StyleSheet.absoluteFill, heldStyle]}>
+        style={[StyleSheet.absoluteFill, styles.overflowHidden, windowStyle]}
+        testID="session-night-levels-window">
+        <Animated.View
+          style={[StyleSheet.absoluteFill, heldStyle]}
+          testID="session-night-levels-held">
           {levels.map(({x, width: levelWidth, color}, index) => (
             <View
               // The levels of a night don't change places.
@@ -156,15 +159,12 @@ type SessionNightLineProps = {
   night: SessionNight;
 
   /**
-   * The session replay's drive (docs/session-replay.md, 5.3), the one the
+   * The session replay's drive (docs/session-replay.md, 8.3), the one the
    * page's number block has. During a play its marker runs along the line and
    * the marks come in as it passes them. With the clock at the end, and
    * without a drive, it's the line at rest.
    */
   replay?: SessionReplayDrive;
-
-  /** Whether the hours are told on a 24-hour clock. The app's are. */
-  is24Hour?: boolean;
 };
 
 /**
@@ -176,16 +176,11 @@ type SessionNightLineProps = {
  * One picture to a screen reader, which hears the hours and how many drinks
  * there were between them.
  */
-function SessionNightLine({
-  night,
-  replay,
-  is24Hour = true,
-}: SessionNightLineProps) {
+function SessionNightLine({night, replay}: SessionNightLineProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [width, setWidth] = useState<number>();
-  const formatHour = (ts: Timestamp) =>
-    formatNightHour(ts, night.timezone, is24Hour);
+  const formatHour = (ts: Timestamp) => formatNightTime(ts, night.timezone);
   const layout =
     width === undefined
       ? undefined
