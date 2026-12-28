@@ -89,7 +89,9 @@ The answers are in `fastlane/metadata/rating_config.json`. Alcohol references ar
 
 - **Medical or treatment information: None**, because Kiroku gives no medical advice.
 - **Unrestricted web access: No**, because the in-app web views only load fixed pages.
-- `healthOrWellnessTopics` and `userGeneratedContent` are `false`. Neither changes the alcohol rating. Open: revisit both, given that Kiroku is health-adjacent and friends see photos and captions.
+- **User-generated content: Yes**, because friends see each other's names, photos and captions.
+- `socialMedia` is `false`: there's no public feed and no comments, chat or messaging.
+- `healthOrWellnessTopics` is `false`. It doesn't change the alcohol rating. Open: revisit it, given that Kiroku is health-adjacent.
 
 ---
 

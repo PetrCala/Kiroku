@@ -2481,9 +2481,9 @@ const REQUIRED_DISPLAY_TYPES = ['APP_IPHONE_67', 'APP_WATCH_SERIES_4'];
  *     'socialMediaAgeRestricted' can only be true when both 'ageAssurance'
  *     and 'socialMedia' are true.
  * So Apple treats social media as a subset of user-generated content. Kiroku
- * answers false to both of those (friends share structured logged sessions,
- * not authored content, and the app does no age verification), which makes
- * socialMedia=false the only answer the API will accept here.
+ * answers true to user-generated content (friends see each other's names,
+ * photos and captions) and false to social media: there is no public feed and
+ * no comments, chat or messaging. The app does no age verification either.
  */
 const AGE_RATING_CONDITIONAL = {
   socialMediaAgeRestricted: a => a.socialMedia === true,
