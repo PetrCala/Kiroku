@@ -28,7 +28,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, Preferences} from '@src/types/onyx';
 import settleTurns from '../utils/settleTurns';
-import {PUB_QUIZ, timedSession} from '../utils/timedNights';
+import {at, PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
@@ -940,8 +940,10 @@ describe('a timed night', () => {
     const timeline = drive()?.timeline;
     expect(timeline?.night?.groups).toHaveLength(7);
     // Not at an even pace: the waits between its blocks differ.
-    const ats = timeline?.steps.map(({at}) => at) ?? [];
-    const waits = ats.slice(1).map((at, index) => Math.round(at - ats[index]));
+    const lands = timeline?.steps.map(step => step.at) ?? [];
+    const waits = lands
+      .slice(1)
+      .map((landing, index) => Math.round(landing - lands[index]));
     expect(new Set(waits).size).toBeGreaterThan(1);
   });
 
@@ -967,8 +969,8 @@ describe('a timed night', () => {
 
     const line = () => mockNightLine.mock.calls.at(-1)?.[0];
     // The night the play's timeline was made from, 20:05 to 01:05.
-    expect(line()?.night.first).toBe(TIMED.start_time + 5 * 60 * 1000);
-    expect(line()?.night.last).toBe(TIMED.end_time - 5 * 60 * 1000);
+    expect(line()?.night.first).toBe(at('20:05'));
+    expect(line()?.night.last).toBe(at('01:05'));
     expect(drive()?.timeline.night?.from).toBe(line()?.night.first);
     expect(line()?.replay).toBe(drive());
     await land();

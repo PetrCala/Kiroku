@@ -39,7 +39,7 @@ import type {
   SignedSessionPhotos,
 } from '@src/types/onyx';
 import settleTurns from '../utils/settleTurns';
-import {PUB_QUIZ, timedSession} from '../utils/timedNights';
+import {at, PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
@@ -1261,7 +1261,7 @@ describe('a timed night', () => {
     await renderPage();
     await arrive();
 
-    expect(line()?.night.first).toBe(TIMED.start_time + 5 * 60 * 1000);
+    expect(line()?.night.first).toBe(at('20:05'));
     expect(drive()?.timeline.night?.from).toBe(line()?.night.first);
     expect(line()?.replay).toBe(drive());
     await land();
