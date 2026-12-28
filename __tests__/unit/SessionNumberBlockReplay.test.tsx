@@ -11,7 +11,13 @@
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type {ReactTestInstance} from 'react-test-renderer';
 import type * as Reanimated from 'react-native-reanimated';
 import SessionNumberBlock from '@components/SessionNumberBlock';
@@ -180,6 +186,15 @@ const held = (keys: string[]) => [
   ...keys.map(key => shownIn(`session-number-drink-${key}-hold`)),
 ];
 
+/** The view a view lies in. */
+function hostParentOf(node: ReactTestInstance) {
+  let parent = node.parent;
+  while (parent && typeof parent.type !== 'string') {
+    parent = parent.parent;
+  }
+  return parent;
+}
+
 /** The kind of every view under one, top down: what React would have to swap. */
 function shapeOf(node: ReactTestInstance | string): unknown {
   if (typeof node === 'string') {
@@ -341,9 +356,9 @@ describe('the number and the counts during a play', () => {
 });
 
 describe('the row layout during a play', () => {
-  // Five wines of 1.2 units, which settle on 6.
+  // Five wines of 1.2 units: 1.2, 2.4, 3.6 and 4.8 on the way to 6.
   const WINES = night(Array.from({length: 5}, (): NightDrink => ['wine']));
-  // A beer of 3.5 among others: 3.5 units land on the way to a whole number.
+  // A beer of 3.5 among others: 3.5 units land on the way to 6.2.
   const MIXED = night([['beer', 3.5], ['wine'], ['beer'], ['small_beer']]);
 
   const settled = (numbers: SessionNumbers) => [
@@ -352,8 +367,12 @@ describe('the row layout during a play', () => {
   ];
   const keys = (numbers: SessionNumbers) =>
     numbers.drinkCounts.map(({key}) => key);
+  const styleOf = (testID: string) =>
+    StyleSheet.flatten(
+      screen.getByTestId(testID, HIDDEN).props.style as ViewStyle,
+    );
 
-  it('keeps the place of the settled number and counts in every frame', async () => {
+  it('keeps the place of the settled number, words and counts in every frame', async () => {
     const {clock} = renderPlay(MIXED);
     const {timeline} = driveOf(MIXED, clock);
 
@@ -369,7 +388,7 @@ describe('the row layout during a play', () => {
     expect(held(keys(MIXED))).toEqual(settled(MIXED));
   });
 
-  it('never shows a number written wider than the place it has', async () => {
+  it('shows the units that have landed, as they are', async () => {
     const {clock} = renderPlay(WINES);
     const {timeline} = driveOf(WINES, clock);
     const shown: number[] = [];
@@ -380,28 +399,242 @@ describe('the row layout during a play', () => {
       shown.push(units());
     }
 
-    // 1.2, 2.4, 3.6 and 4.8 on the way to 6 would each be wider than it.
-    expect(shown).toEqual([1, 2, 4, 5, 6]);
-    expect(shown.every(value => String(value).length <= 1)).toBe(true);
+    // On the way wider than the 6 they settle on, and still themselves.
+    expect(shown).toEqual([1.2, 2.4, 3.6, 4.8, 6]);
   });
 
-  it('lays the stepping number over the kept place, which is not seen', () => {
+  it('lets the words follow the number: they lie with it over the kept place', () => {
     renderPlay(MIXED);
 
-    const hold = screen.getByTestId('session-number-units-hold', HIDDEN);
-    const shown = screen.getByTestId('session-number-units');
-    const holdStyle = StyleSheet.flatten(hold.props.style as ViewStyle);
-    const shownStyle = StyleSheet.flatten(shown.props.style as ViewStyle);
+    const hold = screen.getByTestId('session-number-lead-hold', HIDDEN);
+    const seen = screen.getByTestId('session-number-lead');
+    const wording = `sessionNumbers.units:${JSON.stringify({
+      unitCount: MIXED.units,
+    })}`;
 
-    expect(holdStyle.opacity).toBe(0);
+    // The kept place is the settled number and the words, unseen and unread.
+    expect(styleOf('session-number-lead-hold').opacity).toBe(0);
+    expect(hold.props.accessibilityElementsHidden).toBe(true);
+    expect(hold.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(hold.props['aria-hidden']).toBe(true);
+    expect(within(hold).getByText(wording, HIDDEN)).toBeTruthy();
+    expect(within(hold).getByText(String(MIXED.units), HIDDEN)).toBeTruthy();
+
+    // What is seen lies over it from its left edge, a row of its own: the
+    // number, and after it the room the words stand in.
+    expect(styleOf('session-number-lead')).toEqual(
+      expect.objectContaining({
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+      }),
+    );
+    expect(within(seen).getByText(wording)).toBeTruthy();
+    expect(within(seen).getByTestId('session-number-units')).toBeTruthy();
+    expect(within(seen).getByTestId('session-number-duration')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('session-number-words')).getByText(wording),
+    ).toBeTruthy();
+  });
+
+  it('gives the counts the room they have at rest, whatever the number is', () => {
+    renderPlay(MIXED);
+
+    // What takes room beside the counts is the settled copy alone: what is
+    // seen lies over it and takes none, in the same box.
+    const hold = screen.getByTestId('session-number-lead-hold', HIDDEN);
+    const seen = screen.getByTestId('session-number-lead');
+
+    expect(hostParentOf(seen)).toBe(hostParentOf(hold));
+    expect(styleOf('session-number-lead').position).toBe('absolute');
+    expect(styleOf('session-number-lead-hold').position).toBeUndefined();
+  });
+
+  describe('the words when a wider number leaves them no room', () => {
+    /** The row is laid out: the number with its words, and the counts. */
+    const layOut = ({
+      lead,
+      counts,
+      countWidths,
+    }: {
+      lead: {x: number; width: number};
+      counts: {x: number; width: number};
+      countWidths: Record<string, number>;
+    }) => {
+      const box = hostParentOf(
+        screen.getByTestId('session-number-lead-hold', HIDDEN),
+      );
+      const firstCount = screen.getByTestId(
+        `session-number-drink-${Object.keys(countWidths).at(0)}`,
+        HIDDEN,
+      );
+      const layoutOf = (layout: {x?: number; width: number}) => ({
+        nativeEvent: {layout: {x: 0, y: 0, height: 48, ...layout}},
+      });
+
+      act(() => {
+        fireEvent(box ?? screen.root, 'layout', layoutOf(lead));
+        fireEvent(
+          hostParentOf(firstCount) ?? screen.root,
+          'layout',
+          layoutOf(counts),
+        );
+        Object.entries(countWidths).forEach(([key, width]) =>
+          fireEvent(
+            screen.getByTestId(`session-number-drink-${key}`, HIDDEN),
+            'layout',
+            // Where a count lies isn't read: a browser doesn't say when it
+            // moves.
+            layoutOf({x: 999, width}),
+          ),
+        );
+      });
+    };
+
+    it('go out of sight under a line as high as the row, and never over a count', () => {
+      renderPlay(MIXED);
+
+      // The words are the second thing in a wrapping line whose first is as
+      // high as the row: when they don't fit after the number they go under
+      // it, where nothing is shown.
+      const words = screen.getByTestId('session-number-words');
+      const [line, wording] = words.children as ReactTestInstance[];
+
+      expect(styleOf('session-number-words')).toEqual(
+        expect.objectContaining({
+          flex: 1,
+          minWidth: 0,
+          alignSelf: 'stretch',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          overflow: 'hidden',
+        }),
+      );
+      expect(words.children).toHaveLength(2);
+      expect(StyleSheet.flatten(line.props.style as ViewStyle).height).toBe(
+        '100%',
+      );
+      expect(
+        within(wording).getByTestId('session-number-duration'),
+      ).toBeTruthy();
+    });
+
+    it('have no more than their own place until the row is laid out', () => {
+      renderPlay(MIXED);
+
+      // A pixel past it, so that the settled words always fit.
+      expect(styleOf('session-number-lead').right).toBe(-1);
+    });
+
+    it('may reach as far as the first count, on a row whose counts leave room', () => {
+      renderPlay(MIXED);
+
+      // The number and words end at 16 + 100. The counts' room begins at 128
+      // and is 200 wide. The counts take 30 + 12 + 40 + 12 + 30 of it, at its
+      // right end.
+      layOut({
+        lead: {x: 16, width: 100},
+        counts: {x: 128, width: 200},
+        countWidths: {beer: 30, wine: 40, small_beer: 30},
+      });
+
+      // The first count begins at 128 + 76: 88 past the words.
+      expect(styleOf('session-number-lead').right).toBe(-(88 + 1));
+    });
+
+    it('have the gap before the counts and no more when the counts fill their room', () => {
+      renderPlay(MIXED);
+
+      // Counts wider than their room are on two lines: they are taken to
+      // begin where their room begins.
+      layOut({
+        lead: {x: 16, width: 100},
+        counts: {x: 128, width: 100},
+        countWidths: {beer: 30, wine: 40, small_beer: 30},
+      });
+
+      expect(styleOf('session-number-lead').right).toBe(-(12 + 1));
+    });
+
+    it('follow the row when it gets narrower, though no count changes its size', () => {
+      renderPlay(MIXED);
+      const widths = {beer: 30, wine: 40, small_beer: 30};
+
+      layOut({
+        lead: {x: 16, width: 100},
+        counts: {x: 128, width: 400},
+        countWidths: widths,
+      });
+      expect(styleOf('session-number-lead').right).toBe(-(288 + 1));
+
+      // A narrower window: only the counts' room hears of it.
+      const counts = hostParentOf(
+        screen.getByTestId('session-number-drink-beer', HIDDEN),
+      );
+      act(() => {
+        fireEvent(counts ?? screen.root, 'layout', {
+          nativeEvent: {layout: {x: 128, y: 0, width: 130, height: 48}},
+        });
+      });
+
+      expect(styleOf('session-number-lead').right).toBe(-(18 + 1));
+    });
+
+    it('wait for every count before they take any room', () => {
+      renderPlay(MIXED);
+
+      layOut({
+        lead: {x: 16, width: 100},
+        counts: {x: 128, width: 400},
+        countWidths: {beer: 30, wine: 40},
+      });
+
+      expect(styleOf('session-number-lead').right).toBe(-1);
+    });
+
+    it('measures nothing in a block without a drive', () => {
+      render(<SessionNumberBlock numbers={MIXED} />);
+
+      const row = hostParentOf(screen.getByTestId('session-number-units'));
+      const counts = hostParentOf(
+        screen.getByTestId('session-number-drink-beer'),
+      );
+
+      expect(row?.props.onLayout).toBeUndefined();
+      expect(counts?.props.onLayout).toBeUndefined();
+      expect(
+        screen.getByTestId('session-number-drink-beer').props.onLayout,
+      ).toBeUndefined();
+    });
+  });
+
+  it('lays a count on the way over the settled one, which keeps its place', async () => {
+    // Half a beer and half a beer: the count reads 0.5 on the way to 1.
+    const numbers = night([['beer', 0.5], ['beer', 0.5], ['wine']]);
+    const {clock} = renderPlay(numbers);
+
+    await moveTo(clock, 1);
+
+    expect(count('beer')).toEqual({shown: 0.5, isSeen: true});
+    expect(held(['beer', 'wine'])).toEqual([numbers.units, 1, 1]);
+
+    const hold = screen.getByTestId('session-number-drink-beer-hold', HIDDEN);
+    expect(styleOf('session-number-drink-beer-hold').opacity).toBe(0);
+    expect(hold.props['aria-hidden']).toBe(true);
     expect(hold.props.importantForAccessibility).toBe('no');
-    expect(shownStyle).toEqual(
+    expect(styleOf('session-number-drink-beer-count')).toEqual(
       expect.objectContaining({position: 'absolute', left: 0, top: 0}),
     );
-    // Set the same way, so the kept place is as high and as wide.
-    const {opacity, ...holdText} = holdStyle;
-    const {position, left, top, ...shownText} = shownStyle;
-    expect(shownText).toEqual(holdText);
+    // In a row, or the count would be cut to the width of its place.
+    expect(
+      StyleSheet.flatten(
+        (hostParentOf(hold)?.props as {style: ViewStyle}).style,
+      ).flexDirection,
+    ).toBe('row');
   });
 
   it('keeps a drink type that comes late in its place, as wide as it ends', async () => {
@@ -418,8 +651,10 @@ describe('the row layout during a play', () => {
     const {clock} = renderPlay(MIXED);
     const row = () =>
       shapeOf(
-        screen.getByTestId('session-number-units').parent?.parent?.parent ??
-          'text',
+        hostParentOf(
+          hostParentOf(screen.getByTestId('session-number-lead')) ??
+            screen.root,
+        ) ?? 'text',
       );
     const empty = row();
 

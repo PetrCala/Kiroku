@@ -368,6 +368,33 @@ describe("a friend's page handed another session in place", () => {
     showSession({sessionId: 's2', ownerID: 'friend-2'});
     expect(mockFriendPages).toBe(3);
   });
+
+  it('stays the page it is when the replay is turned on while it is open', () => {
+    // The page has drawn its night at rest. A new page would empty it and play.
+    turnOn('SESSION_FEED');
+    const showSession = renderRouteInPlace({
+      sessionId: 's1',
+      ownerID: 'friend-1',
+    });
+
+    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    showSession({sessionId: 's1', ownerID: 'friend-1'});
+
+    expect(mockFriendPages).toBe(1);
+  });
+
+  it('stays a page for each session when the replay is turned off while it is open', () => {
+    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    const showSession = renderRouteInPlace({
+      sessionId: 's1',
+      ownerID: 'friend-1',
+    });
+
+    turnOn('SESSION_FEED');
+    showSession({sessionId: 's1', ownerID: 'friend-1'});
+
+    expect(mockFriendPages).toBe(1);
+  });
 });
 
 describe('leaving the own page', () => {

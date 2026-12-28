@@ -201,6 +201,23 @@ jest.mock('@components/ProfileImage', () => ({
 }));
 jest.mock('expo-image', () => ({Image: () => null}));
 
+// A phone, and for the tests that say so a browser. The platform is asked for
+// while modules load, before anything in this file is set, so the mock keeps
+// its own state and hands it out.
+jest.mock('@libs/getPlatform', () => {
+  const state = {isBrowser: false};
+  return {
+    __esModule: true,
+    default: () => (state.isBrowser ? 'Web' : 'iOS'),
+    mockPlatformState: state,
+  };
+});
+const mockPlatform = (
+  jest.requireMock('@libs/getPlatform') as unknown as {
+    mockPlatformState: {isBrowser: boolean};
+  }
+).mockPlatformState;
+
 // Where a press landed is worked out the phones' way, and for the tests that
 // say so the browsers' way. Both by their full names, or the phones' one
 // would be taken for both.
@@ -406,8 +423,19 @@ function touchPage() {
 const scrollProps = () =>
   screen.getByTestId('friend-session-scroll').props as {
     onScroll?: () => void;
+    onScrollBeginDrag?: () => void;
     scrollEventThrottle?: number;
   };
+
+/** A finger starts to drag the page. */
+const dragPage = () =>
+  fireEvent(screen.getByTestId('friend-session-scroll'), 'scrollBeginDrag');
+
+/** The page scrolls with no finger on it, as under a mouse wheel. */
+const scrollPage = () =>
+  fireEvent.scroll(screen.getByTestId('friend-session-scroll'), {
+    nativeEvent: {contentOffset: {y: 12}},
+  });
 
 function readPlayed() {
   return new Promise<Record<string, Record<string, number>> | undefined>(
@@ -430,6 +458,7 @@ beforeEach(async () => {
   mockPlays.length = 0;
   mockPage.arrive = undefined;
   mockPressLocation.isInBrowser = false;
+  mockPlatform.isBrowser = false;
   await Onyx.clear();
   jest.mocked(useFriendPreferences).mockReturnValue({
     preferences: OWNER_PREFERENCES,
@@ -529,17 +558,46 @@ describe('a page without a photo', () => {
     expect(mockPlays).toHaveLength(2);
   });
 
-  it('ends a play on a scroll, and hears no scroll at rest', async () => {
+  it('ends a play when a finger starts to drag the page', async () => {
+    await renderPage();
+    await arrive();
+    expect(scrollProps().onScrollBeginDrag).toBeDefined();
+
+    dragPage();
+
+    expectAtRest();
+    expect(scrollProps().onScrollBeginDrag).toBeUndefined();
+  });
+
+  it('does not take a scroll that no drag began for the end of a play, on a phone', async () => {
+    // A phone scrolls a page by itself while it comes in: insets, layout.
+    await renderPage();
+    expect(scrollProps().onScroll).toBeUndefined();
+    expect(scrollProps().scrollEventThrottle).toBeUndefined();
+
+    scrollPage();
+    await arrive();
+
+    // The play starts, and goes on through another such scroll.
+    expect(mockPlays).toHaveLength(1);
+    expect(scrollProps().onScroll).toBeUndefined();
+    scrollPage();
+    expect(drive()?.time.get()).toBe(0);
+  });
+
+  it('ends a play on any scroll in a browser, where a wheel scrolls with no touch', async () => {
+    mockPlatform.isBrowser = true;
     await renderPage();
     await arrive();
     expect(scrollProps().onScroll).toBeDefined();
+    expect(scrollProps().scrollEventThrottle).toBe(16);
 
-    fireEvent.scroll(screen.getByTestId('friend-session-scroll'), {
-      nativeEvent: {contentOffset: {y: 12}},
-    });
+    scrollPage();
 
     expectAtRest();
+    // And hears no scroll at rest.
     expect(scrollProps().onScroll).toBeUndefined();
+    expect(scrollProps().scrollEventThrottle).toBeUndefined();
   });
 
   describe('touched before the play has begun', () => {
@@ -559,17 +617,26 @@ describe('a page without a photo', () => {
       expect(mockPlays).toHaveLength(0);
     });
 
-    it('is settled by a scroll', async () => {
+    it('is settled by a drag', async () => {
       await renderPage();
-      expect(scrollProps().onScroll).toBeDefined();
+      expect(scrollProps().onScrollBeginDrag).toBeDefined();
 
-      fireEvent.scroll(screen.getByTestId('friend-session-scroll'), {
-        nativeEvent: {contentOffset: {y: 12}},
-      });
+      dragPage();
       await arrive();
 
       expectAtRest();
-      expect(scrollProps().onScroll).toBeUndefined();
+      expect(scrollProps().onScrollBeginDrag).toBeUndefined();
+      expect(mockPlays).toHaveLength(0);
+    });
+
+    it('is settled by a scroll in a browser', async () => {
+      mockPlatform.isBrowser = true;
+      await renderPage();
+
+      scrollPage();
+      await arrive();
+
+      expectAtRest();
       expect(mockPlays).toHaveLength(0);
     });
 
@@ -640,6 +707,7 @@ describe('a page without a photo', () => {
     // It looks at no touch and hears no scroll.
     expect(pageTouchHandler()).toBeUndefined();
     expect(scrollProps().onScroll).toBeUndefined();
+    expect(scrollProps().onScrollBeginDrag).toBeUndefined();
     expect(scrollProps().scrollEventThrottle).toBeUndefined();
   });
 

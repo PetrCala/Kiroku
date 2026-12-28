@@ -1,6 +1,6 @@
-import React from 'react';
-import {View} from 'react-native';
-import type {StyleProp, ViewStyle} from 'react-native';
+import React, {useRef} from 'react';
+import {StyleSheet, View} from 'react-native';
+import type {LayoutChangeEvent, StyleProp, ViewStyle} from 'react-native';
 import Icon from '@components/Icon';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
@@ -27,6 +27,14 @@ type SessionNumberDrinksProps = {
    */
   shownCounts?: number[];
 
+  /**
+   * Told the left edge of the leftmost count, in what the counts lie in, when
+   * they are laid out. The counts are laid out from the right, so that is
+   * where the free room before them ends. Counts on more than one line are
+   * taken to begin where their room begins.
+   */
+  onLeftEdgeLayout?: (left: number) => void;
+
   /** Whether they lie on a photo, where they're white in both themes. */
   isOnPhoto?: boolean;
 
@@ -40,6 +48,7 @@ type SessionNumberDrinksProps = {
 function SessionNumberDrinks({
   drinkCounts,
   shownCounts,
+  onLeftEdgeLayout,
   isOnPhoto = false,
   style,
 }: SessionNumberDrinksProps) {
@@ -54,8 +63,43 @@ function SessionNumberDrinks({
     StyleUtils.getTextColorStyle(color),
   ];
 
+  // The left edge of the leftmost count, from sizes alone: how wide the
+  // counts' room is and how wide the counts are. Where each count lies isn't
+  // asked, because a browser tells of a view's layout only when its size
+  // changes, and a count that moves when the window is resized keeps its size.
+  const ownRef = useRef<{left: number; width: number} | undefined>(undefined);
+  const countWidthsRef = useRef<Record<string, number>>({});
+  const {columnGap} = StyleSheet.flatten([styles.sessionNumberDrinks, style]);
+  const reportLeftEdge = () => {
+    const own = ownRef.current;
+    const widths = drinkCounts.flatMap(
+      ({key}) => countWidthsRef.current[key] ?? [],
+    );
+    if (!own || widths.length < drinkCounts.length) {
+      return;
+    }
+    const gaps =
+      (typeof columnGap === 'number' ? columnGap : 0) *
+      Math.max(0, widths.length - 1);
+    const content = widths.reduce((sum, width) => sum + width, gaps);
+    // On one line the counts end at the right and leave the rest free. Counts
+    // that don't fit on one line are taken to fill their room.
+    onLeftEdgeLayout?.(own.left + Math.max(0, own.width - content));
+  };
+  const onOwnLayout = (event: LayoutChangeEvent) => {
+    const {x, width} = event.nativeEvent.layout;
+    ownRef.current = {left: x, width};
+    reportLeftEdge();
+  };
+  const onCountLayout = (key: string, event: LayoutChangeEvent) => {
+    countWidthsRef.current[key] = event.nativeEvent.layout.width;
+    reportLeftEdge();
+  };
+
   return (
-    <View style={[styles.sessionNumberDrinks, style]}>
+    <View
+      style={[styles.sessionNumberDrinks, style]}
+      onLayout={onLeftEdgeLayout ? onOwnLayout : undefined}>
       {drinkCounts.map(({key, count}, index) => {
         const shownCount = shownCounts ? (shownCounts.at(index) ?? 0) : count;
         const icon = DrinkData.find(drink => drink.key === key)?.icon;
@@ -74,6 +118,9 @@ function SessionNumberDrinks({
               styles.sessionNumberDrink,
               shownCount === 0 && styles.opacity0,
             ]}
+            onLayout={
+              onLeftEdgeLayout ? event => onCountLayout(key, event) : undefined
+            }
             testID={`session-number-drink-${key}`}>
             {!!icon && (
               <Icon
@@ -84,9 +131,15 @@ function SessionNumberDrinks({
               />
             )}
             {shownCounts ? (
-              <View>
+              // The settled count holds the place, unseen, and the count on
+              // the way lies over it. A row, so that half a drink on the way
+              // to a whole one is written out whole and not cut to the place.
+              <View style={styles.flexRow}>
                 <Text
                   style={[countStyle, styles.opacity0]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no"
+                  aria-hidden
                   testID={`session-number-drink-${key}-hold`}>
                   {count}
                 </Text>

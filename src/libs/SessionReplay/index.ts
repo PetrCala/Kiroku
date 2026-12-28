@@ -23,16 +23,12 @@ type SessionReplayStep = {
   /** Milliseconds into the play at which this block starts to land */
   at: number;
 
-  /**
-   * The number shown from then on. Never more than the session's own, and
-   * never written wider.
-   */
+  /** The number shown from then on: the units that have landed */
   units: number;
 
   /**
    * The drink counts shown from then on, in the order of
-   * `numbers.drinkCounts`. 0 means hidden. Each is never more than the
-   * session's own count, and never written wider.
+   * `numbers.drinkCounts`. 0 means hidden.
    */
   counts: number[];
 };
@@ -77,27 +73,6 @@ type SessionReplayDrive = {
   timeline: SessionReplayTimeline;
 };
 
-/** How many decimals a number is written with. */
-function getDecimals(value: number): number {
-  return String(value).split('.').at(1)?.length ?? 0;
-}
-
-/**
- * A number on its way to the one it settles on, written no wider than that
- * one: with no more decimals. It's never more than the settled number, so it
- * has no more figures before the point either. 3.5 on the way to 5 is 4.
- *
- * This is what lets the row keep the settled layout through a whole play: no
- * number in it is ever wider than the one whose place it has.
- */
-function getNumberOnTheWay(value: number, settled: number): number {
-  const scale = 10 ** getDecimals(settled);
-  return Math.min(
-    settled,
-    Math.round(roundToTwoDecimalPlaces(value) * scale) / scale,
-  );
-}
-
 /**
  * A night's play, or `undefined` when there's nothing to play: fewer than two
  * blocks, or a blackout, whose strip is one line.
@@ -106,8 +81,8 @@ function getNumberOnTheWay(value: number, settled: number): number {
  * step and a night past 48 drinks plays its merged blocks. The last step is
  * the settled block exactly: `numbers.units` and the counts of
  * `numbers.drinkCounts`, whatever the blocks' own sums float to. The steps
- * before it show what has landed so far, written no wider than the settled
- * numbers (`getNumberOnTheWay`).
+ * before it show what has landed so far, to two decimals like the session's
+ * own number: half a drink brings half a unit and half a count.
  *
  * @param lands - when each block starts to land, in ms, one per block and never
  *   going back. Left out, the blocks land at an even pace.
@@ -142,17 +117,13 @@ function getSessionReplayTimeline(
     const isLast = index === last;
     return {
       at: ownLands?.at(index) ?? (index / last) * lastLand,
-      units: isLast
-        ? numbers.units
-        : getNumberOnTheWay(unitsSoFar, numbers.units),
+      units: isLast ? numbers.units : roundToTwoDecimalPlaces(unitsSoFar),
       // Numbers that don't say which drinks a block stands for show the
       // counts whole from the first block on.
       counts:
         isLast || !blockDrinks
           ? settledCounts
-          : countsSoFar.map((count, type) =>
-              getNumberOnTheWay(count, settledCounts[type]),
-            ),
+          : countsSoFar.map(roundToTwoDecimalPlaces),
     };
   });
 

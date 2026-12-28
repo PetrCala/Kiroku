@@ -1,6 +1,6 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
-import type {StyleProp, ViewStyle} from 'react-native';
+import type {LayoutChangeEvent, StyleProp, ViewStyle} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -90,51 +90,94 @@ function SessionNumberBlock({
     isOnPhoto && styles.textOnPhoto,
   ];
 
+  // A driven row measures the free room between the place of the number with
+  // its words and the first drink count. The counts are laid out from the
+  // right, so nothing but their layout says where they begin.
+  const [leadRight, setLeadRight] = useState<number>();
+  const [countsLeft, setCountsLeft] = useState<number>();
+  const onLeadLayout = (event: LayoutChangeEvent) => {
+    const {x, width} = event.nativeEvent.layout;
+    setLeadRight(x + width);
+  };
+  const leadRoom =
+    leadRight === undefined || countsLeft === undefined
+      ? 0
+      : Math.max(0, countsLeft - leadRight);
+
+  // The words beside the number.
+  const renderWords = (isSeen: boolean) => (
+    <View style={[styles.flexShrink0, styles.ml2]}>
+      <Text style={supportingTextStyle} numberOfLines={1}>
+        {translate('sessionNumbers.units', {unitCount: units})}
+      </Text>
+      {duration === undefined ? null : (
+        <Text
+          style={supportingTextStyle}
+          numberOfLines={1}
+          testID={isSeen ? 'session-number-duration' : undefined}>
+          {duration}
+        </Text>
+      )}
+    </View>
+  );
+
   // The row: the session's own, and for a block with a drive the frame its
-  // clock is at. A driven row has the settled layout in every frame. The
-  // number lies over an unseen copy of the settled one, and so does each
-  // count, and nothing on the way is written wider than what it settles on
-  // (`getSessionReplayTimeline`). So nothing beside them moves or wraps
-  // another way while they step, and the last frame is the row at rest.
+  // clock is at. A driven row is laid out as the settled row in every frame.
+  // An unseen copy of the settled number and words holds their place, so the
+  // counts get the room they have at rest whatever the number on the way is:
+  // they stay where they are and never wrap another way. The number and the
+  // words that are seen lie over the copy. The number steps, and the words
+  // follow its width as far as the free room before the first count goes:
+  // they may come right up to it. Past that they'd lie over the count, so
+  // for as long they aren't shown.
+  // With the settled number the two copies lie on each other, which is the
+  // row at rest.
   const renderRow = (frame?: SessionReplayFrame) => (
     <View style={[styles.sessionNumberRow, rowStyle]}>
       {frame ? (
-        <View>
-          <Text
-            style={[unitsStyle, styles.opacity0]}
+        <View onLayout={onLeadLayout}>
+          <View
             accessibilityElementsHidden
-            importantForAccessibility="no"
+            importantForAccessibility="no-hide-descendants"
             aria-hidden
-            testID="session-number-units-hold">
-            {units}
-          </Text>
-          <Text
-            style={[unitsStyle, styles.sessionNumberStepped]}
-            testID="session-number-units">
-            {frame.units}
-          </Text>
+            style={[styles.flexRow, styles.alignItemsCenter, styles.opacity0]}
+            testID="session-number-lead-hold">
+            <Text style={unitsStyle} testID="session-number-units-hold">
+              {units}
+            </Text>
+            {renderWords(false)}
+          </View>
+          <View
+            style={[
+              styles.flexRow,
+              styles.alignItemsCenter,
+              styles.sessionNumberStepped,
+              styles.sessionNumberSteppedRoom(leadRoom),
+            ]}
+            testID="session-number-lead">
+            <Text style={unitsStyle} testID="session-number-units">
+              {frame.units}
+            </Text>
+            <View
+              style={styles.sessionNumberSteppedWords}
+              testID="session-number-words">
+              <View style={styles.sessionNumberSteppedWordsLine} />
+              {renderWords(true)}
+            </View>
+          </View>
         </View>
       ) : (
-        <Text style={unitsStyle} testID="session-number-units">
-          {units}
-        </Text>
-      )}
-      <View style={[styles.flexShrink0, styles.ml2]}>
-        <Text style={supportingTextStyle} numberOfLines={1}>
-          {translate('sessionNumbers.units', {unitCount: units})}
-        </Text>
-        {duration === undefined ? null : (
-          <Text
-            style={supportingTextStyle}
-            numberOfLines={1}
-            testID="session-number-duration">
-            {duration}
+        <>
+          <Text style={unitsStyle} testID="session-number-units">
+            {units}
           </Text>
-        )}
-      </View>
+          {renderWords(true)}
+        </>
+      )}
       <SessionNumberDrinks
         drinkCounts={drinkCounts}
         shownCounts={frame?.counts}
+        onLeftEdgeLayout={frame ? setCountsLeft : undefined}
         isOnPhoto={isOnPhoto}
       />
     </View>
