@@ -62,7 +62,7 @@ type UseDrinkingSessionsFetchReturn = {
    *  widen re-fetches so the calendar doesn't blank out during the round trip.
    *  `undefined` once the server denies/evicts access (see below). */
   data: DrinkingSessionList | undefined;
-  /** True only on the initial fetch — later widens swap `data` on resolve
+  /** True only on the initial fetch. Later widens swap `data` on resolve
    *  without flipping this back to true. Consumers should NOT show a full
    *  loading state on widens. */
   isLoading: boolean;
@@ -82,7 +82,7 @@ type UseDrinkingSessionsFetchReturn = {
 
 /**
  * Windowed read of a target user's drinking sessions through the
- * privacy-enforced `GET /v1/users/:uid/sessions` API — previously a direct
+ * privacy-enforced `GET /v1/users/:uid/sessions` API, previously a direct
  * Firebase RTDB `get()` of `user_drinking_sessions/$uid`.
  *
  * The server windows by `start_time` to the most recent
@@ -95,7 +95,7 @@ type UseDrinkingSessionsFetchReturn = {
  * `cachedDrinkingSessions[userID]`, which this hook reads back via Onyx.
  *
  * When the server denies/hides the data it evicts that key (Kiroku #786), so
- * `data` becomes `undefined` the instant a viewer loses access — the UI can no
+ * `data` becomes `undefined` the instant a viewer loses access: the UI can no
  * longer show sessions it cached while previously allowed.
  *
  * When the calendar widens (via `loadUpTo` of `useLazyMarkedDates`) the Onyx
@@ -110,8 +110,10 @@ type UseDrinkingSessionsFetchReturn = {
 function useDrinkingSessionsFetch(
   userID: UserID,
 ): UseDrinkingSessionsFetchReturn {
+  // The signed-in user's ID empties while signing out, and Onyx throws when a
+  // key goes from a member of a collection to the collection itself.
   const [monthsLoaded, monthsLoadedMeta] = useOnyx(
-    `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID}`,
+    `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID || 'none'}`,
   );
   // The API delivers the windowed sessions into cachedDrinkingSessions[userID];
   // reading them back here means eviction-on-deny (#786) flows straight to the
@@ -154,7 +156,7 @@ function useDrinkingSessionsFetch(
   );
 
   useEffect(() => {
-    // Skip until prerequisites are in place. `isLoading` stays `true` —
+    // Skip until prerequisites are in place. `isLoading` stays `true`,
     // ProfileScreen mounts after auth so `userID` is always set in practice,
     // and Onyx hydration is fast. Wait for the saved depth to hydrate so we
     // don't fetch the default 3 months and then immediately re-fetch wider.
@@ -215,7 +217,7 @@ function useDrinkingSessionsFetch(
   // The window reads go through `makeRequestWithSideEffects`,
   // which DISCARDS a read while offline instead of queueing it (unlike
   // `API.write`), and the effect above only re-runs when `userID` /
-  // `sessionsMonthsBack` change — so an offline mount leaves the calendar empty
+  // `sessionsMonthsBack` change, so an offline mount leaves the calendar empty
   // even after going back online. Re-fetch the SAME window. Somebody else's goes
   // through the effect, for `readStatus`. An own one needs no bookkeeping: the
   // read carries no optimistic data and just refreshes

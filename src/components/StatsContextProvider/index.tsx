@@ -137,7 +137,7 @@ function monthsBackFor(now: Date, start: Date): number {
   return Math.max(0, differenceInCalendarMonths(now, start));
 }
 
-/** How many preset-periods make up a year — used for `previous-year` shifts. */
+/** How many preset-periods make up a year, used for `previous-year` shifts. */
 const PERIODS_PER_YEAR: Record<RangePreset, number> = {
   W: 52,
   M: 12,
@@ -206,9 +206,10 @@ function StatsContextProvider({
     canBeMissing: true,
   });
   const [cachedSessionsByUser] = useCachedDrinkingSessions();
+  // A placeholder once the login is gone, as in `useDrinkingSessionsFetch`.
   const [monthsLoaded] = useOnyx(
     `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${
-      firebaseUid ?? ''
+      firebaseUid ?? 'none'
     }`,
     {canBeMissing: true},
   );
@@ -274,14 +275,14 @@ function StatsContextProvider({
   );
 
   // Derived straight from Onyx (not mirrored into useState) so it restores on a
-  // cold load even when Onyx hydrates after this provider mounts — a useState
+  // cold load even when Onyx hydrates after this provider mounts; a useState
   // initializer would capture the default and never catch up. Absent value
   // defaults to live-only on: the time-of-day charts are only meaningful for
   // real-time timestamps.
   const liveOnly = persisted?.liveOnly ?? true;
 
   // periodOffset, comparison and userIds intentionally do NOT rehydrate from
-  // Onyx — they are transient view state, reset on every mount.
+  // Onyx: they are transient view state, reset on every mount.
   const [periodOffset, setPeriodOffset] = useState(0);
   const [comparison, setComparison] = useState<Comparison>('none');
   const [userIds, setUserIds] = useState<readonly UserID[]>(() =>
@@ -351,7 +352,7 @@ function StatsContextProvider({
         ? comparisonRange.start
         : range.start;
     // Never widen the shared calendar-depth lever past the user's first
-    // session. A comparison window — and the `All` preset — can sit a full
+    // session. A comparison window (and the `All` preset) can sit a full
     // span *before* `earliest_session_at`; there are no sessions to fetch
     // there, and the calendar reuses this lever to size its day-key build, so
     // an unclamped value inflates that build to years of empty months.
@@ -383,7 +384,7 @@ function StatsContextProvider({
           customEnd: format(next.end, DATE_FORMAT),
         };
         // Remember the preset we're leaving so the revert button can return to
-        // it. Only capture when entering Custom from a pageable preset —
+        // it. Only capture when entering Custom from a pageable preset,
         // re-picking a range while already on Custom keeps the original.
         if (preset !== 'Custom') {
           setPresetBeforeCustom(preset);
@@ -409,7 +410,7 @@ function StatsContextProvider({
           : 0,
       );
       setPreset(next.preset);
-      // Clear the custom dates and remembered preset — they're only meaningful
+      // Clear the custom dates and remembered preset. They're only meaningful
       // for the Custom preset.
       Statistics.setFilters({
         preset: next.preset,
@@ -453,7 +454,7 @@ function StatsContextProvider({
   }, []);
 
   // Write-through: Onyx is the source of truth, so persisting the value is all
-  // that's needed — the `persisted` subscription above re-renders with it.
+  // that's needed: the `persisted` subscription above re-renders with it.
   const setLiveOnly = useCallback((next: boolean) => {
     Statistics.setFilters({liveOnly: next});
   }, []);
