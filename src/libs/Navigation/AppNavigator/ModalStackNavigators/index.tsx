@@ -212,6 +212,9 @@ const SettingsModalStackNavigator =
     [SCREENS.SETTINGS.PRIVACY.NEARBY_FRIENDS]: () =>
       require<ReactComponentModule>('@screens/Settings/Privacy/NearbyFriendsScreen')
         .default,
+    [SCREENS.SETTINGS.PRIVACY.LOCATION_HISTORY]: () =>
+      require<ReactComponentModule>('@screens/Settings/Privacy/LocationHistoryScreen')
+        .default,
     [SCREENS.SETTINGS.ADMIN.ROOT]: () =>
       require<ReactComponentModule>('@screens/Settings/Admin/AdminScreen')
         .default,

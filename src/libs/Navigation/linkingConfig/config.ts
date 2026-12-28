@@ -181,6 +181,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
               path: ROUTES.SETTINGS_PRIVACY_NEARBY_FRIENDS,
               exact: true,
             },
+            [SCREENS.SETTINGS.PRIVACY.LOCATION_HISTORY]: {
+              path: ROUTES.SETTINGS_PRIVACY_LOCATION_HISTORY,
+              exact: true,
+            },
             [SCREENS.SETTINGS.ACCOUNT.USER_NAME]: {
               path: ROUTES.SETTINGS_USER_NAME,
               exact: true,

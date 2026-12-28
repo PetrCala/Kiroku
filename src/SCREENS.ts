@@ -104,6 +104,7 @@ const SCREENS = {
       ROOT: 'Settings_Privacy',
       BLOCKED_USERS: 'Settings_Privacy_BlockedUsers',
       NEARBY_FRIENDS: 'Settings_Privacy_NearbyFriends',
+      LOCATION_HISTORY: 'Settings_Privacy_LocationHistory',
     },
 
     ADMIN: {

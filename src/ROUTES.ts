@@ -192,6 +192,7 @@ const ROUTES = {
   SETTINGS_NOTIFICATIONS: 'settings/notifications',
   SETTINGS_PRIVACY_BLOCKED_USERS: 'settings/privacy/blocked-users',
   SETTINGS_PRIVACY_NEARBY_FRIENDS: 'settings/privacy/nearby-friends',
+  SETTINGS_PRIVACY_LOCATION_HISTORY: 'settings/privacy/location-history',
   SETTINGS_LANGUAGE: 'settings/preferences/language',
   SETTINGS_THEME: 'settings/preferences/theme',
   SETTINGS_FIRST_DAY_OF_WEEK: 'settings/preferences/first-day-of-week',
