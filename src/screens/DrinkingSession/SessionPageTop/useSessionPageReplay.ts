@@ -1,12 +1,15 @@
-import {useRef} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import type {ScrollViewProps} from 'react-native';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useReadyAfterScreenTransition from '@hooks/useReadyAfterScreenTransition';
 import useSessionReplay from '@hooks/useSessionReplay';
 import getPlatform from '@libs/getPlatform';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
+import {getSessionNight} from '@libs/SessionReplay/night';
+import type {SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 
 /** Often enough to notice at once a scroll that began without a touch, as a mouse wheel's does. */
@@ -26,6 +29,15 @@ type UseSessionPageReplayParams = {
   numbers: SessionNumbers | undefined;
 
   /**
+   * The session `numbers` were worked out from, for whether its night is timed
+   * (docs/session-replay.md, 5.1). Left out, the night is a plain one.
+   */
+  session?: DrinkingSession;
+
+  /** The moment the page worked `numbers` out at, which a running night ends at */
+  now?: number;
+
+  /**
    * Whether the page has the replay at all. Off on your own page when the
    * replay was off as it opened: the page is then the one it always was, and
    * nothing is started for an arrival nobody waits for.
@@ -36,6 +48,13 @@ type UseSessionPageReplayParams = {
 type SessionPageReplay = {
   /** For the page's number block, on a photo or under the name */
   drive: SessionReplayDrive | undefined;
+
+  /**
+   * The session's timed night, for the section "The night" above its drinks
+   * (docs/session-replay.md, 5.3). `undefined` on a plain night, while the
+   * page has no `numbers`, and when the replay was off as the page opened.
+   */
+  night: SessionNight | undefined;
 
   /**
    * A tap on the number, while the night can be played on this device.
@@ -74,14 +93,29 @@ function useSessionPageReplay({
   sessionId,
   ownerID,
   numbers,
+  session,
+  now,
   isOn = true,
 }: UseSessionPageReplayParams): SessionPageReplay {
   const {isReady: didArrive, onEntryTransitionEnd} =
     useReadyAfterScreenTransition(isOn);
+  // A timed night's section comes with the replay as it was when the page
+  // opened, as your own page's top does: a flag that changes while the page
+  // is open doesn't add a section to it or take one away.
+  const isReplayEnabled = useFeatureFlag('SESSION_REPLAY');
+  const [hasNight] = useState(isOn && isReplayEnabled);
+  const night = useMemo(
+    () =>
+      hasNight && session && numbers && now !== undefined
+        ? getSessionNight(session, numbers, {ownerID, now})
+        : undefined,
+    [hasNight, session, numbers, ownerID, now],
+  );
   const {drive, isPlaying, canReplay, replay, finish} = useSessionReplay({
     sessionId,
     ownerID,
     numbers,
+    night,
     isReady: didArrive && !!numbers,
   });
 
@@ -112,6 +146,7 @@ function useSessionPageReplay({
 
   return {
     drive,
+    night,
     onNumberPress: canReplay ? onNumberPress : undefined,
     onTouchStart: canReplay ? onTouchStart : undefined,
     scrollProps: {

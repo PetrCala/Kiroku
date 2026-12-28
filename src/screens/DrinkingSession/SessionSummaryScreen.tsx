@@ -57,6 +57,7 @@ import ScrollView from '@components/ScrollView';
 import SessionMenu from '@components/SessionMenu';
 import MenuItem from '@components/MenuItem';
 import Section from '@components/Section';
+import SessionNightSection from '@components/SessionNight';
 import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import getFeedCardLabel from '@components/SessionFeed/getFeedCardLabel';
@@ -215,9 +216,12 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   const [topViewerIndex, setTopViewerIndex] = useState<number | null>(null);
   const pageWidth = useSessionPageWidth();
   // The night plays once the page is in and has the user's session and their
-  // preferences: drawn without them every drink would count 0 units.
+  // preferences: drawn without them every drink would count 0 units. On a
+  // timed night it plays in the night's own rhythm, and the page has the
+  // section "The night" (docs/session-replay.md, 5).
   const {
     drive,
+    night,
     onNumberPress,
     onTouchStart,
     scrollProps,
@@ -226,6 +230,8 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
     sessionId,
     ownerID: userID,
     numbers: isSessionLoaded && preferences && userID ? topNumbers : undefined,
+    session,
+    now,
     isOn: hasReplayTop,
   });
   // Drinks info
@@ -656,6 +662,8 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
           ) : null}
           {/* Who the user was with, each with a session of their own. */}
           <SessionCompanions sessionId={sessionId} session={session} />
+          {/* When the drinks were had, on a timed night, with the replay. */}
+          {night ? <SessionNightSection night={night} replay={drive} /> : null}
           {/* What was drunk, per type, straight off the entries. One row per
                 type: the counts line up in a column, so they can be compared,
                 and seven types still read as a list rather than a ragged wrap. */}

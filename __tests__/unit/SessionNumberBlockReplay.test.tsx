@@ -22,17 +22,31 @@ import type {ReactTestInstance} from 'react-test-renderer';
 import type * as Reanimated from 'react-native-reanimated';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import SessionReplayNumbers from '@components/SessionNumberBlock/SessionReplayNumbers';
+import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import {
   getSessionReplayFrame,
   getSessionReplayTimeline,
 } from '@libs/SessionReplay';
-import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
+import type {
+  SessionReplayDrive,
+  SessionReplayFrame,
+  SessionReplayTimeline,
+} from '@libs/SessionReplay';
+import {getSessionReplayClockText} from '@libs/SessionReplay/clockText';
+import {getNightReplayTimeline} from '@libs/SessionReplay/night';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
 import CONST from '@src/CONST';
 import {beers, night} from '../utils/sessionNights';
 import type {NightDrink} from '../utils/sessionNights';
+import {
+  numbersOf,
+  PUB_QUIZ,
+  timedNightOf,
+  timedSession,
+} from '../utils/timedNights';
 
 /** What the clock's watchers do when it moves, one for each mounted watcher. */
 const mockWatchers = new Set<() => void>();
@@ -874,5 +888,110 @@ describe('a night with nothing to play', () => {
     expect(
       screen.queryByTestId('session-number-scale-reveal', HIDDEN),
     ).toBeNull();
+  });
+});
+
+describe("a timed night's clock", () => {
+  // The pub quiz, logged live from 20:05 to 01:10.
+  const SESSION = timedSession(PUB_QUIZ);
+  const NUMBERS = numbersOf(SESSION);
+
+  function timedTimeline(): SessionReplayTimeline {
+    const timeline = getNightReplayTimeline(NUMBERS, timedNightOf(SESSION));
+    if (!timeline?.night) {
+      throw new Error('This night should play in its own rhythm.');
+    }
+    return timeline;
+  }
+  const TIMELINE = timedTimeline();
+
+  /** The block of the pub quiz as a play draws it with the clock at `time`. */
+  function renderTimed(time = 0) {
+    const clock = makeClock(time);
+    const drive = {time: clock, timeline: TIMELINE};
+    const view = render(
+      <SessionNumberBlock numbers={NUMBERS} replay={drive} />,
+    );
+    view.rerender(<SessionNumberBlock numbers={NUMBERS} replay={{...drive}} />);
+    return clock;
+  }
+
+  const clockText = () =>
+    screen.queryByTestId('session-number-clock', HIDDEN)?.props.children as
+      string | undefined;
+  const durationText = formatKnownDuration(
+    NUMBERS,
+    ((key: string) => key) as LocaleContextProps['translate'],
+  );
+
+  it('stands where the duration sits as the night begins, at its first drink', () => {
+    renderTimed(0);
+
+    expect(clockText()).toBe('20:05');
+    expect(screen.queryByTestId('session-number-duration', HIDDEN)).toBeNull();
+  });
+
+  it("tells each group's time as its block starts to land", async () => {
+    const clock = renderTimed(0);
+    const groups = TIMELINE.night?.groups ?? [];
+
+    expect(groups).toHaveLength(7);
+    for (const [group, time] of [
+      [1, '20:50'],
+      [3, '22:25'],
+      [4, '23:40'],
+      [6, '01:05'],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(clock, groups[group].at);
+
+      expect(clockText()).toBe(time);
+    }
+  });
+
+  it('shows what the clock text says, at every moment of a play', async () => {
+    const clock = renderTimed(0);
+
+    for (let time = 0; time <= TIMELINE.duration + 40; time += 20) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(clock, time);
+      const expected = getSessionReplayClockText(
+        getSessionReplayFrame(time, TIMELINE),
+        TIMELINE,
+      );
+
+      expect(clockText()).toBe(expected);
+      expect(
+        screen.queryByTestId('session-number-duration', HIDDEN) === null,
+      ).toBe(expected !== undefined);
+    }
+  });
+
+  it('gives way to the duration at rest', async () => {
+    const clock = renderTimed(0);
+    await moveTo(clock, REST);
+
+    expect(clockText()).toBeUndefined();
+    expect(
+      screen.getByTestId('session-number-duration', HIDDEN).props.children,
+    ).toBe(durationText);
+  });
+
+  it('leaves the kept place to the duration, so the row is laid out as at rest', () => {
+    renderTimed(0);
+    const hold = screen.getByTestId('session-number-lead-hold', HIDDEN);
+
+    expect(durationText).toBeDefined();
+    expect(
+      within(hold).getByText(durationText ?? '', HIDDEN).props.children,
+    ).toBe(durationText);
+    expect(within(hold).queryByText('20:05', HIDDEN)).toBeNull();
+  });
+
+  it('is not there on a plain night', () => {
+    renderPlay(night([['beer'], ['wine'], ['beer']]));
+
+    expect(clockText()).toBeUndefined();
+    expect(screen.getByTestId('session-number-duration', HIDDEN)).toBeTruthy();
   });
 });

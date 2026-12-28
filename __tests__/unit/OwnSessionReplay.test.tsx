@@ -19,6 +19,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import type {StackScreenProps} from '@react-navigation/stack';
 import Onyx from 'react-native-onyx';
 import type * as Reanimated from 'react-native-reanimated';
+import type {SessionNightLineProps} from '@components/SessionNight/SessionNightLine';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import useSessionPhotoUrls from '@components/SessionPhotoGallery/useSessionPhotoUrls';
 import type {SessionPhotoUrls} from '@components/SessionPhotoGallery/useSessionPhotoUrls';
@@ -38,6 +39,7 @@ import type {
   SignedSessionPhotos,
 } from '@src/types/onyx';
 import settleTurns from '../utils/settleTurns';
+import {PUB_QUIZ, timedSession} from '../utils/timedNights';
 
 /** The plays the clock was started for, oldest first: each one's way to its end. */
 const mockPlays: Array<() => void> = [];
@@ -348,6 +350,22 @@ jest.mock('react-native-linear-gradient', () => {
     __esModule: true,
     default: ({style, children}: {style: unknown; children?: unknown}) => (
       <View style={style}>{children}</View>
+    ),
+  };
+});
+
+// The line has its own tests: here it's what the page hands it.
+const mockNightLine = jest.fn((props: SessionNightLineProps) =>
+  props.night ? null : null,
+);
+jest.mock('@components/SessionNight/SessionNightLine', () => {
+  const {View} = require('react-native') as {
+    View: React.ComponentType<{children?: React.ReactNode; testID?: string}>;
+  };
+  return {
+    __esModule: true,
+    default: (props: SessionNightLineProps) => (
+      <View testID="session-night-line">{mockNightLine(props)}</View>
     ),
   };
 });
@@ -1205,5 +1223,81 @@ describe('with the replay on, a session with photos', () => {
     expectAtRest();
     expect(mockPlays).toHaveLength(1);
     expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
+  });
+});
+
+describe('a timed night', () => {
+  // The pub quiz, logged live from 20:05 to 01:10, in the user's own drinks.
+  const TIMED = timedSession(PUB_QUIZ, {name: 'Pub quiz'}, ME);
+
+  beforeEach(() => {
+    mockSessions = {[SESSION_ID]: TIMED};
+  });
+
+  /** Where each of these test ids first comes in the page, top down. */
+  function placesOf(testIDs: string[]): number[] {
+    const page = JSON.stringify(screen.toJSON());
+    return testIDs.map(testID => page.indexOf(`"testID":"${testID}"`));
+  }
+
+  const line = () => mockNightLine.mock.calls.at(-1)?.[0];
+
+  it('plays in its own rhythm, and has "The night" right above the drinks', async () => {
+    await renderPage();
+    await arrive();
+
+    expect(drive()?.timeline.night?.groups).toHaveLength(7);
+    const [top, nightLine, drinks] = placesOf([
+      'own-session-summary',
+      'session-night-line',
+      'session-drink-beer',
+    ]);
+    expect(top).toBeGreaterThan(-1);
+    expect(nightLine).toBeGreaterThan(top);
+    expect(drinks).toBeGreaterThan(nightLine);
+  });
+
+  it("hands the line the night and the number block's drive, and keeps it after a play", async () => {
+    await renderPage();
+    await arrive();
+
+    expect(line()?.night.first).toBe(TIMED.start_time + 5 * 60 * 1000);
+    expect(drive()?.timeline.night?.from).toBe(line()?.night.first);
+    expect(line()?.replay).toBe(drive());
+    await land();
+
+    expectAtRest();
+    expect(line()?.replay).toBe(drive());
+  });
+
+  it('has "The night" with the switch off, standing still', async () => {
+    await act(async () => {
+      setSessionReplayAutoplay(false);
+      await Promise.resolve();
+    });
+    await settleTurns(3);
+    await renderPage();
+    await arrive();
+
+    expect(screen.getByTestId('session-night-line')).toBeTruthy();
+    expect(line()?.replay).toBeUndefined();
+  });
+
+  it('has no "The night" on a plain night', async () => {
+    mockSessions = {[SESSION_ID]: SESSION};
+    await renderPage();
+    await arrive();
+
+    expect(screen.queryByTestId('session-night-line')).toBeNull();
+    expect(drive()?.timeline.night).toBeUndefined();
+  });
+
+  it('has no "The night" with the replay off, on the page it was', async () => {
+    await setFlags({SESSION_REPLAY: false});
+    await renderPage();
+    await arrive();
+
+    expect(screen.queryByTestId('session-night-line')).toBeNull();
+    expectStats(true);
   });
 });

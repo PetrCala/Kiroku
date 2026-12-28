@@ -150,12 +150,12 @@ type SessionReplayDrive = {
 - **The number and the counts step with a render.** Text can't be changed from the UI thread. `SessionReplayNumbers` works the frame out there and has the row drawn again each time it becomes another frame, so a play costs at most one small render for each block. It keeps no clock of its own. Its first frame is where the clock stands when it comes up, so a block that comes up at rest is full from the start. This is the one piece of a play that isn't drawn on the UI thread.
 - **The row is laid out as the row at rest in every frame** (§2). An unseen copy of the settled number and the words beside it takes their room, so the counts get exactly the room they have at rest. What's seen lies over that copy from its left edge, in a row of its own: the stepping number and, after it, the words. Each count lies the same way over an unseen copy of the settled count, and a count that hasn't come yet is in its place, unseen. With the settled numbers the seen ones lie exactly on their copies, which is the row at rest. The copies are hidden from screen readers on iOS, Android and the web.
 - **The words give way to the counts.** The row works out the free room between the place of the number with its words and the leftmost count, and the seen number and words may reach that far: right up to the count, never over it. The room comes from sizes alone (how wide the counts' room is and how wide the counts are), because a browser reports a view's layout only when its size changes, and a count that moves when a window is resized keeps its size. Counts on more than one line are taken to fill their room. The words are the second thing in a wrapping line whose first is as high as the row, so when they don't fit after the number they go under it, where nothing is shown. The number itself is never cut. A later step that changes what stands beside the number during a play changes what's seen and leaves the copy as the row at rest.
-- The words beside the number ("units", the duration) keep their settled wording during a play.
+- The words beside the number ("units", the duration) keep their settled wording during a play, but for a timed night's clock, which stands in the duration's place while it plays (§5.2).
 
 ### 4.5 The page's side: one hook
 
 ```ts
-useSessionReplay({sessionId, ownerID, numbers, isReady}): {
+useSessionReplay({sessionId, ownerID, numbers, night?, isReady}): {
   drive: SessionReplayDrive | undefined;
   isPlaying: boolean;
   canReplay: boolean;
@@ -166,6 +166,7 @@ useSessionReplay({sessionId, ownerID, numbers, isReady}): {
 
 - It knows nothing about the page that calls it.
 - It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself. One thing is read beside it: whether your own page has the new top at all is the flag as `SessionSummaryScreen` read it when the screen opened (§1.1). Whether anything plays on that top is the hook's word alone.
+- `night` is the session's timed night (§5), worked out from the same `numbers`. With it the night plays in its own rhythm and has a clock; left out, it plays evenly.
 - `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then, if storage has been read (§3).
 - `drive` is there from the block's first frame when the session is going to play by itself, and stays for the life of the page: at rest its clock stands at the end (§4.1). A session that opens settled has no drive until its night is played, so the block of such a page changes over to the driven views on a tap, never under a scroll. The drive goes when the night can no longer be played: the flag, the switch, Reduce Motion or the night itself changed while the page was open.
 - `isPlaying` is true while the block isn't at rest: empty and waiting for the page or for storage, or filling.
@@ -224,7 +225,7 @@ A night that can't be read as timed is a plain night: no drinks, a missing start
 - A drink that counts 0 units has no block and no landing. Its count comes in with the next block, at that block's own time (§2).
 - A block merged from neighbours past 48 drinks lands at the time of its first drink. Neighbours merge only when they have one colour, so a long night has a block for each level it reached, and each lands when the night got there.
 
-**The clock** stands where the duration sits in the number block while a timed night plays. It's the night's time on the play's one clock (`getSessionReplayClock`): at the first drink when the play begins, at each group's first drink when that drink's block starts to land, at an even pace in between, and at the last drink from the last block's landing until the play rests. So a round holds it while its blocks land, and the marker on the line (§5.3) is at each mark when the mark comes in. It shows that time down to five minutes (`CLOCK_STEP`), in the session's timezone, with the app's own `formatTime`: "21:35". It gives way to the duration when the play rests. It's in the seen words only (§4.4), so the row at rest is unchanged.
+**The clock** stands where the duration sits in the number block while a timed night plays. It's the night's time on the play's one clock (`getSessionReplayClock`): at the first drink when the play begins, at each group's first drink when that drink's block starts to land, at an even pace in between, and at the last drink from the last block's landing until the play rests. So a round holds it while its blocks land, and the marker on the line (§5.3) is at each mark when the mark comes in. It shows that time down to five minutes (`CLOCK_STEP`), in the session's timezone and in 24 hours, as the app writes every time of day: "21:35". The line's hours are told the same way, "20:00". The 12 or 24 hour form is one argument of the formatter (`clockText.ts`), so a 12-hour form is one change away. It gives way to the duration when the play rests. It's in the seen words only (§4.4), so the row at rest is unchanged.
 
 ### 5.3 "The night"
 
@@ -284,9 +285,11 @@ getSessionReplayClockText(frame, timeline): string | undefined; // "21:35", or u
 
 `CONST.SESSION_REPLAY`: `TIMED_MIN_GROUPS` 2, `TIMED_MIN_SPAN` 30 minutes, `TIMED_MAX_SPAN` 16 hours, `MIN_GAP` 45 ms and `CLOCK_STEP` 5 minutes. The line's sizes are `sessionNight*` in `src/styles/variables.ts`.
 
-### 5.6 Built so far
+### 5.6 On the pages
 
-The rule, the rhythm, the clock and its text, the timeline's `night`, and the section with its line, each with its tests. Not wired yet: the clock into the number block, the timeline into `useSessionReplay`, and the section onto the two pages. Those wait for your own session page (step 2) to land, since both change the top of the page.
+Both pages get it through their shared top. `useSessionPageReplay` takes the session and the moment the page worked its numbers out at, works the night out with `getSessionNight`, hands it to `useSessionReplay` and gives it back to the page as `night`. The page puts `SessionNightSection` right above its drinks when there is one, with the number block's `drive`: on a friend's page between the top and the drinks, on your own after the photos and the people you were with. The number block shows the clock from the frame it's driven by, on a photo and under the name alike.
+
+A night is worked out only when the replay was on as the page opened, as your own page's top is: a flag that changes while a page is open adds no section to it and takes none away. With the flag off, or on a plain night, `night` is `undefined` and both pages are as §1 to §4 have them. With the switch off, or with Reduce Motion, the section is there and stands still, since nothing plays.
 
 ## 6. What's decided and what isn't
 
@@ -347,7 +350,7 @@ Defaults nobody has confirmed:
 
 ## 8. Not built, not checked
 
-Not built: the timed night on the pages (§5.6), photos stepping in, nights had together.
+Not built: photos stepping in, nights had together.
 
 As of 2026-12-28 nothing here has run on a phone. It has run in a browser: Chromium against a static build, with the flag forced on for that browser alone. Seen there: the arrival and its timing, the tap, a touch or a scroll during a play and before it, the second open, one drink, the switch, Reduce Motion, flag off, the tap on the number over a photo with a mouse and with a touch, storage read late, the counts keeping their places in every frame of a play, and the block at rest pixel for pixel the same with the flag off, after a play and opened settled. The rule for the room the words get (§4.4) was changed after those rounds. One more round ran on the merged commit, 393 and 320 wide, and passed: on a night of 16 drinks the words were away only at 10.5 and 11.5, for about 170 ms, and nothing overlapped. A page made narrower or wider after it loaded gave the words the same room as one loaded at that width. Not seen for that rule: a phone, Czech, whose words may be another width, and real speed.
 

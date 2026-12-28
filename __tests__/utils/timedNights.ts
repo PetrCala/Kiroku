@@ -5,6 +5,7 @@ import {getSessionNight} from '@libs/SessionReplay/night';
 import type {SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {OWNER, PREFERENCES} from './sessionNights';
@@ -40,11 +41,13 @@ const PUB_QUIZ: TimedDrink[] = [
 
 /**
  * A session logged live in UTC with these drinks, starting five minutes
- * before the first and ending five minutes after the last.
+ * before the first and ending five minutes after the last. The drinks are
+ * `ownerID`'s own, the fixtures' owner when left out.
  */
 function timedSession(
   drinks: TimedDrink[],
   overrides: Partial<DrinkingSession> = {},
+  ownerID: UserID = OWNER,
 ): DrinkingSession {
   const entries: Record<string, SessionEntry> = {};
   drinks.forEach(([key, clock, count = 1], index) => {
@@ -53,8 +56,8 @@ function timedSession(
       key,
       count,
       source: CONST.SESSION.ENTRY_SOURCE.PHONE,
-      author_uid: OWNER,
-      target_uid: OWNER,
+      author_uid: ownerID,
+      target_uid: ownerID,
       created_at: at(clock),
     };
   });
@@ -102,13 +105,5 @@ function timedNightOf(session: DrinkingSession): SessionNight {
   return night;
 }
 
-export {
-  at,
-  nightOf,
-  NOW,
-  numbersOf,
-  PUB_QUIZ,
-  timedNightOf,
-  timedSession,
-};
+export {at, nightOf, NOW, numbersOf, PUB_QUIZ, timedNightOf, timedSession};
 export type {TimedDrink};
