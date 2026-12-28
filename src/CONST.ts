@@ -1267,15 +1267,18 @@ const CONST = {
     AVATAR: 'avatar',
     SESSION: 'session',
   },
-  // How each image kind is prepared before upload. An avatar is a small square
-  // thumbnail shown at one size; a session photo is looked at, so it keeps the
-  // frame it was shot in (no forced crop) and is resized to a width a phone
+  // How each image kind is prepared before upload. An avatar is a square, shown
+  // small in every list and full screen from the profile; a session photo keeps
+  // the frame it was shot in (no forced crop) and is resized to a width a phone
   // screen can actually use. Both stay well inside the pipeline's 5 MB cap.
   IMAGE_UPLOAD_PROFILE: {
     avatar: {
       // Square, cropped to fit.
       ASPECT_RATIO: [1, 1],
-      OUTPUT_WIDTH: 300,
+      // One file serves every size. Lists need 300 px at most (100 pt on a 3x
+      // screen); full screen looks soft below about 600. At 640 a photo is
+      // about 70 KB, still cheap to load for a whole list of friends.
+      OUTPUT_WIDTH: 640,
       QUALITY: 0.8,
     },
     session: {

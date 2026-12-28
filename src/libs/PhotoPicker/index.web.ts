@@ -1,17 +1,19 @@
+import type {ImageUploadKind} from '@libs/API/parameters';
 import canUseTouchScreen from '@libs/DeviceCapabilities/canUseTouchScreen';
-import {
-  getCropRect,
-  getImageProfile,
-  getOutputSize,
-} from '@components/UploadImage/imageProfile';
 import CONST from '@src/CONST';
-import type {PickedPhoto, PickResult, PreparedPhoto} from './types';
+import {getCropRect, getImageProfile, getOutputSize} from './imageProfile';
+import type {
+  PickedPhoto,
+  PickOptions,
+  PickResult,
+  PreparedPhoto,
+} from './types';
 
 /**
- * Web sibling of the phone picker. The library is a multiple-file input and
- * the camera is the same input with `capture`, which a phone browser opens
- * straight into its camera. The resize runs on a canvas to the same profile
- * the phone uses, so the upload pipeline gets the same bytes either way.
+ * Web sibling of the phone picker. The library is a file input and the camera
+ * is the same input with `capture`, which a phone browser opens straight into
+ * its camera. The crop and the resize run on a canvas to the same profile the
+ * phone uses, so the upload pipeline gets the same bytes either way.
  */
 
 /** Open the browser's file dialog and hand back what was chosen. */
@@ -20,7 +22,7 @@ function chooseFiles({
   capture,
 }: {
   multiple: boolean;
-  capture: boolean;
+  capture?: 'user' | 'environment';
 }): Promise<File[]> {
   return new Promise(resolve => {
     const input = document.createElement('input');
@@ -28,7 +30,7 @@ function chooseFiles({
     input.accept = 'image/*';
     input.multiple = multiple;
     if (capture) {
-      input.setAttribute('capture', 'environment');
+      input.setAttribute('capture', capture);
     }
     input.onchange = () => resolve(Array.from(input.files ?? []));
     // Browsers that know it fire `cancel` when the dialog closes empty. Older
@@ -66,18 +68,21 @@ function mustOpenOnTap(): boolean {
   return true;
 }
 
-/** Let the user pick up to `limit` photos, several at once. */
-async function pickFromLibrary(limit: number): Promise<PickResult> {
+/** Let the user pick up to `limit` photos, several at once if they fit. */
+async function pickFromLibrary({limit}: PickOptions): Promise<PickResult> {
   if (limit <= 0) {
     return {photos: [], skippedCount: 0};
   }
-  const files = await chooseFiles({multiple: true, capture: false});
+  const files = await chooseFiles({multiple: limit > 1});
   return toPickResult(files, limit);
 }
 
 /** Open the camera for one photo, where the browser has one. */
-async function takePhoto(): Promise<PickResult> {
-  const files = await chooseFiles({multiple: false, capture: true});
+async function takePhoto(kind: ImageUploadKind): Promise<PickResult> {
+  const files = await chooseFiles({
+    multiple: false,
+    capture: kind === CONST.IMAGE_UPLOAD_KIND.AVATAR ? 'user' : 'environment',
+  });
   return toPickResult(files, 1);
 }
 
@@ -91,12 +96,15 @@ function decodeImage(uri: string): Promise<HTMLImageElement> {
 }
 
 /**
- * Resize and encode a picked photo on a canvas, to the session photo profile.
+ * Crop, resize and encode a picked photo on a canvas, to its kind's profile.
  * Mirrors the phone's crop-then-resize through the same helpers, so both
  * report the same `w`/`h` for the same photo.
  */
-async function preparePhoto(photo: PickedPhoto): Promise<PreparedPhoto> {
-  const profile = getImageProfile(CONST.IMAGE_UPLOAD_KIND.SESSION);
+async function preparePhoto(
+  photo: PickedPhoto,
+  kind: ImageUploadKind,
+): Promise<PreparedPhoto> {
+  const profile = getImageProfile(kind);
   const image = await decodeImage(photo.uri);
   const crop = getCropRect(
     image.naturalWidth,
@@ -112,6 +120,12 @@ async function preparePhoto(photo: PickedPhoto): Promise<PreparedPhoto> {
   if (!context) {
     throw new Error('Canvas 2D context is unavailable');
   }
+  // The default is the fastest filter, which leaves a photo shrunk this far
+  // with jagged edges.
+  context.imageSmoothingQuality = 'high';
+  // A JPEG has no transparency, and a canvas turns what was transparent black.
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, output.width, output.height);
   context.drawImage(
     image,
     crop.originX,

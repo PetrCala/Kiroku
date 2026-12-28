@@ -5,8 +5,7 @@ import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import Image from '@components/Image';
 import RESIZE_MODES from '@components/Image/resizeModes';
-import PopoverMenu from '@components/PopoverMenu';
-import type {PopoverMenuItem} from '@components/PopoverMenu';
+import PhotoSourceMenu from '@components/PhotoSourceMenu';
 import {PressableWithFeedback} from '@components/Pressable';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer/types';
@@ -22,7 +21,7 @@ import * as ErrorUtils from '@libs/ErrorUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoPicker from '@libs/SessionPhotoPicker';
-import type {PickResult} from '@libs/SessionPhotoPicker/types';
+import type {PickResult} from '@libs/PhotoPicker/types';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
 import * as SessionPhotoUpload from '@userActions/SessionPhotoUpload';
 import type {PendingSessionPhoto} from '@userActions/SessionPhotoUpload';
@@ -332,35 +331,6 @@ function SessionPhotoGallery({
     );
   };
 
-  const addActions = [
-    () => addPhotos(SessionPhotoPicker.takePhoto),
-    chooseFromLibrary,
-  ];
-  // On a phone each picker opens once the menu has closed (`onSelected` runs
-  // on its hide), since iOS won't present one sheet while another is leaving.
-  // A browser opens a file dialog only from the tap itself, so there the
-  // picker opens on the press (`onAddMenuItemSelected`).
-  const opensOnTap = SessionPhotoPicker.mustOpenOnTap();
-  const addMenuItems: PopoverMenuItem[] = [
-    {
-      icon: KirokuIcons.Camera,
-      text: translate('sessionPhotos.takePhoto'),
-      onSelected: opensOnTap ? undefined : addActions[0],
-    },
-    {
-      icon: KirokuIcons.AddImage,
-      text: translate('sessionPhotos.chooseFromLibrary'),
-      onSelected: opensOnTap ? undefined : addActions[1],
-    },
-  ];
-
-  const onAddMenuItemSelected = (item: PopoverMenuItem, index: number) => {
-    setIsAddMenuVisible(false);
-    if (opensOnTap) {
-      addActions[index]?.();
-    }
-  };
-
   const onConfirmRemoval = () => {
     if (photoPendingRemoval) {
       SessionPhotoActions.deleteSessionPhoto(sessionId, photoPendingRemoval);
@@ -493,17 +463,14 @@ function SessionPhotoGallery({
           {statusLine.text}
         </Text>
       ) : null}
-      <PopoverMenu
+      <PhotoSourceMenu
         isVisible={isAddMenuVisible}
         onClose={() => setIsAddMenuVisible(false)}
-        onItemSelected={onAddMenuItemSelected}
-        menuItems={addMenuItems}
         anchorPosition={addMenuAnchor}
-        anchorAlignment={{
-          horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.LEFT,
-          vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
-        }}
         anchorRef={addTileRef}
+        opensOnTap={SessionPhotoPicker.mustOpenOnTap()}
+        onTakePhoto={() => addPhotos(SessionPhotoPicker.takePhoto)}
+        onChooseFromLibrary={chooseFromLibrary}
       />
       <ConfirmModal
         isVisible={!!photoPendingRemoval}

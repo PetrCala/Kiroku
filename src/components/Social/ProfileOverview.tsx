@@ -1,13 +1,9 @@
 import {View} from 'react-native';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {useFirebase} from '@src/context/global/FirebaseContext';
-import ProfileImage from '@components/ProfileImage';
+import ProfilePhoto from '@components/ProfilePhoto';
 import {SupporterBadgeForUser} from '@components/SupporterBadge';
-import UploadImageComponent from '@components/UploadImage';
-import CONST from '@src/CONST';
 import type {Profile} from '@src/types/onyx';
 import useThemeStyles from '@hooks/useThemeStyles';
-import useWindowDimensions from '@hooks/useWindowDimensions';
 import Text from '@components/Text';
 
 type ProfileOverviewProps = {
@@ -19,23 +15,14 @@ function ProfileOverview({userID, profileData}: ProfileOverviewProps) {
   const {auth} = useFirebase();
   const styles = useThemeStyles();
   const user = auth.currentUser;
-  const {windowWidth} = useWindowDimensions();
 
   return (
     <View style={[styles.flexColumn, styles.alignItemsCenter, styles.p1]}>
-      <ProfileImage
-        key={`${userID}-profile-image`}
+      <ProfilePhoto
+        key={`${userID}-profile-photo`}
         photoUrl={profileData.photo_url}
-        style={styles.avatarXLarge}
-        enlargable
+        isOwn={user?.uid === userID}
       />
-      {user?.uid === userID && (
-        <UploadImageComponent
-          src={KirokuIcons.Camera}
-          kind={CONST.IMAGE_UPLOAD_KIND.AVATAR}
-          containerStyles={styles.editProfileImageContainer(windowWidth)}
-        />
-      )}
       <View
         style={[
           styles.flexRow,

@@ -250,10 +250,6 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: 'transparent',
     },
 
-    bgDark: {
-      backgroundColor: theme.darkBG,
-    },
-
     border: {
       borderWidth: 1,
       borderRadius: variables.componentBorderRadius,
@@ -270,10 +266,6 @@ const staticStyles = (theme: ThemeColors) =>
 
     borderColorDanger: {
       borderColor: theme.danger,
-    },
-
-    borderRadiusNormal: {
-      borderRadius: variables.buttonBorderRadius,
     },
 
     borderRadiusSmall: {borderRadius: variables.componentBorderRadiusSmall},
@@ -3050,6 +3042,25 @@ const staticStyles = (theme: ThemeColors) =>
       ...spacing.mh4, // Horizontal margin to align the border
     },
 
+    // The button's centre lies on the photo's edge, at the lower right.
+    profilePhotoChange: {
+      position: 'absolute',
+      right: -4,
+      bottom: -4,
+    },
+
+    // The ring in the page's colour sets the button apart from the photo.
+    profilePhotoChangeButton: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 3,
+      borderColor: theme.appBG,
+      backgroundColor: theme.buttonDefaultBG,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+
     rightLabelMenuItem: {
       fontSize: variables.fontSizeLabel,
       color: theme.textSupporting,
@@ -3779,15 +3790,6 @@ const staticStyles = (theme: ThemeColors) =>
       height: variables.componentSizeNormal,
       justifyContent: 'center',
       width: variables.componentSizeNormal,
-    },
-
-    uploadFinishedIcon: {
-      backgroundColor: theme.success,
-      width: variables.iconSizeXLarge,
-      height: variables.iconSizeXLarge,
-      borderRadius: variables.componentBorderRadiusXLarge,
-      alignSelf: 'center',
-      ...spacing.p1,
     },
 
     userOverviewContainer: {
@@ -4573,10 +4575,6 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: 8,
     },
 
-    profileImageFallbackIcon: {
-      tintColor: theme.icon,
-    },
-
     kpiCard: {
       minHeight: 96,
     },
@@ -5094,38 +5092,6 @@ const dynamicStyles = (theme: ThemeColors) =>
         flexBasis: 0,
         backgroundColor: color,
       }) satisfies ViewStyle,
-
-    editProfileImageContainer: (screenWidth: number) =>
-      ({
-        position: 'absolute',
-        height: variables.avatarSizeXLarge / 3,
-        width: variables.avatarSizeXLarge / 3,
-        top: variables.avatarSizeXLarge / 2 + variables.avatarSizeXLarge / 5,
-        left:
-          screenWidth / 2 +
-          variables.avatarSizeXLarge / 2 -
-          variables.avatarSizeXLarge / 4,
-        borderRadius: variables.avatarSizeXLarge / 3,
-        zIndex: 10,
-      }) satisfies ViewStyle,
-
-    // The width and height are those of the original layout
-    enlargedImage: (
-      width: number,
-      height: number,
-      position: Animated.ValueXY,
-      scale: Animated.Value,
-    ) =>
-      ({
-        width,
-        height,
-        transform: [
-          {translateX: position.x},
-          {translateY: position.y},
-          {scale},
-        ],
-        resizeMode: 'cover',
-      }) satisfies Animated.WithAnimatedValue<ImageStyle>,
 
     nativeOverlayStyles: (current: OverlayStylesParams) =>
       ({

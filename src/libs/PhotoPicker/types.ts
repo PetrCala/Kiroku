@@ -1,3 +1,5 @@
+import type {ImageUploadKind} from '@libs/API/parameters';
+
 /** A photo the user picked or took, before it is prepared for upload. */
 type PickedPhoto = {
   /**
@@ -29,8 +31,17 @@ type PreparedPhoto = {
 type PickResult = {
   photos: PickedPhoto[];
 
-  /** How many picked photos did not fit under the session's photo limit. */
+  /** How many picked photos did not fit under the limit. */
   skippedCount: number;
 };
 
-export type {PickedPhoto, PickResult, PreparedPhoto};
+/** What the library is opened for. */
+type PickOptions = {
+  /** What the photos are for, which decides whether they are cropped. */
+  kind: ImageUploadKind;
+
+  /** The most photos the user can pick at once. */
+  limit: number;
+};
+
+export type {PickedPhoto, PickOptions, PickResult, PreparedPhoto};

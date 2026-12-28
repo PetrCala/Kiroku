@@ -1,33 +1,25 @@
 import React, {useEffect, useRef, useState} from 'react';
-import type {LayoutChangeEvent} from 'react-native';
-// The viewer covers everything, the app's own screens and modals included, and
-// draws its own close button, so it takes React Native's modal directly.
-import {Modal, View} from 'react-native';
-import {GestureHandlerRootView} from 'react-native-gesture-handler';
+import {View} from 'react-native';
 import ConfirmModal from '@components/ConfirmModal';
-import CustomStatusBarAndBackground from '@components/CustomStatusBarAndBackground';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import PhotoViewerModal from '@components/PhotoViewerModal';
 import PopoverMenu from '@components/PopoverMenu';
 import type {PopoverMenuItem} from '@components/PopoverMenu';
 import {PressableWithFeedback} from '@components/Pressable';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import Text from '@components/Text';
-import ThemeProvider from '@components/ThemeProvider';
 import useLocalize from '@hooks/useLocalize';
 import useSafeAreaInsets from '@hooks/useSafeAreaInsets';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import useWindowDimensions from '@hooks/useWindowDimensions';
-import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {AnchorPosition} from '@src/styles';
 import type {SessionPhotoId} from '@src/types/onyx';
-import SessionPhotoViewerStage from './SessionPhotoViewerStage';
 import type {SessionPhotoViewerProps} from './types';
 
 const CLOSE_ICON_SIZE = 18;
@@ -45,9 +37,7 @@ const NUMBER_BOTTOM_GAP = 20;
  * "..." is about the photo on screen: the owner can remove it, a friend can
  * report it. Both are what tapping a gallery tile used to do.
  *
- * Whoever opens the viewer mounts it and unmounts it in `onClose`. It renders
- * its own menu and confirmation inside its modal, because a phone shows one
- * modal on top of another only when the second is presented from the first.
+ * Whoever opens the viewer mounts it and unmounts it in `onClose`.
  */
 function SessionPhotoViewer({
   photos,
@@ -64,7 +54,6 @@ function SessionPhotoViewer({
   const theme = useTheme();
   const {translate} = useLocalize();
   const insets = useSafeAreaInsets();
-  const {windowWidth, windowHeight} = useWindowDimensions();
   const isOwnSession = !ownerID;
   const photoCount = photos.length;
   const [index, setIndex] = useState(() =>
@@ -81,21 +70,6 @@ function SessionPhotoViewer({
   const [photoPendingRemoval, setPhotoPendingRemoval] =
     useState<SessionPhotoId | null>(null);
   const moreButtonRef = useRef<View>(null);
-  // Set when a drag down is let go of to close. The photo then flies off and
-  // the viewer fades out by itself, so on iOS the modal goes without a fade of
-  // its own: until that fade ended, the modal kept every touch, and the screen
-  // underneath wouldn't scroll for a moment after the photo had gone. The
-  // photo takes at least 100 ms to fly off, so the change reaches the modal
-  // before it's closed. Android would build a new dialog for the change, so it
-  // keeps its fade.
-  const [isDraggedAway, setIsDraggedAway] = useState(false);
-  const shouldSkipCloseFade =
-    isDraggedAway && getPlatform() === CONST.PLATFORM.IOS;
-  // Until the stage has measured itself, it assumes the whole window.
-  const [stageSize, setStageSize] = useState({
-    width: windowWidth,
-    height: windowHeight,
-  });
 
   // Nothing left to show, after the last photo was removed.
   useEffect(() => {
@@ -104,15 +78,6 @@ function SessionPhotoViewer({
     }
     onClose();
   }, [photoCount, onClose]);
-
-  const onStageLayout = ({nativeEvent}: LayoutChangeEvent) => {
-    const {width, height} = nativeEvent.layout;
-    setStageSize(previous =>
-      previous.width === width && previous.height === height
-        ? previous
-        : {width, height},
-    );
-  };
 
   const onMorePress = () => {
     // A phone shows the menu docked at the bottom, so it opens at once. A wide
@@ -167,128 +132,110 @@ function SessionPhotoViewer({
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType={shouldSkipCloseFade ? 'none' : 'fade'}
-      statusBarTranslucent
-      navigationBarTranslucent
-      supportedOrientations={['portrait', 'portrait-upside-down']}
-      onRequestClose={onClose}
-      testID="session-photo-viewer">
-      {/* The photo is dark behind the status bar in both themes. */}
-      <ThemeProvider theme={CONST.THEME.DARK}>
-        <CustomStatusBarAndBackground isNested />
-      </ThemeProvider>
-      <GestureHandlerRootView style={styles.flex1}>
-        <SessionPhotoViewerStage
-          photos={photos}
-          index={currentIndex}
-          stageSize={stageSize}
-          onStageLayout={onStageLayout}
-          onIndexChange={setIndex}
-          onPhotoLoadError={onPhotoLoadError}
-          onDragCloseStart={() => setIsDraggedAway(true)}
-          onClose={onClose}
-          areKeysPaused={isMenuVisible || !!photoPendingRemoval}
-          header={
-            <View
+    <PhotoViewerModal
+      photos={photos}
+      index={currentIndex}
+      onIndexChange={setIndex}
+      onPhotoLoadError={onPhotoLoadError}
+      onClose={onClose}
+      areKeysPaused={isMenuVisible || !!photoPendingRemoval}
+      testID="session-photo-viewer"
+      header={
+        <View
+          style={[
+            styles.sessionPhotoViewerBar,
+            StyleUtils.getMarginTop(insets.top),
+          ]}>
+          <PressableWithFeedback
+            accessibilityLabel={translate('common.close')}
+            accessibilityRole={CONST.ROLE.BUTTON}
+            onPress={onClose}
+            style={styles.iconTouchTarget}
+            testID="session-photo-viewer-close">
+            <Icon
+              src={KirokuIcons.Close}
+              width={CLOSE_ICON_SIZE}
+              height={CLOSE_ICON_SIZE}
+              fill={theme.white}
+            />
+          </PressableWithFeedback>
+          {/* A single photo has no count. */}
+          {photoCount > 1 ? (
+            <Text
               style={[
-                styles.sessionPhotoViewerBar,
-                StyleUtils.getMarginTop(insets.top),
-              ]}>
+                styles.textNormal,
+                styles.textStrong,
+                styles.textOnPhoto,
+                styles.textAlignCenter,
+                styles.flex1,
+              ]}
+              numberOfLines={1}
+              testID="session-photo-viewer-count">
+              {translate('sessionPhotos.viewer.count', {
+                index: currentIndex + 1,
+                count: photoCount,
+              })}
+            </Text>
+          ) : (
+            <View style={styles.flex1} />
+          )}
+          <View ref={moreButtonRef}>
+            {menuItems.length > 0 ? (
               <PressableWithFeedback
-                accessibilityLabel={translate('common.close')}
+                accessibilityLabel={translate('common.more')}
                 accessibilityRole={CONST.ROLE.BUTTON}
-                onPress={onClose}
+                onPress={onMorePress}
                 style={styles.iconTouchTarget}
-                testID="session-photo-viewer-close">
+                testID="session-photo-viewer-more">
                 <Icon
-                  src={KirokuIcons.Close}
-                  width={CLOSE_ICON_SIZE}
-                  height={CLOSE_ICON_SIZE}
+                  src={KirokuIcons.ThreeDots}
+                  width={MORE_ICON_SIZE}
+                  height={MORE_ICON_SIZE}
                   fill={theme.white}
                 />
               </PressableWithFeedback>
-              {/* A single photo has no count. */}
-              {photoCount > 1 ? (
-                <Text
-                  style={[
-                    styles.textNormal,
-                    styles.textStrong,
-                    styles.textOnPhoto,
-                    styles.textAlignCenter,
-                    styles.flex1,
-                  ]}
-                  numberOfLines={1}
-                  testID="session-photo-viewer-count">
-                  {translate('sessionPhotos.viewer.count', {
-                    index: currentIndex + 1,
-                    count: photoCount,
-                  })}
-                </Text>
-              ) : (
-                <View style={styles.flex1} />
-              )}
-              <View ref={moreButtonRef}>
-                {menuItems.length > 0 ? (
-                  <PressableWithFeedback
-                    accessibilityLabel={translate('common.more')}
-                    accessibilityRole={CONST.ROLE.BUTTON}
-                    onPress={onMorePress}
-                    style={styles.iconTouchTarget}
-                    testID="session-photo-viewer-more">
-                    <Icon
-                      src={KirokuIcons.ThreeDots}
-                      width={MORE_ICON_SIZE}
-                      height={MORE_ICON_SIZE}
-                      fill={theme.white}
-                    />
-                  </PressableWithFeedback>
-                ) : (
-                  <View style={styles.iconTouchTarget} />
-                )}
-              </View>
-            </View>
-          }
-          footer={
-            <View
-              style={[
-                styles.ph4,
-                StyleUtils.getPaddingBottom(insets.bottom + NUMBER_BOTTOM_GAP),
-              ]}>
-              <SessionNumberBlock
-                numbers={numbers}
-                isOnPhoto
-                scaleStyle={styles.sessionPhotoViewerScale}
-              />
-            </View>
-          }
-        />
-        <PopoverMenu
-          isVisible={isMenuVisible}
-          onClose={() => setIsMenuVisible(false)}
-          onItemSelected={() => setIsMenuVisible(false)}
-          menuItems={menuItems}
-          anchorPosition={menuAnchor}
-          anchorAlignment={{
-            horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.RIGHT,
-            vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
-          }}
-          anchorRef={moreButtonRef}
-        />
-        <ConfirmModal
-          isVisible={!!photoPendingRemoval}
-          title={translate('sessionPhotos.remove')}
-          prompt={translate('sessionPhotos.removePrompt')}
-          confirmText={translate('common.delete')}
-          cancelText={translate('common.cancel')}
-          onConfirm={onConfirmRemoval}
-          onCancel={() => setPhotoPendingRemoval(null)}
-          danger
-        />
-      </GestureHandlerRootView>
-    </Modal>
+            ) : (
+              <View style={styles.iconTouchTarget} />
+            )}
+          </View>
+        </View>
+      }
+      footer={
+        <View
+          style={[
+            styles.ph4,
+            StyleUtils.getPaddingBottom(insets.bottom + NUMBER_BOTTOM_GAP),
+          ]}>
+          <SessionNumberBlock
+            numbers={numbers}
+            isOnPhoto
+            scaleStyle={styles.sessionPhotoViewerScale}
+          />
+        </View>
+      }>
+      <PopoverMenu
+        isVisible={isMenuVisible}
+        onClose={() => setIsMenuVisible(false)}
+        onItemSelected={() => setIsMenuVisible(false)}
+        menuItems={menuItems}
+        anchorPosition={menuAnchor}
+        anchorAlignment={{
+          horizontal: CONST.MODAL.ANCHOR_ORIGIN_HORIZONTAL.RIGHT,
+          vertical: CONST.MODAL.ANCHOR_ORIGIN_VERTICAL.TOP,
+        }}
+        anchorRef={moreButtonRef}
+      />
+      <ConfirmModal
+        isVisible={!!photoPendingRemoval}
+        title={translate('sessionPhotos.remove')}
+        prompt={translate('sessionPhotos.removePrompt')}
+        confirmText={translate('common.delete')}
+        cancelText={translate('common.cancel')}
+        onConfirm={onConfirmRemoval}
+        onCancel={() => setPhotoPendingRemoval(null)}
+        danger
+      />
+    </PhotoViewerModal>
   );
 }
 

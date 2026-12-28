@@ -385,9 +385,6 @@ export default {
       'Než budete pokračovat, musíte souhlasit s podmínkami služby a zásadami ochrany osobních údajů.',
   },
   imageUpload: {
-    uploadingImage: 'Nahrávání obrázku…',
-    uploadFinished: 'Nahrávání dokončeno!',
-    pleaseReload: 'Znovu načtěte aplikaci, abyste viděli změny.',
     chooseProfilePicture: 'Vyberte profilový obrázek',
   },
   sessionPhotos: {
@@ -1389,6 +1386,7 @@ export default {
     commonFriendsLabel: ({hasCommonFriends}: CommonFriendsLabelParams) =>
       `${hasCommonFriends ? 'Společní přátelé:' : 'Přátelé:'}`,
     profileImage: 'Profilový obrázek',
+    photoLoadError: 'Profilový obrázek se nepodařilo načíst.',
     offlineUnavailableTitle: 'Profil se nepodařilo načíst',
     offlineUnavailableMessage:
       'Tento profil se nepodařilo načíst v režimu offline. Pro zobrazení se znovu připojte.',

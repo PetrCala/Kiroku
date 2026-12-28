@@ -6,7 +6,7 @@ import {
   getCropRect,
   getImageProfile,
   getOutputSize,
-} from '@components/UploadImage/imageProfile';
+} from '@libs/PhotoPicker/imageProfile';
 import CONST from '@src/CONST';
 
 describe('getImageProfile', () => {
@@ -19,7 +19,7 @@ describe('getImageProfile', () => {
     ).toBeNull();
   });
 
-  it('gives a session photo more pixels than an avatar thumbnail', () => {
+  it('gives a session photo more pixels than an avatar', () => {
     expect(
       getImageProfile(CONST.IMAGE_UPLOAD_KIND.SESSION).outputWidth,
     ).toBeGreaterThan(
