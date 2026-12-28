@@ -6,9 +6,8 @@ import {PUSH_CHARS} from '@libs/PushIDUtils';
  * Local re-implementation of Firebase's `generatePushID` (Michael Lehenbauer's
  * canonical algorithm). Produces 20-character, lexicographically-sortable keys
  * that are format-compatible with the Firebase RTDB push IDs every existing
- * drinking-session key already uses, WITHOUT touching the Firebase `db` handle.
- * This severs the last RTDB-handle dependency on the session write path; see
- * contributingGuides/REALTIME_MIGRATION_AUDIT.md (category A).
+ * drinking-session key already uses, WITHOUT touching the Firebase `db` handle,
+ * so the session write path needs no RTDB connection to mint an id.
  *
  * Key layout (20 chars over the 64-char, sort-order-preserving alphabet below):
  *   - chars 0–7:  `Date.now()` (ms) encoded big-endian → keys sort by creation time.
