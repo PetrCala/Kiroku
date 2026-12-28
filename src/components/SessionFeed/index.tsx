@@ -43,7 +43,12 @@ import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import BackToTopButton from './BackToTopButton';
 import {isFeedAd, placeFeedAds} from './feedAds';
-import {ARRIVAL_FADE_DELAY, isFeedTopInView} from './feedArrival';
+import {
+  ARRIVAL_DRAW_DISTANCE,
+  ARRIVAL_FADE_DELAY,
+  DRAW_DISTANCE,
+  isFeedTopInView,
+} from './feedArrival';
 import getFeedPerson from './getFeedPerson';
 import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
@@ -461,6 +466,7 @@ function SessionFeed({
         data={isReady ? rows : undefined}
         renderItem={renderItem}
         CellRendererComponent={SessionFeedCell}
+        drawDistance={arrival.fresh ? ARRIVAL_DRAW_DISTANCE : DRAW_DISTANCE}
         keyExtractor={getHomeRowKey}
         getItemType={getHomeRowType}
         ListHeaderComponent={
