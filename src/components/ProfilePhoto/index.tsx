@@ -5,6 +5,7 @@ import showAlert from '@components/Alert';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import PhotoSourceMenu from '@components/PhotoSourceMenu';
+import PhotoCropModal from '@components/PhotoCropModal';
 import {PressableWithFeedback} from '@components/Pressable';
 import ProfileImage from '@components/ProfileImage';
 import useLocalize from '@hooks/useLocalize';
@@ -13,7 +14,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as PhotoPicker from '@libs/PhotoPicker';
-import type {PickResult} from '@libs/PhotoPicker/types';
+import type {PhotoCrop, PickedPhoto, PickResult} from '@libs/PhotoPicker/types';
 import variables from '@styles/variables';
 import {uploadProfilePhoto} from '@userActions/ProfilePhoto';
 import CONST from '@src/CONST';
@@ -39,7 +40,7 @@ type Upload = {
   /** The photo it replaces. */
   replacedUrl: string | undefined;
 
-  /** The new photo on this device, once it's cropped. */
+  /** The new photo on this device, once it's cut out and ready to upload. */
   previewUri?: string;
 
   isRunning: boolean;
@@ -51,16 +52,19 @@ type Upload = {
 /**
  * The large photo at the top of a profile. A tap opens it full screen.
  *
- * On the user's own profile the camera button changes it. The new photo takes
- * the old one's place as soon as it's picked, dimmed while it uploads, and
- * stays until the stored one has loaded from the server, so the photo never
- * blinks. When the upload fails, the old photo comes back and an alert says so.
+ * On the user's own profile the camera button changes it. A picked photo is
+ * first cropped to the circle it'll be shown in. It then takes the old one's
+ * place at once, dimmed while it uploads, and stays until the stored one has
+ * loaded from the server, so the photo never blinks. When the upload fails, the
+ * old photo comes back and an alert says so.
  */
 function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
   const {isOffline} = useNetwork();
+  // The picked photo, while the user is cropping it.
+  const [picked, setPicked] = useState<PickedPhoto | null>(null);
   const [upload, setUpload] = useState<Upload | null>(null);
   const [isViewerOpen, setIsViewerOpen] = useState(false);
   const [isMenuVisible, setIsMenuVisible] = useState(false);
@@ -71,42 +75,46 @@ function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
   const changeButtonRef = useRef<View>(null);
   const isUploading = !!upload?.isRunning;
 
-  const changePhoto = (pick: () => Promise<PickResult>) => {
+  const choosePhoto = (pick: () => Promise<PickResult>) => {
     pick()
-      .then(({photos}) => {
-        const picked = photos.at(0);
-        if (!picked) {
-          return undefined;
-        }
-        setUpload({
-          replacedUrl: photoUrl,
-          isRunning: true,
-          isStoredPhotoLoaded: false,
-        });
-        return uploadProfilePhoto(picked, previewUri =>
-          setUpload(current => current && {...current, previewUri}),
-        ).then(
-          () =>
-            setUpload(current =>
-              !current || current.isStoredPhotoLoaded
-                ? null
-                : {...current, isRunning: false},
-            ),
-          (error: unknown) => {
-            setUpload(null);
-            ErrorUtils.raiseAppError(ERRORS.IMAGE_UPLOAD.UPLOAD_FAILED, error);
-          },
-        );
-      })
+      .then(({photos}) => setPicked(photos.at(0) ?? null))
       .catch((error: unknown) =>
         ErrorUtils.raiseAppError(ERRORS.IMAGE_UPLOAD.CHOICE_FAILED, error),
       );
   };
 
-  const takePhoto = () => changePhoto(() => PhotoPicker.takePhoto(KIND));
+  const takePhoto = () => choosePhoto(() => PhotoPicker.takePhoto(KIND));
 
   const chooseFromLibrary = () =>
-    changePhoto(() => PhotoPicker.pickFromLibrary({kind: KIND, limit: 1}));
+    choosePhoto(() => PhotoPicker.pickFromLibrary({limit: 1}));
+
+  const dropPicked = (photo: PickedPhoto) => {
+    PhotoPicker.releasePhoto(photo.uri);
+    setPicked(null);
+  };
+
+  const uploadPicked = (photo: PickedPhoto, crop: PhotoCrop) => {
+    setPicked(null);
+    setUpload({
+      replacedUrl: photoUrl,
+      isRunning: true,
+      isStoredPhotoLoaded: false,
+    });
+    uploadProfilePhoto({...photo, crop}, previewUri =>
+      setUpload(current => current && {...current, previewUri}),
+    ).then(
+      () =>
+        setUpload(current =>
+          !current || current.isStoredPhotoLoaded
+            ? null
+            : {...current, isRunning: false},
+        ),
+      (error: unknown) => {
+        setUpload(null);
+        ErrorUtils.raiseAppError(ERRORS.IMAGE_UPLOAD.UPLOAD_FAILED, error);
+      },
+    );
+  };
 
   // The stored photo and the upload's end can arrive in either order. Whichever
   // is second takes the preview away.
@@ -242,6 +250,17 @@ function ProfilePhoto({photoUrl, isOwn}: ProfilePhotoProps) {
         onTakePhoto={takePhoto}
         onChooseFromLibrary={chooseFromLibrary}
       />
+      {picked ? (
+        <PhotoCropModal
+          uri={picked.uri}
+          onSave={crop => uploadPicked(picked, crop)}
+          onCancel={() => dropPicked(picked)}
+          onError={error => {
+            dropPicked(picked);
+            ErrorUtils.raiseAppError(ERRORS.IMAGE_UPLOAD.CHOICE_FAILED, error);
+          }}
+        />
+      ) : null}
       {isViewerOpen && photoUrl ? (
         <ProfilePhotoViewer
           photoUrl={photoUrl}

@@ -33,20 +33,6 @@ async function hasCameraPermission(): Promise<boolean> {
 }
 
 /**
- * The system's own cropper, for a kind that is always cropped to one ratio (a
- * profile photo). Any other kind keeps the frame it was shot in.
- */
-function getCropperOptions(
-  kind: ImageUploadKind,
-): Pick<ImagePicker.ImagePickerOptions, 'allowsEditing' | 'aspect'> {
-  const {aspectRatio} = getImageProfile(kind);
-  if (!aspectRatio) {
-    return {};
-  }
-  return {allowsEditing: true, aspect: [aspectRatio[0], aspectRatio[1]]};
-}
-
-/**
  * The picked photos that fit under `limit`. The library is told the limit, but
  * an older Android picker can ignore it, so the cut is made here as well.
  */
@@ -86,28 +72,22 @@ function mustOpenOnTap(): boolean {
  * It asks for no permission. The system's picker runs outside the app and hands
  * over only what was picked, so there is nothing to grant, and somebody who
  * once refused access to their photos can still pick one.
+ *
+ * Photos come back as they were shot. The system has a cropper, but iOS's is
+ * always square, so a profile photo is cropped on the app's own screen
+ * (`PhotoCropModal`).
  */
-async function pickFromLibrary({
-  kind,
-  limit,
-}: PickOptions): Promise<PickResult> {
+async function pickFromLibrary({limit}: PickOptions): Promise<PickResult> {
   if (limit <= 0) {
     return NOTHING_PICKED;
   }
-  const cropper = getCropperOptions(kind);
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
     quality: PICKER_QUALITY,
-    // The cropper takes one photo at a time.
-    ...(cropper.allowsEditing
-      ? cropper
-      : {
-          allowsMultipleSelection: true,
-          selectionLimit: limit,
-          // Photos arrive in the order they were tapped, and the gallery
-          // keeps it.
-          orderedSelection: true,
-        }),
+    allowsMultipleSelection: limit > 1,
+    selectionLimit: limit,
+    // Photos arrive in the order they were tapped, and the gallery keeps it.
+    orderedSelection: limit > 1,
   });
   return toPickResult(result, limit);
 }
@@ -124,7 +104,6 @@ async function takePhoto(kind: ImageUploadKind): Promise<PickResult> {
       kind === CONST.IMAGE_UPLOAD_KIND.AVATAR
         ? ImagePicker.CameraType.front
         : ImagePicker.CameraType.back,
-    ...getCropperOptions(kind),
   });
   return toPickResult(result, 1);
 }
@@ -132,9 +111,8 @@ async function takePhoto(kind: ImageUploadKind): Promise<PickResult> {
 /**
  * Crop, resize and encode a picked photo to its kind's profile.
  *
- * The crop comes first, although the system's cropper may have run already:
- * Android's does not always keep to the ratio it was asked for. The resize then
- * sets the width alone and the height follows, so nothing is ever stretched.
+ * The crop comes first. The resize then sets the width alone and the height
+ * follows, so nothing is ever stretched.
  */
 async function preparePhoto(
   photo: PickedPhoto,
@@ -144,7 +122,12 @@ async function preparePhoto(
   const context = ImageManipulator.manipulate(photo.uri);
   let fallback = {width: photo.width ?? 0, height: photo.height ?? 0};
   if (photo.width && photo.height) {
-    const crop = getCropRect(photo.width, photo.height, profile.aspectRatio);
+    const crop = getCropRect(
+      photo.width,
+      photo.height,
+      profile.aspectRatio,
+      photo.crop,
+    );
     fallback = getOutputSize(crop.width, crop.height, profile.outputWidth);
     if (profile.aspectRatio) {
       context.crop(crop);

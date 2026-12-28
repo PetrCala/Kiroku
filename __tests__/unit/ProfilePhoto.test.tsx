@@ -3,10 +3,11 @@
 /**
  * The photo at the top of a profile. What this pins down: a tap opens it full
  * screen, and somebody without a photo has nothing to open; only the user's own
- * can be changed, and tapping their own missing photo starts that too; a new
- * photo shows at once, dimmed while it uploads, and stays until the stored one
- * has loaded, whichever of the two is first; a failed upload brings the old
- * photo back and says so; and nothing is picked while offline.
+ * can be changed, and tapping their own missing photo starts that too; a
+ * picked photo is cropped first, and is let go of when that's cancelled; the
+ * new photo then shows at once, dimmed while it uploads, and stays until the
+ * stored one has loaded, whichever of the two is first; a failed upload brings
+ * the old photo back and says so; and nothing is picked while offline.
  */
 import React from 'react';
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
@@ -14,14 +15,15 @@ import showAlert from '@components/Alert';
 import ProfilePhoto from '@components/ProfilePhoto';
 import * as ErrorUtils from '@libs/ErrorUtils';
 import * as PhotoPicker from '@libs/PhotoPicker';
+import type {PhotoCrop} from '@libs/PhotoPicker/types';
 import {uploadProfilePhoto} from '@userActions/ProfilePhoto';
-import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
 
 const OLD_URL = 'https://photos.test/old.jpg';
 const NEW_URL = 'https://photos.test/new.jpg';
 const PICKED = {uri: 'file:///picked.jpg', width: 3000, height: 3000};
 const PREPARED_URI = 'file:///prepared.jpg';
+const CROP = {x: 0.1, y: 0.2, width: 0.5, height: 0.5};
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -54,6 +56,7 @@ jest.mock('@libs/PhotoPicker', () => ({
   canTakePhoto: jest.fn(() => true),
   mustOpenOnTap: jest.fn(() => false),
   pickFromLibrary: jest.fn(),
+  releasePhoto: jest.fn(),
   takePhoto: jest.fn(),
 }));
 jest.mock('@userActions/ProfilePhoto', () => ({uploadProfilePhoto: jest.fn()}));
@@ -125,6 +128,18 @@ jest.mock('@components/ProfilePhoto/ProfilePhotoViewer', () => ({
   default: (props: ViewerProps) => mockViewer(props),
 }));
 
+type CropperProps = {
+  uri: string;
+  onSave: (crop: PhotoCrop) => void;
+  onCancel: () => void;
+  onError: (error: Error) => void;
+};
+const mockCropper = jest.fn<null, [CropperProps]>(() => null);
+jest.mock('@components/PhotoCropModal', () => ({
+  __esModule: true,
+  default: (props: CropperProps) => mockCropper(props),
+}));
+
 const mockedPicker = jest.mocked(PhotoPicker);
 const mockedUpload = jest.mocked(uploadProfilePhoto);
 
@@ -134,11 +149,19 @@ let failUpload: (error: Error) => void;
 
 const menu = () => mockMenu.mock.calls.at(-1)?.[0];
 
-/** Pick a photo from the library and let the upload get going. */
-async function pickPhoto() {
+const cropper = () => mockCropper.mock.calls.at(-1)?.[0];
+
+/** Pick a photo from the library, which opens the crop screen. */
+async function choosePhoto() {
   await act(async () => {
     menu()?.onChooseFromLibrary();
   });
+}
+
+/** Pick a photo, crop it and let the upload get going. */
+async function pickPhoto() {
+  await choosePhoto();
+  await act(async () => cropper()?.onSave(CROP));
 }
 
 /** The stored photo, the one drawn under any preview, finishes loading. */
@@ -204,10 +227,7 @@ describe('changing your own photo', () => {
       fireEvent.press(screen.getByTestId('profile-photo-change'));
     });
     expect(menu()?.isVisible).toBe(false);
-    expect(mockedPicker.pickFromLibrary).toHaveBeenCalledWith({
-      kind: CONST.IMAGE_UPLOAD_KIND.AVATAR,
-      limit: 1,
-    });
+    expect(mockedPicker.pickFromLibrary).toHaveBeenCalledWith({limit: 1});
   });
 
   it('starts from a tap on the missing photo too', () => {
@@ -231,9 +251,53 @@ describe('changing your own photo', () => {
       skippedCount: 0,
     });
     render(<ProfilePhoto photoUrl={OLD_URL} isOwn />);
-    await pickPhoto();
+    await choosePhoto();
+    expect(mockCropper).not.toHaveBeenCalled();
     expect(mockedUpload).not.toHaveBeenCalled();
     expect(screen.queryByTestId('profile-photo-upload')).toBeNull();
+  });
+
+  it('crops a picked photo before it uploads it', async () => {
+    render(<ProfilePhoto photoUrl={OLD_URL} isOwn />);
+    await choosePhoto();
+    expect(cropper()?.uri).toBe(PICKED.uri);
+    expect(mockedUpload).not.toHaveBeenCalled();
+
+    const save = cropper()?.onSave;
+    mockCropper.mockClear();
+    await act(async () => save?.(CROP));
+    expect(mockCropper).not.toHaveBeenCalled();
+    expect(mockedUpload).toHaveBeenCalledWith(
+      {...PICKED, crop: CROP},
+      expect.any(Function),
+    );
+  });
+
+  it('keeps the old photo and lets go of the picked one on cancel', async () => {
+    render(<ProfilePhoto photoUrl={OLD_URL} isOwn />);
+    await choosePhoto();
+    const cancel = cropper()?.onCancel;
+    mockCropper.mockClear();
+    act(() => cancel?.());
+    expect(mockCropper).not.toHaveBeenCalled();
+    expect(mockedPicker.releasePhoto).toHaveBeenCalledWith(PICKED.uri);
+    expect(mockedUpload).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('profile-photo-upload')).toBeNull();
+  });
+
+  it('closes the crop screen and says so when the photo cannot be read', async () => {
+    render(<ProfilePhoto photoUrl={OLD_URL} isOwn />);
+    await choosePhoto();
+    const fail = cropper()?.onError;
+    mockCropper.mockClear();
+    const error = new Error('unreadable');
+    act(() => fail?.(error));
+    expect(mockCropper).not.toHaveBeenCalled();
+    expect(mockedPicker.releasePhoto).toHaveBeenCalledWith(PICKED.uri);
+    expect(ErrorUtils.raiseAppError).toHaveBeenCalledWith(
+      ERRORS.IMAGE_UPLOAD.CHOICE_FAILED,
+      error,
+    );
   });
 
   it('shows the new photo at once and opens nothing until it is stored', async () => {

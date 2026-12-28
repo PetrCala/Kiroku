@@ -1,5 +1,6 @@
 import type {ImageUploadKind} from '@libs/API/parameters';
 import CONST from '@src/CONST';
+import type {PhotoCrop} from './types';
 
 /** How a given image kind is cropped, resized and compressed before upload. */
 type ImageProfile = {
@@ -27,44 +28,72 @@ function getImageProfile(kind: ImageUploadKind): ImageProfile {
   };
 }
 
+type CropRect = {
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+};
+
+/** The chosen part of a `srcWidth x srcHeight` image in pixels, or all of it. */
+function getChosenRect(
+  srcWidth: number,
+  srcHeight: number,
+  crop: PhotoCrop | undefined,
+): CropRect {
+  if (!crop) {
+    return {originX: 0, originY: 0, width: srcWidth, height: srcHeight};
+  }
+  const originX = Math.round(crop.x * srcWidth);
+  const originY = Math.round(crop.y * srcHeight);
+  // Rounding both ends can add up to a pixel more than there is.
+  return {
+    originX,
+    originY,
+    width: Math.min(Math.round(crop.width * srcWidth), srcWidth - originX),
+    height: Math.min(Math.round(crop.height * srcHeight), srcHeight - originY),
+  };
+}
+
 /**
- * The center-crop rectangle that brings a `srcWidth x srcHeight` image to
- * `aspectRatio`, or the whole image when the profile keeps the source framing.
+ * The rectangle to cut out of a `srcWidth x srcHeight` image: the part the user
+ * chose, or the whole image when they chose none, brought to `aspectRatio`
+ * around its middle. A `null` ratio keeps the framing.
  *
- * Cropping before the resize is what makes distortion impossible: Android's
- * native crop intent does not reliably honour the aspect constraint, so the
- * picker can hand back arbitrary dimensions.
+ * The ratio is enforced even on a chosen part, whose sides can be a pixel apart
+ * after rounding. Cropping before the resize is what makes distortion
+ * impossible.
  */
 function getCropRect(
   srcWidth: number,
   srcHeight: number,
   aspectRatio: readonly [number, number] | null,
-): {originX: number; originY: number; width: number; height: number} {
+  crop?: PhotoCrop,
+): CropRect {
+  const chosen = getChosenRect(srcWidth, srcHeight, crop);
   if (!aspectRatio) {
-    return {originX: 0, originY: 0, width: srcWidth, height: srcHeight};
+    return chosen;
   }
   const targetRatio = aspectRatio[0] / aspectRatio[1];
-  const srcRatio = srcWidth / srcHeight;
+  const chosenRatio = chosen.width / chosen.height;
 
-  if (srcRatio > targetRatio) {
-    const width = Math.round(srcHeight * targetRatio);
+  if (chosenRatio > targetRatio) {
+    const width = Math.round(chosen.height * targetRatio);
     return {
-      originX: Math.round((srcWidth - width) / 2),
-      originY: 0,
+      ...chosen,
+      originX: chosen.originX + Math.floor((chosen.width - width) / 2),
       width,
-      height: srcHeight,
     };
   }
-  if (srcRatio < targetRatio) {
-    const height = Math.round(srcWidth / targetRatio);
+  if (chosenRatio < targetRatio) {
+    const height = Math.round(chosen.width / targetRatio);
     return {
-      originX: 0,
-      originY: Math.round((srcHeight - height) / 2),
-      width: srcWidth,
+      ...chosen,
+      originY: chosen.originY + Math.floor((chosen.height - height) / 2),
       height,
     };
   }
-  return {originX: 0, originY: 0, width: srcWidth, height: srcHeight};
+  return chosen;
 }
 
 /**

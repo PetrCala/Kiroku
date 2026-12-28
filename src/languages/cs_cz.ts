@@ -512,6 +512,7 @@ export default {
   },
   imageUpload: {
     chooseProfilePicture: 'Vyberte profilový obrázek',
+    moveAndZoom: 'Posuňte a přibližte',
   },
   sessionPhotos: {
     title: 'Fotografie',

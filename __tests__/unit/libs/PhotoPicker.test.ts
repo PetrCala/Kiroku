@@ -3,9 +3,9 @@
 /**
  * Picking and preparing photos on a phone. What this pins down: the library
  * opens without asking for access to the user's photos, while the camera still
- * asks; a profile photo goes through the system's square cropper and session
- * photos come several at a time as they were shot; and a photo is cropped
- * before it's resized, never enlarged, with its native memory freed.
+ * asks; the system's square cropper stays out of it, so a photo arrives as it
+ * was shot; and a photo is cropped to the part the user chose before it's
+ * resized, never enlarged, with its native memory freed.
  */
 import * as ImagePicker from 'expo-image-picker';
 import checkPermission from '@libs/Permissions/checkPermission';
@@ -73,25 +73,21 @@ beforeEach(() => {
 
 describe('pickFromLibrary', () => {
   it('needs no access to the photos, even when that was refused', async () => {
-    const {photos} = await PhotoPicker.pickFromLibrary({
-      kind: AVATAR,
-      limit: 1,
-    });
+    const {photos} = await PhotoPicker.pickFromLibrary({limit: 1});
     expect(photos.map(({uri}) => uri)).toEqual(['a']);
     expect(checkPermission).not.toHaveBeenCalled();
     expect(requestPermission).not.toHaveBeenCalled();
   });
 
-  it('crops a profile photo square in the system cropper', async () => {
-    await PhotoPicker.pickFromLibrary({kind: AVATAR, limit: 1});
+  it('takes a single photo without the system cropper', async () => {
+    await PhotoPicker.pickFromLibrary({limit: 1});
     const options = mockedLibrary.mock.calls[0][0];
-    expect(options).toMatchObject({allowsEditing: true, aspect: [1, 1]});
-    // iOS refuses to crop and select several at once.
-    expect(options?.allowsMultipleSelection).toBeUndefined();
+    expect(options).toMatchObject({allowsMultipleSelection: false});
+    expect(options?.allowsEditing).toBeUndefined();
   });
 
-  it('takes several session photos as shot, and counts those over the limit', async () => {
-    const result = await PhotoPicker.pickFromLibrary({kind: SESSION, limit: 2});
+  it('takes several photos as shot, and counts those over the limit', async () => {
+    const result = await PhotoPicker.pickFromLibrary({limit: 2});
     const options = mockedLibrary.mock.calls[0][0];
     expect(options).toMatchObject({
       allowsMultipleSelection: true,
@@ -105,7 +101,7 @@ describe('pickFromLibrary', () => {
 
   it('returns nothing when the user closes it', async () => {
     mockedLibrary.mockResolvedValue({canceled: true, assets: null});
-    const result = await PhotoPicker.pickFromLibrary({kind: AVATAR, limit: 1});
+    const result = await PhotoPicker.pickFromLibrary({limit: 1});
     expect(result.photos).toEqual([]);
   });
 });
@@ -122,12 +118,9 @@ describe('takePhoto', () => {
     jest.mocked(checkPermission).mockResolvedValue(true);
     await PhotoPicker.takePhoto(AVATAR);
     await PhotoPicker.takePhoto(SESSION);
-    expect(mockedCamera.mock.calls[0][0]).toMatchObject({
-      cameraType: 'front',
-      allowsEditing: true,
-    });
+    expect(mockedCamera.mock.calls[0][0]).toMatchObject({cameraType: 'front'});
+    expect(mockedCamera.mock.calls[0][0]?.allowsEditing).toBeUndefined();
     expect(mockedCamera.mock.calls[1][0]).toMatchObject({cameraType: 'back'});
-    expect(mockedCamera.mock.calls[1][0]?.allowsEditing).toBeUndefined();
   });
 });
 
@@ -145,6 +138,15 @@ describe('preparePhoto', () => {
       compress: CONST.IMAGE_UPLOAD_PROFILE.avatar.QUALITY,
       format: 'jpeg',
     });
+  });
+
+  it('keeps the part the user chose', async () => {
+    const crop = {x: 0.5, y: 0.25, width: 0.375, height: 0.5};
+    await PhotoPicker.preparePhoto({...asset('a'), crop}, AVATAR);
+    expect(mockCalls).toContain(
+      'crop {"originX":2000,"originY":750,"width":1500,"height":1500}',
+    );
+    expect(mockCalls).toContain(`resize {"width":${AVATAR_WIDTH}}`);
   });
 
   it('keeps a session photo as shot', async () => {

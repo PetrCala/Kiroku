@@ -25,8 +25,8 @@ type ProfilePhotoViewerProps = {
 };
 
 /**
- * A profile photo full screen, with the gestures a session photo has: pinch or
- * double tap to zoom, drag down to close.
+ * A profile photo full screen, round as everywhere else, with the gestures a
+ * session photo has: pinch or double tap to zoom, drag down to close.
  */
 function ProfilePhotoViewer({photoUrl, onClose}: ProfilePhotoViewerProps) {
   const styles = useThemeStyles();
@@ -53,13 +53,13 @@ function ProfilePhotoViewer({photoUrl, onClose}: ProfilePhotoViewerProps) {
       onClose={onClose}
       accessibilityLabel={translate('profileScreen.profileImage')}
       loadErrorText={translate('profileScreen.photoLoadError')}
+      // Its owner cropped it to a circle. The file has corners too, and whatever
+      // is in them was left out on purpose.
+      isRound
       testID="profile-photo-viewer"
       header={
         <View
-          style={[
-            styles.sessionPhotoViewerBar,
-            StyleUtils.getMarginTop(insets.top),
-          ]}>
+          style={[styles.photoModalBar, StyleUtils.getMarginTop(insets.top)]}>
           <PressableWithFeedback
             accessibilityLabel={translate('common.close')}
             accessibilityRole={CONST.ROLE.BUTTON}
@@ -79,7 +79,7 @@ function ProfilePhotoViewer({photoUrl, onClose}: ProfilePhotoViewerProps) {
       footer={
         <View
           style={[
-            styles.sessionPhotoViewerBar,
+            styles.photoModalBar,
             StyleUtils.getMarginBottom(insets.bottom),
           ]}
         />
