@@ -9,6 +9,7 @@ import Onyx from 'react-native-onyx';
 import type {OnyxKey} from 'react-native-onyx';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import * as ForegroundSync from '@libs/ForegroundSync';
 import {
   createDraft,
   placeAdded,
@@ -22,6 +23,7 @@ import * as SequentialQueue from '@libs/Network/SequentialQueue';
 import {getDayOfSession} from '@libs/SessionDay';
 import {getSessionEntries} from '@libs/SessionEntries';
 import {formatTime} from '@libs/ZonedTime';
+import * as App from '@userActions/App';
 import * as DS from '@userActions/DrinkingSession';
 import * as MorningRecap from '@userActions/MorningRecap';
 import * as PersistedRequests from '@userActions/PersistedRequests';
@@ -31,6 +33,7 @@ import type {
   DrinkingSession,
   RecapDraft,
   RecapEndedNight,
+  SessionEntry,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 import {buildNight, FRIDAY, SATURDAY} from '../utils/morningRecapNights';
@@ -232,7 +235,76 @@ async function openAndTap(inGap: number, after: number): Promise<RecapDraft> {
   return draft;
 }
 
-/** Forget everything that isn't stored, the way a cold start does. */
+/** The app comes to the front, and hasn't heard from the server since. */
+async function comeToFront(): Promise<void> {
+  // The clock has to move for what was heard before to be told apart.
+  await settle();
+  ForegroundSync.markCameToFront();
+}
+
+/** The drinks the server has from this device, as it would send them back. */
+function getEntriesOnServer(): Record<string, Partial<SessionEntry>> {
+  const entries: Record<string, Partial<SessionEntry>> = {};
+  getSentOps().forEach(({type, payload}) => {
+    const {entryId, ...entry} = payload;
+    if (type === ADD_ENTRY) {
+      entries[String(entryId)] = {
+        ...entry,
+        author_uid: UID,
+        target_uid: UID,
+        created_at: now.time,
+      };
+    }
+    if (type === DELETE_ENTRY) {
+      entries[String(entryId)] = {...entries[String(entryId)], deleted: true};
+    }
+  });
+  return entries;
+}
+
+/**
+ * The app asks the server what it missed, and gets the answer. `change` is what
+ * other devices did to the session meanwhile, `null` for a deleted one.
+ */
+async function hearFromServer(
+  change: Partial<DrinkingSession> | null = {},
+): Promise<void> {
+  mockXhr.mockImplementation((command: string) =>
+    Promise.resolve({
+      jsonCode: 200,
+      onyxData:
+        command === WRITE_COMMANDS.RECONNECT_APP
+          ? [
+              {
+                onyxMethod: Onyx.METHOD.MERGE,
+                key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+                value: {
+                  [UID]: {
+                    [sessionId]: change && {
+                      ...change,
+                      entries: {...getEntriesOnServer(), ...change.entries},
+                    },
+                  },
+                },
+              },
+            ]
+          : [],
+    }),
+  );
+  App.reconnectApp(1);
+  await settle();
+  expect(ForegroundSync.hasSyncedSinceCameToFront()).toBe(true);
+}
+
+/** Give the server less time to answer, or more than a test takes. */
+function setSyncWait(ms: number): void {
+  jest.replaceProperty(CONST.MORNING_RECAP, 'SYNC_WAIT', ms);
+}
+
+/**
+ * Forget everything that isn't stored, the way a cold start does. What the
+ * server says is another step.
+ */
 async function restart(): Promise<void> {
   SequentialQueue.resetQueue();
   const [live, draft] = await Promise.all([
@@ -244,7 +316,7 @@ async function restart(): Promise<void> {
   MorningRecap.discardRecapDraft();
   await settle();
   await Onyx.set(ONYXKEYS.MORNING_RECAP_DRAFT, draft ?? null);
-  await settle();
+  await comeToFront();
 }
 
 beforeAll(() => {
@@ -258,6 +330,7 @@ beforeEach(async () => {
   mockXhr.mockImplementation(() =>
     Promise.resolve({jsonCode: 200, onyxData: []}),
   );
+  await Onyx.merge(ONYXKEYS.NETWORK, {isOffline: false});
   SequentialQueue.resetQueue();
   DSUtils.clearOngoingSessionCache();
   await Onyx.clear();
@@ -265,6 +338,8 @@ beforeEach(async () => {
     [ONYXKEYS.SESSION]: {authToken: 'tok'},
     [ONYXKEYS.CREDENTIALS]: {},
     [ONYXKEYS.PREFERENCES]: {drinks_to_units: DRINKS_TO_UNITS},
+    // The app has heard from the server since it came to the front.
+    [ONYXKEYS.SYNCED_AS_OF]: Date.now(),
   });
   await seed(getNight(FIVE_DRINKS));
 });
@@ -406,16 +481,16 @@ describe('save and end', () => {
 
   it('marks the session as done, forgets the draft, leaves a note', async () => {
     const draft = await openAndTap(0, 1);
+    const before = Date.now();
     await MorningRecap.finishRecap(draft, {shouldEnd: true, now});
     await settle();
     expect(await readDraft()).toBeUndefined();
     expect(await readDone()).toEqual({[sessionId]: now.time});
     const ended = await readEnded();
-    expect(ended).toMatchObject({
-      sessionId,
-      isAbout: true,
-      saved_at: now.time,
-    });
+    expect(ended).toMatchObject({sessionId, isAbout: true});
+    // The save itself, however long ago the recap was opened.
+    expect(ended?.saved_at).toBeGreaterThanOrEqual(before);
+    expect(ended?.saved_at).toBeLessThanOrEqual(Date.now());
     expect(at(ended?.end_time)).toBe('00:35');
 
     MorningRecap.clearRecapEndedNight();
@@ -661,22 +736,31 @@ describe('what another device did', () => {
     });
   }
 
-  it('ended it between the drinks and the end: the end that was shown holds', async () => {
-    const draft = await openAndTap(0, 1);
-    changeAfterAdding(() => {
-      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-        [UID]: {[sessionId]: {ongoing: false, end_time: now.time}},
+  it.each<[string, Partial<DrinkingSession>]>([
+    ['ended', {ongoing: false}],
+    ['shared', {shared: true}],
+    ["joined with others'", {joined_id: 'link'}],
+  ])(
+    'it was %s between the drinks and the end: that stands, and the drinks stay',
+    async (_name, change) => {
+      mockFlags.JOINED_SESSIONS = true;
+      const draft = await openAndTap(0, 1);
+      changeAfterAdding(() => {
+        Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+          [UID]: {[sessionId]: {...change, end_time: now.time}},
+        });
       });
-    });
-    expect(
-      await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
-    ).toMatchObject({status: 'ended'});
-    expect(await describeSent()).toEqual([
-      'add wine 00:35',
-      `${SET_TIMES} 00:35`,
-      `${END} 00:35`,
-    ]);
-  });
+      expect(
+        await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+      ).toEqual({status: 'not-running', canOpen: true});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+      const stored = await readStored();
+      expect(stored).toMatchObject({...change, end_time: now.time});
+      expect(await readEnded()).toBeUndefined();
+      // And it hasn't been closed on this device either.
+      expect(await readDone()).toBeUndefined();
+    },
+  );
 
   it('logged a drink in that moment: the end moves with it', async () => {
     const draft = await openAndTap(0, 1);
@@ -879,6 +963,7 @@ describe('a save that runs twice', () => {
         );
       await settle();
       await restart();
+      await hearFromServer();
       // All of them together reach the limit exactly: one counted a second time
       // would pass it.
       await Onyx.merge(ONYXKEYS.PREFERENCES, {
@@ -914,6 +999,7 @@ describe('a save that runs twice', () => {
     });
     await settle();
     await restart();
+    await hearFromServer();
     MorningRecap.takeBackRecapDrink(wine.id);
     await settle();
     const taken = (await readDraft()) ?? draft;
@@ -929,6 +1015,371 @@ describe('a save that runs twice', () => {
       `${END} 23:50`,
     ]);
     expect(getSessionEntries(await readStored())).toHaveLength(5);
+  });
+});
+
+describe('before the app has heard from the server', () => {
+  const ENDED_ELSEWHERE = {ongoing: false};
+  const UNCONFIRMED = {status: 'refused', reason: 'unconfirmed'};
+  const save = (draft: RecapDraft) =>
+    MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+  const finishLater = (draft: RecapDraft) =>
+    MorningRecap.finishRecap(draft, {
+      shouldEnd: false,
+      shouldKeepDraft: true,
+      now,
+    });
+
+  /** Nothing was written anywhere, and the recap can go on. */
+  async function expectUntouched(draft: RecapDraft): Promise<void> {
+    expect(await describeSent()).toEqual([]);
+    expect(await readDraft()).toEqual(draft);
+    expect(await readDone()).toBeUndefined();
+    expect(await readEnded()).toBeUndefined();
+  }
+
+  it('waits, and leaves alone what was ended on another device', async () => {
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    const result = save(draft);
+    await expectUntouched(draft);
+    expect((await readStored())?.ongoing).toBe(true);
+
+    // The live copy still runs for a moment after the answer.
+    let isLiveRunning: boolean | undefined;
+    const unsubscribe = ForegroundSync.subscribe(() => {
+      isLiveRunning = DSUtils.getDrinkingSessionData(sessionId)?.ongoing;
+    });
+    const end = now.time - 60 * 1000;
+    await hearFromServer({...ENDED_ELSEWHERE, end_time: end});
+    unsubscribe();
+    expect(isLiveRunning).toBe(true);
+    expect(await result).toEqual({status: 'not-running', canOpen: true});
+    await expectUntouched(draft);
+    expect(await readStored()).toMatchObject({ongoing: false, end_time: end});
+    expect(getSessionEntries(await readStored())).toHaveLength(5);
+  });
+
+  it('waits, and leaves alone what was deleted on another device', async () => {
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    const result = save(draft);
+    await hearFromServer(null);
+    expect(await result).toEqual({status: 'not-running', canOpen: false});
+    await expectUntouched(draft);
+    expect(await readStored()).toBeUndefined();
+  });
+
+  it('waits, and ends one that still runs, with what came in the answer', async () => {
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    const result = save(draft);
+    await expectUntouched(draft);
+
+    const ts = now.time - 60 * 60 * 1000;
+    await hearFromServer({
+      entries: {
+        elsewhere: {
+          ts,
+          key: 'beer',
+          count: 1,
+          author_uid: UID,
+          target_uid: UID,
+          created_at: ts,
+          source: 'watch',
+        },
+      },
+    });
+    expect(await result).toEqual({
+      status: 'ended',
+      end: {ts, isAbout: false},
+    });
+    expect(await describeSent()).toEqual([
+      'add beer 22:00',
+      'add wine 00:35',
+      `${SET_TIMES} ${at(ts)}`,
+      `${END} ${at(ts)}`,
+    ]);
+    expect(getSessionEntries(await readStored())).toHaveLength(8);
+  });
+
+  it('without an answer writes nothing, and the next try goes through', async () => {
+    setSyncWait(20);
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    expect(await save(draft)).toEqual(UNCONFIRMED);
+    expect(await save(draft)).toEqual(UNCONFIRMED);
+    await expectUntouched(draft);
+    expect((await readStored())?.ongoing).toBe(true);
+
+    await hearFromServer();
+    expect(await save(draft)).toMatchObject({status: 'ended'});
+    expect(await describeSent()).toEqual([
+      'add beer 22:00',
+      'add wine 00:35',
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
+    ]);
+    expect(getSentIds()).toEqual(draft.added.map(({id}) => id));
+  });
+
+  it('without a connection says so at once', async () => {
+    setSyncWait(10 * 60 * 1000);
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    await setNetwork(true);
+    expect(await save(draft)).toEqual(UNCONFIRMED);
+    await expectUntouched(draft);
+    expect(PersistedRequests.getAll()).toHaveLength(0);
+    await setNetwork(false);
+  });
+
+  it('says what it knows when the end comes in without the answer', async () => {
+    setSyncWait(60);
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    const result = save(draft);
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: ENDED_ELSEWHERE},
+    });
+    expect(await result).toEqual({status: 'not-running', canOpen: true});
+    await expectUntouched(draft);
+  });
+
+  it('knows without asking what the device already knows', async () => {
+    setSyncWait(10 * 60 * 1000);
+    const draft = await openAndTap(0, 1);
+    await Onyx.merge(ONYXKEYS.PREFERENCES, {drinks_to_units: {wine: 0}});
+    await comeToFront();
+    expect(await save(draft)).toEqual({status: 'refused', reason: 'no-units'});
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: ENDED_ELSEWHERE},
+    });
+    await settle();
+    expect(await save(draft)).toEqual({status: 'not-running', canOpen: true});
+  });
+
+  it('put away and opened again during the wait: it takes the newer answer', async () => {
+    await comeToFront();
+    const draft = await openAndTap(0, 1);
+    const result = save(draft);
+    await comeToFront();
+    await comeToFront();
+    await expectUntouched(draft);
+    await hearFromServer();
+    expect(await result).toMatchObject({status: 'ended'});
+    expect(await describeSent()).toEqual([
+      'add wine 00:35',
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
+    ]);
+  });
+
+  it('put away again and again during the wait: that gives it no more time', async () => {
+    setSyncWait(60);
+    await comeToFront();
+    const draft = await openAndTap(0, 1);
+    let result: unknown;
+    save(draft).then(value => {
+      result = value;
+    });
+    // Each time takes 10 ms at least.
+    for (let i = 0; i < 12; i++) {
+      // eslint-disable-next-line no-await-in-loop
+      await comeToFront();
+    }
+    expect(result).toEqual(UNCONFIRMED);
+    await expectUntouched(draft);
+  });
+
+  it('takes no taps while it waits, and takes them again after that', async () => {
+    setSyncWait(60);
+    await comeToFront();
+    const draft = await openAndTap(0, 1);
+    const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
+    const result = save(draft);
+    await settle();
+    expect(MorningRecap.addRecapDrink(last, {key: 'beer'})).toBe('unavailable');
+    MorningRecap.takeBackRecapDrink(draft.added[0].id);
+    expect(await result).toEqual(UNCONFIRMED);
+    await expectUntouched(draft);
+    expect(MorningRecap.addRecapDrink(last, {key: 'beer'})).toBe('ok');
+  });
+
+  it('two saves wait for the same answer, and everything is sent once', async () => {
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    const results = [save(draft), save(draft)];
+    await hearFromServer();
+    const [first, second] = await Promise.all(results);
+    expect(first).toMatchObject({status: 'ended'});
+    expect(second).toEqual(first);
+    expect(await describeSent()).toEqual([
+      'add beer 22:00',
+      'add wine 00:35',
+      `${SET_TIMES} 00:35`,
+      `${END} 00:35`,
+    ]);
+  });
+
+  it('the cross has nothing to wait for', async () => {
+    setSyncWait(10 * 60 * 1000);
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    expect(
+      await MorningRecap.finishRecap(draft, {shouldEnd: false, now}),
+    ).toEqual({status: 'left'});
+    expect(await describeSent()).toEqual(['add beer 22:00', 'add wine 00:35']);
+    expect(await readDraft()).toBeUndefined();
+    expect(await readDone()).toEqual({[sessionId]: now.time});
+  });
+
+  describe('put away between the drinks and the end', () => {
+    let draft: RecapDraft;
+
+    beforeEach(async () => {
+      setSyncWait(60);
+      draft = await openAndTap(0, 1);
+      const addEntry = DS.addSessionEntry;
+      const spy = jest
+        .spyOn(DS, 'addSessionEntry')
+        .mockImplementation((...args) => {
+          const added = addEntry(...args);
+          spy.mockRestore();
+          ForegroundSync.markCameToFront();
+          return added;
+        });
+    });
+
+    it('does not end it without an answer, and ends it once with one', async () => {
+      expect(await save(draft)).toEqual(UNCONFIRMED);
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+      expect(await readDraft()).toEqual(draft);
+      expect(await readDone()).toBeUndefined();
+
+      await hearFromServer();
+      expect(await save(draft)).toMatchObject({status: 'ended'});
+      expect(await describeSent()).toEqual([
+        'add wine 00:35',
+        `${SET_TIMES} 00:35`,
+        `${END} 00:35`,
+      ]);
+      expect(getSessionEntries(await readStored())).toHaveLength(6);
+    });
+
+    it('says what it knows when the end comes in without the answer', async () => {
+      const result = save(draft);
+      await settle();
+      await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [UID]: {[sessionId]: ENDED_ELSEWHERE},
+      });
+      expect(await result).toEqual({status: 'not-running', canOpen: true});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+    });
+
+    it('leaves the end it got meanwhile', async () => {
+      expect(await save(draft)).toEqual(UNCONFIRMED);
+      await hearFromServer({...ENDED_ELSEWHERE, end_time: now.time});
+      expect(await save(draft)).toEqual({status: 'not-running', canOpen: true});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+      expect(await readStored()).toMatchObject({end_time: now.time});
+    });
+  });
+
+  describe('"Finish later"', () => {
+    it.each<[string, boolean]>([
+      ['with a connection', false],
+      ['without one', true],
+    ])(
+      '%s: the drinks are in the session, and the recap is not over',
+      async (_name, isOffline) => {
+        setSyncWait(20);
+        await comeToFront();
+        const draft = await openAndTap(1, 1);
+        await setNetwork(isOffline);
+        expect(await save(draft)).toEqual(UNCONFIRMED);
+        expect(await finishLater(draft)).toEqual({status: 'left'});
+        expect(await describeSent()).toEqual(
+          isOffline ? [] : ['add beer 22:00', 'add wine 00:35'],
+        );
+        expect(await readDraft()).toEqual(draft);
+        expect(await readDone()).toBeUndefined();
+        expect(await readEnded()).toBeUndefined();
+        expect((await readStored())?.ongoing).toBe(true);
+        const live = DSUtils.getDrinkingSessionData(sessionId);
+        expect(live?.ongoing).toBe(true);
+        expect(getSessionEntries(live)).toHaveLength(7);
+
+        // The app is closed. On a later return the recap goes on from there.
+        await restart();
+        await setNetwork(false);
+        SequentialQueue.flush();
+        await hearFromServer();
+        MorningRecap.openRecapDraft(sessionId);
+        await settle();
+        expect(await readDraft()).toEqual(draft);
+        const [, last] = planRecap(sample.night, undefined)?.questions ?? [];
+        expect(MorningRecap.addRecapDrink(last, {key: 'cocktail'})).toBe('ok');
+        await settle();
+        const more = (await readDraft()) ?? draft;
+        expect(more.added).toHaveLength(3);
+
+        expect(await save(more)).toMatchObject({status: 'ended'});
+        expect(await describeSent()).toEqual([
+          'add beer 22:00',
+          'add wine 00:35',
+          'add cocktail 01:20',
+          `${SET_TIMES} 01:20`,
+          `${END} 01:20`,
+        ]);
+        expect(getSentIds()).toEqual(more.added.map(({id}) => id));
+        expect(getSessionEntries(await readStored())).toHaveLength(8);
+        expect(await readDraft()).toBeUndefined();
+      },
+    );
+
+    it('a drink taken back after that is out of the session again', async () => {
+      await comeToFront();
+      const draft = await openAndTap(1, 1);
+      await finishLater(draft);
+      await settle();
+      MorningRecap.takeBackRecapDrink(draft.added[1].id);
+      await settle();
+      const rest = (await readDraft()) ?? draft;
+      expect(rest.added).toHaveLength(1);
+      await hearFromServer();
+      expect(await save(rest)).toEqual({
+        status: 'ended',
+        end: {
+          ts: planRecap(sample.night, undefined)?.lastDrinkTime,
+          isAbout: false,
+        },
+      });
+      expect(await describeSent()).toEqual([
+        'add beer 22:00',
+        'add wine 00:35',
+        DELETE_ENTRY,
+        `${SET_TIMES} 23:50`,
+        `${END} 23:50`,
+      ]);
+      expect(getSessionEntries(await readStored())).toHaveLength(6);
+    });
+
+    it('a session closed after that has the drinks and keeps its end', async () => {
+      await comeToFront();
+      const draft = await openAndTap(1, 1);
+      await finishLater(draft);
+      await settle();
+      await restart();
+      await hearFromServer({...ENDED_ELSEWHERE, end_time: now.time});
+      expect(await save(draft)).toEqual({status: 'not-running', canOpen: true});
+      expect(await describeSent()).toEqual([
+        'add beer 22:00',
+        'add wine 00:35',
+      ]);
+      expect(await readStored()).toMatchObject({end_time: now.time});
+      expect(getSessionEntries(await readStored())).toHaveLength(7);
+    });
   });
 });
 

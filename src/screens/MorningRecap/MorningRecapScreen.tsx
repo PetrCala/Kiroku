@@ -84,6 +84,12 @@ function logFailure(error: unknown) {
   });
 }
 
+/**
+ * The ways to finish a recap: "Save and end the session", the cross, and
+ * "Finish later", which is there when the session couldn't be checked.
+ */
+type WayToFinish = 'save' | 'leave' | 'later';
+
 type OpenRecapProps = {
   sessionId: DrinkingSessionId;
 
@@ -100,10 +106,13 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
   const {drinkKeys, drinksToUnits, getDrink} = useRecapDrinks(firstNight);
   const {preferredLocale} = useLocalize();
   const dayStartHour = useOwnDayStartHour();
-  // Which of the two ways to finish is waiting for its answer.
-  const [finishing, setFinishing] = useState<'save' | 'leave'>();
-  // Which of the two was refused, until something changes or it's tried again.
-  const [refused, setRefused] = useState<'save' | 'leave'>();
+  // Which of the ways to finish is waiting for its answer.
+  const [finishing, setFinishing] = useState<WayToFinish>();
+  // Which of them was refused, until something changes or it's tried again.
+  const [refused, setRefused] = useState<{
+    way: WayToFinish;
+    isUnconfirmed: boolean;
+  }>();
   const [savedEnd, setSavedEnd] = useState<RecapEnd>();
   // What `finishRecap` found out. The rest of the time the sessions say it.
   const [foundEnded, setFoundEnded] = useState<MorningRecapProps['ended']>();
@@ -168,10 +177,13 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
     foundEnded ??
     endedElsewhere ??
     (isEmptied ? {canOpen: false, isEmptied} : undefined);
-  // Two tabs share the drinks, and the other one may have saved them.
+  // Two tabs share the drinks, and the other one may have saved them. Or they
+  // got in from here before the session ended: with "Finish later", or right
+  // during the save. The live copy has those first.
+  const entriesNow = getRecapNight({stored, live}, sessionId)?.entries;
   const savedCount =
     shownDraft?.added.filter(({id}) => {
-      const entry = storedSession?.entries?.[id];
+      const entry = entriesNow?.[id];
       return !!entry && !entry.deleted;
     }).length ?? 0;
   const ended = over && {
@@ -184,7 +196,7 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
     }),
   };
 
-  const onAnswer = (result: RecapResult, shouldEnd: boolean) => {
+  const onAnswer = (result: RecapResult, way: WayToFinish) => {
     switch (result.status) {
       case 'ended':
         setSavedEnd(result.end);
@@ -200,19 +212,26 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
       case 'refused':
       default:
         setFinishing(undefined);
-        setRefused(shouldEnd ? 'save' : 'leave');
+        setRefused({way, isUnconfirmed: result.reason === 'unconfirmed'});
     }
   };
 
-  const finish = (shouldEnd: boolean) => {
-    setRefused(undefined);
-    setFinishing(shouldEnd ? 'save' : 'leave');
-    finishRecap(shownDraft ?? createDraft(sessionId), {shouldEnd, now})
+  const finish = (way: WayToFinish) => {
+    // "Finish later" is on the refusal, which stays there while the recap goes.
+    if (way !== 'later') {
+      setRefused(undefined);
+    }
+    setFinishing(way);
+    finishRecap(shownDraft ?? createDraft(sessionId), {
+      shouldEnd: way === 'save',
+      ...(way === 'later' && {shouldKeepDraft: true}),
+      now,
+    })
       .catch((error: unknown): RecapResult => {
         logFailure(error);
         return {status: 'refused', reason: 'unavailable'};
       })
-      .then(result => onAnswer(result, shouldEnd));
+      .then(result => onAnswer(result, way));
   };
 
   const leaveEnded = (then: () => void) => {
@@ -230,6 +249,11 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
       leaveEnded(goBack);
       return;
     }
+    // It was said that what they added is kept. It isn't over with this.
+    if (refused?.isUnconfirmed) {
+      finish('later');
+      return;
+    }
     // It was said that the drinks can't get into the session as they are. They
     // stay in the draft, and the recap can be opened again.
     if (refused) {
@@ -237,7 +261,7 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
       return;
     }
     if (addedCount > 0) {
-      finish(false);
+      finish('leave');
       return;
     }
     // Nothing to lose, so nothing to wait for. It still counts as seen.
@@ -296,8 +320,11 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
             refusal={
               refused
                 ? {
-                    onTryAgain: () => finish(refused === 'save'),
+                    onTryAgain: () => finish(refused.way),
                     onLeaveEmpty: leaveEmpty,
+                    onFinishLater: refused.isUnconfirmed
+                      ? () => finish('later')
+                      : undefined,
                     onDismiss: () => setRefused(undefined),
                   }
                 : undefined
@@ -313,7 +340,7 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
               takeBackRecapDrink(id);
             }}
             onStepChange={setRecapStep}
-            onSave={() => finish(true)}
+            onSave={() => finish('save')}
             onClose={leave}
             onOpenSession={() =>
               leaveEnded(() => {

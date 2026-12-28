@@ -364,6 +364,94 @@ describe('saving', () => {
   });
 });
 
+describe('a session that could not be checked', () => {
+  const LATER = {shouldEnd: false, shouldKeepDraft: true, now};
+  const saveUnconfirmed = async (draft?: RecapDraft) => {
+    open(draft);
+    save();
+    await answer({status: 'refused', reason: 'unconfirmed'});
+  };
+
+  it('can be tried again', async () => {
+    await saveUnconfirmed(WITH_DRINK);
+    expect(recap()).toMatchObject({isSaving: false, isLocked: false});
+    act(() => recap().refusal?.onTryAgain());
+    expect(recap()).toMatchObject({isSaving: true, isLocked: true});
+    expect(finishRecap).toHaveBeenLastCalledWith(WITH_DRINK, {
+      shouldEnd: true,
+      now,
+    });
+    await answer({status: 'ended', end: {ts: now.time, isAbout: true}});
+    fade();
+    expect(went).toEqual([HOME]);
+  });
+
+  it.each<[string, () => void]>([
+    ['"Finish later"', () => act(() => recap().refusal?.onFinishLater?.())],
+    ['the cross', cross],
+    ['Escape', () => act(() => mockEscape.mock.lastCall?.[0]())],
+  ])('is kept for later with %s', async (_name, press) => {
+    await saveUnconfirmed(WITH_DRINK);
+    press();
+    expect(finishRecap).toHaveBeenCalledTimes(2);
+    expect(finishRecap).toHaveBeenLastCalledWith(WITH_DRINK, LATER);
+    // It stays as it is until it's gone, and takes nothing more.
+    expect(recap()).toMatchObject({isLocked: true, isSaving: false});
+    expect(recap().refusal).toBeDefined();
+    await answer({status: 'left'});
+    expect(recap().refusal).toBeDefined();
+    fade();
+    expect(went).toEqual([BACK]);
+    expect(discardRecapDraft).not.toHaveBeenCalled();
+  });
+
+  it('is not over either when nothing was added', async () => {
+    await saveUnconfirmed(EMPTY);
+    cross();
+    expect(finishRecap).toHaveBeenLastCalledWith(EMPTY, LATER);
+    await answer({status: 'left'});
+    fade();
+    expect(went).toEqual([BACK]);
+    expect(finishRecap).toHaveBeenCalledTimes(2);
+  });
+
+  it('says so when even that is refused, and tries the same again', async () => {
+    await saveUnconfirmed(WITH_DRINK);
+    act(() => recap().refusal?.onFinishLater?.());
+    await answer({status: 'refused', reason: 'unavailable'});
+    expect(recap().isLocked).toBe(false);
+    expect(recap().refusal).toBeDefined();
+    expect(recap().refusal?.onFinishLater).toBeUndefined();
+    act(() => recap().refusal?.onTryAgain());
+    expect(finishRecap).toHaveBeenLastCalledWith(WITH_DRINK, LATER);
+  });
+
+  it('offers it for nothing else', async () => {
+    open(WITH_DRINK);
+    save();
+    await answer({status: 'refused', reason: 'full'});
+    expect(recap().refusal?.onFinishLater).toBeUndefined();
+  });
+
+  it('that turns out to have ended keeps what got in', async () => {
+    const {rerender} = open(WITH_DRINK);
+    save();
+    // The drink is in the live copy, and the server's answer isn't here yet.
+    const [entry] = Object.values(night.entries ?? {});
+    mockOnyx = {
+      ...mockOnyx,
+      [ONYXKEYS.ONGOING_SESSION_DATA]: {
+        ...night,
+        entries: {...night.entries, new: entry},
+      },
+    };
+    mockStored = {[sessionId]: {...night, ongoing: false}};
+    rerender(<MorningRecapScreen />);
+    await answer({status: 'not-running', canOpen: true});
+    expect(recap().ended).toEqual({canOpen: true, saved: 'all'});
+  });
+});
+
 describe('the opening', () => {
   it('plays for a night that is new', () => {
     open();

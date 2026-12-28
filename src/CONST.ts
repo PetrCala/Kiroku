@@ -322,6 +322,14 @@ const CONST = {
     LINE_MAX_NAMED_HOURS: 8,
     // How long a session counts as done. Far past `MAX_LAST_DRINK_AGE`.
     KEEP_DONE: 30 * 24 * 60 * 60 * 1000,
+    // How long the recap waits for the server before it gives up: to open by
+    // itself after a return to the app, and to end a session.
+    SYNC_WAIT: 5 * 1000,
+    // The bar on Home after a save: how long it stays, how long with a screen
+    // reader on or while it's pointed at, and how old a save may be to get one.
+    ENDED_BAR_TIME: 8 * 1000,
+    ENDED_BAR_TIME_EXTENDED: 30 * 1000,
+    ENDED_BAR_MAX_AGE: 60 * 1000,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {
@@ -723,6 +731,9 @@ const CONST = {
     // A session takes part this long after its last drink (or its start), so
     // one that somebody forgot to end doesn't match over breakfast.
     SESSION_ACTIVE_MS: 3 * 60 * 60 * 1000,
+    // A drink entered this long after its own time says nothing about now, so it
+    // doesn't count as the last one.
+    LATE_ENTRY_MS: 30 * 60 * 1000,
     // The key the server's answers carry the matches under. It is not an Onyx
     // key: matches stay in memory (`src/libs/Nearby/matchesStore`).
     MATCHES_KEY: 'nearbyMatches',

@@ -112,15 +112,23 @@ type RecapResult =
   /** The drinks are in the session, and it's still running */
   | {status: 'left'}
   /**
-   * It's no longer running: ended, closed or deleted elsewhere. Nothing was
-   * written. `canOpen` is whether there's still a session to open.
+   * It's no longer running: ended, closed or deleted elsewhere. This recap
+   * hasn't ended it. As a rule nothing was written, but the drinks can be in it
+   * when that happened right during the save. `canOpen` is whether there's still
+   * a session to open.
    */
   | {status: 'not-running'; canOpen: boolean}
   /**
-   * The app wouldn't take one of the drinks, so the session hasn't ended and
-   * the draft is as it was. `unavailable`: it can't write at all right now.
+   * The session hasn't ended, and the draft is as it was.
+   * - `full`, `no-units`: the app wouldn't take one of the drinks.
+   * - `unconfirmed`: the server didn't answer, so the session may have ended on
+   *   another device, and this phone doesn't know.
+   * - `unavailable`: it can't write at all right now.
    */
-  | {status: 'refused'; reason: Exclude<RecapDrinkCheck, 'ok'> | 'unavailable'};
+  | {
+      status: 'refused';
+      reason: Exclude<RecapDrinkCheck, 'ok'> | 'unconfirmed' | 'unavailable';
+    };
 
 export type {
   PlacedRecapDrink,
