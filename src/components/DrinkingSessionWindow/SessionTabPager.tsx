@@ -30,6 +30,7 @@ import {
   RIGHT_MODAL_SWIPE_BACK_WIDTH,
 } from '@libs/Navigation/AppNavigator/getRootNavigatorScreenOptions';
 import RightModalSwipeBackContext from '@libs/Navigation/AppNavigator/RightModalSwipeBackContext';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import swallowClickAfterDrag from '@libs/swallowClickAfterDrag';
 import CONST from '@src/CONST';
 import NAVIGATORS from '@src/NAVIGATORS';
@@ -398,12 +399,13 @@ function SessionTabPager({
           crossing.get(),
         );
         const step = crossing.get() ? reach.high - reach.low : 1;
+        const velocityX = getReleaseVelocity(event.velocityX);
         if (didSucceed) {
           restingPosition.set(
             getSettledPosition(
               position.get(),
               restingPosition.get(),
-              event.velocityX,
+              velocityX,
               reach,
             ),
           );
@@ -411,7 +413,7 @@ function SessionTabPager({
         slideTo(
           position,
           restingPosition.get(),
-          width.get() > 0 ? (-event.velocityX / width.get()) * step : 0,
+          width.get() > 0 ? (-velocityX / width.get()) * step : 0,
         );
         runOnJS(endSwipe)(restingPosition.get());
       });

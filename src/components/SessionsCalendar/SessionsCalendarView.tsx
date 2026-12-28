@@ -24,6 +24,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import DateUtils from '@libs/DateUtils';
 import Str from '@libs/common/str';
 import {timestampToDateString} from '@libs/DataHandling';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import setCalendarLocale from '@libs/setCalendarLocale';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import DayComponent from './DayComponent';
@@ -341,14 +342,15 @@ function SessionsCalendarView({
 
           const SWIPE_THRESHOLD = 60;
           const VELOCITY_THRESHOLD = 400;
+          const velocityX = getReleaseVelocity(e.velocityX);
           if (
             e.translationX < -SWIPE_THRESHOLD ||
-            e.velocityX < -VELOCITY_THRESHOLD
+            velocityX < -VELOCITY_THRESHOLD
           ) {
             runOnJS(goToNextMonth)();
           } else if (
             e.translationX > SWIPE_THRESHOLD ||
-            e.velocityX > VELOCITY_THRESHOLD
+            velocityX > VELOCITY_THRESHOLD
           ) {
             runOnJS(goToPreviousMonth)();
           }

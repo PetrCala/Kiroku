@@ -19,6 +19,7 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import type {DrinkKey} from '@src/types/onyx';
@@ -251,7 +252,8 @@ function DrinkWheel({
           withDelay(PRESS_AFTER_TURN_GUARD_MS, withTiming(0, {duration: 0})),
         );
         const coasted =
-          position.get() - (event.velocityY * FLICK_SECONDS) / ROW_HEIGHT;
+          position.get() -
+          (getReleaseVelocity(event.velocityY) * FLICK_SECONDS) / ROW_HEIGHT;
         const settled = Math.round(coasted);
         target.set(settled);
         position.set(

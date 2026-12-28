@@ -8,6 +8,7 @@ import {
 } from 'react-native-gesture-handler';
 import {runOnJS} from 'react-native-reanimated';
 import useThemeStyles from '@hooks/useThemeStyles';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import SwipeBackGestureContext from './SwipeBackGestureContext';
 
 // A rightward swipe past this distance (px) — or faster than the velocity
@@ -62,7 +63,7 @@ function SwipeBackGestureDetector({
           }
           if (
             e.translationX > SWIPE_DISTANCE_THRESHOLD ||
-            e.velocityX > SWIPE_VELOCITY_THRESHOLD
+            getReleaseVelocity(e.velocityX) > SWIPE_VELOCITY_THRESHOLD
           ) {
             runOnJS(onSwipeBack)();
           }

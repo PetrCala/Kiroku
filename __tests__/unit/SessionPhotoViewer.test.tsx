@@ -29,6 +29,7 @@ import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import type {SessionPhotoViewerPhoto} from '@components/SessionPhotoViewer';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
 import getPlatform from '@libs/getPlatform';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import Navigation from '@libs/Navigation/Navigation';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import * as SessionPhotoActions from '@userActions/SessionPhoto';
@@ -45,6 +46,12 @@ jest.mock('react-native-worklets', () =>
 jest.mock('@libs/getPlatform', () => ({
   __esModule: true,
   default: jest.fn(() => 'iOS'),
+}));
+
+// The speed as the gesture has it, unless a test says otherwise.
+jest.mock('@libs/getReleaseVelocity', () => ({
+  __esModule: true,
+  default: jest.fn((velocity: number) => velocity),
 }));
 
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -442,8 +449,8 @@ describe('a photo whose smaller file is on the device already', () => {
 });
 
 describe('dragging the photo down', () => {
-  /** A drag down that's let go of far below where it started. */
-  function dragDown() {
+  /** A fast drag down, let go of far below where it started if not told otherwise. */
+  function dragDown(distance = 180) {
     act(() => {
       fireGestureHandler<PanGesture>(
         getByGestureTestId('session-photo-viewer-pan'),
@@ -451,11 +458,11 @@ describe('dragging the photo down', () => {
           // The test helper drags sideways unless told otherwise.
           {state: State.BEGAN, translationX: 0, translationY: 0},
           {state: State.ACTIVE, translationX: 0, translationY: 40},
-          {translationX: 0, translationY: 180, velocityY: 1500},
+          {translationX: 0, translationY: distance, velocityY: 1500},
           {
             state: State.END,
             translationX: 0,
-            translationY: 180,
+            translationY: distance,
             velocityY: 1500,
           },
         ],
@@ -495,5 +502,17 @@ describe('dragging the photo down', () => {
     expect(screen.getByTestId('session-photo-viewer').props.animationType).toBe(
       'fade',
     );
+  });
+
+  it('closes the viewer after a short, fast one, unless it was held at the end', async () => {
+    const {onClose} = renderViewer();
+
+    jest.mocked(getReleaseVelocity).mockReturnValueOnce(0);
+    dragDown(60);
+    await act(async () => {});
+    expect(onClose).not.toHaveBeenCalled();
+
+    dragDown(60);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 });
