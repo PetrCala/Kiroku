@@ -22,13 +22,18 @@ jest.mock('@hooks/useUnsentChanges', () => ({
   default: () => mockUnsentChanges,
 }));
 
+const mockSetLoadingText = jest.fn<Promise<void>, [string | null]>();
+jest.mock('@userActions/App', () => ({
+  setLoadingText: (text: string | null) => mockSetLoadingText(text),
+}));
 jest.mock('@userActions/Session', () => ({signOut: jest.fn()}));
 jest.mock('@libs/actions/Session', () => ({signOut: jest.fn()}));
 
+const mockAuth: {currentUser: {email: string; reload: () => void} | null} = {
+  currentUser: null,
+};
 jest.mock('@context/global/FirebaseContext', () => ({
-  useFirebase: () => ({
-    auth: {currentUser: {email: 'jane@example.com', reload: jest.fn()}},
-  }),
+  useFirebase: () => ({auth: mockAuth}),
 }));
 
 jest.mock('@hooks/useFeatureFlag', () => ({
@@ -336,6 +341,8 @@ beforeEach(() => {
   mockUnsentChanges = undefined;
   signOut.mockReset();
   signOut.mockResolvedValue(undefined);
+  mockSetLoadingText.mockClear();
+  mockAuth.currentUser = {email: 'jane@example.com', reload: jest.fn()};
 });
 
 describe.each([
@@ -402,5 +409,39 @@ describe.each([
 
     expect(screen.getByText(prompt)).toBeTruthy();
     expect(signOut).not.toHaveBeenCalled();
+  });
+});
+
+// The Settings screen sits inside the tabs, so its own loader would leave the
+// tab bar showing. The app-wide one covers it.
+describe('the loader while signing out from Settings', () => {
+  async function signOutFromSettings() {
+    await open(<SettingsScreen />);
+    fireEvent.press(screen.getByText(SIGN_OUT));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('confirm'));
+    });
+  }
+
+  it('covers the app and is left to the sign-out to take down', async () => {
+    signOut.mockImplementation(async () => {
+      expect(mockSetLoadingText.mock.calls).toEqual([
+        ['settingsScreen.signingOut'],
+      ]);
+      mockAuth.currentUser = null;
+    });
+
+    await signOutFromSettings();
+
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(mockSetLoadingText.mock.calls).toEqual([
+      ['settingsScreen.signingOut'],
+    ]);
+  });
+
+  it('comes down when the sign-out fails', async () => {
+    await signOutFromSettings();
+
+    expect(mockSetLoadingText.mock.lastCall).toEqual([null]);
   });
 });

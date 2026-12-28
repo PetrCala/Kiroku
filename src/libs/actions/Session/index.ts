@@ -14,11 +14,9 @@ import * as PlusActions from '@userActions/Plus';
 import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
-import navigationRef from '@libs/Navigation/navigationRef';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 import ONYXKEYS from '@src/ONYXKEYS';
-import SCREENS from '@src/SCREENS';
 import ERRORS from '@src/ERRORS';
 import clearCache from './clearCache';
 
@@ -47,24 +45,6 @@ function clearSignInData() {
   });
 }
 
-/**
- * Reset all current params of the Home route
- */
-function resetHomeRouteParams() {
-  Navigation.isNavigationReady().then(() => {
-    // `getState` returns nothing until the first navigation.
-    const routes = navigationRef.current?.getState()?.routes;
-    const homeRoute = routes?.find(route => route.name === SCREENS.HOME);
-
-    const emptyParams: Record<string, undefined> = {};
-    Object.keys(homeRoute?.params ?? {}).forEach(paramKey => {
-      emptyParams[paramKey] = undefined;
-    });
-
-    Navigation.setParams(emptyParams, homeRoute?.key ?? '');
-  });
-}
-
 /** Save the information about whether the app has attempted to auto login the user */
 function setHasCheckedAutoLogin(val: boolean) {
   if (hasCheckedAutoLogin === val) {
@@ -80,7 +60,7 @@ function setHasCheckedAutoLogin(val: boolean) {
 /**
  * Put any logic that needs to run when we are signed out here. `SignOutCleanup` runs it whenever the login ends, whether this tab or another one signed out.
  * - Cancels pending network calls - any lingering requests are discarded to prevent unwanted storage writes
- * - Clears all current params of the Home route - the login page URL should not contain any parameter
+ * - Forgets the selected tab - the next sign-in opens on Home, and the login page URL holds nothing from the tabs
  */
 function cleanupSession() {
   // An answer that lands after the store is cleared would put this user's data
@@ -106,7 +86,7 @@ function cleanupSession() {
   // When they last finished a session and that they don't have Plus, in a key
   // that outlives the sign-out.
   PlusActions.forgetPerson();
-  resetHomeRouteParams();
+  Navigation.isNavigationReady().then(Navigation.forgetTabs);
   // Wipe the entire Onyx store except the device-/build-level allowlist
   // (`KEYS_TO_PRESERVE`). This is the security-critical step of sign-out and of
   // account deletion (CloseAccount routes through this same path): every per-user

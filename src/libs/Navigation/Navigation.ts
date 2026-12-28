@@ -217,6 +217,27 @@ function resetToHome() {
 }
 
 /**
+ * Drop what the tabs remember, the selected one included, so that they open on
+ * Home the next time they mount. For signing out: the signed-out screens reuse
+ * the tabs' route and would hand its state to the next sign-in.
+ */
+function forgetTabs() {
+  // No navigator is up after a render crash, and so there's nothing to drop.
+  if (!navigationRef.isReady()) {
+    return;
+  }
+  const rootState = navigationRef.getRootState();
+  navigationRef.resetRoot({
+    ...rootState,
+    routes: rootState.routes.map(route =>
+      route.name === NAVIGATORS.BOTTOM_TAB_NAVIGATOR
+        ? {...route, state: undefined}
+        : route,
+    ),
+  });
+}
+
+/**
  * Update route params for the specified route.
  */
 function setParams(params: Record<string, unknown>, routeKey = '') {
@@ -274,6 +295,7 @@ function waitForProtectedRoutes(): Promise<void> {
 
 export default {
   dismissModal,
+  forgetTabs,
   getActiveRoute,
   getModalFlowBeneath,
   getPreviousScreenName,

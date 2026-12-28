@@ -29,6 +29,7 @@ import * as PersistedRequests from '@userActions/PersistedRequests';
 import * as SessionDelete from '@userActions/SessionDelete';
 import * as QueuedOnyxUpdates from '@userActions/QueuedOnyxUpdates';
 import HttpUtils from '@libs/HttpUtils';
+import Navigation from '@libs/Navigation/Navigation';
 import * as Pusher from '@libs/Pusher/pusher';
 import Timing from '@userActions/Timing';
 
@@ -57,7 +58,7 @@ jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
   default: {
     isNavigationReady: jest.fn(() => Promise.resolve()),
-    setParams: jest.fn(),
+    forgetTabs: jest.fn(),
     goBack: jest.fn(),
     navigate: jest.fn(),
     waitForProtectedRoutes: jest.fn(() => Promise.resolve()),
@@ -161,6 +162,13 @@ describe('Session.cleanupSession – Onyx purge wiring', () => {
       momentAt: null,
       withoutPlus: null,
     });
+  });
+
+  it('forgets the tabs, so that the next sign-in opens on Home', async () => {
+    Session.cleanupSession();
+    await Promise.resolve();
+
+    expect(Navigation.forgetTabs).toHaveBeenCalled();
   });
 
   it('still tears down the socket, request queue, and timing data', () => {
