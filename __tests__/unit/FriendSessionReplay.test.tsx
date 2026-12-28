@@ -5,9 +5,10 @@
  * The session replay on a friend's session page (docs/session-replay.md, 1
  * and 3). What this pins down: the number block is empty while the page
  * arrives and plays once it has; a tap on the number plays it again; any
- * other touch or a scroll ends a play where it would have ended, and the same
- * touch never starts the next; on a photo a tap is the number's only where the
- * number lies; and with the flag off the page is the one it was.
+ * other touch or a scroll puts the block at rest, a play that runs and one
+ * that hasn't begun alike, and the same touch never starts the next; on a
+ * photo a tap is the number's only where the number lies, for a phone's touch
+ * and for a browser's click; and with the flag off the page is the one it was.
  *
  * The play's clock is held at its start until a test lets it land.
  */
@@ -20,6 +21,7 @@ import type {SessionPhotoViewerProps} from '@components/SessionPhotoViewer';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useFriendProfile from '@hooks/useFriendProfile';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import type GetPressLocationY from '@libs/getPressLocationY/types';
 import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -198,6 +200,22 @@ jest.mock('@components/ProfileImage', () => ({
   default: () => null,
 }));
 jest.mock('expo-image', () => ({Image: () => null}));
+
+// Where a press landed is worked out the phones' way, and for the tests that
+// say so the browsers' way. Both by their full names, or the phones' one
+// would be taken for both.
+const mockPressLocation: {isInBrowser: boolean} = {isInBrowser: false};
+jest.mock('@libs/getPressLocationY', () => {
+  const onPhone = jest.requireActual<{default: GetPressLocationY}>(
+    '@libs/getPressLocationY/index.native.ts',
+  ).default;
+  const inBrowser = jest.requireActual<{default: GetPressLocationY}>(
+    '@libs/getPressLocationY/index.ts',
+  ).default;
+  const getPressLocationY: GetPressLocationY = event =>
+    mockPressLocation.isInBrowser ? inBrowser(event) : onPhone(event);
+  return {__esModule: true, default: getPressLocationY};
+});
 jest.mock('react-native-linear-gradient', () => {
   const {View} = require('react-native') as {
     View: React.ComponentType<Record<string, unknown>>;
@@ -357,20 +375,52 @@ async function land() {
   });
 }
 
-/** What the number block is driven by: `undefined` at rest. */
+/** What the number block is driven by: `undefined` when it never played. */
 const drive = () => mockNumberBlock.mock.calls.at(-1)?.[0].replay;
+
+/** Where the clock of a block at rest stands: past the end of any play. */
+const REST = CONST.SESSION_REPLAY.PLAY_MAX;
+
+/** The block keeps its drive and rests: its clock stands at the end. */
+function expectAtRest() {
+  expect(drive()?.time.get()).toBe(REST);
+}
+
+/** What the page does with a touch before anything else on it sees it. */
+const pageTouchHandler = () =>
+  (
+    screen.getByTestId('friend-session-page').props as {
+      onStartShouldSetResponderCapture?: () => boolean;
+    }
+  ).onStartShouldSetResponderCapture;
 
 /** A touch that begins somewhere on the page, as the page sees it first. */
 function touchPage() {
   let wantsTheTouch: unknown;
   act(() => {
-    wantsTheTouch = (
-      screen.getByTestId('friend-session-page').props as {
-        onStartShouldSetResponderCapture: () => boolean;
-      }
-    ).onStartShouldSetResponderCapture();
+    wantsTheTouch = pageTouchHandler()?.();
   });
   return wantsTheTouch;
+}
+
+const scrollProps = () =>
+  screen.getByTestId('friend-session-scroll').props as {
+    onScroll?: () => void;
+    scrollEventThrottle?: number;
+  };
+
+function readPlayed() {
+  return new Promise<Record<string, Record<string, number>> | undefined>(
+    resolve => {
+      const connection = Onyx.connectWithoutView({
+        key: ONYXKEYS.SESSION_REPLAY_PLAYED,
+        callback: value => {
+          Onyx.disconnect(connection);
+          resolve(value);
+        },
+      });
+    },
+  );
 }
 
 beforeAll(() => Onyx.init({keys: ONYXKEYS}));
@@ -379,6 +429,7 @@ beforeEach(async () => {
   jest.clearAllMocks();
   mockPlays.length = 0;
   mockPage.arrive = undefined;
+  mockPressLocation.isInBrowser = false;
   await Onyx.clear();
   jest.mocked(useFriendPreferences).mockReturnValue({
     preferences: OWNER_PREFERENCES,
@@ -416,8 +467,23 @@ describe('a page without a photo', () => {
 
     await land();
 
-    expect(drive()).toBeUndefined();
+    expectAtRest();
     expect(mockPlays).toHaveLength(1);
+  });
+
+  it('keeps the block on one drive from the empty frame to rest', async () => {
+    await renderPage();
+    const time = drive()?.time;
+
+    await arrive();
+    await land();
+
+    // The views that drew the play go on drawing the block.
+    expect(
+      mockNumberBlock.mock.calls.every(
+        ([props]) => props.replay?.time === time,
+      ),
+    ).toBe(true);
   });
 
   it('plays again on a tap on the number', async () => {
@@ -439,8 +505,8 @@ describe('a page without a photo', () => {
 
     expect(touchPage()).toBe(false);
 
-    expect(drive()).toBeUndefined();
-    expect(time?.get()).toBe(640);
+    expectAtRest();
+    expect(drive()?.time).toBe(time);
   });
 
   it('does not start the next play with the touch that ended one', async () => {
@@ -452,7 +518,7 @@ describe('a page without a photo', () => {
     fireEvent.press(screen.getByTestId('friend-session-replay', HIDDEN));
     await settleTurns(3);
 
-    expect(drive()).toBeUndefined();
+    expectAtRest();
     expect(mockPlays).toHaveLength(1);
 
     // The next tap is a new touch.
@@ -466,18 +532,79 @@ describe('a page without a photo', () => {
   it('ends a play on a scroll, and hears no scroll at rest', async () => {
     await renderPage();
     await arrive();
-    const scroll = () =>
-      screen.getByTestId('friend-session-scroll').props as {
-        onScroll?: () => void;
-      };
-    expect(scroll().onScroll).toBeDefined();
+    expect(scrollProps().onScroll).toBeDefined();
 
     fireEvent.scroll(screen.getByTestId('friend-session-scroll'), {
       nativeEvent: {contentOffset: {y: 12}},
     });
 
-    expect(drive()).toBeUndefined();
-    expect(scroll().onScroll).toBeUndefined();
+    expectAtRest();
+    expect(scrollProps().onScroll).toBeUndefined();
+  });
+
+  describe('touched before the play has begun', () => {
+    it('is settled at once by a touch, and the play never starts', async () => {
+      await renderPage();
+      expect(drive()?.time.get()).toBe(0);
+
+      // A tap on the owner while the page still slides in.
+      expect(touchPage()).toBe(false);
+
+      expectAtRest();
+
+      // The page arriving afterwards starts nothing behind what the tap opened.
+      await arrive();
+
+      expectAtRest();
+      expect(mockPlays).toHaveLength(0);
+    });
+
+    it('is settled by a scroll', async () => {
+      await renderPage();
+      expect(scrollProps().onScroll).toBeDefined();
+
+      fireEvent.scroll(screen.getByTestId('friend-session-scroll'), {
+        nativeEvent: {contentOffset: {y: 12}},
+      });
+      await arrive();
+
+      expectAtRest();
+      expect(scrollProps().onScroll).toBeUndefined();
+      expect(mockPlays).toHaveLength(0);
+    });
+
+    it('is not remembered as played, so the next open plays it', async () => {
+      await renderPage();
+      touchPage();
+      await arrive();
+
+      expect(await readPlayed()).toBeUndefined();
+
+      screen.unmount();
+      await renderPage();
+      await arrive();
+
+      expect(mockPlays).toHaveLength(1);
+      expect((await readPlayed())?.[ME]).toBeDefined();
+    });
+
+    it('does not play on that touch when it is a tap on the number', async () => {
+      await renderPage();
+
+      touchPage();
+      fireEvent.press(screen.getByTestId('friend-session-replay', HIDDEN));
+      await settleTurns(3);
+
+      expectAtRest();
+      expect(mockPlays).toHaveLength(0);
+
+      // The next tap on the number plays it.
+      touchPage();
+      fireEvent.press(screen.getByTestId('friend-session-replay', HIDDEN));
+      await settleTurns(3);
+
+      expect(mockPlays).toHaveLength(1);
+    });
   });
 
   it('opens settled the second time', async () => {
@@ -510,7 +637,10 @@ describe('a page without a photo', () => {
     ).toBe(true);
     expect(mockPlays).toHaveLength(0);
     expect(screen.queryByTestId('friend-session-replay', HIDDEN)).toBeNull();
-    expect(touchPage()).toBe(false);
+    // It looks at no touch and hears no scroll.
+    expect(pageTouchHandler()).toBeUndefined();
+    expect(scrollProps().onScroll).toBeUndefined();
+    expect(scrollProps().scrollEventThrottle).toBeUndefined();
   });
 
   it('offers no tap on a night of one block', async () => {
@@ -525,6 +655,7 @@ describe('a page without a photo', () => {
     expect(drive()).toBeUndefined();
     expect(mockPlays).toHaveLength(0);
     expect(screen.queryByTestId('friend-session-replay', HIDDEN)).toBeNull();
+    expect(pageTouchHandler()).toBeUndefined();
   });
 });
 
@@ -561,7 +692,7 @@ describe('a page with a photo', () => {
     expect(mockPlays).toHaveLength(1);
 
     await land();
-    expect(drive()).toBeUndefined();
+    expectAtRest();
   });
 
   it('plays again on a tap where the number lies, without opening the photo', async () => {
@@ -613,5 +744,94 @@ describe('a page with a photo', () => {
 
     expect(mockPlays).toHaveLength(0);
     expect(mockViewer.mock.calls.at(-1)?.[0].initialIndex).toBe(0);
+  });
+
+  describe('in a browser', () => {
+    /** How far down the window the photo begins. */
+    const PHOTO_TOP = 56;
+
+    /**
+     * A click on the photo as a browser's pressable hands it over: React's
+     * event around the browser's own click, which says where on the screen it
+     * landed and has no `locationY`.
+     */
+    function clickPhotoAt(y: number, init: MouseEventInit = {}) {
+      const nativeEvent = new window.MouseEvent('click', {
+        bubbles: true,
+        detail: 1,
+        clientY: PHOTO_TOP + y,
+        ...init,
+      });
+      expect('locationY' in nativeEvent).toBe(false);
+      fireEvent.press(screen.getByTestId('friend-session-photo-0'), {
+        nativeEvent,
+        currentTarget: {
+          getBoundingClientRect: () => ({
+            top: PHOTO_TOP,
+            left: 0,
+            width: WIDTH,
+            height: PHOTO_HEIGHT,
+          }),
+        },
+      });
+    }
+
+    beforeEach(() => {
+      mockPressLocation.isInBrowser = true;
+    });
+
+    it('plays again on a click where the number lies, without opening the photo', async () => {
+      await renderPage();
+      await arrive();
+      await land();
+      layOutNumber();
+
+      clickPhotoAt(PHOTO_HEIGHT - NUMBER_HEIGHT + 1);
+      await settleTurns(3);
+
+      expect(mockPlays).toHaveLength(2);
+      expect(mockViewer).not.toHaveBeenCalled();
+    });
+
+    it('opens the photo on a click above the number', async () => {
+      await renderPage();
+      await arrive();
+      await land();
+      layOutNumber();
+
+      clickPhotoAt(PHOTO_HEIGHT - NUMBER_HEIGHT - 1);
+      await settleTurns(3);
+
+      expect(mockPlays).toHaveLength(1);
+      expect(mockViewer.mock.calls.at(-1)?.[0].initialIndex).toBe(0);
+    });
+
+    it('opens the photo on a click made with a key, wherever the browser puts it', async () => {
+      await renderPage();
+      await arrive();
+      await land();
+      layOutNumber();
+
+      clickPhotoAt(PHOTO_HEIGHT - 1, {detail: 0});
+      await settleTurns(3);
+
+      expect(mockPlays).toHaveLength(1);
+      expect(mockViewer.mock.calls.at(-1)?.[0].initialIndex).toBe(0);
+    });
+
+    it('would open the photo on every click if it looked for a touch place', async () => {
+      // What the page did before: the phones' way finds no place in a click.
+      mockPressLocation.isInBrowser = false;
+      await renderPage();
+      await arrive();
+      await land();
+      layOutNumber();
+
+      clickPhotoAt(PHOTO_HEIGHT - 1);
+      await settleTurns(3);
+
+      expect(mockPlays).toHaveLength(1);
+      expect(mockViewer.mock.calls.at(-1)?.[0].initialIndex).toBe(0);
+    });
   });
 });

@@ -8,7 +8,7 @@ import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionNumbers} from '@libs/SessionNumbers';
-import type {SessionReplayDrive} from '@libs/SessionReplay';
+import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
 import SessionNumberDrinks from './SessionNumberDrinks';
 import SessionNumberScale from './SessionNumberScale';
 import SessionReplayNumbers from './SessionReplayNumbers';
@@ -39,10 +39,12 @@ type SessionNumberBlockProps = {
   cardRadius?: number;
 
   /**
-   * A play of the session replay (docs/session-replay.md, 4.4), from
-   * `useSessionReplay`. With it the block draws the night as far as the play
+   * The session replay's drive (docs/session-replay.md, 4.4), from
+   * `useSessionReplay`. With it the block draws the night as far as its clock
    * has got: the number, the drink counts and the bar. The words beside the
-   * number stay as they are at rest. Left out, it's the block at rest.
+   * number stay as they are at rest. With the clock at the end it draws the
+   * block at rest, so a page keeps the drive after a play. Left out, it's the
+   * block as a card draws it.
    */
   replay?: SessionReplayDrive;
 };
@@ -57,7 +59,8 @@ type SessionNumberBlockProps = {
  * to be said by whatever labels the card or the page.
  *
  * A session page can play the night on it (`replay`). The last frame of a play
- * is the block at rest.
+ * is the block at rest, drawn by the same views, so nothing under a finger is
+ * replaced when a play ends.
  */
 function SessionNumberBlock({
   numbers,
@@ -82,15 +85,40 @@ function SessionNumberBlock({
     ),
   ];
 
-  // The row with a number and counts of its own choosing: the session's at
-  // rest, and what a play has reached during one.
-  const renderRow = (shownUnits: number, shownCounts?: number[]) => (
+  const unitsStyle = [
+    styles.sessionSummaryUnits,
+    isOnPhoto && styles.textOnPhoto,
+  ];
+
+  // The row: the session's own, and for a block with a drive the frame its
+  // clock is at. A driven row has the settled layout in every frame. The
+  // number lies over an unseen copy of the settled one, and so does each
+  // count, and nothing on the way is written wider than what it settles on
+  // (`getSessionReplayTimeline`). So nothing beside them moves or wraps
+  // another way while they step, and the last frame is the row at rest.
+  const renderRow = (frame?: SessionReplayFrame) => (
     <View style={[styles.sessionNumberRow, rowStyle]}>
-      <Text
-        style={[styles.sessionSummaryUnits, isOnPhoto && styles.textOnPhoto]}
-        testID="session-number-units">
-        {shownUnits}
-      </Text>
+      {frame ? (
+        <View>
+          <Text
+            style={[unitsStyle, styles.opacity0]}
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            aria-hidden
+            testID="session-number-units-hold">
+            {units}
+          </Text>
+          <Text
+            style={[unitsStyle, styles.sessionNumberStepped]}
+            testID="session-number-units">
+            {frame.units}
+          </Text>
+        </View>
+      ) : (
+        <Text style={unitsStyle} testID="session-number-units">
+          {units}
+        </Text>
+      )}
       <View style={[styles.flexShrink0, styles.ml2]}>
         <Text style={supportingTextStyle} numberOfLines={1}>
           {translate('sessionNumbers.units', {unitCount: units})}
@@ -106,7 +134,7 @@ function SessionNumberBlock({
       </View>
       <SessionNumberDrinks
         drinkCounts={drinkCounts}
-        shownCounts={shownCounts}
+        shownCounts={frame?.counts}
         isOnPhoto={isOnPhoto}
       />
     </View>
@@ -115,11 +143,9 @@ function SessionNumberBlock({
   return (
     <View>
       {replay ? (
-        <SessionReplayNumbers replay={replay}>
-          {frame => renderRow(frame.units, frame.counts)}
-        </SessionReplayNumbers>
+        <SessionReplayNumbers replay={replay}>{renderRow}</SessionReplayNumbers>
       ) : (
-        renderRow(units)
+        renderRow()
       )}
       <SessionNumberScale
         numbers={numbers}

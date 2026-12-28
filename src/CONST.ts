@@ -202,7 +202,8 @@ const CONST = {
     // arrives empty and the night plays once on its number, and the switch for
     // it in Settings > Preferences. Off in every build, internal ones included,
     // until it has been seen on a phone, so it is deliberately not in
-    // `INTERNAL_BUILD_FEATURES`. Read it through `useSessionReplay`.
+    // `INTERNAL_BUILD_FEATURES`. A session page reads it through
+    // `useSessionReplay`.
     SESSION_REPLAY: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be

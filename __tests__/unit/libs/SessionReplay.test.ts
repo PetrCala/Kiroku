@@ -9,10 +9,10 @@ import {MAX_SINGLE_DRINK_BLOCKS} from '@libs/SessionNumbers';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import {
   getBlockGrowth,
-  getLandedCount,
   getRevealedShare,
   getSessionReplayFrame,
   getSessionReplayTimeline,
+  isSameSessionReplayFrame,
 } from '@libs/SessionReplay';
 import type {SessionReplayTimeline} from '@libs/SessionReplay';
 import CONST from '@src/CONST';
@@ -83,14 +83,15 @@ describe('getSessionReplayTimeline', () => {
   });
 
   it('counts the units up block by block', () => {
+    // 1, 1.5, 3, 4 and 4.5: a night that settles on a half shows the halves.
     const {steps} = timelineOf(
-      night([['beer'], ['small_beer'], ['cocktail'], ['beer']]),
+      night([['beer'], ['small_beer'], ['cocktail'], ['beer'], ['small_beer']]),
     );
 
-    expect(steps.map(step => step.units)).toEqual([1, 1.5, 3, 4]);
+    expect(steps.map(step => step.units)).toEqual([1, 1.5, 3, 4, 4.5]);
   });
 
-  it('rounds the units on the way and ends on the session own number', () => {
+  it('ends on the session own number, whatever the blocks float to', () => {
     // Ten drinks of 1.2 units add up to 11.999..., and the session says 12.
     const numbers = night(Array.from({length: 10}, (): NightDrink => ['wine']));
     const {steps} = timelineOf(numbers);
@@ -99,8 +100,9 @@ describe('getSessionReplayTimeline', () => {
       numbers.drinkBlocks.reduce((sum, block) => sum + block.units, 0),
     ).not.toBe(12);
     expect(numbers.units).toBe(12);
+    // On the way to a whole number the steps are whole (1.2 is 1, 3.6 is 4).
     expect(steps.map(step => step.units)).toEqual([
-      1.2, 2.4, 3.6, 4.8, 6, 7.2, 8.4, 9.6, 10.8, 12,
+      1, 2, 4, 5, 6, 7, 8, 10, 11, 12,
     ]);
     expect(steps.at(-1)?.units).toBe(numbers.units);
   });
@@ -248,10 +250,133 @@ describe('getSessionReplayFrame', () => {
 
   it('says how many blocks have started to land', () => {
     expect(
-      [0, 1, 250, 251, 500, 501, 640].map(time =>
-        getLandedCount(time, timeline),
+      [0, 1, 250, 251, 500, 501, 640].map(
+        time => getSessionReplayFrame(time, timeline).landed,
       ),
     ).toEqual([0, 1, 1, 2, 2, 3, 3]);
+  });
+
+  it('stays the settled block however far past the end the clock stands', () => {
+    // A block at rest keeps its clock at the longest a play can be.
+    expect(
+      getSessionReplayFrame(CONST.SESSION_REPLAY.PLAY_MAX, timeline),
+    ).toEqual(getSessionReplayFrame(640, timeline));
+  });
+});
+
+describe('isSameSessionReplayFrame', () => {
+  const timeline = timelineOf(night([['beer'], ['wine'], ['beer']]));
+  const at = (time: number) => getSessionReplayFrame(time, timeline);
+
+  it('holds between two blocks, and for the empty frame', () => {
+    expect(isSameSessionReplayFrame(at(1), at(250))).toBe(true);
+    expect(isSameSessionReplayFrame(at(-5), at(0))).toBe(true);
+    expect(isSameSessionReplayFrame(at(501), at(640))).toBe(true);
+  });
+
+  it('ends when a block starts to land', () => {
+    expect(isSameSessionReplayFrame(at(0), at(1))).toBe(false);
+    expect(isSameSessionReplayFrame(at(250), at(251))).toBe(false);
+  });
+
+  it('tells two nights apart that have as many blocks', () => {
+    // The same three blocks landed, and another number on them.
+    const other = timelineOf(night([['beer'], ['wine'], ['wine']]));
+    const settled = getSessionReplayFrame(640, other);
+
+    expect(settled.landed).toBe(at(640).landed);
+    expect(isSameSessionReplayFrame(at(640), settled)).toBe(false);
+    // Another drink of a type the number doesn't tell apart.
+    const counts = {...at(640), counts: [1, 2]};
+    expect(isSameSessionReplayFrame(at(640), counts)).toBe(false);
+  });
+});
+
+describe('the numbers on the way', () => {
+  /** How wide a number is written: a figure counts 1, the point less. */
+  const widthOf = (value: number) => {
+    const text = String(value);
+    const figures = text.replace(/\D/g, '').length;
+    return figures + (text.length - figures) / 2;
+  };
+  const unitsOf = (numbers: SessionNumbers) =>
+    timelineOf(numbers).steps.map(step => step.units);
+
+  it('have no more decimals than the number they settle on', () => {
+    // Five wines of 1.2 units land as 1.2, 2.4, 3.6, 4.8 and 6.
+    const wines = night(Array.from({length: 5}, (): NightDrink => ['wine']));
+
+    expect(wines.units).toBe(6);
+    expect(unitsOf(wines)).toEqual([1, 2, 4, 5, 6]);
+  });
+
+  it('keep the decimals of a number that settles with some', () => {
+    // 1, 2.2 and 3.2.
+    expect(unitsOf(night([['beer'], ['wine'], ['beer']]))).toEqual([
+      1, 2.2, 3.2,
+    ]);
+  });
+
+  it('round a half up', () => {
+    // 1, 2, 3 and 3.5 on the way to 5.
+    const numbers = night([
+      ['beer'],
+      ['beer'],
+      ['beer'],
+      ['small_beer'],
+      ['wine', 1.25],
+    ]);
+
+    // The wine is a whole one and a quarter of one: 4.7, then 5.
+    expect(numbers.units).toBe(5);
+    expect(unitsOf(numbers)).toEqual([1, 2, 3, 4, 5, 5]);
+  });
+
+  it('never go back, and never pass the settled number', () => {
+    // Nine beers and a half, a beer, a beer, a small one: 9.5, 10.5, 11.5, 12.
+    const numbers = night([['beer', 9.5], ['beer'], ['beer'], ['small_beer']]);
+    const units = unitsOf(numbers);
+
+    expect(numbers.units).toBe(12);
+    expect(units.slice(-5)).toEqual([9, 10, 11, 12, 12]);
+    units.forEach((value, index) => {
+      expect(value).toBeGreaterThanOrEqual(index === 0 ? 0 : units[index - 1]);
+      expect(value).toBeLessThanOrEqual(numbers.units);
+    });
+  });
+
+  it('are never written wider than the settled number, nor is any count', () => {
+    const nights: SessionNumbers[] = [
+      night(Array.from({length: 5}, (): NightDrink => ['wine'])),
+      night([['beer', 9.5], ['beer'], ['beer'], ['small_beer']]),
+      night([['beer', 3.5], ['wine'], ['beer'], ['small_beer']]),
+      night([['beer', 0.5], ['beer', 0.5], ['wine', 2.25], ['beer']]),
+      night([['small_beer'], ['small_beer'], ['wine', 12]]),
+      beers(16),
+    ];
+
+    nights.forEach(numbers => {
+      const settledCounts = numbers.drinkCounts.map(({count}) => count);
+      timelineOf(numbers).steps.forEach(step => {
+        expect(widthOf(step.units)).toBeLessThanOrEqual(widthOf(numbers.units));
+        step.counts.forEach((count, type) => {
+          expect(count).toBeLessThanOrEqual(settledCounts[type]);
+          expect(widthOf(count)).toBeLessThanOrEqual(
+            widthOf(settledCounts[type]),
+          );
+        });
+      });
+    });
+  });
+
+  it('write a count on the way to a whole one whole', () => {
+    // Half a beer, half a beer: the count reads 1 and stays 1.
+    const numbers = night([['beer', 0.5], ['beer', 0.5], ['wine']]);
+
+    expect(numbers.drinkCounts.at(0)).toEqual({key: 'beer', count: 1});
+    expect(timelineOf(numbers).steps.map(step => step.counts.at(0))).toEqual([
+      1, 1, 1,
+    ]);
   });
 });
 
@@ -294,10 +419,9 @@ describe('getRevealedShare', () => {
       expect(revealed).toBeGreaterThanOrEqual(previous);
       previous = revealed;
     }
-    expect(getRevealedShare(timeline.duration, timeline, shares)).toBeCloseTo(
-      8 / 12,
-      9,
-    );
+    expect(
+      getRevealedShare(timeline.duration - 0.001, timeline, shares),
+    ).toBeCloseTo(8 / 12, 6);
   });
 
   it('is each block share times how far that block has grown', () => {
@@ -309,5 +433,26 @@ describe('getRevealedShare', () => {
       0.25 + 0.25 * 0.875,
       9,
     );
+  });
+
+  it('is the whole strip once the play has ended, the empty part too', () => {
+    const numbers = beers(8);
+    const timeline = timelineOf(numbers);
+    const shares = numbers.drinkBlocks.map(block => block.units / 12);
+
+    expect(getRevealedShare(timeline.duration, timeline, shares)).toBe(1);
+    expect(
+      getRevealedShare(CONST.SESSION_REPLAY.PLAY_MAX, timeline, shares),
+    ).toBe(1);
+  });
+
+  it('never passes the whole strip, whatever the shares float to', () => {
+    const numbers = beers(12);
+    const timeline = timelineOf(numbers);
+    const shares = numbers.drinkBlocks.map(() => 1 / 12 + 1e-12);
+
+    expect(
+      getRevealedShare(timeline.duration - 0.001, timeline, shares),
+    ).toBeLessThanOrEqual(1);
   });
 });

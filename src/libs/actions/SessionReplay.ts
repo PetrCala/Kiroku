@@ -12,6 +12,12 @@ Onyx.connectWithoutView({
   },
 });
 
+// Read once so that a session page finds the switch at hand when it opens.
+Onyx.connectWithoutView({
+  key: ONYXKEYS.SESSION_REPLAY_AUTOPLAY,
+  callback: () => {},
+});
+
 /**
  * Remember that a session's replay has started on this device, so that the
  * session opens settled from now on (docs/session-replay.md, 3). Stays on the

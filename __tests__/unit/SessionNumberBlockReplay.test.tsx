@@ -1,30 +1,32 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * The number block during a session replay (docs/session-replay.md, 4.4):
- * what the number, the drink counts and the bar draw from a play's clock, and
- * that the end of a play is the block at rest. The block at rest has its own
- * tests in SessionNumberBlock.test.tsx, which know nothing of a play.
+ * The number block with the session replay's drive (docs/session-replay.md,
+ * 4.4): what the number, the drink counts and the bar draw from the clock,
+ * that the row keeps one layout while they step, and that with the clock at
+ * the end the same views draw the block at rest. The block without a drive
+ * has its own tests in SessionNumberBlock.test.tsx, which know nothing of a
+ * play.
  */
 import React from 'react';
 import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import type {ReactTestInstance} from 'react-test-renderer';
 import type * as Reanimated from 'react-native-reanimated';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import SessionReplayNumbers from '@components/SessionNumberBlock/SessionReplayNumbers';
 import type {SessionNumbers} from '@libs/SessionNumbers';
-import {getSessionReplayTimeline} from '@libs/SessionReplay';
-import type {SessionReplayDrive} from '@libs/SessionReplay';
+import {
+  getSessionReplayFrame,
+  getSessionReplayTimeline,
+} from '@libs/SessionReplay';
+import type {SessionReplayDrive, SessionReplayFrame} from '@libs/SessionReplay';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
+import CONST from '@src/CONST';
 import {beers, night} from '../utils/sessionNights';
+import type {NightDrink} from '../utils/sessionNights';
 
 /** What the clock's watchers do when it moves, one for each mounted watcher. */
 const mockWatchers = new Set<() => void>();
@@ -102,6 +104,8 @@ const lightTheme = jest.requireActual<{default: ThemeColors}>(
 
 const WIDTH = 300;
 const HIDDEN = {includeHiddenElements: true};
+/** Where the clock of a block at rest stands: past the end of any play. */
+const REST = CONST.SESSION_REPLAY.PLAY_MAX;
 
 type Clock = Reanimated.SharedValue<number>;
 
@@ -153,19 +157,35 @@ function renderPlay(numbers: SessionNumbers, time = 0, width = WIDTH) {
   const redraw = () =>
     view.rerender(<SessionNumberBlock numbers={numbers} replay={{...drive}} />);
   redraw();
-  return {clock, redraw};
+  return {clock, redraw, unmount: view.unmount};
 }
 
-const units = () =>
-  screen.getByTestId('session-number-units').props.children as number;
+const shownIn = (testID: string) =>
+  screen.getByTestId(testID, HIDDEN).props.children as number;
+
+const units = () => shownIn('session-number-units');
 
 function count(key: string) {
   const drink = screen.getByTestId(`session-number-drink-${key}`);
   const style = StyleSheet.flatten(drink.props.style as ViewStyle);
   return {
-    shown: within(drink).getByText(/^[\d.]+$/).props.children as number,
+    shown: shownIn(`session-number-drink-${key}-count`),
     isSeen: style.opacity !== 0,
   };
+}
+
+/** The values whose place the row keeps free: the number's, then each count's. */
+const held = (keys: string[]) => [
+  shownIn('session-number-units-hold'),
+  ...keys.map(key => shownIn(`session-number-drink-${key}-hold`)),
+];
+
+/** The kind of every view under one, top down: what React would have to swap. */
+function shapeOf(node: ReactTestInstance | string): unknown {
+  if (typeof node === 'string') {
+    return 'text';
+  }
+  return [String(node.type), node.children.map(shapeOf)];
 }
 
 type Shift = {translateX: number};
@@ -281,7 +301,11 @@ describe('the number and the counts during a play', () => {
     );
     await moveTo(clock, 10);
     const drawn = drawRow.mock.calls.length;
-    expect(drawRow).toHaveBeenLastCalledWith({units: 1, counts: [1, 0]});
+    expect(drawRow).toHaveBeenLastCalledWith({
+      landed: 1,
+      units: 1,
+      counts: [1, 0],
+    });
 
     // Fifteen frames in which no block lands.
     for (let time = 26; time <= 250; time += 16) {
@@ -292,7 +316,118 @@ describe('the number and the counts during a play', () => {
 
     await moveTo(clock, 251);
     expect(drawRow).toHaveBeenCalledTimes(drawn + 1);
-    expect(drawRow).toHaveBeenLastCalledWith({units: 2.2, counts: [1, 1]});
+    expect(drawRow).toHaveBeenLastCalledWith({
+      landed: 2,
+      units: 2.2,
+      counts: [1, 1],
+    });
+  });
+
+  it('show what the one frame function says, at every moment of a play', async () => {
+    const drive = driveOf(NIGHT, makeClock());
+    const drawRow = jest.fn<null, [SessionReplayFrame]>(() => null);
+    render(
+      <SessionReplayNumbers replay={drive}>{drawRow}</SessionReplayNumbers>,
+    );
+
+    for (const time of [0, 1, 250, 251, 500, 501, 640, REST]) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(drive.time, time);
+      expect(drawRow.mock.calls.at(-1)?.at(0)).toEqual(
+        getSessionReplayFrame(time, drive.timeline),
+      );
+    }
+  });
+});
+
+describe('the row layout during a play', () => {
+  // Five wines of 1.2 units, which settle on 6.
+  const WINES = night(Array.from({length: 5}, (): NightDrink => ['wine']));
+  // A beer of 3.5 among others: 3.5 units land on the way to a whole number.
+  const MIXED = night([['beer', 3.5], ['wine'], ['beer'], ['small_beer']]);
+
+  const settled = (numbers: SessionNumbers) => [
+    numbers.units,
+    ...numbers.drinkCounts.map(({count: settledCount}) => settledCount),
+  ];
+  const keys = (numbers: SessionNumbers) =>
+    numbers.drinkCounts.map(({key}) => key);
+
+  it('keeps the place of the settled number and counts in every frame', async () => {
+    const {clock} = renderPlay(MIXED);
+    const {timeline} = driveOf(MIXED, clock);
+
+    expect(units()).toBe(0);
+    expect(held(keys(MIXED))).toEqual(settled(MIXED));
+
+    for (const step of timeline.steps) {
+      // eslint-disable-next-line no-await-in-loop -- one block after another
+      await moveTo(clock, step.at + 1);
+      expect(held(keys(MIXED))).toEqual(settled(MIXED));
+    }
+    await moveTo(clock, REST);
+    expect(held(keys(MIXED))).toEqual(settled(MIXED));
+  });
+
+  it('never shows a number written wider than the place it has', async () => {
+    const {clock} = renderPlay(WINES);
+    const {timeline} = driveOf(WINES, clock);
+    const shown: number[] = [];
+
+    for (const step of timeline.steps) {
+      // eslint-disable-next-line no-await-in-loop -- one block after another
+      await moveTo(clock, step.at + 1);
+      shown.push(units());
+    }
+
+    // 1.2, 2.4, 3.6 and 4.8 on the way to 6 would each be wider than it.
+    expect(shown).toEqual([1, 2, 4, 5, 6]);
+    expect(shown.every(value => String(value).length <= 1)).toBe(true);
+  });
+
+  it('lays the stepping number over the kept place, which is not seen', () => {
+    renderPlay(MIXED);
+
+    const hold = screen.getByTestId('session-number-units-hold', HIDDEN);
+    const shown = screen.getByTestId('session-number-units');
+    const holdStyle = StyleSheet.flatten(hold.props.style as ViewStyle);
+    const shownStyle = StyleSheet.flatten(shown.props.style as ViewStyle);
+
+    expect(holdStyle.opacity).toBe(0);
+    expect(hold.props.importantForAccessibility).toBe('no');
+    expect(shownStyle).toEqual(
+      expect.objectContaining({position: 'absolute', left: 0, top: 0}),
+    );
+    // Set the same way, so the kept place is as high and as wide.
+    const {opacity, ...holdText} = holdStyle;
+    const {position, left, top, ...shownText} = shownStyle;
+    expect(shownText).toEqual(holdText);
+  });
+
+  it('keeps a drink type that comes late in its place, as wide as it ends', async () => {
+    const numbers = night([['beer'], ['beer'], ['wine', 12]]);
+    const {clock} = renderPlay(numbers);
+
+    await moveTo(clock, 1);
+
+    expect(count('wine')).toEqual({shown: 0, isSeen: false});
+    expect(held(['beer', 'wine'])).toEqual([16.4, 2, 12]);
+  });
+
+  it('is drawn by the same views from the empty frame to the block at rest', async () => {
+    const {clock} = renderPlay(MIXED);
+    const row = () =>
+      shapeOf(
+        screen.getByTestId('session-number-units').parent?.parent?.parent ??
+          'text',
+      );
+    const empty = row();
+
+    for (const time of [1, 300, 600, 720, REST]) {
+      // eslint-disable-next-line no-await-in-loop -- one moment after another
+      await moveTo(clock, time);
+      expect(row()).toEqual(empty);
+    }
   });
 });
 
@@ -314,6 +449,13 @@ describe('the bar during a play', () => {
     expect(bar().opacity).toBe(0);
   });
 
+  it('shows all of itself at rest without waiting to know how wide it is', () => {
+    renderPlay(beers(3), REST, 0);
+
+    expect(bar().opacity).toBe(1);
+    expect(Math.abs(bar().window)).toBe(0);
+  });
+
   it('uncovers the blocks from the left as they land', () => {
     // Each beer is a twelfth of the bar. 320 ms in, the first has landed, the
     // second is 87.5 % there and the third waits, so 1.875 twelfths show.
@@ -331,9 +473,9 @@ describe('the bar during a play', () => {
     expect(bar().window + bar().blocks).toBe(0);
   });
 
-  it('ends with the window over every block: where they end, on a bar they do not fill', () => {
+  it('has uncovered every block as the play ends, on a bar they do not fill', () => {
     // Eight units of the twelve that fill a bar of 300 points.
-    renderPlay(beers(8), 1040);
+    renderPlay(beers(8), 1039.99);
 
     expect(bar()).toEqual({
       window: -100,
@@ -343,11 +485,22 @@ describe('the bar during a play', () => {
     });
   });
 
+  it('lies in its place, moved by nothing, from the end of the play on', () => {
+    [1040, REST].forEach(time => {
+      const view = renderPlay(beers(8), time);
+
+      expect(Math.abs(bar().window)).toBe(0);
+      expect(Math.abs(bar().blocks)).toBe(0);
+      expect(bar().opacity).toBe(1);
+      view.unmount();
+    });
+  });
+
   it('ends with the window in its place on a full bar', () => {
     renderPlay(beers(12), 1360);
 
     expect(Math.abs(bar().window)).toBe(0);
-    expect(bar().blocks).toBe(0);
+    expect(Math.abs(bar().blocks)).toBe(0);
   });
 
   it('draws the same blocks as at rest, inside the window', () => {
@@ -372,6 +525,106 @@ describe('the bar during a play', () => {
             .style as ViewStyle,
       ),
     ).toEqual(resting);
+  });
+});
+
+describe('a block that keeps its drive at rest', () => {
+  const NIGHT = night([['beer', 3.5], ['wine'], ['beer'], ['small_beer']]);
+
+  /** What a user sees of the block: the number, each count, the blocks. */
+  function seen(numbers: SessionNumbers) {
+    return {
+      units: units(),
+      counts: numbers.drinkCounts.map(({key}) => {
+        const drink = screen.getByTestId(`session-number-drink-${key}`);
+        const shown = screen.queryByTestId(`session-number-drink-${key}-count`);
+        return {
+          count: shown
+            ? (shown.props.children as number)
+            : numbers.drinkCounts.find(drinkCount => drinkCount.key === key)
+                ?.count,
+          opacity: StyleSheet.flatten(drink.props.style as ViewStyle).opacity,
+        };
+      }),
+      blocks: numbers.drinkBlocks.map(
+        (_, index) =>
+          screen.getByTestId(`session-number-block-${index}`, HIDDEN).props
+            .style as ViewStyle,
+      ),
+    };
+  }
+
+  it('draws what the block without a drive draws', () => {
+    const plain = render(<SessionNumberBlock numbers={NIGHT} />);
+    const withoutDrive = seen(NIGHT);
+    plain.unmount();
+
+    renderPlay(NIGHT, REST);
+
+    expect(seen(NIGHT)).toEqual(withoutDrive);
+    // The kept places are those of what is shown, so the row is laid out as
+    // the block without a drive lays it out.
+    expect(held(NIGHT.drinkCounts.map(({key}) => key))).toEqual([
+      NIGHT.units,
+      ...NIGHT.drinkCounts.map(({count: settled}) => settled),
+    ]);
+    expect(Math.abs(bar().window)).toBe(0);
+    expect(Math.abs(bar().blocks)).toBe(0);
+  });
+
+  it('draws another night whole when one comes in under it', () => {
+    const clock = makeClock(REST);
+    const view = render(
+      <SessionNumberBlock numbers={NIGHT} replay={driveOf(NIGHT, clock)} />,
+    );
+    // Sixteen beers play for longer than the night before them did.
+    const longer = beers(16);
+
+    view.rerender(
+      <SessionNumberBlock numbers={longer} replay={driveOf(longer, clock)} />,
+    );
+
+    expect(units()).toBe(16);
+    expect(count('beer')).toEqual({shown: 16, isSeen: true});
+    expect(Math.abs(bar().window)).toBe(0);
+  });
+});
+
+describe('a block that is handed another night while it waits', () => {
+  it('stays empty, with the new night in place', () => {
+    const clock = makeClock(0);
+    const numbers = beers(3);
+    const view = render(
+      <SessionNumberBlock numbers={numbers} replay={driveOf(numbers, clock)} />,
+    );
+    const more = night([['beer'], ['beer'], ['beer'], ['wine']]);
+
+    view.rerender(
+      <SessionNumberBlock numbers={more} replay={driveOf(more, clock)} />,
+    );
+
+    expect(units()).toBe(0);
+    expect(count('beer')).toEqual({shown: 0, isSeen: false});
+    expect(count('wine')).toEqual({shown: 0, isSeen: false});
+  });
+
+  it('comes up full when it comes up at rest', () => {
+    // Mounted anew with the clock at the end, as when the page moves the
+    // block from under a photo: no empty frame first.
+    const numbers = beers(3);
+    const drawRow = jest.fn<null, [SessionReplayFrame]>(() => null);
+
+    render(
+      <SessionReplayNumbers replay={driveOf(numbers, makeClock(REST))}>
+        {drawRow}
+      </SessionReplayNumbers>,
+    );
+
+    expect(drawRow.mock.calls.at(0)?.at(0)).toEqual({
+      landed: 3,
+      units: 3,
+      counts: [3],
+    });
   });
 });
 

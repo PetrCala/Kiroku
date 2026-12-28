@@ -75,30 +75,32 @@ type ScaleRevealProps = {
 };
 
 /**
- * The blocks during a session replay (docs/session-replay.md, 4.4), shown as
+ * The blocks of a bar that has a drive (docs/session-replay.md, 4.4), shown as
  * far as the night has landed. The blocks themselves don't move: a window
  * around them slides in from the left and they are held in place inside it, so
  * each one is uncovered from its left edge. That takes two moving views,
  * however many blocks there are, and no layout.
  *
- * At the end of the play the window lies over all of them, which is the bar at
- * rest.
+ * From the end of the play on the window lies in its place, over all of the
+ * bar and moved by nothing, which is the bar at rest. The page keeps it there,
+ * so the end of a play replaces no view.
  */
 function ScaleReveal({replay, shares, children}: ScaleRevealProps) {
   const styles = useThemeStyles();
   const {time, timeline} = replay;
-  // The bar's width in points. Until it's known nothing shows, which is also
-  // what a play begins with.
+  // The bar's width in points.
   const width = useSharedValue(0);
+  // The share of the bar that is still covered.
+  const covered = useDerivedValue(
+    () => 1 - getRevealedShare(time.get(), timeline, shares),
+  );
   // How far the window still is from its place, in whole points, so that the
   // blocks stay on the pixels they have at rest.
-  const offset = useDerivedValue(() =>
-    Math.round(
-      width.get() * (1 - getRevealedShare(time.get(), timeline, shares)),
-    ),
-  );
+  const offset = useDerivedValue(() => Math.round(width.get() * covered.get()));
   const windowStyle = useAnimatedStyle(() => ({
-    opacity: width.get() > 0 ? 1 : 0,
+    // Until the width is known the window can't be placed, and nothing shows,
+    // which is also what a play begins with. A bar at rest needs no placing.
+    opacity: width.get() > 0 || covered.get() === 0 ? 1 : 0,
     transform: [{translateX: -offset.get()}],
   }));
   const blocksStyle = useAnimatedStyle(() => ({
@@ -151,9 +153,10 @@ type SessionScaleProps = {
   cardRadius?: number;
 
   /**
-   * A play of the session replay (docs/session-replay.md, 4.4). With it the
-   * bar shows the night as far as it has landed. Left out, it's the bar at
-   * rest. A blackout has nothing to play and ignores it.
+   * The session replay's drive (docs/session-replay.md, 4.4). With it the bar
+   * shows the night as far as its clock has got, which from the end of a play
+   * on is all of it. Left out, it's the bar as a card draws it. A blackout has
+   * nothing to play and ignores it.
    */
   replay?: SessionReplayDrive;
 

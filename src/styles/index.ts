@@ -955,6 +955,14 @@ const staticStyles = (theme: ThemeColors) =>
       flexDirection: 'row',
     },
 
+    // The number or a drink count of a block a replay drives: it lies over an
+    // unseen copy of the settled one, which holds its place.
+    sessionNumberStepped: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+    },
+
     // One session in the Home feed (docs/session-feed.md, 8.3). Everything is
     // clipped to the card, because a photo and the scale run to its edges.
     sessionFeedCard: {

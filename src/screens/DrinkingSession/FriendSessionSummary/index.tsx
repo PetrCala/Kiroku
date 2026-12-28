@@ -130,7 +130,10 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
     numbers: shownNumbers,
     isReady: didArrive && !!shownNumbers,
   });
-  // A touch that ended a play doesn't also start the next one.
+  // Any touch puts the block at rest, from the page's first frame on: a play
+  // ends where it would have ended, and one that was still waiting for the
+  // page never starts behind whatever the touch opens. The touch that did so
+  // doesn't also start the next play.
   const didTouchEndPlayRef = useRef(false);
   const onTouchStart = () => {
     didTouchEndPlayRef.current = isPlaying;
@@ -209,16 +212,17 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
           <CustomStatusBarAndBackground isNested />
         </ThemeProvider>
       ) : null}
-      {/* Sees every touch on the page and takes none of them. */}
+      {/* Sees every touch on the page and takes none of them. Where the
+          night can't be played it has nothing to do and is only a box. */}
       <View
         style={styles.flex1}
-        onStartShouldSetResponderCapture={onTouchStart}
+        onStartShouldSetResponderCapture={canReplay ? onTouchStart : undefined}
         testID="friend-session-page">
         {hasPhotos ? null : <HeaderWithBackButton onBackButtonPress={goBack} />}
         <ScrollView
           contentContainerStyle={styles.pb5}
           onScroll={isPlaying ? finish : undefined}
-          scrollEventThrottle={SCROLL_EVENT_THROTTLE}
+          scrollEventThrottle={isPlaying ? SCROLL_EVENT_THROTTLE : undefined}
           testID="friend-session-scroll">
           {hasPhotos ? (
             <FriendSessionPhotos
