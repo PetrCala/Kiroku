@@ -97,8 +97,13 @@ const held: HeldSessionDelete = {
 };
 
 const bar = () => screen.queryByTestId('deleted-session-bar');
+/** Of the region around the bar, which is what floats. */
 const bottom = () => {
-  const {style} = bar()?.parent?.parent?.props as {style: ViewStyle};
+  let place = bar();
+  while (place && !place.props.accessibilityLiveRegion) {
+    place = place.parent;
+  }
+  const {style} = place?.props as {style: ViewStyle};
   return StyleSheet.flatten(style).bottom;
 };
 
