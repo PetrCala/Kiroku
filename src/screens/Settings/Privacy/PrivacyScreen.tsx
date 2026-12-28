@@ -20,8 +20,6 @@ import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import Switch from '@components/Switch';
 import Text from '@components/Text';
-import Button from '@components/Button';
-import ConfirmModal from '@components/ConfirmModal';
 import MenuItem from '@components/MenuItem';
 import ErrorMessageRow from '@components/ErrorMessageRow';
 import OfflineWithFeedback from '@components/OfflineWithFeedback';
@@ -108,7 +106,6 @@ function PrivacyScreen() {
   const areSuggestionsShown = !areSuggestionsOff;
   const isSuggestedToOthers = dataVisibility?.hide_from_suggestions !== true;
 
-  const [showPurgeConfirmModal, setShowPurgeConfirmModal] = useState(false);
   const purge = privacyMetadata?.locationPurge;
   let purgeStatus: string | undefined;
   if (purge?.pendingAction) {
@@ -208,11 +205,6 @@ function PrivacyScreen() {
         showAlert(translate('privacyScreen.error.save'), errorMessage);
       })
       .finally(() => setSavingTrackLocation(false));
-  };
-
-  const onConfirmPurge = () => {
-    SessionLocations.purgeAll();
-    setShowPurgeConfirmModal(false);
   };
 
   // "Your location history has been cleared." is for this visit only.
@@ -535,41 +527,26 @@ function PrivacyScreen() {
                 onClose={() => setIsLocationBlocked(false)}
               />
             ) : null}
-            <OfflineWithFeedback
-              pendingAction={purge?.pendingAction}
-              errors={purge?.errors}
-              onClose={SessionLocations.clearPurgeError}
-              style={styles.mb4}>
-              <View
-                style={[
-                  styles.flexRow,
-                  styles.alignItemsCenter,
-                  styles.justifyContentBetween,
-                ]}>
-                <View style={[styles.flexColumn, styles.flex1, styles.mr3]}>
-                  <Text style={[styles.textNormal, styles.textStrong]}>
-                    {translate('privacyScreen.clearLocationHistory.label')}
-                  </Text>
-                  <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                    {translate(
-                      'privacyScreen.clearLocationHistory.description',
-                    )}
-                  </Text>
-                  {purgeStatus ? (
-                    <Text style={[styles.textMicro, styles.mt1]}>
-                      {purgeStatus}
-                    </Text>
-                  ) : null}
-                </View>
-                <Button
-                  small
-                  danger
-                  text={translate('privacyScreen.clearLocationHistory.button')}
-                  onPress={() => setShowPurgeConfirmModal(true)}
-                />
-              </View>
-            </OfflineWithFeedback>
           </View>
+          <OfflineWithFeedback
+            pendingAction={purge?.pendingAction}
+            errors={purge?.errors}
+            errorRowStyles={styles.ph5}
+            onClose={SessionLocations.clearPurgeError}
+            style={styles.mb4}>
+            <MenuItem
+              title={translate('privacyScreen.clearLocationHistory.label')}
+              description={translate(
+                'privacyScreen.clearLocationHistory.description',
+              )}
+              furtherDetails={purgeStatus}
+              wrapperStyle={styles.sectionMenuItemTopDescription}
+              shouldShowRightIcon
+              onPress={() =>
+                Navigation.navigate(ROUTES.SETTINGS_PRIVACY_LOCATION_HISTORY)
+              }
+            />
+          </OfflineWithFeedback>
         </Section>
         <Section
           title={translate('privacyScreen.communicationsSection.title')}
@@ -615,18 +592,6 @@ function PrivacyScreen() {
             onPress={() => Navigation.navigate(ROUTES.SETTINGS_MANAGE_ACCOUNT)}
           />
         </Section>
-        <ConfirmModal
-          danger
-          title={translate('privacyScreen.clearLocationHistory.confirmTitle')}
-          prompt={translate('privacyScreen.clearLocationHistory.confirmPrompt')}
-          confirmText={translate(
-            'privacyScreen.clearLocationHistory.confirmAction',
-          )}
-          cancelText={translate('common.cancel')}
-          isVisible={showPurgeConfirmModal}
-          onConfirm={onConfirmPurge}
-          onCancel={() => setShowPurgeConfirmModal(false)}
-        />
       </ScrollView>
     </ScreenWrapper>
   );

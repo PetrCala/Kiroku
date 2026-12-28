@@ -791,11 +791,9 @@ export default {
     clearLocationHistory: {
       label: 'Clear location history',
       description: 'Delete all saved locations. Your sessions and drinks stay.',
-      button: 'Clear',
-      confirmTitle: 'Clear location history?',
       confirmPrompt:
-        'This will permanently delete every location attached to a drink in any of your sessions. The sessions themselves stay. You can re-enable location tagging at any time afterwards.',
-      confirmAction: 'Clear',
+        "This permanently deletes the location saved with every drink, in all your sessions. Your sessions and drinks stay, and location tagging isn't turned off.",
+      acknowledge: "I understand this can't be undone",
       success: 'Your location history has been cleared.',
       pending: 'Clearing your location history…',
       queued: "Your location history will be cleared when you're back online.",

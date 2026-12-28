@@ -899,11 +899,9 @@ export default {
       label: 'Vymazat historii polohy',
       description:
         'Smažte všechny uložené polohy. Vaše relace a drinky zůstanou.',
-      button: 'Vymazat',
-      confirmTitle: 'Vymazat historii polohy?',
       confirmPrompt:
-        'Tímto trvale smažete všechny polohy připojené k drinkům ve všech vašich relacích. Samotné relace zůstanou zachovány. Označování polohou můžete kdykoli později znovu zapnout.',
-      confirmAction: 'Vymazat',
+        'Tímto trvale smažete polohu uloženou u každého drinku ve všech svých relacích. Relace a drinky zůstanou a označování polohou se tím nevypne.',
+      acknowledge: 'Chápu, že to nejde vrátit zpět',
       success: 'Vaše historie polohy byla vymazána.',
       pending: 'Mazání historie polohy…',
       queued: 'Historie polohy se vymaže, až budete zase online.',
