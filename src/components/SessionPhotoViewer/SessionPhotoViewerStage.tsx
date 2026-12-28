@@ -20,6 +20,7 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getPlatform from '@libs/getPlatform';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import CONST from '@src/CONST';
 import type {SessionPhotoViewerPhoto} from './types';
 import {
@@ -543,7 +544,7 @@ function SessionPhotoViewerStage({
             currentIndex.get(),
             pageCount.get(),
             event.translationX,
-            event.velocityX,
+            getReleaseVelocity(event.velocityX),
             stageWidth.get(),
           );
           currentIndex.set(nextIndex);
@@ -561,14 +562,15 @@ function SessionPhotoViewerStage({
             ),
           );
         } else if (mode === PAN_MODE.DISMISS) {
-          if (shouldDismiss(dismissY.get(), event.velocityY)) {
+          const velocityY = getReleaseVelocity(event.velocityY);
+          if (shouldDismiss(dismissY.get(), velocityY)) {
             isClosing.set(true);
             scheduleOnRN(onDragCloseStart);
             // On at the speed it was thrown, fading as it goes.
             const closeTiming = {
               duration: getCloseDuration(
                 stageHeight.get() - dismissY.get(),
-                event.velocityY,
+                velocityY,
               ),
               easing: Easing.linear,
             };

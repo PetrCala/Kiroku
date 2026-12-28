@@ -24,6 +24,7 @@ import Text from '@components/Text';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useStyleUtils from '@hooks/useStyleUtils';
+import getReleaseVelocity from '@libs/getReleaseVelocity';
 import CONST from '@src/CONST';
 import type IconAsset from '@src/types/utils/IconAsset';
 import {
@@ -215,7 +216,9 @@ function SwipeToRevealRow({
         swipeGuard.set(
           withDelay(PRESS_AFTER_SWIPE_GUARD_MS, withTiming(0, {duration: 0})),
         );
-        const restingX = translateX.get() + event.velocityX * FLING_SECONDS;
+        const restingX =
+          translateX.get() +
+          getReleaseVelocity(event.velocityX) * FLING_SECONDS;
         runOnJS(settle)(didSucceed ? restingX < -actionsWidth / 2 : isOpen);
       });
   }, [
