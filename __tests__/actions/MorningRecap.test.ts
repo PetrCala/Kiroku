@@ -703,10 +703,14 @@ describe('what another device did', () => {
     ).toBeUndefined();
   });
 
-  it('shared it: it is its host who ends it, and nothing is written', async () => {
+  it.each<[string, Partial<DrinkingSession>]>([
+    ['shared it: it is its host who ends it', {shared: true}],
+    ["joined it with others': their rounds reach it", {joined_id: 'link'}],
+  ])('%s, and nothing is written', async (_name, change) => {
+    mockFlags.JOINED_SESSIONS = true;
     const draft = await openAndTap(0, 1);
     await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
-      [UID]: {[sessionId]: {shared: true}},
+      [UID]: {[sessionId]: change},
     });
     await settle();
     expect(

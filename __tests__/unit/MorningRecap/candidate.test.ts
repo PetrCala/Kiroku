@@ -1,7 +1,7 @@
 import {getRecapCandidate} from '@libs/MorningRecap';
 import {getSessionEntries} from '@libs/SessionEntries';
 import CONST from '@src/CONST';
-import type {DrinkingSession, RecapDraft} from '@src/types/onyx';
+import type {DrinkingSession, RecapDraft, SessionEntry} from '@src/types/onyx';
 import {
   buildNight,
   readTime,
@@ -223,9 +223,34 @@ describe('sessions it leaves alone', () => {
     ['one the server closed', {ongoing: false, auto_closed: true}],
     ['one entered afterwards', {type: CONST.SESSION.TYPES.EDIT}],
     ['a shared one', {shared: true}],
+    ['one joined with others', {joined_id: 'link'}],
     ['one with nothing logged', {entries: undefined}],
   ])('%s', (_name, session) => {
     expect(opensFor({drinks, session})).toBe(false);
+  });
+
+  it.each<[string, Partial<SessionEntry>]>([
+    ['a drink from their round', {round_id: 'round', poured_by: 'friend'}],
+    [
+      'a drink from a round for them',
+      {round_id: 'round', round_targets: {their_drink: 'friend'}},
+    ],
+  ])('one that has left the others, with %s', (_name, round) => {
+    const {night, sessions, ...rest} = buildNight({drinks});
+    const [[id, entry]] = Object.entries(night.entries ?? {});
+    // A round reaches the stored copy first.
+    const stored = {
+      ...night,
+      entries: {...night.entries, [id]: {...entry, ...round}},
+    };
+    expect(opens({...rest, night, sessions})).toBe(true);
+    expect(
+      opens({
+        ...rest,
+        night,
+        sessions: {...sessions, stored: {[rest.sessionId]: stored}},
+      }),
+    ).toBe(false);
   });
 
   it('one in the old format', () => {

@@ -1,4 +1,5 @@
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
+import {takesDrinksFromOthers} from '@libs/JoinedSessionDrinks';
 import {getSessionEntries, isSchemaV2Session} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {isSharedSession} from '@libs/SharedSessionUtils';
@@ -60,12 +61,17 @@ function getLatestSessionId(
   return latest?.id;
 }
 
-/** The user's own live session in the format the recap can write to. */
+/**
+ * The user's own live session in the format the recap can write to, with nobody
+ * else's rounds in it. Rounds reach a joined session for as long as it runs, so
+ * one that was forgotten can hold drinks the user never had.
+ */
 function isRecapKind(session: DrinkingSession): boolean {
   return (
     session.type === CONST.SESSION.TYPES.LIVE &&
     isSchemaV2Session(session) &&
-    !isSharedSession(session)
+    !isSharedSession(session) &&
+    !takesDrinksFromOthers(session)
   );
 }
 
