@@ -1066,6 +1066,18 @@ const staticStyles = (theme: ThemeColors) =>
       backgroundColor: theme.cardBG,
     },
 
+    // Over a card that has just arrived in the feed. It lies in the card's row,
+    // so it repeats the row's padding at the sides and the card's own shape.
+    sessionFeedArrivalHighlight: {
+      position: 'absolute',
+      top: 0,
+      right: 16,
+      bottom: 12,
+      left: 16,
+      borderRadius: 12,
+      backgroundColor: theme.appColor,
+    },
+
     // Who and when. The room on the right belongs to the "..." button, which
     // lies over the row instead of in it: it's a button of its own, and the
     // card around it is another.

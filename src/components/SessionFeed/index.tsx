@@ -22,6 +22,7 @@ import type {
   ViewStyle,
 } from 'react-native';
 import {View} from 'react-native';
+import {useReducedMotion} from 'react-native-reanimated';
 import FriendSuggestionsRow from '@components/FriendSuggestions/FriendSuggestionsRow';
 import {useUserData} from '@components/OnyxProvider';
 import HandoverContent from '@components/SkeletonHandover/HandoverContent';
@@ -42,6 +43,7 @@ import CONST from '@src/CONST';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import BackToTopButton from './BackToTopButton';
 import {isFeedAd, placeFeedAds} from './feedAds';
+import {ARRIVAL_FADE_DELAY, isFeedTopInView} from './feedArrival';
 import getFeedPerson from './getFeedPerson';
 import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
@@ -50,7 +52,9 @@ import SessionFeedAdRow from './SessionFeedAdRow';
 import SessionFeedAds, {NO_SLOTS} from './SessionFeedAds';
 import type {SessionFeedAdsHandle} from './SessionFeedAds';
 import openJoinedPage from './openJoinedPage';
+import SessionFeedArrivalHighlight from './SessionFeedArrivalHighlight';
 import SessionFeedCard from './SessionFeedCard';
+import SessionFeedCell, {FeedGlideContext} from './SessionFeedCell';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
 import SessionFeedSkeleton from './SessionFeedSkeleton';
@@ -66,6 +70,7 @@ import {
 } from './suggestionsRow';
 import type {HomeFeedRow, RowRange} from './suggestionsRow';
 import useBackToTopButton from './useBackToTopButton';
+import useFeedArrival from './useFeedArrival';
 
 /**
  * Fetch the next page once the user is within this fraction of the visible
@@ -315,6 +320,24 @@ function SessionFeed({
   const isFirstCardBelowScreen =
     distanceToFeed !== undefined && distanceToFeed > 0;
 
+  // A session that lands while the user looks at where the feed starts gets
+  // room made for it (`feedArrival`). What the last scroll said about that
+  // place, and before any scroll what holds at the top.
+  const feedTop = gap !== undefined ? gap.y + gap.height : undefined;
+  const [wasFeedTopInView, setWasFeedTopInView] = useState<boolean>();
+  const isWatchingFeedTop =
+    isFocused &&
+    isReady &&
+    phase === 'done' &&
+    (wasFeedTopInView ?? isFeedTopInView(0, feedTop, visibleHeight));
+  const arrival = useFeedArrival(rows, isWatchingFeedTop);
+  const isReducedMotion = useReducedMotion();
+  const isGlideOn = arrival.fresh !== undefined && !isReducedMotion;
+  const glide = useMemo(
+    () => ({keys: arrival.keys, isOn: isGlideOn}),
+    [arrival.keys, isGlideOn],
+  );
+
   // The last visit on which the user scrolled as far as the feed. From there on
   // nothing in it is news, whether or not they went through all of it.
   const [lastVisitInFeed, setLastVisitInFeed] = useState<number>();
@@ -323,6 +346,7 @@ function SessionFeed({
     backToTop.onScroll(nativeEvent);
     const {y} = nativeEvent.contentOffset;
     setIsAtTop(y <= NEW_BUTTON_SCROLL_LIMIT);
+    setWasFeedTopInView(isFeedTopInView(y, feedTop, visibleHeight));
     if (
       distanceToFeed !== undefined &&
       y > Math.max(distanceToFeed, NEW_BUTTON_SCROLL_LIMIT)
@@ -400,9 +424,21 @@ function SessionFeed({
     );
   };
 
-  const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => (
-    <HandoverContent phase={phase}>{renderRow(item)}</HandoverContent>
-  );
+  const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => {
+    const rowKey = getHomeRowKey(item);
+    const isArriving = arrival.fresh?.has(rowKey) ?? false;
+    return (
+      // The list reuses a row's views for another row. A card that arrived has
+      // a key of its own, so that it mounts for its fade and never again.
+      <HandoverContent
+        key={arrival.known.has(rowKey) ? rowKey : undefined}
+        phase={phase}
+        arrivalDelay={isArriving ? ARRIVAL_FADE_DELAY : undefined}>
+        {renderRow(item)}
+        {isArriving ? <SessionFeedArrivalHighlight /> : null}
+      </HandoverContent>
+    );
+  };
 
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
@@ -419,11 +455,12 @@ function SessionFeed({
   );
 
   return (
-    <>
+    <FeedGlideContext.Provider value={glide}>
       <FlashList
         ref={listRef}
         data={isReady ? rows : undefined}
         renderItem={renderItem}
+        CellRendererComponent={SessionFeedCell}
         keyExtractor={getHomeRowKey}
         getItemType={getHomeRowType}
         ListHeaderComponent={
@@ -530,7 +567,7 @@ function SessionFeed({
           onClose={() => setIsMenuVisible(false)}
         />
       )}
-    </>
+    </FeedGlideContext.Provider>
   );
 }
 

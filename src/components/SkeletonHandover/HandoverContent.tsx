@@ -4,6 +4,7 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 import FADE_CONFIG from './fadeConfig';
@@ -17,17 +18,25 @@ type HandoverContentProps = {
 
   /** For the view that fades in, which is around the content only if it does */
   style?: StyleProp<ViewStyle>;
+
+  /**
+   * Fade in whatever the phase, after this many milliseconds: for a row that
+   * comes to a list which is already showing, once the others make room.
+   */
+  arrivalDelay?: number;
 };
 
 function FadingIn({
   children,
   style,
-}: Pick<HandoverContentProps, 'children' | 'style'>) {
+  delay,
+}: Pick<HandoverContentProps, 'children' | 'style'> & {delay: number}) {
   const opacity = useSharedValue(0);
   const animatedStyle = useAnimatedStyle(() => ({opacity: opacity.get()}));
   useEffect(() => {
-    opacity.set(withTiming(1, FADE_CONFIG));
-  }, [opacity]);
+    const fade = withTiming(1, FADE_CONFIG);
+    opacity.set(delay > 0 ? withDelay(delay, fade) : fade);
+  }, [opacity, delay]);
 
   return (
     <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>
@@ -36,14 +45,30 @@ function FadingIn({
 
 /**
  * The content of a hand-over, or one row of it in a list. Mount it once there
- * is something to show: it fades in if that's while the skeleton fades out, and
- * is plain otherwise, such as for a row that comes later.
+ * is something to show: it fades in if that's while the skeleton fades out or
+ * the row is said to arrive, and is plain otherwise, such as for a row that
+ * comes with a later page.
  */
-function HandoverContent({children, phase, style}: HandoverContentProps) {
-  // Kept as it was at first. Changing it would mount the content again.
-  const [isFadedIn] = useState(phase === 'fading');
+function HandoverContent({
+  children,
+  phase,
+  style,
+  arrivalDelay,
+}: HandoverContentProps) {
+  // Kept as they were at first. Changing them would mount the content again,
+  // or start the fade over.
+  const [isFadedIn] = useState(
+    phase === 'fading' || arrivalDelay !== undefined,
+  );
+  const [delay] = useState(arrivalDelay ?? 0);
 
-  return isFadedIn ? <FadingIn style={style}>{children}</FadingIn> : children;
+  return isFadedIn ? (
+    <FadingIn style={style} delay={delay}>
+      {children}
+    </FadingIn>
+  ) : (
+    children
+  );
 }
 
 HandoverContent.displayName = 'HandoverContent';

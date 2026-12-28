@@ -4,9 +4,11 @@
  * Home around the feed (docs/session-feed.md, 8.2): the button that counts the
  * new ones on a short screen, the one back to the top, when friends are read
  * again, that an empty feed shows nothing, which card an entry gets, and what
- * the list says at its end. The cards are in `SessionFeedCard.test` and
- * `JoinedFeedCard.test`, and exactly when the button back to the top shows is in
- * `SessionFeedBackToTop.test`.
+ * the list says at its end, and what a session gets that lands while the feed
+ * is in view. The cards are in `SessionFeedCard.test` and `JoinedFeedCard.test`,
+ * exactly when the button back to the top shows is in
+ * `SessionFeedBackToTop.test`, what counts as landing in `feedArrival.test`, and
+ * how a cell glides in `SessionFeedCell.test`.
  */
 import React from 'react';
 import {StyleSheet, View as HomeHeader} from 'react-native';
@@ -19,6 +21,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import SessionFeed from '@components/SessionFeed';
+import {ARRIVAL_LIFETIME} from '@components/SessionFeed/feedArrival';
 import {getFeedEntryType} from '@components/SessionFeed/feedList';
 import type {JoinedFeedCardProps} from '@components/SessionFeed/JoinedFeedCard';
 import {
@@ -47,6 +50,14 @@ jest.mock('react-native-worklets', () =>
     'react-native-worklets/lib/module/mock',
   ),
 );
+let mockIsReducedMotion = false;
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual<Record<string, unknown>>(
+    'react-native-reanimated/mock',
+  ),
+  createAnimatedPropAdapter: jest.fn,
+  useReducedMotion: () => mockIsReducedMotion,
+}));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -181,7 +192,10 @@ jest.mock('@hooks/useScrollToTopOnTabPress', () => ({
 const mockScrollToOffset = jest.fn();
 /** The last row on the screen, as the list tells it. */
 let mockLastVisibleRow = -1;
-// The list's contract without its windowing: header, rows, footer.
+/** How far apart the list here puts its rows, whatever is in them. */
+const MOCK_ROW_HEIGHT = 100;
+// The list's contract without its windowing: header, rows, footer. Each row is
+// in a cell of the feed's own, which the list tells where to be.
 jest.mock('@shopify/flash-list', () => {
   const ReactActual = jest.requireActual<{
     useImperativeHandle: (ref: unknown, create: () => unknown) => void;
@@ -195,6 +209,7 @@ jest.mock('@shopify/flash-list', () => {
       ref,
       data,
       renderItem,
+      CellRendererComponent: Cell,
       keyExtractor,
       ListHeaderComponent,
       ListFooterComponent,
@@ -211,6 +226,11 @@ jest.mock('@shopify/flash-list', () => {
       ref: unknown;
       data?: unknown[];
       renderItem: (info: {item: unknown}) => React.ReactNode;
+      CellRendererComponent: React.ComponentType<{
+        index: number;
+        style: ViewStyle;
+        children: React.ReactNode;
+      }>;
       keyExtractor: (item: unknown) => string;
       ListHeaderComponent: React.ReactNode;
       ListFooterComponent: React.ReactNode;
@@ -245,9 +265,13 @@ jest.mock('@shopify/flash-list', () => {
           onViewableItemsChanged={onViewableItemsChanged}
           maintainVisibleContentPosition={maintainVisibleContentPosition}>
           {ListHeaderComponent}
-          {data?.map(item => (
+          {data?.map((item, index) => (
             <ScrollView key={keyExtractor(item)}>
-              {renderItem({item})}
+              <Cell
+                index={index}
+                style={{position: 'absolute', top: index * MOCK_ROW_HEIGHT}}>
+                {renderItem({item})}
+              </Cell>
             </ScrollView>
           ))}
           {ListFooterComponent}
@@ -892,6 +916,160 @@ describe('sessions had together', () => {
       {...joined, parts: [joined.parts[0], withPhoto(joined.parts[1])]},
     ].map(getFeedEntryType);
     expect(new Set(types).size).toBe(4);
+  });
+});
+
+describe('a session that lands while the feed is in view', () => {
+  const hidden = {includeHiddenElements: true};
+  const getHighlights = () =>
+    screen.queryAllByTestId('session-feed-arrival-highlight', hidden);
+  /** The list's cell around a card. */
+  const getCell = (testID: string) => {
+    let element = screen.getByTestId(testID).parent;
+    while (
+      element &&
+      (typeof element.type !== 'string' ||
+        StyleSheet.flatten(element.props.style as StyleProp<ViewStyle>)?.top ===
+          undefined)
+    ) {
+      element = element.parent;
+    }
+    if (!element) {
+      throw new Error(`${testID} is in no cell`);
+    }
+    return element;
+  };
+  /** Where that cell is laid out. */
+  const getTop = (testID: string) =>
+    StyleSheet.flatten(getCell(testID).props.style as StyleProp<ViewStyle>)
+      ?.top;
+  const land = (...sessionIds: string[]) => {
+    setFeed({entries: sessionIds.map(makeItem)});
+    screen.rerender(feed());
+  };
+  /** Home with two cards, the first of them on the screen. */
+  const show = (feedY = 100) => {
+    setFeed({entries: [makeItem('s1'), makeItem('s2')]});
+    render(feed());
+    layOut(SCREEN_HEIGHT, feedY);
+  };
+
+  beforeEach(() => {
+    mockIsReducedMotion = false;
+  });
+
+  it('is highlighted, and the cards below it stay to be glided down', () => {
+    show();
+    expect(getTop('card-s1')).toBe(0);
+    expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
+
+    land('s0', 's1', 's2');
+    expect(getHighlights()).toHaveLength(1);
+    expect(
+      within(getCell('card-s0')).getByTestId(
+        'session-feed-arrival-highlight',
+        hidden,
+      ),
+    ).toBeTruthy();
+    expect(getTop('card-s0')).toBe(0);
+    // The list has them a row lower. The glide takes them there.
+    expect(getTop('card-s1')).toBe(0);
+    expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  it('moves only the cards below it', () => {
+    setFeed({entries: [makeItem('s1'), makeItem('s3')]});
+    render(feed());
+    layOut(SCREEN_HEIGHT, 100);
+
+    land('s1', 's2', 's3');
+    expect(getHighlights()).toHaveLength(1);
+    expect(getTop('card-s1')).toBe(0);
+    expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
+    expect(getTop('card-s3')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  it('only fades in with Reduce Motion on: the others are moved at once', () => {
+    mockIsReducedMotion = true;
+    show();
+    land('s0', 's1', 's2');
+    expect(getHighlights()).toHaveLength(1);
+    expect(getTop('card-s1')).toBe(MOCK_ROW_HEIGHT);
+    expect(getTop('card-s2')).toBe(2 * MOCK_ROW_HEIGHT);
+  });
+
+  it('is a card like any other once the highlight is gone', () => {
+    jest.useFakeTimers();
+    try {
+      show();
+      land('s0', 's1', 's2');
+      act(() => jest.advanceTimersByTime(ARRIVAL_LIFETIME));
+      expect(getHighlights()).toHaveLength(0);
+      expect(screen.getByTestId('card-s0')).toBeTruthy();
+      // What the glide carried stays with the cell.
+      expect(getTop('card-s1')).toBe(0);
+
+      // The next page moves nobody, and nobody glides for it.
+      land('s0', 's1', 's2', 's3');
+      expect(getHighlights()).toHaveLength(0);
+      expect(getTop('card-s3')).toBe(3 * MOCK_ROW_HEIGHT);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // Where the list has the card that was first: that many rows down.
+  it.each<[string, () => void, number]>([
+    ['with more new cards than two', () => land('a', 'b', 'c', 's1', 's2'), 3],
+    ['for a later page', () => land('s1', 's2', 's3'), 0],
+    [
+      'once the user has scrolled past where the feed starts',
+      () => {
+        scrollTo(200);
+        land('s0', 's1', 's2');
+      },
+      1,
+    ],
+  ])('is put in its place with no more ado, %s', (_name, change, row) => {
+    show();
+    change();
+    expect(getHighlights()).toHaveLength(0);
+    expect(getTop('card-s1')).toBe(row * MOCK_ROW_HEIGHT);
+  });
+
+  it('is put in its place with no more ado, while the feed starts below the screen', () => {
+    show(SCREEN_HEIGHT + 100);
+    land('s0', 's1', 's2');
+    expect(getHighlights()).toHaveLength(0);
+    expect(getTop('card-s1')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  it('glides again once the user is back at the start of the feed', () => {
+    show();
+    scrollTo(200);
+    scrollTo(50);
+    land('s0', 's1', 's2');
+    expect(getHighlights()).toHaveLength(1);
+    expect(getTop('card-s1')).toBe(0);
+  });
+
+  it('has nothing to do with the first cards', () => {
+    setFeed({entries: [], isLoadingMore: true, hasMore: true});
+    render(feed());
+    layOut(SCREEN_HEIGHT, 100);
+    land('s1', 's2');
+    expect(getHighlights()).toHaveLength(0);
+    expect(getTop('card-s2')).toBe(MOCK_ROW_HEIGHT);
+  });
+
+  it('has nothing to do with cards that come while the header loads', () => {
+    setFeed({entries: [makeItem('s1'), makeItem('s2')]});
+    render(feed(true, true, true));
+    layOut(SCREEN_HEIGHT, 100);
+    setFeed({entries: [makeItem('s0'), makeItem('s1'), makeItem('s2')]});
+    screen.rerender(feed(true, true, true));
+    expect(getHighlights()).toHaveLength(0);
+    expect(getTop('card-s1')).toBe(MOCK_ROW_HEIGHT);
   });
 });
 
