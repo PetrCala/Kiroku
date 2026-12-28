@@ -337,6 +337,9 @@ async function dragByTouch(
   by: {x: number; y: number},
 ) {
   const session = await page.context().newCDPSession(page);
+  // A headless browser on Linux moves nothing without a touch screen. It gets
+  // one for the drag only, as the app hides the row's arrows from a finger.
+  await session.send('Emulation.setTouchEmulationEnabled', {enabled: true});
   await session.send('Input.synthesizeScrollGesture', {
     x: from.x,
     y: from.y,
@@ -346,6 +349,7 @@ async function dragByTouch(
     speed: 1200,
     preventFling: true,
   });
+  await session.send('Emulation.setTouchEmulationEnabled', {enabled: false});
   await session.detach();
 }
 
@@ -404,9 +408,11 @@ test.describe('friend suggestions', () => {
     await authedPage.mouse.wheel(-400, 0);
     await expect.poll(() => row.offset()).toBe(0);
 
+    // Asked again, as Home can have moved since.
+    const stripNow = await row.strip().boundingBox();
     const finger = {
       x: 200,
-      y: (strip?.y ?? 0) + (strip?.height ?? 0) / 2,
+      y: (stripNow?.y ?? 0) + (stripNow?.height ?? 0) / 2,
     };
     await dragByTouch(authedPage, finger, {x: -150, y: 0});
     await expect.poll(() => row.offset()).toBeGreaterThan(100);
