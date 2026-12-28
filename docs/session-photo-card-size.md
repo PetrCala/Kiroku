@@ -2,7 +2,7 @@
 
 A second, smaller file for each session photo, made for the feed card. The uploaded file stays as it is and keeps serving the viewer.
 
-Petr picked the size and format from a comparison page on 2026-12-19 (P1 below). The server makes the file in finalize, and the app knows which file to load. Not built: the signed url for `card` in `GET /v1/feed` and `GET /v1/images/session-photos` (§4.3, §4.4), so cards still load the original, and the backfill (§5).
+Petr picked the size and format from a comparison page on 2026-12-19 (P1 below). The server makes the file in finalize and sends a signed url for it in `GET /v1/feed` and `GET /v1/images/session-photos` (§4.3, §4.4), and the app loads it on the card. Not built: the backfill (§5), so photos from before finalize made card files keep loading the original.
 
 This builds on the feed spec ([`session-feed.md`](./session-feed.md), §4.1 and §8.4).
 
@@ -137,16 +137,16 @@ photos?: Record<
 >;
 ```
 
-- **Added on purpose, like every feed field.** `signablePhotos` copies a photo field by field, so `card` stays on the server until it's named there. `FEED_PHOTO_KEYS` gains `card`, with a key list of its own for what's inside, and the allowlist test walks both.
+- **Added on purpose, like every feed field.** `signablePhotos` copies a photo field by field, `card` included. `FEED_PHOTO_KEYS` lists it, `FEED_PHOTO_CARD_KEYS` lists what's inside, and the allowlist test walks both.
 - **`card` goes out with a url or not at all.** If its signature fails, or its path isn't the derived one, the photo goes out without it.
 - **`url` stays the original**, signed as before. That's what keeps older builds working (§4.6) and gives the viewer its file without another request.
-- **This doubles the signatures** for photos that have a card. On a deployed function each one is a call to IAM `signBlob`, eight at a time (`PHOTO_SIGN_CONCURRENCY`). Each second url also adds to the page: roughly 0.3 KB on the wire, an estimate, since a signature is 256 random bytes sent as hex. Against what a card file saves that's small, but it's a cost on every page read, so §8 names the way out.
+- **This doubles the signatures** for photos that have a card. On a deployed function each one is a call to IAM `signBlob`, eight files at a time (`PHOTO_SIGN_CONCURRENCY`). Each second url also adds to the page: roughly 0.3 KB on the wire, an estimate, since a signature is 256 random bytes sent as hex. Against what a card file saves that's small, but it's a cost on every page read, so §8 names the way out.
 
 ### 4.4 `GET /v1/images/session-photos`
 
 The same `card`, with its url. Your own sessions aren't in the feed's answer, so your own cards get their urls here (`useFeedPhotos`), and so does any card whose urls have expired.
 
-This route spreads the stored record, so it sends `card` without a url until it signs one. It has to send `card` with a url, or leave it out.
+This route spreads the stored record, but takes `card` off first and puts it back only with a url. A card that can't be signed is left out. An original that can't be signed fails the request.
 
 ### 4.5 Deleting
 
@@ -184,7 +184,7 @@ type SignedSessionPhoto = SessionPhoto & {
 - **The viewer keeps the original** (`url`, `path`). It may show the card file, already on disk, as its placeholder while the original loads.
 - **Older builds** know `path`, `w`, `h`, `added_at`, `url` and `expires_at`. Onyx stores what it's sent, so `card` rides along unread. They keep loading the original, and the saving arrives as people update. A whole-session save from one of them sends `card` back as it got it, and §4.1 settles the rest.
 - **Gallery tiles and the friend's session page** keep the original for now (§8).
-- **It needs a phone check** once the urls are signed, iOS and Android: the card file is what loads and looks as the comparison page promised, the viewer still opens the original, and the cache works offline.
+- **It still needs a phone check**, iOS and Android: the card file is what loads and looks as the comparison page promised, the viewer still opens the original, and the cache works offline.
 
 ---
 
