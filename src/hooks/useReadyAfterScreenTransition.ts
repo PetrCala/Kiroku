@@ -25,18 +25,26 @@ type ReadyAfterScreenTransition = {
  * The timeout is a safety net only: if `transitionEnd` never fires for a given
  * platform/modal presentation, `isReady` still flips so the screen can't get
  * stuck on its skeleton.
+ *
+ * @param isOn Off for a screen that has nothing to hold back: the safety net
+ * isn't started, so nothing happens on it a while after it opened.
  */
-function useReadyAfterScreenTransition(): ReadyAfterScreenTransition {
+function useReadyAfterScreenTransition(
+  isOn = true,
+): ReadyAfterScreenTransition {
   const [isReady, setIsReady] = useState(false);
   const onEntryTransitionEnd = useCallback(() => setIsReady(true), []);
 
   useEffect(() => {
+    if (!isOn) {
+      return undefined;
+    }
     const timeoutId = setTimeout(
       () => setIsReady(true),
       CONST.SCREEN_TRANSITION_END_TIMEOUT,
     );
     return () => clearTimeout(timeoutId);
-  }, []);
+  }, [isOn]);
 
   return {isReady, onEntryTransitionEnd};
 }

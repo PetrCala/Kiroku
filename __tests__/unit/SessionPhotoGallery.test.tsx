@@ -622,6 +622,95 @@ describe('a tap on a photo', () => {
   });
 });
 
+describe('with the urls handed over by the page', () => {
+  const signed = (path: string, addedAt: number) => ({
+    path,
+    w: 4,
+    h: 3,
+    added_at: addedAt,
+    added_by: 'me',
+    url: `https://photos.example.test/${path}`,
+    expires_at: Date.now() + 60_000,
+  });
+  const refresh = jest.fn();
+  const photoUrls = {
+    photos: {p1: signed('a.jpg', 1), p2: signed('b.jpg', 2)},
+    isLoading: false,
+    hasError: false,
+    refresh,
+  };
+  const NUMBERS: SessionNumbers = {
+    units: 4,
+    unitsColor: '#123456',
+    isBlackout: false,
+    isLive: false,
+    durationMs: 3_600_000,
+    drinkCounts: [],
+    drinkBlocks: [],
+  };
+
+  it('asks for none itself, and shows the ones it was given', () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        photoUrls={photoUrls}
+      />,
+    );
+
+    // With no session to ask for, the hook fetches nothing.
+    expect(mockedUseUrls).toHaveBeenCalled();
+    expect(mockedUseUrls.mock.calls.every(([sessionId]) => !sessionId)).toBe(
+      true,
+    );
+    expect(
+      screen.getByLabelText(
+        `sessionPhotos.photo:${JSON.stringify({index: 2, count: 2})}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('shows the placeholder and the error the page has for them', () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        photoUrls={{...photoUrls, photos: {}, hasError: true}}
+      />,
+    );
+
+    expect(screen.getByTestId('session-photos-status')).toHaveTextContent(
+      'sessionPhotos.error.load',
+    );
+  });
+
+  it("gets new urls from the page when the viewer can't load one", () => {
+    render(
+      <SessionPhotoGallery
+        sessionId="s1"
+        photos={PHOTOS}
+        photoUrls={photoUrls}
+        viewerNumbers={NUMBERS}
+      />,
+    );
+    fireEvent.press(
+      screen.getByLabelText(
+        `sessionPhotos.photo:${JSON.stringify({index: 1, count: 2})}`,
+      ),
+    );
+
+    act(() => mockViewer.mock.lastCall?.[0].onPhotoLoadError?.('p1'));
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for them itself when the page hands none over, as it always did', () => {
+    render(<SessionPhotoGallery sessionId="s1" photos={PHOTOS} />);
+
+    expect(mockedUseUrls).toHaveBeenLastCalledWith('s1', PHOTOS);
+  });
+});
+
 describe('a second tap right after a failed upload was dropped', () => {
   const {FAILED} = CONST.SESSION_PHOTO_UPLOAD.STATUS;
   let clock = 0;

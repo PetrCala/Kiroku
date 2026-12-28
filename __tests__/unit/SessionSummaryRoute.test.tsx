@@ -181,6 +181,16 @@ jest.mock('@components/SessionPhotoGallery', () => ({
   __esModule: true,
   default: (props: SessionPhotoGalleryProps) => mockGallery(props),
 }));
+// The top the page has with the session replay on, and the viewer it opens a
+// photo in. That page has its own suite (OwnSessionReplay.test.tsx).
+jest.mock('@screens/DrinkingSession/SessionPageTop/SessionPagePhotos', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock('@components/SessionPhotoViewer', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Switch', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
@@ -200,6 +210,14 @@ type Props = StackScreenProps<
 >;
 
 const mockedFlag = jest.mocked(useFeatureFlag);
+
+/**
+ * Every flag the page read before the session replay: the feed, Kiroku Plus.
+ * With the replay on, the own page has another top, which has its own suite
+ * (OwnSessionReplay.test.tsx). This one is about the page as it is without.
+ */
+const turnOnAllButReplay = () =>
+  mockedFlag.mockImplementation(flag => flag !== 'SESSION_REPLAY');
 
 function renderRoute(params: Props['route']['params']) {
   const route = {
@@ -296,7 +314,7 @@ describe('when it was', () => {
 
 describe('which page opens', () => {
   it("opens the user's own page without an owner", () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
 
     renderRoute({sessionId: 's1'});
 
@@ -305,7 +323,7 @@ describe('which page opens', () => {
   });
 
   it("opens a friend's page for their id while the feed is on", () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
 
     renderRoute({sessionId: 's1', ownerID: 'friend-1'});
 
@@ -324,7 +342,7 @@ describe('which page opens', () => {
   });
 
   it("opens the user's own page for their own id", () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
 
     renderRoute({sessionId: 's1', ownerID: 'me'});
 
@@ -459,7 +477,7 @@ describe('closing the own page', () => {
   });
 
   it('is the moment for the tip jar, and for Kiroku Plus while it is on', () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
     renderRoute({sessionId: 's1'});
     expect(tipJarMoment).not.toHaveBeenCalled();
     expect(plusMoment).not.toHaveBeenCalled();
@@ -477,7 +495,7 @@ describe('closing the own page', () => {
   });
 
   it('is nothing to Kiroku Plus while the session is on', () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
     mockSession = {...SOLO_SESSION, ongoing: true};
     renderRoute({sessionId: 's1'});
     screen.unmount();
@@ -485,7 +503,7 @@ describe('closing the own page', () => {
   });
 
   it("isn't one on a friend's page", () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
     renderRoute({sessionId: 's1', ownerID: 'friend-1'});
     screen.unmount();
     expect(tipJarMoment).not.toHaveBeenCalled();
@@ -497,7 +515,7 @@ describe("the own page's photos", () => {
   const viewerNumbers = () => mockGallery.mock.lastCall?.[0].viewerNumbers;
 
   it('open in the viewer, with the number on them, while the feed is on', () => {
-    mockedFlag.mockReturnValue(true);
+    turnOnAllButReplay();
     renderRoute({sessionId: 's1'});
     expect(viewerNumbers()).toEqual(expect.objectContaining({units: 0}));
   });
