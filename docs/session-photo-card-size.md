@@ -1,8 +1,8 @@
 # A card-size file for session photos
 
-A second, smaller file for each session photo, made for the feed card. The file uploaded today stays as it is and keeps serving the viewer.
+A second, smaller file for each session photo, made for the feed card. The uploaded file stays as it is and keeps serving the viewer.
 
-**Status: proposal, size picked.** Petr picked the size and format from the comparison page on 2026-12-19 (P1 below). Nothing here is built.
+Petr picked the size and format from a comparison page on 2026-12-19 (P1 below). The server makes the file in finalize, and the app knows which file to load. Not built: the signed url for `card` in `GET /v1/feed` and `GET /v1/images/session-photos` (§4.3, §4.4), so cards still load the original, and the backfill (§5).
 
 This builds on the feed spec ([`session-feed.md`](./session-feed.md), §4.1 and §8.4).
 
@@ -10,7 +10,7 @@ This builds on the feed spec ([`session-feed.md`](./session-feed.md), §4.1 and 
 
 ## 1. Why
 
-- A session photo is resized once, on the phone, to 1080 wide as a JPEG at 0.7 (`CONST.IMAGE_UPLOAD_PROFILE.session`). The card, the gallery tiles and the viewer all load that one file.
+- A session photo is resized once, on the phone, to 1080 wide as a JPEG at 0.7 (`CONST.IMAGE_UPLOAD_PROFILE.session`). The gallery tiles and the viewer load that file, and so does a card with no card file.
 - In production on 2026-12-19 there were 97 session photo files: median 280 KB, nine in ten under 518 KB, the largest 830 KB.
 - A whole feed page of JSON is 3 to 5 KB on the wire. One photo outweighs it about sixty times, so photos are most of what a feed load costs on mobile data.
 - A phone keeps a photo on disk once it has loaded it, so the cost is paid once per photo and device. The saving is on that first load.
@@ -40,10 +40,10 @@ What the photos are, from the 95 records behind those files: 78% are 3:4 portrai
 | P1  | Size and format           | **W of 960 px, WebP, quality 80** (Petr, 2026-12-19). The comparison page also offered 828 px (leaner) and 1080 px (the same pixels, only encoded again). |
 | P2  | Where the file is made    | **On the server, in `POST /v1/images/finalize`.** Not a second upload from the app (§6).                                                                  |
 | P3  | What a photo record gains | **An optional `card: {path, w, h}`.** Absent means there's no card file and the original is used. That fallback holds everywhere.                         |
-| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything it sends today. `url` stays the original.                                                      |
+| P4  | What the feed sends       | **`card` with a signed url of its own**, beside everything else it sends. `url` stays the original.                                                       |
 | P5  | Which file a card loads   | **The app picks per photo**: the card file where it covers the frame well enough, the original where it doesn't.                                          |
 | P6  | The viewer                | **Keeps the original.**                                                                                                                                   |
-| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original as today.                                                                      |
+| P7  | Older app builds          | **Nothing changes for them.** They don't know `card` and load the original.                                                                               |
 | P8  | Photos that already exist | **A one-off backfill**, on dev first, in production only on Petr's go.                                                                                    |
 
 P1 is Petr's pick. P2 to P8 are proposals that stand unless he changes them.
@@ -101,27 +101,24 @@ Rules the server has to keep:
 
 ### 4.2 `POST /v1/images/finalize`
 
-Today finalize never sees the bytes: the phone PUTs them straight to the bucket and finalize reads the object's metadata. With this it downloads the object once, and that's the real change in this route.
+The phone PUTs the bytes straight to the bucket, so this is where the server reads them: once, for the card.
 
 For a session photo:
 
-1. Every check finalize makes today, unchanged and first: the caller's own path, `w` and `h`, the session, the object's size (5 MiB) and type, moderation, the cap of 20 photos.
-2. Download the object and make the card file with `sharp`.
+1. Every other check finalize makes, first: the caller's own path, `w` and `h`, the session, the object's size (5 MiB) and type, moderation, the cap of photos.
+2. Download the object and make the card file with `sharp` (`lib/sessionPhotoCard.ts`).
 3. Upload it.
-4. Write the record, `card` included, in the one write there is today. The update that goes to the uploader and to their other devices is that record, so they have `card` at once.
+4. Write the record, `card` included, in one write. The update that goes to the uploader and to their other devices is that record, so they have `card` at once.
 
 Guards:
 
 - **A failed card never fails the upload.** Whatever goes wrong in steps 2 and 3, the photo is stored without `card` and the error is logged. The fallback covers it.
-- **A limit on decoded pixels** (`limitInputPixels`), far below sharp's default: for example 24 megapixels. `w` and `h` are the client's word and bounded only at 20,000 a side, and a 5 MiB file can decode to more memory than an instance has (512 MiB, shared by up to 80 requests).
+- **A limit on decoded pixels** (3 megapixels), far below sharp's default. `w` and `h` are the client's word and bounded only at 20,000 a side, and a 5 MiB file can decode to more memory than an instance has.
 - **A retried finalize** makes the same file at the same path.
 - **No second moderation**: the card is made from a file that has just passed.
 - Avatars are untouched.
 
-What it costs:
-
-- **`sharp` is the API's first native dependency.** The deploy bundle is built by tsup and installed on Cloud Build with `bun install --frozen-lockfile` from the slim `dist/package.json` and `dist/bun.lock`. sharp has to stay external to the bundle, and that frozen install has to bring its Linux binary. `scripts/check-deploy-package.sh` already installs and boots the bundle in CI; it should resize one image too, so a missing binary fails there and not in a deploy.
-- **Finalize gets slower** by a download, a resize and an upload. The resize and the encode took 70 to 300 ms a photo on one laptop core, depending on the photo and on `effort`. The download and the upload come on top. Measure it on dev before production.
+**`sharp` is a native dependency**, so it has to stay external to the deploy bundle, and the frozen install has to bring its Linux binary. `scripts/check-deploy-package.sh` encodes an image, so a missing binary fails in CI and not in a deploy.
 
 ### 4.3 `GET /v1/feed`
 
@@ -133,7 +130,7 @@ photos?: Record<
     w;
     h;
     added_at;
-    url: string; // the original, as today
+    url: string; // the original
     expires_at: number; // for both urls
     card?: {path: string; w: number; h: number; url: string};
   }
@@ -141,22 +138,22 @@ photos?: Record<
 ```
 
 - **Added on purpose, like every feed field.** `signablePhotos` copies a photo field by field, so `card` stays on the server until it's named there. `FEED_PHOTO_KEYS` gains `card`, with a key list of its own for what's inside, and the allowlist test walks both.
-- **`card` goes out with a url or not at all.** If its signature fails, or its path isn't the derived one, the photo goes out as it does today.
-- **`url` stays the original**, signed as today. That's what keeps older builds working (§4.6) and gives the viewer its file without another request.
+- **`card` goes out with a url or not at all.** If its signature fails, or its path isn't the derived one, the photo goes out without it.
+- **`url` stays the original**, signed as before. That's what keeps older builds working (§4.6) and gives the viewer its file without another request.
 - **This doubles the signatures** for photos that have a card. On a deployed function each one is a call to IAM `signBlob`, eight at a time (`PHOTO_SIGN_CONCURRENCY`). Each second url also adds to the page: roughly 0.3 KB on the wire, an estimate, since a signature is 256 random bytes sent as hex. Against what a card file saves that's small, but it's a cost on every page read, so §8 names the way out.
 
 ### 4.4 `GET /v1/images/session-photos`
 
 The same `card`, with its url. Your own sessions aren't in the feed's answer, so your own cards get their urls here (`useFeedPhotos`), and so does any card whose urls have expired.
 
-This route spreads the stored record. From piece A on it would send `card` without a url. From piece B on it sends `card` with a url, or leaves it out.
+This route spreads the stored record, so it sends `card` without a url until it signs one. It has to send `card` with a url, or leave it out.
 
 ### 4.5 Deleting
 
 Whatever removes a photo's file removes its card file. The card path is derived from the photo id here too, never read from the record, so a record that lost its `card` still loses its file. A file that's already gone is fine.
 
-- **One photo** (`POST /v1/images/session-photo/delete`) deletes the object at the record's `path`. It needs the card path added.
-- **A session** (kiroku-api#237) collects `path` from each record and checks it with `isOwnedObjectPath`, which refuses a card path. It needs the card path added for each photo id.
+- **One photo** (`POST /v1/images/session-photo/delete`) deletes the object at the record's `path` and the card file.
+- **A session** takes the card path for each photo id beside the `path` of each record, since `isOwnedObjectPath` refuses a card path.
 - **An account** is cleared by prefix (`session_images/<uid>/`), which covers card files as it is.
 - **Reports** keep naming the original's `path`. The report route's pattern matches nothing else, and the viewer, where a photo is reported, shows the original.
 
@@ -181,26 +178,26 @@ type SignedSessionPhoto = SessionPhoto & {
 ```
 
 - **One pure function picks the file for each photo on a card.** The pixels a photo needs across are the frame's width in screen pixels, times how far the frame's crop scales it up. The card file is used when it's at least about two thirds of that wide, which is a stretch of 1.5. Otherwise the original is. The number is set together with W, because it's the same judgment: the largest iPhone sits at 1.28 with W at 960 and at 1.48 with 828, and a landscape card file in a portrait frame at 1.9.
-- **Why not always the card file.** The first photo sets the frame for all of them (§8.4 of the feed spec). A landscape photo in a frame set by a portrait one is cropped to fill it, and today a 1080 x 810 photo shows only 648 of its pixels across the card. A card file would leave 576 with W at 960, and under 500 with 828. In production 3 of the 31 photos that aren't first in their session are in this case. The same function also covers a wide card on web.
+- **Why not always the card file.** The first photo sets the frame for all of them (§8.4 of the feed spec). A landscape photo in a frame set by a portrait one is cropped to fill it, and a 1080 x 810 original then shows only 648 of its pixels across the card. A card file would leave 576 with W at 960, and under 500 with 828. The same function also covers a wide card on web.
 - **`cacheKey` is the path of the file that's loaded**: `card.path` for the card file, `path` for the original. The two never share a cache entry, so a card file can't turn up in the viewer.
-- **No `card`, no url for it, or a card file that won't load: the original**, exactly as today.
+- **No `card`, no url for it, or a card file that won't load: the original.**
 - **The viewer keeps the original** (`url`, `path`). It may show the card file, already on disk, as its placeholder while the original loads.
-- **Older builds** know `path`, `w`, `h`, `added_at`, `url` and `expires_at`. The feed code spreads a photo into the session it builds and reads only those, and Onyx stores what it's sent, so `card` rides along unread. They keep loading the original, nothing breaks, and the saving arrives as people update. A whole-session save from one of them sends `card` back as it got it, and §4.1 settles the rest.
+- **Older builds** know `path`, `w`, `h`, `added_at`, `url` and `expires_at`. Onyx stores what it's sent, so `card` rides along unread. They keep loading the original, and the saving arrives as people update. A whole-session save from one of them sends `card` back as it got it, and §4.1 settles the rest.
 - **Gallery tiles and the friend's session page** keep the original for now (§8).
+- **It needs a phone check** once the urls are signed, iOS and Android: the card file is what loads and looks as the comparison page promised, the viewer still opens the original, and the cache works offline.
 
 ---
 
 ## 5. Photos that already exist
 
-Production holds 95 photo records. None has a card file, and photos stored between pieces A and D won't either if their card failed.
+Not built. Photos stored before finalize made card files, and any whose card failed, have none.
 
 - **A one-off backfill** makes the card file with the same function finalize uses, and writes `card` to the record. It skips records that already have one, so it can be run again.
 - **It runs as a job**, in pages, beside the other maintenance jobs under `/v1/jobs`, with a dry run that only counts.
 - **Dev first.** In production only on Petr's go: it writes production data.
 - **Nothing is pushed to devices.** Friends get `card` with their next feed page. The owner's device gets it with its next session read, and until then shows the original it already has on disk.
 - **Until it has run, the fallback applies**, so nothing depends on when.
-
-On 2026-12-19 the bucket held 97 session photo objects for those 95 records. Two files have no record. That isn't this work, but the cleanup that follows kiroku-api#237 should know.
+- **It needs one look** at a backfilled photo on a phone, on dev.
 
 ---
 
@@ -209,23 +206,6 @@ On 2026-12-19 the bucket held 97 session photo objects for those 95 records. Two
 - **A second upload from the app.** Only new builds would send one, each platform encodes differently, the poster pays for it in upload on mobile data, and the backfill needs server-side code anyway.
 - **A function triggered by the upload.** It runs after finalize has answered, so every reader would need a "card not made yet" state, and it races a delete.
 - **A resizing proxy or an image CDN.** The photos are private and read through short-lived signed urls. A proxy would need its own copy of the privacy rules.
-
----
-
-## 7. Pieces
-
-| Piece                                                                                             | Repo       | Needs   |
-| ------------------------------------------------------------------------------------------------- | ---------- | ------- |
-| A. The card file on finalize, `card` carried through whole-session saves, the delete paths, tests | kiroku-api | P1      |
-| B. `card` in `/v1/feed` and `session-photos`, the allowlist test, OpenAPI, §4.1 of the feed spec  | kiroku-api | A       |
-| C. Types, the picking function with tests, the card, the viewer's placeholder                     | Kiroku     | nothing |
-| D. The backfill job: dev, then production on Petr's go                                            | kiroku-api | A       |
-
-- A comes before B and D. C can merge at any time, because without `card` it does what the app does today.
-- **A needs a check on dev**: upload a photo, see both files and the record, save the session whole from a stale copy, delete the photo, delete the session.
-- **C needs a phone**, iOS and Android: that the card file is what loads, that it looks like the page promised, that the viewer still opens the original, and what the cache does offline.
-- **D needs one look** at a backfilled photo on a phone, on dev.
-- **B touches `src/routes/feed/*`**, and how the feed reads is being reworked at the same time (2026-12-19). B goes after that work or rebases on it.
 
 ---
 

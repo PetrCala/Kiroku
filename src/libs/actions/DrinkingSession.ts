@@ -1605,7 +1605,7 @@ function shouldWriteSchemaV2(): boolean {
  * default.
  *
  * It starts without a `name`. The default name is worked out wherever the
- * session is shown (`getSessionDisplayName`, RFC §15), and `name` holds only
+ * session is shown (`getSessionDisplayName`, RFC §9), and `name` holds only
  * what the user typed.
  */
 function withSchemaV2Meta(session: DrinkingSession): DrinkingSession {

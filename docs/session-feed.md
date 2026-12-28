@@ -1,8 +1,8 @@
 # The session feed
 
-How Home's feed goes from a list of your own sessions to the place you open Kiroku for: your evenings and your friends', newest first, with the photos in front.
+Home's feed is the place you open Kiroku for: your evenings and your friends', newest first, with the photos in front.
 
-This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). It's on for everyone since 1.0.5 (`SESSION_FEED`). What was there before this spec: your own sessions as compact rows, a 56 pt thumbnail, and a row of friends who are drinking now.
+This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). It's on for everyone since 1.0.5 (`SESSION_FEED`), and a remote `false` still switches it off. The API goes to production before any app build that needs it.
 
 ---
 
@@ -40,10 +40,7 @@ Order of importance. It isn't the order on screen: in the chosen look (§8) the 
 
 **The palette is the owner's** too, on Home as in a friend's calendar, unless you've chosen your own palette for others in Settings (Petr, 2026-12-17). A palette is a person's signature, and the length of the strip already says how heavy the night was, so the colours don't have to be in yours to be read. A card, the session page and the photo viewer opened from either all draw it the same.
 
-Tapping the card opens the session's page. A "..." button holds:
-
-- on yours: make private (or visible to friends), edit, add photos
-- on a friend's: open profile, report
+Tapping the card opens the session's page. A "..." button holds the menu (§8.9).
 
 Logging stays first: the start button floats above the feed, the live card stays at the top of Home, and nothing in the feed takes their place.
 
@@ -51,11 +48,11 @@ Logging stays first: the start button floats above the feed, the live card stays
 
 ## 3. The session page for a friend's session
 
-It doesn't exist yet: the summary page reads only the signed-in user's sessions. §8.7 has its look. The feed needs a read-only version of it, with the same photos, numbers and caption as the card, the full drink breakdown, and a report action. No edit, private switch, note, or timezone row.
+A read-only version of the summary page, with the same photos, numbers and caption as the card, the full drink breakdown, and a report action (§8.7). No edit, private switch, note, or timezone row.
 
 Route: the existing `drinking-session/:sessionId/summary`, with an optional `ownerID`. Absent means the signed-in user, so every current link keeps working.
 
-The full-screen photo viewer (swipe, pinch to zoom, close by dragging down) is new as well, and serves both the card and the page.
+The full-screen photo viewer (swipe, pinch to zoom, close by dragging down) serves both the card and the page.
 
 ---
 
@@ -67,6 +64,8 @@ The full-screen photo viewer (swipe, pinch to zoom, close by dragging down) is n
 
 - `limit`: 1 to 50, default 20. Anything else is a 400.
 - `before`: the opaque `nextCursor` of the previous page. Omitted for the newest page.
+
+Home also sends `joined=1`, for sessions had together ([`joined-sessions.md`](./joined-sessions.md)).
 
 The answer is an Onyx update in the usual envelope:
 
@@ -84,7 +83,7 @@ type FeedItem = {
   session_id: DrinkingSessionId;
   session: FeedSession;
 
-  /** Reserved for shared sessions: other friends in the same one. */
+  /** Other friends in the same shared session. */
   with_uids?: UserID[];
 };
 
@@ -114,7 +113,7 @@ Rules the server has to keep:
 - **Allowlist, never a blocklist.** `note` is absent because it isn't listed. A field added to sessions later stays private until somebody adds it here on purpose.
 - **`schema_version` goes out as stored.** The app reads `entries` only when it's `2`, so without it every v2 session counts zero drinks. It can't be inferred from `entries`, which is missing on a v2 session with nothing logged yet.
 - **Deleted entries are dropped.** A deleted drink stays in `entries` with `deleted: true`, and the app skips it by that flag. The flag isn't on the allowlist, so an entry sent without it would count as a drink again. This needs a test.
-- **Photos come with signed urls**, so a page needs no request per card. They expire as they do today (15 minutes); after that the app asks the existing `GET /v1/images/session-photos`. A smaller file for the card is proposed in [`session-photo-card-size.md`](./session-photo-card-size.md).
+- **Photos come with signed urls**, so a page needs no request per card. They expire as they do today (15 minutes); after that the app asks the existing `GET /v1/images/session-photos`. A smaller file for the card ([`session-photo-card-size.md`](./session-photo-card-size.md)) isn't sent yet.
 - **Equal start times are common.** Sessions entered afterwards carry only a date, so many share one stamp. The cursor has to break ties (start time, then session id, then owner), and paging must neither skip nor repeat one. This needs a test.
 - **Read on demand**: one bounded `start_time` query per friend, merged on the server. No precomputed copy per user.
 - A page may come back short after filtering. `nextCursor` alone says whether there's more.
@@ -123,7 +122,7 @@ Rules the server has to keep:
 ### 4.2 What the app does with it
 
 - The list is the union of `sessionFeed` items and your own sessions from `cachedDrinkingSessions`.
-- **The floor rule**: while friends' pages remain, show your own sessions only down to the oldest loaded friend item. Otherwise an old session of yours sits where a friend's newer one will later push in.
+- **The floor rule**: while friends' pages remain, show your own sessions only down to the oldest loaded friend item. Otherwise an old session of yours sits where a friend's newer one will later push in. It holds the other way round too, while older sessions of your own aren't loaded yet.
 - Friends' feed items stay out of `cachedDrinkingSessions`: that map is expected to hold a contiguous run per person, and the calendar relies on it.
 - Two items with the same session id are one shared session and get one card. Yours wins.
 - The first page is read again when Home gains focus (at most once a minute), on reconnect, and on pull to refresh.
@@ -147,25 +146,6 @@ Both keys are the owner's business. Friends get only the preferences needed to d
 
 ---
 
-## 5. Pieces
-
-| Piece                                                           | Repo       | Needs                      |
-| --------------------------------------------------------------- | ---------- | -------------------------- |
-| A. Card, session page and viewer looks                          | none       | done: §8                   |
-| B. `GET /v1/feed`                                               | kiroku-api | nothing                    |
-| C. Caption and default visibility                               | kiroku-api | nothing                    |
-| D. Photo capture: camera, several at once, reachable while live | Kiroku     | nothing                    |
-| E. Feed data and cards                                          | Kiroku     | B                          |
-| F. Friend's session page, photo viewer                          | Kiroku     | B, the number block from E |
-| G. Caption field, privacy setting, one-time screen              | Kiroku     | C, the card from E         |
-| H. Phone build, then the flag                                   | Kiroku     | E, F, G, API in production |
-
-E, F and G touch different files and can run side by side once E has landed the number block on its own (§8.5), because the card, the page and the viewer all draw it. G needs E's card only for the preview on the one-time screen, so that part comes last. E owns `src/components/SessionFeed`, its hook, its Onyx key, the number block and the local mark of what you've seen (§8.2). F owns the summary screen, `SessionPhotoGallery` and the new `SessionPhotoViewer`, which takes `{photos, initialIndex, sessionId, ownerID, onClose}`. G owns the details tab, the note and caption screens, and Settings > Privacy.
-
-Everything the user would notice stayed behind `SESSION_FEED` until H. The flag is on by default since 1.0.5, and a remote `false` still switches it off. The API goes to production before any app build that needs it.
-
----
-
 ## 6. Why no algorithm
 
 Ranking answers "there's more than you can read, so what comes first?" A feed of friends you know by name doesn't have that problem: there are a few new cards a day at most, and people want to see all of them.
@@ -182,7 +162,7 @@ Come back to this when people regularly open the app to more unread cards than t
 - **Comments need more than a button**: reporting, blocking, moderation and a notification setting come with them.
 - **Sharing outside the app.**
 - **Live updates** of friends' cards. Focus and pull to refresh are enough to start.
-- **Shared sessions** (Sessions v2 W6c): one card, several people, through `with_uids`.
+- **Shared sessions**: one card, several people, through `with_uids`. Joined sessions have a card of their own instead ([`joined-sessions.md`](./joined-sessions.md)).
 
 ---
 
@@ -190,11 +170,10 @@ Come back to this when people regularly open the app to more unread cards than t
 
 Petr picked "Behind the number" out of three finished directions on 2026-12-15. Every card ends in the same large number, with the session's strip as its bottom edge, and a photo slides in behind it. Two costs came with the pick: the number covers and darkens the bottom third of a wide photo, and the app has to remember what you've already seen for the "3 new" count.
 
-The drawings are on [the design canvas](https://claude.ai/artifact/UMkq3pmF9kRswk8y9xF5PJ) (private to Petr): the artboard `Compare-B`, the page `#page-dirB` and the artboards that start with `B-`. This section is meant to be enough without them.
+The drawings are on [the design canvas](https://claude.ai/artifact/UMkq3pmF9kRswk8y9xF5PJ) (private to Petr): the artboard `Compare-B`, the page `#page-dirB` and the artboards that start with `B-`. Where they differ from this section, this section wins. What Petr changed after them:
 
-On 2026-12-16 he tried the cards on his iPhone and had three things changed: no heading over the feed ("The feed is self-explanatory"), no card or line where there are no friends or no sessions ("no need for explanations"), and a scale whose edge follows the card's corners (§8.5). What he took out is still on the canvas: the heading, the "3 new" chip beside it and the card for somebody without friends.
-
-On 2026-12-17 he replaced the four-part scale with the night drink by drink, each drink a block in the owner's palette (§2, §8.5). He picked it from a mockup where the blocks fill from the left and nothing at all is drawn after them. The canvas still shows the scale.
+- No heading over the feed ("The feed is self-explanatory"), and no card or line where there are no friends or no sessions ("no need for explanations"), 2026-12-16. So no "3 new" chip beside a heading either.
+- The strip is the night drink by drink, not the drawn four-part scale (2026-12-17, §8.5), and its edge follows the card's corners.
 
 **Proposal** marks what wasn't drawn, and two drawn choices that go beyond looks: dropping the "Last session" banner and the feed during your own session. Petr has seen those two and hasn't commented. Proposals stand unless he changes them.
 
@@ -202,7 +181,7 @@ Sizes are in points on a 375 wide screen, and type is size/line height. Widths f
 
 ### 8.1 Type and colour
 
-Most of it exists. Styles are in `src/styles/index.ts`, colours are theme colours unless the table says otherwise.
+Styles are in `src/styles/index.ts`, colours are theme colours unless the table says otherwise.
 
 | Text                                                   | Drawn                              | Style                                                             |
 | ------------------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
@@ -223,23 +202,21 @@ Most of it exists. Styles are in `src/styles/index.ts`, colours are theme colour
 | "...", lock and menu icons       | `icon`                                                                       |
 | Live dot                         | `danger`                                                                     |
 | Behind a menu                    | `overlay` at `overlayOpacity`, which the app's sheets already use            |
-| Anything on a photo              | **new**, the same in both themes, because the photo doesn't change with them |
+| Anything on a photo              | its own, the same in both themes, because the photo doesn't change with them |
 
-The photo colours need theme entries (names are suggestions). White on a photo is the existing `white`.
+White on a photo is the existing `white`. The other two photo colours:
 
 - `photoScrim`, `#0D1117`: the dark gradient, the photo count, the round back button, what the strip lies on, and what the edges of its blocks are worked out against. Each uses its own opacity, given below.
 - `photoScaleEdge`, `#F0F6FC`: what the edges of the strip's blocks are moved toward on a photo.
 
-A radius of 12 has no name in `variables.ts`; the app writes it as a literal, and so can the card.
-
 ### 8.2 Home around the feed
 
 - **No heading** (Petr, 2026-12-16). The first card starts 16 below the line under the calendar.
-- **Cards** have 12 between them.
+- **Cards** have 12 between them. After the first few comes a row of people you may know ([`friend-suggestions.md`](./friend-suggestions.md), §7).
 - **Without any cards** the feed is nothing at all: no text, no spinner while the first page is read, and no gap (Petr, 2026-12-16). The calendar ends Home and can still be scrolled and pulled to refresh.
-- **The "Last session" banner goes** while the feed is on: the newest card says the same thing. `HomeBannerSkeleton` has to go with it, or the calendar jumps when the data arrives. (**Proposal**)
-- **During your own session** the live card is at the top as today, and the feed waits below. Your running session isn't repeated in the feed; it joins when it ends. (**Proposal**. Today's feed does list it, and `e2e/web/tests/session-feed.spec.ts` expects that.)
-- **`FriendsDrinkingNow` goes**: friends who are drinking now are live cards in the feed. (**Proposal**)
+- **There's no "Last session" banner** while the feed is on: the newest card says the same thing. (**Proposal**)
+- **During your own session** the live card is at the top as today, and the feed waits below. Your running session isn't repeated in the feed; it joins when it ends. (**Proposal**)
+- **Friends who are drinking now** are live cards in the feed; there's no separate row of them. (**Proposal**)
 
 **Where the first card doesn't fit on the first screen** (the smallest phones, 667 high), the number of new cards floats as a button at the bottom left: 20 from the edge, 44 high, radius 22, 1 pt outline, the shadow `0 4px 12px rgba(0, 0, 0, 0.16)`, with 8 of padding on the left and 14 on the right. It holds up to three faces, "3 new from friends" and a 12 pt `DownArrow`, 8 apart. A face is 24 inside a 2 pt `appBG` ring, and each overlaps the one before by 8. The button is vertically centred on the start button, never reaches it, and fades out after 24 of scrolling. If you turn back before the first card's top row has come into view, it returns; once you've got that far, it's gone (Petr, 2026-12-25; how far that is: **proposal**). Tapping it scrolls to the first card, with its 16 above it. It shows only when the first card's top row, which says whose it is and when, measures below the visible part of Home: anywhere else the new cards are in plain sight. (The tap and the measuring: **proposal**)
 
@@ -279,19 +256,19 @@ Several photos have to be plain to see before anyone swipes. Petr picked Instagr
 
 - **Count**: "1/3" in a pill, 12 from the top and right, 24 high, 10 of padding at the sides, radius 12, `photoScrim` at 72%, white. It stays on screen; it doesn't fade. A single photo has no pill.
 - **Dots** (Petr, 2026-12-17), centred on the photo 8 above the number row: one for each photo, 8 across and 6 apart. The current one is `white`, the rest `white` at 50%. Not the app's yellow: yellow is a session colour, and in the Brand palette it's the app's own. Five at most; with more photos the row keeps the current dot in its middle except near either end, and an outer dot with more photos beyond it is drawn at 60% of the size. A single photo has none. They let touches through, and screen readers skip them: the count says the same.
-- **Gradient** up from the bottom edge, as tall as the number row and strip plus 52, which makes 112, and 16 more with dots (8 of dots, 8 below them): `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo. `react-native-linear-gradient` is already in the app, with a shim for web.
+- **Gradient** up from the bottom edge, as tall as the number row and strip plus 52, which makes 112, and 16 more with dots (8 of dots, 8 below them): `photoScrim` at 86% at the bottom, 62% at 55% of the way up, 0 at the top. White text keeps a contrast of at least 5:1 this way, even on a white photo.
 - **The number row** lies on the gradient, inset 12, all white. It lets touches through, so swiping and tapping work across the whole photo.
 - **While it loads**, the space is `skeletonBase` with the gradient and the number already on it. (**Proposal**)
 
 ### 8.5 The number and the strip
 
-The card, the session page and the viewer draw the same block, so it's one component that takes the units, the colour, the duration, the drinks by type and one by one, and whether it's on a photo. E lands it first, on its own, and F builds on it.
+The card, the session page and the viewer draw the same block, so it's one component (`SessionNumberBlock`) that takes the units, the colour, the duration, the drinks by type and one by one, and whether it's on a photo.
 
 **The number row**, 48 high:
 
 - On the left the units. After a gap of 8, two lines centred beside them: "units" over the duration. Without a duration only "units".
-- On the right, at least 12 away, the drinks by type: a 16 pt icon (13 for a small beer, as on the session screen), 3, the count, and 12 between types. They come in `DrinkData` order, as on today's feed card. The session screen's order is the signed-in user's own and would be wrong on a friend's card.
-- **When the drinks don't fit** beside a long number, they wrap onto a second line, aligned right, with 4 between the lines. Two lines still fit into the 48. (**Proposal**. "14.5" with "1h 10m so far" leaves room for three types, and there are seven.)
+- On the right, at least 12 away, the drinks by type: a 16 pt icon (13 for a small beer, as on the session screen), 3, the count, and 12 between types. They come in `DrinkData` order. The session screen's order is the signed-in user's own and would be wrong on a friend's card.
+- **When the drinks don't fit** beside a long number, they wrap onto a second line, aligned right, with 4 between the lines. Two lines still fit into the 48, and a third makes the row grow. (**Proposal**)
 
 The units of a friend's session use the friend's `drinks_to_units`, as §2 says, and the colour level below uses the friend's `units_to_colors`. The palette is the friend's too (§2).
 
@@ -311,7 +288,7 @@ The units of a friend's session use the friend's `drinks_to_units`, as §2 says,
 
 The live session screen keeps its own four-part bar (`sessionUnitsScale`). Only the feed card, the session page and the viewer draw the strip.
 
-The `SDU` figure on today's feed card isn't part of this look.
+The card has no `SDU` figure.
 
 ### 8.6 States
 
@@ -353,9 +330,9 @@ No picture area, no icon standing in for one.
 **Both** go on after a gap of 20:
 
 - The drinks in a `Section` as on the summary page: radius 20, padding 20, the title, 12, then rows with a 20 pt icon, a gap of 12, the name and the count, 12 apart. The summary page's row of three stats would repeat what's on top, so it's left out.
-- 12, then "Report this session", a row 52 high, radius 20, with a 20 pt `Info`.
+- 12, then "Report this session", a row 52 high, radius 20, with a 20 pt `Info`. It opens the report screen with the session's id, which starts on a "session" reason ("Inappropriate session", **proposal**) and sends the id with that reason, harassment and "something else". If the server can't find the session, the report is filed against the person.
 
-Your own sessions keep today's summary page. Only its photos change: they open in the viewer too.
+Your own sessions use the summary page instead. Its photos open in the viewer too.
 
 ### 8.8 The viewer
 
@@ -366,23 +343,21 @@ Black in both themes, over everything.
 - At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the strip with its photo edge, clipped to a radius of 3. No name and no caption.
 - It opens at the photo that was tapped, or the one on screen when the count was tapped.
 - Dragged down and let go of, the photo flies off at the speed it was thrown and the viewer fades with it, in 0.1 to 0.2 s. On iOS the modal then goes without a fade of its own, so the screen underneath scrolls at once.
-- "..." is about the photo here: on a friend's "Report this photo", which the report screen can already do, on yours "Remove this photo" with today's confirmation. Both are what a tap on a gallery tile does now, and both strings exist (`sessionPhotos.report`, `sessionPhotos.remove`). (**Proposal**; the drawing opens the card's menu.)
+- "..." is about the photo here: on a friend's "Report this photo", on yours "Remove this photo" with a confirmation. A shared session has no "Remove". (**Proposal**; the drawing opens the card's menu.)
 
 ### 8.9 Menus
 
-The app's `PopoverMenu`, which is a sheet from the bottom on a phone: radius 16 at the top, `modalBackground`, rows with 12 and 20 of padding and 20 pt icons. The drawing adds a title row, inset 20 with 8 below it: avatar 28, 12, then "**Marek** · Advent market, 2 days ago" in 13/18. Rows are at least 52 high. `PopoverMenu` takes only a string as its header, so either extend it or use the same words as that string.
+The app's `PopoverMenu`, which is a sheet from the bottom on a phone: radius 16 at the top, `modalBackground`, rows with 12 and 20 of padding and 20 pt icons. There's a title row, inset 20 with 8 below it: avatar 28, 12, then "**Marek** · Advent market, 2 days ago" in 13/18. Rows are at least 52 high.
 
 | On             | Rows                                                                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Yours          | `Edit` "Edit session", `AddImage` "Add photos", `Lock` "Make private" with "Only you will see this session" under it, `Delete` "Delete session" in red |
 | Yours, private | The third row reads "Show to friends". (**Proposal**)                                                                                                  |
-| A friend's     | the person icon "Open Marek's profile", `Info` "Report this session"                                                                                   |
+| A friend's     | `Person` "Open Marek's profile", `Info` "Report this session"                                                                                          |
 
-Your own sessions have this menu everywhere: the "⋮" of a row in a list of sessions and of the session's page open the same one (`SessionMenu`), with the session's name, day and units as its title row. On the session's page "Add photos" is left out, because that row only opens this page.
+Your own sessions have this menu everywhere: the "⋮" of a row in a list of sessions and of the session's page open the same one (`SessionMenu`), with the session's name, day and units as its title row. On the session's page "Add photos" is left out, because that row only opens this page. From a joint card there's also a row that takes your session out of the others ([`joined-sessions.md`](./joined-sessions.md)). A shared session has no "Add photos".
 
-"Delete session" doesn't ask. The session goes at once, and a bar at the bottom offers to undo it for 5 seconds. The server is told only after that (`SessionDelete`).
-
-The person icon is `assets/images/user-icon.svg`. `KirokuIcons.UserIcon` is the PNG beside it, the stand-in for a missing avatar, so the SVG needs an export of its own.
+"Delete session" doesn't ask. The session goes at once, and a bar at the bottom offers to undo it for 5 seconds. The server is told only after that (`SessionDelete`). A shared session asks first.
 
 ### 8.10 The one-time screen
 
@@ -392,50 +367,9 @@ The person icon is `assets/images/user-icon.svg`. `KirokuIcons.UserIcon` is the 
 - At the bottom, on the safe area: the last text in 13/18 `textSupporting`, 12, and a large `success` `Button`, "Continue".
 - **On a short screen** it doesn't fit: the drawing takes about 770 of the 812. Drop the preview first, then let the rest scroll. (**Proposal**)
 
-The preview needs a sample photo bundled with the app, which doesn't exist. Until there's one with a clear licence, it shows a card without a photo. Never use a photo from someone's session.
+The preview shows cards without a photo: the app has no sample photo with a clear licence yet. Never use a photo from someone's session.
 
 **Open:** the text says friends see your sessions "in the same colors as your calendar". It doesn't say outright that this includes blackouts. The recommendation is to add a sentence; Petr hasn't decided.
-
-### 8.11 What doesn't exist yet
-
-| Piece | Needed                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| E     | `photoScrim` and `photoScaleEdge` in both themes; the number block; the swipe in place; the local mark of what you've seen; the person icon                                                                                                                                                                                                                                                         |
-| F     | The viewer. Reporting a session is done: the menu and the page open the report screen with the session's id, which starts on a "session" reason and sends the id with the session, harassment and "something else" reasons. If the server can't find the session, the report is filed against the person. Turning `SESSION_FEED` on in production needs the server side of this in production first |
-| G     | The two-choice control; the sample photo                                                                                                                                                                                                                                                                                                                                                            |
-| All   | The texts below, in both languages                                                                                                                                                                                                                                                                                                                                                                  |
-
-### 8.12 Texts
-
-Mostly new strings. These exist and can be reused: "You" (`common.you`), "Continue" (`common.continue`), "Live" (`homeScreen.feed.live`), the breakdown title and the relative days.
-
-| Where                         | English                                                                                                                                                             | Czech                                                                                                                                                                        |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Own card                      | You                                                                                                                                                                 | Vy                                                                                                                                                                           |
-| Beside the number             | unit (1), units                                                                                                                                                     | jednotka (1), jednotky (2 to 4 and any fraction), jednotek (the rest)                                                                                                        |
-| Live duration                 | 1h 10m so far                                                                                                                                                       | zatím 1h 10m                                                                                                                                                                 |
-| Private label                 | Only you                                                                                                                                                            | Jen vy                                                                                                                                                                       |
-| Caption                       | more                                                                                                                                                                | více                                                                                                                                                                         |
-| Floating button               | 3 new from friends, 20+ new from friends                                                                                                                            | 1 nová od přátel, 3 nové od přátel, 5 nových od přátel, 20+ nových od přátel                                                                                                 |
-| Floating button, deep in it   | Back to the top                                                                                                                                                     | Zpět nahoru                                                                                                                                                                  |
-| Viewer                        | 1 of 3                                                                                                                                                              | 1 z 3                                                                                                                                                                        |
-| Menu, yours                   | Make private / Only you will see this session                                                                                                                       | Nastavit jako soukromou / Tuto relaci uvidíte jen vy                                                                                                                         |
-| Menu, yours, private          | Show to friends (**proposal**)                                                                                                                                      | Ukázat přátelům (**proposal**)                                                                                                                                               |
-| Menu, yours                   | Edit session; Add photos; Delete session                                                                                                                            | Upravit relaci; Přidat fotografie; Smazat relaci                                                                                                                             |
-| Menu, a friend's              | Open Marek's profile                                                                                                                                                | Otevřít profil (Marek)                                                                                                                                                       |
-| Menu and page                 | Report this session                                                                                                                                                 | Nahlásit tuto relaci                                                                                                                                                         |
-| Report screen, from a session | Why are you reporting this session? Your report is private and goes to our moderation team. / Inappropriate session (**proposal**)                                  | Proč tuto relaci nahlašujete? Vaše hlášení je soukromé a bude předáno našemu moderátorskému týmu. / Nevhodná relace (**proposal**)                                           |
-| End of the list               | That's every session from you and your friends. / Back to the top                                                                                                   | To jsou všechny relace, vaše i vašich přátel. / Zpět nahoru                                                                                                                  |
-| One-time: title               | Your friends see your sessions, and you see theirs                                                                                                                  | Přátelé uvidí vaše relace a vy zase jejich                                                                                                                                   |
-| One-time: text                | They show up on Home, right under your calendar. Friends see your units, drinks, photos and caption, in the same colors as your calendar. Your notes stay with you. | Najdete je na domovské obrazovce hned pod kalendářem. Přátelé uvidí jednotky, drinky, fotografie a popisek, ve stejných barvách jako v kalendáři. Poznámky zůstanou jen vám. |
-| One-time: question            | Who sees your new sessions?                                                                                                                                         | Kdo uvidí vaše nové relace?                                                                                                                                                  |
-| One-time: first choice        | Friends / Each new session shows up for your friends                                                                                                                | Přátelé / Každá nová relace se ukáže přátelům                                                                                                                                |
-| One-time: second              | Only you / New sessions start out private                                                                                                                           | Jen vy / Nové relace budou soukromé                                                                                                                                          |
-| One-time: last line           | Sessions you already have stay as they are. You can change this in Settings, or on a single session.                                                                | Relace, které už máte, se nezmění. Volbu můžete upravit v Nastavení nebo u jednotlivé relace.                                                                                |
-
-The Czech string of the live card (`homeScreen.liveSessionCard.units`) takes the same three forms through `pluralizeCzech`, and so does the drink count beside it on the lock screen (`homeScreen.liveSessionCard.drinks`: drink, drinky, drinků).
-
----
 
 ## 9. The list of your own sessions
 
@@ -452,11 +386,3 @@ What differs from Home:
 - **The search** stays above the list. It looks in the name, the caption, the note, the drinks and the date, in the language of the app, without case and diacritics. Every word has to match: "dec wine" is every December session with wine. It runs on the device, which holds the whole history soon after launch. Until then it reads the rest first, and says so when that fails. Clearing it goes back to the day the user was at.
 - **A swipe to the right goes back**, from anywhere on the list. On photos that swipe sideways it turns them back instead. On iOS a card's first photo lets it through, since there's nothing before it.
 - **No totals or counts**, not even over the results (F8).
-
-| Where                  | English                                                                                        | Czech                                                                                  |
-| ---------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Title                  | Your sessions                                                                                  | Vaše relace                                                                            |
-| Search                 | Search by name, drink or date                                                                  | Hledejte podle názvu, drinku nebo data                                                 |
-| Nothing found          | No sessions match “wine”. / Try a name, a drink or a month.                                    | Hledání „víno“ neodpovídá žádná relace. / Zkuste název, drink nebo měsíc.              |
-| Older ones are missing | Your older sessions didn't load, so they're missing here. Check your connection and try again. | Starší relace se nenačetly, proto zde chybí. Zkontrolujte připojení a zkuste to znovu. |
-| End of the list        | That's every session you've logged.                                                            | To jsou všechny vaše zaznamenané relace.                                               |

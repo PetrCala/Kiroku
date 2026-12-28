@@ -323,10 +323,8 @@ const CONST = {
       PING: 'ping',
       START: 'start',
       END: 'end',
-      // Not in the RFC's §5.1 op table (see its §15 deviations): W2 needs a
-      // way to express editing a session's start, end and timezone as an op,
-      // and folding that into `start`/`end` would blur two lifecycle ops into
-      // a setter.
+      // A session's start, end and timezone together (RFC §5.1). Apart from
+      // `start`/`end`, which are lifecycle ops.
       SET_TIMES: 'set_times',
       ADD_ENTRY: 'add_entry',
       EDIT_ENTRY: 'edit_entry',
