@@ -35,9 +35,19 @@ jest.mock('@hooks/useStyleUtils', () => ({
   default: () => ({getTop: (top: number) => ({top})}),
 }));
 
-/** The cell that holds row `index` of `keys`, which the list puts at `top`. */
-const cell = (keys: string[], index: number, top: number, isOn: boolean) => (
-  <FeedGlideContext.Provider value={{keys, isOn}}>
+/**
+ * The cell that holds row `index` of `keys`, which the list puts at `top`.
+ * `crossed` are the rows that a glide would take across one that stays.
+ */
+const cell = (
+  keys: string[],
+  index: number,
+  top: number,
+  isOn: boolean,
+  crossed?: string[],
+) => (
+  <FeedGlideContext.Provider
+    value={{keys, isOn, crossed: crossed && new Set(crossed)}}>
     <SessionFeedCell index={index} style={{position: 'absolute', top}}>
       <View testID="row" />
     </SessionFeedCell>
@@ -116,6 +126,28 @@ describe('SessionFeedCell', () => {
 
     expect(getTop()).toBe(400);
     expect(getGlides()).toEqual([]);
+  });
+
+  it('goes at once where a glide would cross a row that stays', () => {
+    render(cell(['a', 'x'], 0, 0, false));
+    screen.rerender(cell(['n', 'x', 'a'], 2, 600, true, ['a']));
+
+    expect(getTop()).toBe(600);
+    expect(getGlides()).toEqual([]);
+
+    // So does what the list corrects while the row fades in.
+    screen.rerender(cell(['n', 'x', 'a'], 2, 640, true, ['a']));
+    expect(getTop()).toBe(640);
+    expect(getGlides()).toEqual([]);
+  });
+
+  it('keeps what earlier glides carried when it does', () => {
+    render(cell(['a', 'x'], 0, 0, false));
+    screen.rerender(cell(['n', 'a', 'x'], 1, 400, true));
+    screen.rerender(cell(['m', 'n', 'x', 'a'], 3, 900, true, ['a']));
+
+    expect(getTop()).toBe(500);
+    expect(getGlides()).toEqual([400]);
   });
 
   it('does not glide when it is new itself', () => {

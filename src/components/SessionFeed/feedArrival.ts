@@ -85,6 +85,50 @@ function getFeedArrival(
     : undefined;
 }
 
+/** For each row, how many of `others` are above it. */
+function countAbove(keys: string[], others: Set<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  let above = 0;
+  keys.forEach(key => {
+    counts.set(key, above);
+    above += others.has(key) ? 1 : 0;
+  });
+  return counts;
+}
+
+/**
+ * The cards that are now on the other side of a row which isn't a card and
+ * was there before. The friend suggestions keep their place among the first
+ * cards, so a card that lands above them sends the one before them to after
+ * them. A glide would take that card right across the row, so it doesn't
+ * glide: it fades in where it goes, as a new card does.
+ *
+ * @param previousKeys - the keys of the rows before the change
+ * @param rows - the rows now
+ * @returns the keys of those cards
+ */
+function getCrossingCards(
+  previousKeys: string[],
+  rows: HomeFeedRow[],
+): string[] {
+  const wasThere = new Set(previousKeys);
+  const keys = rows.map(getHomeRowKey);
+  const others = new Set(
+    keys.filter(
+      (key, index) => wasThere.has(key) && !isSessionRow(rows[index]),
+    ),
+  );
+  if (others.size === 0) {
+    return [];
+  }
+  const before = countAbove(previousKeys, others);
+  const now = countAbove(keys, others);
+  return keys.filter(
+    key =>
+      wasThere.has(key) && !others.has(key) && before.get(key) !== now.get(key),
+  );
+}
+
 /**
  * Whether the place where the feed's first card starts is on screen.
  *
@@ -108,6 +152,7 @@ export {
   ARRIVAL_FADE_DELAY,
   ARRIVAL_LIFETIME,
   DRAW_DISTANCE,
+  getCrossingCards,
   getFeedArrival,
   GLIDE_CONFIG,
   HIGHLIGHT_FADE_CONFIG,

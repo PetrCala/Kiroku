@@ -339,8 +339,8 @@ function SessionFeed({
   const isReducedMotion = useReducedMotion();
   const isGlideOn = arrival.fresh !== undefined && !isReducedMotion;
   const glide = useMemo(
-    () => ({keys: arrival.keys, isOn: isGlideOn}),
-    [arrival.keys, isGlideOn],
+    () => ({keys: arrival.keys, isOn: isGlideOn, crossed: arrival.crossed}),
+    [arrival.keys, isGlideOn, arrival.crossed],
   );
 
   // The last visit on which the user scrolled as far as the feed. From there on
@@ -432,13 +432,18 @@ function SessionFeed({
   const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => {
     const rowKey = getHomeRowKey(item);
     const isArriving = arrival.fresh?.has(rowKey) ?? false;
+    // A card that was taken across the friend suggestions is there at once,
+    // and fades in like a new one.
+    const isFadingIn = isArriving || (arrival.crossed?.has(rowKey) ?? false);
+    const fades = arrival.fades.get(rowKey);
     return (
-      // The list reuses a row's views for another row. A card that arrived has
-      // a key of its own, so that it mounts for its fade and never again.
+      // The list reuses a row's views for another row. A card that fades in
+      // this way has a key of its own, so that it mounts for each fade and
+      // never otherwise.
       <HandoverContent
-        key={arrival.known.has(rowKey) ? rowKey : undefined}
+        key={fades === undefined ? undefined : `${rowKey}:${fades}`}
         phase={phase}
-        arrivalDelay={isArriving ? ARRIVAL_FADE_DELAY : undefined}>
+        arrivalDelay={isFadingIn ? ARRIVAL_FADE_DELAY : undefined}>
         {renderRow(item)}
         {isArriving ? <SessionFeedArrivalHighlight /> : null}
       </HandoverContent>

@@ -1,5 +1,9 @@
 import {useEffect, useState} from 'react';
-import {ARRIVAL_LIFETIME, getFeedArrival} from './feedArrival';
+import {
+  ARRIVAL_LIFETIME,
+  getCrossingCards,
+  getFeedArrival,
+} from './feedArrival';
 import {getHomeRowKey} from './suggestionsRow';
 import type {HomeFeedRow} from './suggestionsRow';
 
@@ -11,10 +15,18 @@ type FeedArrival = {
   fresh: ReadonlySet<string> | undefined;
 
   /**
-   * Every card that arrived this way. A row's fade is decided when it mounts,
-   * so such a card keeps a key of its own and doesn't mount again later.
+   * The cards that the last change took to the other side of a row which
+   * stays (`getCrossingCards`). They go there at once and fade in, until the
+   * highlight is gone or the rows change again.
    */
-  known: ReadonlySet<string>;
+  crossed: ReadonlySet<string> | undefined;
+
+  /**
+   * How often each card has faded in for one of these two reasons. A row's
+   * fade is decided when it mounts, so the count goes into the row's key: the
+   * card mounts for each fade and never otherwise.
+   */
+  fades: ReadonlyMap<string, number>;
 };
 
 type FeedArrivalState = FeedArrival & {
@@ -22,7 +34,7 @@ type FeedArrivalState = FeedArrival & {
   count: number;
 };
 
-const NO_KEYS: ReadonlySet<string> = new Set<string>();
+const NO_FADES: ReadonlyMap<string, number> = new Map<string, number>();
 
 function isSameKeys(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((key, index) => key === b[index]);
@@ -40,23 +52,35 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
   const [state, setState] = useState<FeedArrivalState>({
     keys,
     fresh: undefined,
-    known: NO_KEYS,
+    crossed: undefined,
+    fades: NO_FADES,
     count: 0,
   });
   // Adjusted during render (React's pattern for state that follows props): the
   // cards have to know in the render that moves them.
   if (!isSameKeys(state.keys, keys)) {
     const arrived = isWatching ? getFeedArrival(state.keys, rows) : undefined;
-    setState(
-      arrived
-        ? {
-            keys,
-            fresh: new Set([...(state.fresh ?? []), ...arrived]),
-            known: new Set([...state.known, ...arrived]),
-            count: state.count + 1,
-          }
-        : {...state, keys},
-    );
+    // Whatever moves while a card is new glides, so the same holds for these.
+    const isGliding = arrived !== undefined || state.fresh !== undefined;
+    const crossed = isGliding ? getCrossingCards(state.keys, rows) : [];
+    const faded = [...(arrived ?? []), ...crossed];
+    setState({
+      keys,
+      fresh: arrived
+        ? new Set([...(state.fresh ?? []), ...arrived])
+        : state.fresh,
+      crossed: crossed.length > 0 ? new Set(crossed) : undefined,
+      fades:
+        faded.length > 0
+          ? new Map([
+              ...state.fades,
+              ...faded.map(
+                key => [key, (state.fades.get(key) ?? 0) + 1] as const,
+              ),
+            ])
+          : state.fades,
+      count: arrived ? state.count + 1 : state.count,
+    });
   }
 
   const {count} = state;
@@ -65,13 +89,23 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
       return;
     }
     const timer = setTimeout(
-      () => setState(previous => ({...previous, fresh: undefined})),
+      () =>
+        setState(previous => ({
+          ...previous,
+          fresh: undefined,
+          crossed: undefined,
+        })),
       ARRIVAL_LIFETIME,
     );
     return () => clearTimeout(timer);
   }, [count]);
 
-  return {keys: state.keys, fresh: state.fresh, known: state.known};
+  return {
+    keys: state.keys,
+    fresh: state.fresh,
+    crossed: state.crossed,
+    fades: state.fades,
+  };
 }
 
 export default useFeedArrival;
