@@ -707,7 +707,7 @@ describe('with the urls handed over by the page', () => {
   it('asks for them itself when the page hands none over, as it always did', () => {
     render(<SessionPhotoGallery sessionId="s1" photos={PHOTOS} />);
 
-    expect(mockedUseUrls).toHaveBeenLastCalledWith('s1', PHOTOS, undefined);
+    expect(mockedUseUrls).toHaveBeenLastCalledWith('s1', PHOTOS);
   });
 });
 
