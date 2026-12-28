@@ -3,6 +3,7 @@ import type {StyleProp, ViewStyle} from 'react-native';
 import {View} from 'react-native';
 import SignOutConfirmModal from '@components/SignOutConfirmModal';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
+import * as App from '@userActions/App';
 import * as Session from '@userActions/Session';
 import MenuItem from '@components/MenuItem';
 import OfflineIndicator from '@components/OfflineIndicator';
@@ -23,7 +24,6 @@ import ROUTES from '@src/ROUTES';
 import type IconAsset from '@src/types/utils/IconAsset';
 import HeaderWithBackButton from '@components/HeaderWithBackButton';
 import {useFirebase} from '@context/global/FirebaseContext';
-import FullScreenLoadingIndicator from '@components/FullscreenLoadingIndicator';
 import useCurrentUserData from '@hooks/useCurrentUserData';
 import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useStyleUtils from '@hooks/useStyleUtils';
@@ -61,8 +61,6 @@ function SettingsScreen() {
   const waitForNavigate = useWaitForNavigation();
   const popoverAnchor = useRef(null);
   const {translate} = useLocalize();
-  const [isLoading, setIsLoading] = useState(false);
-  const [loadingText, setLoadingText] = useState('');
   const userIsAdmin = userData?.role === 'admin';
   const [privateData] = useOnyx(ONYXKEYS.USER_PRIVATE_DATA);
   const supporter = UserUtils.getCurrentUserSupporterStatus(privateData);
@@ -94,11 +92,15 @@ function SettingsScreen() {
         return;
       }
 
-      setLoadingText(translate('settingsScreen.signingOut'));
-      setIsLoading(true);
       toggleSignoutConfirmModal(false);
+      // The app-wide loader, as it covers the tab bar too.
+      await App.setLoadingText(translate('settingsScreen.signingOut'));
       await Session.signOut(auth);
-      setIsLoading(false);
+      // Clearing the stored data takes the loader down after a sign-out. Taking
+      // it down here as well would show this screen again for a moment.
+      if (auth.currentUser) {
+        await App.setLoadingText(null);
+      }
     })();
   }, [auth, shouldShowSignoutConfirmModal, translate]);
 
@@ -294,10 +296,6 @@ function SettingsScreen() {
     () => getMenuItemsSection(authenticationMenuItemsData),
     [authenticationMenuItemsData, getMenuItemsSection],
   );
-
-  if (isLoading) {
-    return <FullScreenLoadingIndicator loadingText={loadingText} />;
-  }
 
   return (
     <ScreenWrapper
