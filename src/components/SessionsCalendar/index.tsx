@@ -113,6 +113,7 @@ function SessionsCalendar({
     hasPersistedFloor,
     isWindowExhausted,
     fetchedMonths,
+    isWidenPending,
     trackingStartDay,
     lastDay,
   } = useLazyMarkedDates(
@@ -138,6 +139,13 @@ function SessionsCalendar({
   // For a friend: a wider window has nothing to add, as far as anyone can tell.
   const isWideningDone =
     isWindowExhausted || (isFriendEnlarged && hasReachedStart);
+  // Until a wider window is here, its new months are empty because they haven't
+  // been read, which says nothing about what the friend has in them.
+  const isWidening =
+    isFriendEnlarged &&
+    !!drinkingSessionData &&
+    !hasReachedStart &&
+    (isWidenPending || !!isFetchingOlderMonths);
   const startEditSessionForDate = useStartEditSessionForDate();
   const minDate = trackingStartDay ?? CONST.DATE.MIN_DATE;
 
@@ -259,12 +267,12 @@ function SessionsCalendar({
   //    from the first render). Compared at month granularity for robustness —
   //    `loadedFromDate` is already a `startOfMonth`.
   //  - Friend (no canonical floor): keep loading while the window still turns
-  //    something up, and past an empty stretch until the server says that there's
-  //    nothing older (`useOlderFriendSessions`).
+  //    something up or a wider one is being read, and past an empty stretch until
+  //    the server says that there's nothing older (`useOlderFriendSessions`).
   const canLoadOlder = hasPersistedFloor
     ? loadedFromDate !== null &&
       startOfMonth(loadedFromDate).getTime() > minDateFloor.getTime()
-    : !isWideningDone || isSearchingOlder;
+    : !isWideningDone || isWidening || isSearchingOlder;
 
   // Regular function — `loadedFrom` is a ref whose `.current` mutates
   // without re-rendering. A `useCallback` keyed on it would either be stale

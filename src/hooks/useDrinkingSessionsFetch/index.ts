@@ -67,7 +67,8 @@ type UseDrinkingSessionsFetchReturn = {
    *  loading state on widens. */
   isLoading: boolean;
   /** True while a wider-window re-fetch is in flight (user scrolled the
-   *  calendar past the loaded edge). Cleared when the read resolves. */
+   *  calendar past the loaded edge). For somebody else's sessions it's true from
+   *  the very render that widens the window. Cleared when the read resolves. */
   isFetchingOlderMonths: boolean;
   /** For somebody else's sessions, how the latest read went. The server sends a
    *  friend's sessions even when there are none, as an empty list. So without
@@ -136,9 +137,9 @@ function useDrinkingSessionsFetch(
     monthsLoadedMeta.status === 'loaded' && loadedFromMeta.status === 'loaded';
   const prevSessionsMonthsBackRef = useRef<number | null>(null);
   const isFriend = useIsFriend(userID);
-  const [settledRead, setSettledRead] = useState<SettledFriendRead | null>(
-    null,
-  );
+  const [settledRead, setSettledRead] = useState<
+    (SettledFriendRead & {monthsBack: number}) | null
+  >(null);
   const [attempt, setAttempt] = useState(0);
 
   // Latest-wins request token. Bumped before each fetch; on resolve we ignore
@@ -174,7 +175,13 @@ function useDrinkingSessionsFetch(
       if (!isSelf) {
         // A read that fails resolves too, only without the server's answer.
         const isAnswered = response?.jsonCode === 200;
-        setSettledRead({userID, isFriend, attempt, isAnswered});
+        setSettledRead({
+          userID,
+          isFriend,
+          attempt,
+          isAnswered,
+          monthsBack: sessionsMonthsBack,
+        });
       }
       if (!hasResolvedInitialRef.current) {
         hasResolvedInitialRef.current = true;
@@ -236,7 +243,20 @@ function useDrinkingSessionsFetch(
     ? undefined
     : getFriendReadStatus(settledRead, {userID, isFriend, attempt});
 
-  return {data, isLoading, isFetchingOlderMonths, readStatus, retry};
+  // The effect sets its flag a render too late, and in between the calendar would
+  // take the wider window for one that's been read.
+  const isWiderThanSettled =
+    !isSelf &&
+    settledRead?.userID === userID &&
+    sessionsMonthsBack > settledRead.monthsBack;
+
+  return {
+    data,
+    isLoading,
+    isFetchingOlderMonths: isFetchingOlderMonths || isWiderThanSettled,
+    readStatus,
+    retry,
+  };
 }
 
 export default useDrinkingSessionsFetch;

@@ -195,6 +195,11 @@ function useLazyMarkedDates(
     CONST.SESSIONS_INITIAL_FETCH_MONTHS,
     loadedMonths,
   );
+  // The depth is saved a moment after it's asked for (`persistMonthsLoaded`), and
+  // the sessions are only read once it is.
+  const isWidenPending =
+    fetchedMonths >
+    Math.max(CONST.SESSIONS_INITIAL_FETCH_MONTHS, monthsLoaded ?? 0);
   const oldestFetchedMonth = formatDate(subMonths(today, fetchedMonths)).slice(
     0,
     7,
@@ -439,6 +444,8 @@ function useLazyMarkedDates(
     isWindowExhausted,
     // How many months back the sessions are asked for.
     fetchedMonths,
+    // `true` while the read of a wider window hasn't gone out yet.
+    isWidenPending,
   };
 }
 

@@ -16,13 +16,7 @@
  * can find says so instead of drawing zeros.
  */
 import React from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
 import Onyx from 'react-native-onyx';
@@ -37,6 +31,7 @@ import FriendSessionSummary from '@screens/DrinkingSession/FriendSessionSummary'
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, Preferences} from '@src/types/onyx';
+import settleTurns from '../utils/settleTurns';
 
 jest.mock('@libs/API', () => ({
   __esModule: true,
@@ -324,15 +319,9 @@ const mockedPreferences = jest.mocked(useFriendPreferences);
 const mockedProfile = jest.mocked(useFriendProfile);
 const mockedNavigation = jest.mocked(Navigation);
 
-/** Onyx batches its writes and its subscribers hear of them a moment later. */
-const settle = () =>
-  new Promise<void>(resolve => {
-    setTimeout(resolve, 20);
-  });
-
 async function renderPage() {
   render(<FriendSessionSummary sessionId={SESSION_ID} ownerID={OWNER} />);
-  await act(settle);
+  await settleTurns();
 }
 
 function lastNumbers() {
