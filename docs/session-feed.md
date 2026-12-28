@@ -222,6 +222,16 @@ White on a photo is the existing `white`. The other two photo colours:
 
 **What counts as new (proposal).** The contract has no "last seen" mark and doesn't need one: it can stay on the device. Start time won't do for it, because a session entered afterwards arrives today with last week's date. So the app keeps the ids of friends' items that are no longer new, per signed-in user. An item gets there when its card has been on screen, and the whole first page does once you scroll to the feed, however little of it you go through (Petr, 2026-12-25). New is every friend's item on the first page that isn't among them. The count is taken when Home gains focus, so it doesn't tick down while you scroll. With nothing stored yet, as after a fresh install, there's no button. A whole page of new items reads "20+ new from friends".
 
+**A session that lands while you look (Petr, 2026-12-28, of the trial: "I like how this looks"; the numbers are a proposal).** The cards that were there make room, and the new one stands out:
+
+- **When.** One or two new cards come among cards that are showing, Home is in front, and the place where the first card starts is on screen. A first load, three or more new cards at once, a later page, and anything that lands while you're scrolled past that place are put where they go with no motion.
+- **The cards that were there** glide to their new places in 280 ms on `cubic-bezier(0.2, 0, 0, 1)`.
+- **The new card** fades in over 200 ms, starting 80 ms later. A wash of `appColor` at 30% lies over it in the card's shape for half a second and then fades away in 0.9 s.
+- **The row of people you may know** keeps its place after the second card, so the card that was second goes to after it. That card doesn't glide across the row: it's in its new place at once and fades in like a new one, without the wash.
+- **With reduced motion on** nothing glides. The cards are in place at once, and the new one still fades in under its wash.
+
+The "new from friends" button and what counts as new don't change, and neither does what loads or when. The rules are in `feedArrival.ts`, and the glide is in `SessionFeedCell.tsx`. A card that has glided is drawn somewhere other than its `top` says, so whatever needs a card's place asks the list or measures the view.
+
 **Back to the top (Petr, 2026-12-26: "use best practice of what apps usually use here"; the details are a proposal).** Two ways up from deep in the feed:
 
 - **A tap on the Home tab while on Home** scrolls to the top. Already there, nothing happens. From another tab it only switches, and Home is where it was left. A screen opened from Home covers the tabs, so the tap can't be made there. The code is `useScrollToTopOnTabPress`; any tab's screen can use it.
