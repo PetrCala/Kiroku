@@ -13,6 +13,7 @@ import type {
   WithTimingConfig,
 } from 'react-native-reanimated';
 import SkeletonHandover from '@components/SkeletonHandover';
+import HandoverContent from '@components/SkeletonHandover/HandoverContent';
 
 type Timing = {
   to: number;
@@ -20,6 +21,7 @@ type Timing = {
   onEnd?: AnimationCallback;
 };
 const mockTimings: Timing[] = [];
+const mockDelays: number[] = [];
 
 jest.mock('react-native-worklets', () =>
   jest.requireActual<Record<string, unknown>>(
@@ -37,6 +39,10 @@ jest.mock('react-native-reanimated', () => ({
   ) => {
     mockTimings.push({to, config, onEnd});
     return to;
+  },
+  withDelay: (delay: number, next: number) => {
+    mockDelays.push(delay);
+    return next;
   },
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
@@ -69,6 +75,7 @@ const endFade = (isFinished = true) =>
 
 beforeEach(() => {
   mockTimings.length = 0;
+  mockDelays.length = 0;
 });
 
 describe('SkeletonHandover', () => {
@@ -105,6 +112,7 @@ describe('SkeletonHandover', () => {
       importantForAccessibility: 'no-hide-descendants',
     });
     expect(mockTimings.map(({to}) => to).sort()).toEqual([0, 1]);
+    expect(mockDelays).toEqual([]);
     // Reduce Motion doesn't skip a fade: nothing moves.
     mockTimings.forEach(({config}) =>
       expect(config).toMatchObject({
@@ -132,5 +140,49 @@ describe('SkeletonHandover', () => {
     expect(isThere('skeleton')).toBe(true);
     expect(isThere('content')).toBe(false);
     expect(getLayerStyle()?.position).toBeUndefined();
+  });
+});
+
+describe('a row that arrives in a list that is showing', () => {
+  let mounts = 0;
+  function Row() {
+    React.useEffect(() => {
+      mounts += 1;
+    }, []);
+    return <View testID="row" />;
+  }
+  const row = (arrivalDelay?: number) => (
+    <HandoverContent phase="done" arrivalDelay={arrivalDelay}>
+      <Row />
+    </HandoverContent>
+  );
+
+  beforeEach(() => {
+    mounts = 0;
+  });
+
+  it('fades in after its delay, with no skeleton to fade from', () => {
+    render(row(80));
+    expect(isThere('row')).toBe(true);
+    expect(mockDelays).toEqual([80]);
+    expect(mockTimings.map(({to}) => to)).toEqual([1]);
+    expect(mockTimings[0].config).toMatchObject({
+      duration: 200,
+      reduceMotion: ReduceMotion.Never,
+    });
+  });
+
+  it('is not mounted again when it has arrived', () => {
+    render(row(80));
+    screen.rerender(row());
+    expect(isThere('row')).toBe(true);
+    expect(mounts).toBe(1);
+  });
+
+  it('is plain when it was there all along', () => {
+    render(row());
+    expect(isThere('row')).toBe(true);
+    expect(mockTimings).toEqual([]);
+    expect(mockDelays).toEqual([]);
   });
 });

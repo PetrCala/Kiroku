@@ -1,0 +1,118 @@
+/**
+ * What counts as a session landing in the Home feed, for which the other cards
+ * make room: a card or two among those that were there, in view of the user.
+ */
+import {
+  getFeedArrival,
+  isFeedTopInView,
+  MAX_ARRIVALS,
+} from '@components/SessionFeed/feedArrival';
+import {
+  getHomeRowKey,
+  SUGGESTIONS_ROW,
+} from '@components/SessionFeed/suggestionsRow';
+import type {HomeFeedRow} from '@components/SessionFeed/suggestionsRow';
+import type {SessionFeedItem} from '@libs/SessionFeed';
+
+const makeItem = (sessionId: string): SessionFeedItem => ({
+  ownerID: 'ann',
+  sessionId,
+  isOwn: false,
+  session: {start_time: 1000},
+});
+
+const makeAd = (index: number): HomeFeedRow => ({
+  adSlot: {index, id: 'palette', after: makeItem('s1')},
+});
+
+const rowsOf = (...sessionIds: string[]): HomeFeedRow[] =>
+  sessionIds.map(makeItem);
+const keysOf = (rows: HomeFeedRow[]) => rows.map(getHomeRowKey);
+const keyOf = (sessionId: string) => getHomeRowKey(makeItem(sessionId));
+
+describe('getFeedArrival', () => {
+  it('finds a card that comes above those that were there', () => {
+    const before = keysOf(rowsOf('s1', 's2'));
+    expect(getFeedArrival(before, rowsOf('s0', 's1', 's2'))).toEqual([
+      keyOf('s0'),
+    ]);
+  });
+
+  it('finds one that comes between two of them', () => {
+    const before = keysOf(rowsOf('s1', 's3'));
+    expect(getFeedArrival(before, rowsOf('s1', 's2', 's3'))).toEqual([
+      keyOf('s2'),
+    ]);
+  });
+
+  it('takes as many as there is room to make for', () => {
+    expect(MAX_ARRIVALS).toBe(2);
+    const before = keysOf(rowsOf('s3'));
+    expect(getFeedArrival(before, rowsOf('s1', 's2', 's3'))).toEqual([
+      keyOf('s1'),
+      keyOf('s2'),
+    ]);
+    expect(
+      getFeedArrival(before, rowsOf('s0', 's1', 's2', 's3')),
+    ).toBeUndefined();
+  });
+
+  it('is nothing on a first load', () => {
+    expect(getFeedArrival([], rowsOf('s1', 's2'))).toBeUndefined();
+  });
+
+  it('is nothing for a later page, however short', () => {
+    const before = keysOf(rowsOf('s1', 's2'));
+    expect(getFeedArrival(before, rowsOf('s1', 's2', 's3'))).toBeUndefined();
+  });
+
+  it('leaves a later page out of the count', () => {
+    const before = keysOf(rowsOf('s1', 's2'));
+    expect(
+      getFeedArrival(before, rowsOf('s0', 's1', 's2', 's3', 's4', 's5')),
+    ).toEqual([keyOf('s0')]);
+  });
+
+  it('is nothing when a whole new feed takes the place of the old one', () => {
+    const before = keysOf(rowsOf('s1', 's2'));
+    expect(getFeedArrival(before, rowsOf('s8', 's9'))).toBeUndefined();
+  });
+
+  it('is nothing when rows only go or change places', () => {
+    const before = keysOf(rowsOf('s1', 's2', 's3'));
+    expect(getFeedArrival(before, rowsOf('s1', 's3'))).toBeUndefined();
+    expect(getFeedArrival(before, rowsOf('s2', 's1', 's3'))).toBeUndefined();
+  });
+
+  it('takes only sessions: an ad or the suggestions arrive unannounced', () => {
+    const before = keysOf(rowsOf('s1', 's2'));
+    const [s1, s2] = rowsOf('s1', 's2');
+    expect(getFeedArrival(before, [s1, makeAd(0), s2])).toBeUndefined();
+    expect(getFeedArrival(before, [s1, SUGGESTIONS_ROW, s2])).toBeUndefined();
+    expect(
+      getFeedArrival(before, [makeItem('s0'), s1, SUGGESTIONS_ROW, s2]),
+    ).toEqual([keyOf('s0')]);
+  });
+});
+
+describe('isFeedTopInView', () => {
+  it('is in view when the feed starts on the screen', () => {
+    expect(isFeedTopInView(0, 300, 600)).toBe(true);
+    expect(isFeedTopInView(300, 300, 600)).toBe(true);
+    expect(isFeedTopInView(200, 700, 600)).toBe(true);
+  });
+
+  it('is out of view when the feed starts below the screen', () => {
+    expect(isFeedTopInView(0, 600, 600)).toBe(false);
+    expect(isFeedTopInView(0, 900, 600)).toBe(false);
+  });
+
+  it('is out of view once the user has scrolled past it', () => {
+    expect(isFeedTopInView(301, 300, 600)).toBe(false);
+  });
+
+  it('is out of view until the list is measured', () => {
+    expect(isFeedTopInView(0, undefined, 600)).toBe(false);
+    expect(isFeedTopInView(0, 300, undefined)).toBe(false);
+  });
+});
