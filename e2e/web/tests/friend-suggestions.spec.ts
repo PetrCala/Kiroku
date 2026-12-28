@@ -375,7 +375,7 @@ test.describe('friend suggestions', () => {
       'People you may know',
     );
     await expect(row.person(id('Klara'))).toHaveAccessibleName(
-      'Klara, 3 friends in common: Kuba, Jana, Petra',
+      'Klara, 3 friends in common',
     );
     const rowTop = await topOf(row.row());
     expect(await topOf(homePage.feedCard(sessionId(2)))).toBeLessThan(rowTop);

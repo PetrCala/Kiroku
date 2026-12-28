@@ -555,8 +555,8 @@ export default {
     findFriends: 'Find friends',
     showPrevious: 'Show previous people',
     showNext: 'Show more people',
-    person: ({displayName, reason, friendNames}: SuggestedPersonParams) =>
-      `${displayName}, ${reason}${friendNames ? `: ${friendNames}` : ''}`,
+    person: ({displayName, reason}: SuggestedPersonParams) =>
+      `${displayName}, ${reason}`,
     addPerson: ({displayName}: InviteDisplayNameParams) =>
       `Add friend, ${displayName}`,
     dismissPerson: ({displayName}: InviteDisplayNameParams) =>

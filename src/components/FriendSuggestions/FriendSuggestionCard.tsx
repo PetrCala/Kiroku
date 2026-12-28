@@ -53,7 +53,7 @@ function FriendSuggestionCard({
   const styles = useThemeStyles();
   const theme = useTheme();
   const {translate} = useLocalize();
-  const {userID, name, photoUrl, friendCount, friendNames, isAsked} = person;
+  const {userID, name, photoUrl, friendCount, isAsked} = person;
   const selector = useCallback(
     (data: OnyxEntry<FriendsMetadata>) => data?.[userID],
     [userID],
@@ -82,7 +82,6 @@ function FriendSuggestionCard({
               : translate('friendSuggestions.person', {
                   displayName: name,
                   reason,
-                  friendNames: friendNames.join(', '),
                 })
           }
           accessibilityRole={CONST.ROLE.BUTTON}
@@ -99,22 +98,13 @@ function FriendSuggestionCard({
             numberOfLines={1}>
             {name}
           </Text>
-          {hasFailed ? (
-            <Text style={[styles.textLabelError, styles.textAlignCenter]}>
-              {failure}
-            </Text>
-          ) : (
-            <>
-              <Text style={[styles.mutedTextLabel, styles.textAlignCenter]}>
-                {reason}
-              </Text>
-              <Text
-                style={[styles.textMicroSupporting, styles.textAlignCenter]}
-                numberOfLines={1}>
-                {friendNames.join(', ')}
-              </Text>
-            </>
-          )}
+          <Text
+            style={[
+              hasFailed ? styles.textLabelError : styles.mutedTextLabel,
+              styles.textAlignCenter,
+            ]}>
+            {hasFailed ? failure : reason}
+          </Text>
         </PressableWithFeedback>
         <View style={styles.friendSuggestionsAction}>
           {isAsked && !hasFailed ? (
