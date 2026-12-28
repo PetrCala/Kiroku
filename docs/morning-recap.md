@@ -4,7 +4,7 @@ The day after a night that was never ended, a full screen takes the user back to
 
 Asked for on 2026-12-26. §12 says which decisions are Petr's and which wait for him.
 
-Flag: `MORNING_RECAP`, off in every build, internal ones included. It counts only together with `SESSION_OPS` (`useMorningRecapEnabled`, `isMorningRecapEnabled`). It needs nothing new from kiroku-api.
+Flag: `MORNING_RECAP`, on for internal test installs (TestFlight and the Play internal track) and off for store installs. It counts only together with `SESSION_OPS` (`useMorningRecapEnabled`, `isMorningRecapEnabled`). It needs nothing new from kiroku-api.
 
 ## 1. What the user gets
 
