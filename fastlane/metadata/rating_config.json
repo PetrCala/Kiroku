@@ -19,7 +19,7 @@
   "messagingAndChat": false,
   "parentalControls": false,
   "advertising": false,
-  "userGeneratedContent": false,
+  "userGeneratedContent": true,
   "socialMedia": false,
   "socialMediaAgeRestricted": false
 }
