@@ -23,6 +23,7 @@ import MonthlyOverviewCard, {
   MonthlyOverviewCardSkeleton,
 } from '@components/Items/MonthlyOverviewCard';
 import ScreenWrapper from '@components/ScreenWrapper';
+import SkeletonHandover from '@components/SkeletonHandover';
 import HomeBanner, {HomeBannerSkeleton} from '@components/Info/HomeBanner';
 import TipJarPromptCard from '@components/TipJarPromptCard';
 import HomeTouchArea from '@components/PlusAds/HomeTouchArea';
@@ -281,16 +282,13 @@ function HomeScreen({route}: HomeScreenProps) {
     ? startButtonBottom + variables.floatingActionButtonSize
     : startButtonBottom;
 
+  // The skeletons of the banner and the main content go at once when this ends,
+  // so the two fade as one. The header doesn't wait for it: its own data is
+  // enough, and it stays put when the sessions are gone for a moment.
+  const isContentLoading = contentState === 'loading';
+  const isBannerLoading = isContentLoading && !isFeedShown && !isLiveCardShown;
+
   const renderMainContent = () => {
-    if (contentState === 'loading') {
-      return (
-        <>
-          {!isFeedShown && <HomeBannerSkeleton />}
-          <MonthlyOverviewCardSkeleton />
-          <SessionsCalendarCompactSkeleton />
-        </>
-      );
-    }
     if (contentState === 'offlineUnavailable') {
       return (
         <NoSessionsInfo
@@ -395,6 +393,29 @@ function HomeScreen({route}: HomeScreenProps) {
     return null;
   };
 
+  const topBlock = (
+    <>
+      <SkeletonHandover
+        isLoading={isBannerLoading}
+        skeleton={<HomeBannerSkeleton />}>
+        {renderBanner()}
+      </SkeletonHandover>
+      <SessionInvitesCard />
+      <NearbyCard />
+      <LateDrinksCard />
+      <SkeletonHandover
+        isLoading={isContentLoading}
+        skeleton={
+          <>
+            <MonthlyOverviewCardSkeleton />
+            <SessionsCalendarCompactSkeleton />
+          </>
+        }>
+        {renderMainContent()}
+      </SkeletonHandover>
+    </>
+  );
+
   return (
     <>
       <ScreenWrapper
@@ -402,7 +423,9 @@ function HomeScreen({route}: HomeScreenProps) {
         shouldShowOfflineIndicator={false}
         includeSafeAreaPaddingBottom={false}>
         {/* // TODO rewrite this into the HeaderWithBackButton component */}
-        {isUserDataReady ? (
+        <SkeletonHandover
+          isLoading={!isUserDataReady}
+          skeleton={<HomeHeaderSkeleton />}>
           <View style={[styles.headerBar, styles.borderBottom, styles.ph2]}>
             <View
               style={[
@@ -443,9 +466,7 @@ function HomeScreen({route}: HomeScreenProps) {
               {!!isBellShown && <NotificationBell />}
             </View>
           </View>
-        ) : (
-          <HomeHeaderSkeleton />
-        )}
+        </SkeletonHandover>
         {isFeedShown ? (
           // Decision 15: the live card, then the calendar, then the feed. The
           // feed is the scroll container and everything above it is its
@@ -453,16 +474,9 @@ function HomeScreen({route}: HomeScreenProps) {
           <SessionFeed
             key={user.uid}
             userID={user.uid}
-            header={
-              <>
-                {renderBanner()}
-                <SessionInvitesCard />
-                <NearbyCard />
-                <LateDrinksCard />
-                {renderMainContent()}
-              </>
-            }
+            header={topBlock}
             isReady={contentState === 'data' || contentState === 'empty'}
+            isHeaderLoading={isContentLoading}
             areSuggestionsAllowed={areSuggestionsAllowed}
             contentContainerStyle={StyleUtils.getPaddingBottom(
               contentPaddingBottom,
@@ -480,11 +494,7 @@ function HomeScreen({route}: HomeScreenProps) {
               styles.ph4,
               StyleUtils.getPaddingBottom(contentPaddingBottom),
             ]}>
-            {renderBanner()}
-            <SessionInvitesCard />
-            <NearbyCard />
-            <LateDrinksCard />
-            {renderMainContent()}
+            {topBlock}
             <FriendSuggestionsSection
               userID={user.uid}
               isAllowed={areSuggestionsAllowed}

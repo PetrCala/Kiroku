@@ -68,7 +68,7 @@ function SessionsCalendarCompactSkeleton() {
           <View
             key={`dn-${col}`}
             style={styles.sessionsCalendarCompactSkeletonDayNameCell}>
-            <Skeleton width={24} height={12} radius={3} animate={false} />
+            <Skeleton width={24} height={13} radius={3} animate={false} />
           </View>
         ))}
       </View>

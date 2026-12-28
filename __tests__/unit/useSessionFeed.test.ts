@@ -255,6 +255,21 @@ describe('useSessionFeed, with friends', () => {
     expect(mockedFriendFetch).toHaveBeenCalledTimes(1);
   });
 
+  // Home keeps its skeleton cards up by this.
+  it('is loading until the first of both are in, or could not be read', async () => {
+    setOnyx({sessions, loadedFrom: 0});
+    const page = deferFriendPage();
+    const {result} = render();
+    expect(result.current.entries).toEqual([]);
+    expect(result.current.isLoadingMore).toBe(true);
+
+    await act(async () => {
+      page.reject(new Error('network'));
+    });
+    expect(ids(result)).toEqual(['o2', 'o1']);
+    expect(result.current.isLoadingMore).toBe(false);
+  });
+
   it('reads on from the cursor the last page came with', async () => {
     setOnyx({sessions, loadedFrom: 0, anns});
     const first = deferFriendPage();

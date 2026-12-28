@@ -24,6 +24,9 @@ import type {
 import {View} from 'react-native';
 import FriendSuggestionsRow from '@components/FriendSuggestions/FriendSuggestionsRow';
 import {useUserData} from '@components/OnyxProvider';
+import HandoverContent from '@components/SkeletonHandover/HandoverContent';
+import HandoverSkeleton from '@components/SkeletonHandover/HandoverSkeleton';
+import useSkeletonHandover from '@components/SkeletonHandover/useSkeletonHandover';
 import useAppFocusEvent from '@hooks/useAppFocusEvent';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFriendSuggestions from '@hooks/useFriendSuggestions';
@@ -50,6 +53,7 @@ import openJoinedPage from './openJoinedPage';
 import SessionFeedCard from './SessionFeedCard';
 import SessionFeedFooter from './SessionFeedFooter';
 import SessionFeedMenu from './SessionFeedMenu';
+import SessionFeedSkeleton from './SessionFeedSkeleton';
 import {
   getHomeRowKey,
   getHomeRowType,
@@ -73,6 +77,9 @@ const END_REACHED_THRESHOLD = 0.8;
 const VIEWABILITY_CONFIG = {itemVisiblePercentThreshold: 50};
 
 const SCROLL_EVENT_THROTTLE = 16;
+
+/** How many cards stand in for the first ones. */
+const SKELETON_COUNT = 2;
 
 /**
  * Off, and never switched while the list is mounted. On iOS the scroll view
@@ -103,6 +110,9 @@ type SessionFeedProps = {
   /** Whether the header's data has resolved, so the feed may show its own states. */
   isReady: boolean;
 
+  /** Whether the header shows skeletons, which the feed's then go below. */
+  isHeaderLoading: boolean;
+
   /** Whether Home has a place for friend suggestions now. */
   areSuggestionsAllowed: boolean;
 
@@ -131,6 +141,7 @@ function SessionFeed({
   userID,
   header,
   isReady,
+  isHeaderLoading,
   areSuggestionsAllowed,
   contentContainerStyle,
   floatingButtonBottom,
@@ -156,6 +167,17 @@ function SessionFeed({
     loadMore,
     refresh,
   } = useSessionFeed(userID, isReady);
+
+  // Until the first cards are there, or it's known that there are none, two
+  // skeletons stand in for them. Only that once: a feed that empties later has
+  // nothing to come back to.
+  const [hasSettled, setHasSettled] = useState(false);
+  const isFirstLoad = isReady && entries.length === 0 && isLoadingMore;
+  if (isReady && !isFirstLoad && !hasSettled) {
+    setHasSettled(true);
+  }
+  const isFeedLoading = isHeaderLoading || (!hasSettled && isFirstLoad);
+  const {phase, onFaded} = useSkeletonHandover(isFeedLoading);
 
   // One "now" for every card, so the relative days and the live durations
   // agree across the list, and a render stays pure.
@@ -247,7 +269,7 @@ function SessionFeed({
     entries.length >= CONST.FRIEND_SUGGESTIONS.AFTER_SESSION ||
     !hasMore ||
     isOffline;
-  const hasPlaceForSuggestions = isReady && isPlaceKnown;
+  const hasPlaceForSuggestions = isReady && !isFeedLoading && isPlaceKnown;
   // The first and the last row in view. The list only tells when these change,
   // not when another row takes a place among them, so whether the suggestions
   // are in view is worked out from the rows there are now.
@@ -325,7 +347,7 @@ function SessionFeed({
     setIsMenuVisible(true);
   }, []);
 
-  const renderItem = ({item: entry}: ListRenderItemInfo<HomeFeedRow>) => {
+  const renderRow = (entry: HomeFeedRow) => {
     if (isSuggestionsRow(entry)) {
       return (
         <FriendSuggestionsRow
@@ -378,6 +400,10 @@ function SessionFeed({
     );
   };
 
+  const renderItem = ({item}: ListRenderItemInfo<HomeFeedRow>) => (
+    <HandoverContent phase={phase}>{renderRow(item)}</HandoverContent>
+  );
+
   const onViewableItemsChanged = useCallback(
     ({viewableItems}: {viewableItems: Array<ViewToken<HomeFeedRow>>}) => {
       markSeen(viewableItems.map(({item}) => item).filter(isSessionRow));
@@ -401,25 +427,43 @@ function SessionFeed({
         keyExtractor={getHomeRowKey}
         getItemType={getHomeRowType}
         ListHeaderComponent={
-          <View style={styles.ph4}>
-            {header}
-            {!!(hasCards || hasSuggestions) && (
-              <View
-                style={styles.sessionFeedGap}
-                onLayout={({nativeEvent}) => setGap(nativeEvent.layout)}
-                testID="session-feed-gap"
-              />
-            )}
-          </View>
+          <>
+            <View style={styles.ph4}>
+              {header}
+              {!!(hasCards || hasSuggestions || phase !== 'done') && (
+                <View
+                  style={styles.sessionFeedGap}
+                  onLayout={({nativeEvent}) => setGap(nativeEvent.layout)}
+                  testID="session-feed-gap"
+                />
+              )}
+            </View>
+            {/* Ends where the first card starts, so a skeleton that fades out
+                over the cards hangs from here. */}
+            <View>
+              {phase !== 'done' && (
+                <HandoverSkeleton phase={phase} onFaded={onFaded}>
+                  <SessionFeedSkeleton
+                    count={SKELETON_COUNT}
+                    testID="session-feed-skeleton"
+                  />
+                </HandoverSkeleton>
+              )}
+            </View>
+          </>
         }
+        // Above the rows, for that skeleton.
+        ListHeaderComponentStyle={styles.zIndex1}
         ListFooterComponent={
           hasCards ? (
             <View style={styles.ph4} onLayout={backToTop.onEndLayout}>
-              <SessionFeedFooter
-                isLoadingMore={isLoadingMore}
-                hasMore={hasMore}
-                onBackToTop={scrollToTop}
-              />
+              <HandoverContent phase={phase}>
+                <SessionFeedFooter
+                  isLoadingMore={isLoadingMore}
+                  hasMore={hasMore}
+                  onBackToTop={scrollToTop}
+                />
+              </HandoverContent>
             </View>
           ) : null
         }

@@ -112,14 +112,22 @@ jest.mock('expo-image', () => {
     __esModule: true,
     Image: ({
       source,
+      transition,
       onLoad,
       onError,
     }: {
       source: unknown;
+      transition?: unknown;
       onLoad?: () => void;
       onError?: () => void;
     }) => (
-      <View testID="photo" source={source} onLoad={onLoad} onError={onError} />
+      <View
+        testID="photo"
+        source={source}
+        transition={transition}
+        onLoad={onLoad}
+        onError={onError}
+      />
     ),
   };
 });
@@ -781,7 +789,22 @@ describe('the photos of a card', () => {
       layOut(361);
 
       expect(sources()).toEqual([{uri: own('a'), cacheKey: 'p/a'}]);
-      expect(screen.getByTestId('photo').props.onLoad).toBeUndefined();
+    });
+
+    it('fades a photo in once, not each time its card scrolls back in', () => {
+      const faded = makeItem(photosOf(photo('faded', 1, 1080, 1440)));
+      const getTransition = () =>
+        screen.getByTestId('photo').props.transition as unknown;
+      const {unmount} = renderCard(faded);
+      layOut(361);
+      expect(getTransition()).toMatchObject({duration: 200});
+      fireEvent(screen.getByTestId('photo'), 'load');
+      expect(getTransition()).toMatchObject({duration: 200});
+      unmount();
+
+      renderCard(faded);
+      layOut(361);
+      expect(getTransition()).toBeNull();
     });
 
     it("goes back to the photo's own file when the card file won't load, and stays there", () => {

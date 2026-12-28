@@ -425,11 +425,16 @@ function setAds(ids: PlusAdId[] | null, isLive = false, plus = FREE) {
   });
 }
 
-const feed = (isReady = true, areSuggestionsAllowed = true) => (
+const feed = (
+  isReady = true,
+  areSuggestionsAllowed = true,
+  isHeaderLoading = false,
+) => (
   <SessionFeed
     userID="me"
     header={<HomeHeader testID="calendar" />}
     isReady={isReady}
+    isHeaderLoading={isHeaderLoading}
     areSuggestionsAllowed={areSuggestionsAllowed}
     contentContainerStyle={undefined}
     floatingButtonBottom={20}
@@ -532,7 +537,6 @@ describe('SessionFeed', () => {
 
   it.each<[string, Partial<SessionFeedState>]>([
     ['with everything read', {}],
-    ['while the first page is read', {hasMore: true, isLoadingMore: true}],
     ['when nothing could be read', {hasMore: true}],
     ['without friends', {friendIDs: [], hasLoadedFriends: false}],
   ])('adds nothing to Home when it is empty, %s', (_name, state) => {
@@ -555,6 +559,61 @@ describe('SessionFeed', () => {
       fireEvent(screen.getByTestId('list'), 'refresh');
     });
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+// The fade itself is in `SkeletonHandover.test`. Here it's over at once.
+describe('the cards that stand in for the first ones', () => {
+  const firstPage = {entries: [], hasMore: true, isLoadingMore: true};
+  const isShown = () => !!screen.queryByTestId('session-feed-skeleton');
+
+  it('wait below the header, through its loading and the first page', () => {
+    setFeed({entries: []});
+    render(feed(false, true, true));
+    expect(isShown()).toBe(true);
+    expect(screen.getByTestId('session-feed-gap')).toBeTruthy();
+
+    setFeed(firstPage);
+    screen.rerender(feed());
+    expect(isShown()).toBe(true);
+
+    setFeed();
+    screen.rerender(feed());
+    expect(isShown()).toBe(false);
+    expect(screen.getByTestId('card-s1')).toBeTruthy();
+  });
+
+  it('go with those of the header when there are stored cards', () => {
+    setFeed();
+    render(feed(false, true, true));
+    expect(isShown()).toBe(true);
+    screen.rerender(feed());
+    expect(isShown()).toBe(false);
+    expect(screen.getByTestId('card-s1')).toBeTruthy();
+  });
+
+  it('leave nothing behind when there are no cards to come', () => {
+    setFeed(firstPage);
+    render(feed());
+    expect(isShown()).toBe(true);
+    setFeed({entries: []});
+    screen.rerender(feed());
+    expect(isShown()).toBe(false);
+    expect(screen.queryByTestId('session-feed-gap')).toBeNull();
+  });
+
+  it('stay away when the header has nothing to show either', () => {
+    setFeed({entries: []});
+    render(feed(false));
+    expect(isShown()).toBe(false);
+  });
+
+  it('do not come back once the feed has shown', () => {
+    render(feed());
+    expect(isShown()).toBe(false);
+    setFeed(firstPage);
+    screen.rerender(feed());
+    expect(isShown()).toBe(false);
   });
 });
 
