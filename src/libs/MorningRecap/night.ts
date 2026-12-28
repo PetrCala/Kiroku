@@ -1,4 +1,4 @@
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {SessionEntry} from '@src/types/onyx/SessionEntries';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
@@ -31,6 +31,24 @@ function combineEntries(
     combined[id] = other ? pickNewer(other, entry) : entry;
   });
   return combined;
+}
+
+/**
+ * The live session with what another tab of the browser did to its drinks.
+ *
+ * `live` is the copy the taps go by (`LiveSessionCache`). While its session runs
+ * it takes nothing from outside its own tab. `buffer` is what Onyx holds, which
+ * the tabs share. That one can be a moment behind the taps in this tab, so of
+ * two versions as new as each other the live one stays.
+ */
+function withDrinksFromOtherTabs(
+  live: DrinkingSession | undefined,
+  buffer: DrinkingSession | undefined,
+): DrinkingSession | undefined {
+  if (!live || !buffer || live.id !== buffer.id) {
+    return live;
+  }
+  return {...live, entries: combineEntries(live.entries, buffer.entries)};
 }
 
 /**
@@ -94,4 +112,9 @@ function isRecapNightRunning(
   );
 }
 
-export {getRecapNight, getRecapStart, isRecapNightRunning};
+export {
+  getRecapNight,
+  getRecapStart,
+  isRecapNightRunning,
+  withDrinksFromOtherTabs,
+};

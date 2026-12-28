@@ -13,6 +13,7 @@ import {WRITE_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
 import PushNotification from '@libs/Notification/PushNotification';
 import requestPermission from '@libs/Permissions/requestPermission';
+import * as RecapOpening from '@libs/RecapOpening';
 import * as Preferences from '@userActions/Preferences';
 import * as PushNotificationActions from '@userActions/PushNotification';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -69,6 +70,8 @@ jest.mock('@libs/Navigation/Navigation', () => ({
     navigate: jest.fn(),
   },
 }));
+
+jest.mock('@libs/RecapOpening', () => ({endChance: jest.fn()}));
 
 jest.mock('@libs/Permissions/requestPermission', () => ({
   __esModule: true,
@@ -318,6 +321,16 @@ describe('opening a notification', () => {
     await flushPromises();
     expect(mockedNavigate).toHaveBeenCalledWith('joined-invite/-Nlink1');
   });
+
+  // Home is what the recap opens over, so the navigation alone doesn't tell.
+  it.each([['home'], ['profile/user-2'], [undefined]])(
+    'comes before the morning recap, wherever it leads (%s)',
+    path => {
+      jest.mocked(RecapOpening.endChance).mockClear();
+      PushNotificationActions.openNotification({path});
+      expect(RecapOpening.endChance).toHaveBeenCalledWith('notification');
+    },
+  );
 
   it('navigates to any other deep link as-is', async () => {
     PushNotificationActions.openNotification({path: 'profile/user-2'});

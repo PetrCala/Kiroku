@@ -342,6 +342,24 @@ describe('on a return to the front', () => {
   });
 });
 
+it('counts the returns, also a second one without an answer in between', async () => {
+  const before = ForegroundSync.getReturnCount();
+  const heard: Array<[number, boolean]> = [];
+  await comeToFront();
+  const stop = ForegroundSync.subscribe(() => {
+    heard.push([
+      ForegroundSync.getReturnCount(),
+      ForegroundSync.hasSyncedSinceCameToFront(),
+    ]);
+  });
+  await comeToFront();
+  stop();
+
+  // Already counted by the time the listeners hear of it.
+  expect(heard).toContainEqual([before + 2, false]);
+  expect(ForegroundSync.getReturnCount()).toBe(before + 2);
+});
+
 describe('on a return while OpenApp is loading', () => {
   beforeEach(async () => {
     holdAnswers();

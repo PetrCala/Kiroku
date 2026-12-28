@@ -8,6 +8,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import PushNotification from '@libs/Notification/PushNotification';
 import type {PushNotificationMessage} from '@libs/Notification/PushNotification/types';
 import requestPermission from '@libs/Permissions/requestPermission';
+import * as RecapOpening from '@libs/RecapOpening';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {Route} from '@src/ROUTES';
@@ -253,6 +254,8 @@ function getNotificationRoute(
 
 /** Navigate to a tapped notification's deep link through the linking config. */
 function openNotification(message: PushNotificationMessage): void {
+  // It's what they came for, wherever it leads.
+  RecapOpening.endChance('notification');
   const route = getNotificationRoute(message);
   if (!route) {
     return;

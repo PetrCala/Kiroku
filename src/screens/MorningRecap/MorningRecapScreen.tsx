@@ -6,6 +6,7 @@ import RecapLoading from '@components/MorningRecap/RecapLoading';
 import useRecapOpening from '@components/MorningRecap/useRecapOpening';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import useHasReadOnyx from '@hooks/useHasReadOnyx';
 import useLocalize from '@hooks/useLocalize';
 import useMorningRecapEnabled from '@hooks/useMorningRecapEnabled';
 import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
@@ -16,6 +17,7 @@ import {
   getRecapCandidate,
   getRecapNight,
   getRecapNow,
+  isInUseAgain,
   isRecapNightRunning,
   planRecap,
   withoutDrink,
@@ -51,6 +53,13 @@ import type {
 import MorningRecapFrame from './MorningRecapFrame';
 import useRecapDrinks from './useRecapDrinks';
 import useRecapExit from './useRecapExit';
+
+/** What says which night it is, besides the stored sessions. */
+const NIGHT_KEYS = [
+  ONYXKEYS.ONGOING_SESSION_DATA,
+  ONYXKEYS.MORNING_RECAP_DRAFT,
+  ONYXKEYS.MORNING_RECAP_DONE,
+];
 
 /** Back to whatever the recap opened over. */
 const goBack = () => Navigation.goBack(ROUTES.HOME);
@@ -145,9 +154,44 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
     }
     close(goBack);
   }, [isLeftElsewhere, close]);
+  // Something was logged in it since the recap opened: it was left on the
+  // screen, and they went on drinking. They're out, so it gets out of the way
+  // and keeps everything, like "Finish later". Only when what they added doesn't
+  // fit in with the new drinks it stays, and says so.
+  const night = getRecapNight({stored, live}, sessionId);
+  const isInUse =
+    !isHeld &&
+    refused?.way !== 'later' &&
+    !isLeftElsewhere &&
+    isRunning &&
+    !isWithOthers &&
+    !!night &&
+    isInUseAgain(night, now, draft);
+  useEffect(() => {
+    if (!isInUse) {
+      return;
+    }
+    finishRecap(draft ?? createDraft(sessionId), {
+      shouldEnd: false,
+      shouldKeepDraft: true,
+      now,
+    })
+      .then(({status}) => {
+        if (status === 'refused') {
+          setRefused({way: 'later', isUnconfirmed: false});
+          return;
+        }
+        close(goBack);
+      })
+      .catch((error: unknown) => {
+        logFailure(error);
+        close(goBack);
+      });
+  }, [isInUse, draft, sessionId, now, close]);
   if (
     !isHeld &&
     !isLeftElsewhere &&
+    !isInUse &&
     isRunning &&
     !isWithOthers &&
     hasPlan &&
@@ -167,9 +211,7 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
   const addedCount = shownDraft?.added.length ?? 0;
 
   const endedElsewhere =
-    isHeld || (isRunning && !isWithOthers)
-      ? undefined
-      : {canOpen: !!getRecapNight({stored, live}, sessionId)};
+    isHeld || (isRunning && !isWithOthers) ? undefined : {canOpen: !!night};
   // Every logged drink was removed on another device. The session still runs,
   // but there's no night left to go through.
   const isEmptied = !isHeld && isRunning && !hasPlan;
@@ -180,7 +222,7 @@ function OpenRecap({sessionId, now, source, firstNight}: OpenRecapProps) {
   // Two tabs share the drinks, and the other one may have saved them. Or they
   // got in from here before the session ended: with "Finish later", or right
   // during the save. The live copy has those first.
-  const entriesNow = getRecapNight({stored, live}, sessionId)?.entries;
+  const entriesNow = night?.entries;
   const savedCount =
     shownDraft?.added.filter(({id}) => {
       const entry = entriesNow?.[id];
@@ -363,18 +405,14 @@ function RecapOfLastNight() {
   const [now] = useState(getRecapNow);
   const stored = useCurrentUserDrinkingSessions();
   const preferences = useCurrentUserPreferences();
-  const [live, {status: liveStatus}] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
-  const [anyDraft, {status: draftStatus}] = useOnyx(
-    ONYXKEYS.MORNING_RECAP_DRAFT,
-  );
-  const [done, {status: doneStatus}] = useOnyx(ONYXKEYS.MORNING_RECAP_DONE);
+  const [live] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  const [anyDraft] = useOnyx(ONYXKEYS.MORNING_RECAP_DRAFT);
+  const [done] = useOnyx(ONYXKEYS.MORNING_RECAP_DONE);
+  const areKeysRead = useHasReadOnyx(NIGHT_KEYS);
   const {translate} = useLocalize();
   const {exit, close} = useRecapExit();
 
-  const isReady =
-    !!stored &&
-    !!preferences &&
-    [liveStatus, draftStatus, doneStatus].every(status => status === 'loaded');
+  const isReady = !!stored && !!preferences && areKeysRead;
 
   // Asked once. What changes later is the recap's to deal with.
   const [found, setFound] = useState<{night: RecapNight | undefined}>();

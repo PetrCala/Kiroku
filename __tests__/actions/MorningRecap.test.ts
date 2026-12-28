@@ -10,6 +10,7 @@ import type {OnyxKey} from 'react-native-onyx';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import * as ForegroundSync from '@libs/ForegroundSync';
+import * as LiveSessionCache from '@libs/LiveSessionCache';
 import {
   createDraft,
   placeAdded,
@@ -500,18 +501,55 @@ describe('save and end', () => {
 
   it('keeps a start that was moved on this device', async () => {
     // The stored copy hears of it only with the server's answer.
-    const night = getNight(FIVE_DRINKS);
-    const start = night.night.start_time - 60 * 60 * 1000;
-    await seed(night, {live: {...night.night, start_time: start}});
-    const draft = await openAndTap(0, 0);
+    mockXhr.mockImplementation(() => new Promise(() => {}));
+    const start = sample.night.start_time - 60 * 60 * 1000;
+    DS.setSessionTimes(sessionId, start);
+    await settle();
+    expect((await readStored())?.start_time).toBe(sample.night.start_time);
+    const draft = await openAndTap(0, 1);
     await MorningRecap.finishRecap(draft, {shouldEnd: true, now});
     await settle();
-    const [setTimes] = getSentOps();
-    expect(setTimes).toMatchObject({
-      type: SET_TIMES,
-      payload: {start_time: start},
+    expect(await readStored()).toMatchObject({
+      ongoing: false,
+      start_time: start,
     });
-    expect(await readStored()).toMatchObject({start_time: start});
+  });
+
+  it('keeps a start that was moved on another device', async () => {
+    // Only the stored copy hears of it.
+    const start = sample.night.start_time - 60 * 60 * 1000;
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: {start_time: start}},
+    });
+    const draft = await openAndTap(0, 1);
+    await MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+    await settle();
+    getSentOps()
+      .filter(({type}) => type === SET_TIMES)
+      .forEach(({payload}) => expect(payload.start_time ?? start).toBe(start));
+    expect(await readStored()).toMatchObject({
+      ongoing: false,
+      start_time: start,
+    });
+  });
+
+  it('never ends before a start that was moved past the last drink', async () => {
+    const start = sample.night.start_time + 12 * 60 * 60 * 1000;
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [UID]: {[sessionId]: {start_time: start}},
+    });
+    const draft = await openAndTap(0, 1);
+    const result = await MorningRecap.finishRecap(draft, {
+      shouldEnd: true,
+      now,
+    });
+    await settle();
+    expect(result).toMatchObject({status: 'ended', end: {ts: start}});
+    expect(await readStored()).toMatchObject({
+      ongoing: false,
+      start_time: start,
+      end_time: start,
+    });
   });
 
   it('leaves a night from after midnight on the day it was on', async () => {
@@ -762,9 +800,9 @@ describe('what another device did', () => {
     },
   );
 
-  it('logged a drink in that moment: the end moves with it', async () => {
+  it('sent an older drink in that moment: the end moves with it', async () => {
     const draft = await openAndTap(0, 1);
-    const ts = now.time - 60 * 60 * 1000;
+    const ts = now.time - 4 * 60 * 60 * 1000;
     changeAfterAdding(() => {
       Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
         [UID]: {
@@ -788,6 +826,66 @@ describe('what another device did', () => {
       await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
     ).toEqual({status: 'ended', end: {ts, isAbout: false}});
     expect((await describeSent()).at(-1)).toBe(`${END} ${at(ts)}`);
+  });
+
+  // The recap stayed open on the screen, and they went on drinking.
+  describe('logged a drink of a new evening', () => {
+    const drinkOn = () => {
+      const ts = now.time + 10 * 60 * 60 * 1000;
+      Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+        [UID]: {
+          [sessionId]: {
+            entries: {
+              tonight: {
+                ts,
+                key: 'beer',
+                count: 1,
+                author_uid: UID,
+                target_uid: UID,
+                created_at: ts,
+                source: 'watch',
+              },
+            },
+          },
+        },
+      });
+    };
+
+    it('before the save: the drinks go in, and it goes on running', async () => {
+      const draft = await openAndTap(0, 1);
+      drinkOn();
+      await settle();
+      expect(
+        await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+      ).toEqual({status: 'left'});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+      expect((await readStored())?.ongoing).toBe(true);
+      expect(await readEnded()).toBeUndefined();
+      // Not over, so it can still be finished another morning.
+      expect(await readDraft()).toEqual(draft);
+      expect(await readDone()).toBeUndefined();
+    });
+
+    it('right during the save: it is not ended either', async () => {
+      const draft = await openAndTap(0, 1);
+      changeAfterAdding(drinkOn);
+      expect(
+        await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+      ).toEqual({status: 'left'});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+      expect((await readStored())?.ongoing).toBe(true);
+      expect(await readEnded()).toBeUndefined();
+    });
+
+    it('and the server has not been heard: there is nothing to wait for', async () => {
+      const draft = await openAndTap(0, 1);
+      drinkOn();
+      await comeToFront();
+      expect(
+        await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
+      ).toEqual({status: 'left'});
+      expect(await describeSent()).toEqual(['add wine 00:35']);
+    });
   });
 
   it('deleted it in that moment: it does not come back', async () => {
@@ -837,6 +935,117 @@ describe('what another device did', () => {
       await MorningRecap.finishRecap(draft, {shouldEnd: true, now}),
     ).toEqual({status: 'not-running', canOpen: true});
     expect(await describeSent()).toEqual([]);
+  });
+});
+
+/**
+ * The tabs share what Onyx holds, but the live session the taps go by is each
+ * tab's own (`LiveSessionCache`), and the stored one waits for the server.
+ */
+describe('what another tab did a moment ago', () => {
+  const save = (draft: RecapDraft) =>
+    MorningRecap.finishRecap(draft, {shouldEnd: true, now});
+
+  /** Change a drink where the tabs share it. This tab's own copy hears nothing. */
+  async function changeInOtherTab(
+    entryId: string,
+    change: Partial<SessionEntry>,
+  ): Promise<void> {
+    await Onyx.merge(ONYXKEYS.ONGOING_SESSION_DATA, {
+      entries: {[entryId]: change},
+    });
+    await settle();
+    expect(LiveSessionCache.get()?.entries).toEqual(sample.night.entries);
+  }
+
+  const addInOtherTab = (ts: number, entryId = 'other-tab') =>
+    changeInOtherTab(entryId, {
+      ts,
+      key: 'beer',
+      count: 1,
+      author_uid: UID,
+      target_uid: UID,
+      created_at: now.time,
+      source: 'web',
+    });
+
+  it('added a drink just now: the session goes on, with the drinks in it', async () => {
+    const draft = await openAndTap(0, 1);
+    await addInOtherTab(now.time);
+    expect(await save(draft)).toEqual({status: 'left'});
+    expect(await describeSent()).toEqual(['add wine 00:35']);
+    expect((await readStored())?.ongoing).toBe(true);
+    expect(await readEnded()).toBeUndefined();
+    expect(await readDraft()).toEqual(draft);
+  });
+
+  it('added one while the save waits for the server: the same', async () => {
+    await comeToFront();
+    const draft = await openAndTap(0, 1);
+    const result = save(draft);
+    await addInOtherTab(now.time);
+    await hearFromServer();
+    expect(await result).toEqual({status: 'left'});
+    expect(await describeSent()).toEqual(['add wine 00:35']);
+    expect((await readStored())?.ongoing).toBe(true);
+    expect(await readEnded()).toBeUndefined();
+  });
+
+  it('added an older one: the end moves with it, and it is saved', async () => {
+    const draft = await openAndTap(0, 1);
+    const ts = now.time - 5 * 60 * 60 * 1000;
+    await addInOtherTab(ts);
+    expect(await save(draft)).toEqual({
+      status: 'ended',
+      end: {ts, isAbout: false},
+    });
+    expect((await describeSent()).at(-1)).toBe(`${END} ${at(ts)}`);
+    expect(getSessionEntries(await readStored()).map(({id}) => id)).toContain(
+      'other-tab',
+    );
+  });
+
+  it('took the last drink out: the night ends at the one before it', async () => {
+    const draft = await openAndTap(0, 0);
+    const last = getSessionEntries(sample.night).at(-1);
+    await changeInOtherTab(last?.id ?? '', {deleted: true});
+    await save(draft);
+    expect((await describeSent()).at(-1)).toBe(`${END} 22:55`);
+  });
+
+  // "Finish later" was tapped there, and the recap goes on here.
+  describe('put a drink of the recap in, which is then taken back here', () => {
+    async function takeBackHere(): Promise<{id: string; draft: RecapDraft}> {
+      const [{id}] = (await openAndTap(0, 1)).added;
+      await addInOtherTab(now.time - 9 * 60 * 60 * 1000, id);
+      MorningRecap.takeBackRecapDrink(id);
+      await settle();
+      const draft = await readDraft();
+      expect(draft).toMatchObject({added: [], takenBack: [id]});
+      return {id, draft: draft ?? createDraft(sessionId)};
+    }
+
+    it('it comes out again, and the night ends without it', async () => {
+      const {id, draft} = await takeBackHere();
+      expect(await save(draft)).toMatchObject({status: 'ended'});
+      expect(await describeSent()).toEqual([
+        DELETE_ENTRY,
+        `${SET_TIMES} 23:50`,
+        `${END} 23:50`,
+      ]);
+      expect(getSentOps()[0].payload.entryId).toBe(id);
+      expect(getSessionEntries(await readStored())).toHaveLength(5);
+    });
+
+    it('and is taken out there as well: the save goes through', async () => {
+      const {id, draft} = await takeBackHere();
+      await changeInOtherTab(id, {deleted: true});
+      expect(await save(draft)).toMatchObject({status: 'ended'});
+      expect(await describeSent()).toEqual([
+        `${SET_TIMES} 23:50`,
+        `${END} 23:50`,
+      ]);
+    });
   });
 });
 
@@ -1076,7 +1285,7 @@ describe('before the app has heard from the server', () => {
     const result = save(draft);
     await expectUntouched(draft);
 
-    const ts = now.time - 60 * 60 * 1000;
+    const ts = now.time - 4 * 60 * 60 * 1000;
     await hearFromServer({
       entries: {
         elsewhere: {
@@ -1101,6 +1310,19 @@ describe('before the app has heard from the server', () => {
       `${END} ${at(ts)}`,
     ]);
     expect(getSessionEntries(await readStored())).toHaveLength(8);
+  });
+
+  it('waits, and ends nothing when the answer has a drink of just now', async () => {
+    await comeToFront();
+    const draft = await openAndTap(0, 1);
+    const result = save(draft);
+    const ts = now.time - 60 * 60 * 1000;
+    const [drink] = Object.values(sample.night.entries ?? {});
+    await hearFromServer({entries: {elsewhere: {...drink, ts}}});
+    expect(await result).toEqual({status: 'left'});
+    expect(await describeSent()).toEqual(['add wine 00:35']);
+    expect((await readStored())?.ongoing).toBe(true);
+    expect(await readDraft()).toEqual(draft);
   });
 
   it('without an answer writes nothing, and the next try goes through', async () => {
@@ -1190,6 +1412,26 @@ describe('before the app has heard from the server', () => {
     }
     expect(result).toEqual(UNCONFIRMED);
     await expectUntouched(draft);
+  });
+
+  it('asks again when the queue had given up on the question', async () => {
+    await comeToFront();
+    const draft = await openAndTap(1, 1);
+    // A refused token stops the queue at once, with the question still in it.
+    mockXhr.mockImplementation(() =>
+      Promise.reject(
+        Object.assign(new Error('refused'), {
+          status: String(CONST.JSON_CODE.NOT_AUTHENTICATED),
+        }),
+      ),
+    );
+    App.reconnectApp(1);
+    await settle();
+    expect(mockXhr).toHaveBeenCalledTimes(1);
+    mockXhr.mockImplementation(() =>
+      Promise.resolve({jsonCode: 200, onyxData: []}),
+    );
+    expect(await save(draft)).toMatchObject({status: 'ended'});
   });
 
   it('takes no taps while it waits, and takes them again after that', async () => {
