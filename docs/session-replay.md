@@ -338,11 +338,13 @@ Defaults nobody has confirmed:
 34. The 45 ms floor between two blocks, and landing evenly from 29 blocks on. A merged block lands at its first drink (§5.2).
 35. The clock's five-minute steps, its being at each group when its block lands, and its standing only while the play runs (§5.2).
 36. Times are told in 24 hours, as the app writes them everywhere: "21:35" on the clock and "20:00" on the line, not in the device's 12 or 24 hour form. The form is one argument of the formatter (§5.2).
-37. The section's name, "The night", its place above the drinks, and that both pages get it (§5.3).
+37. The section's name, "The night", its place right above the drinks, and that both pages get it. With the switch off or Reduce Motion it's there and stands still (§5.3, §5.6).
 38. The line coloured by level in the owner's palette, one mark for a group with the count beside it, and groups too close to draw apart sharing a mark (§5.3).
 39. Photo tiles on the line are left to step 4.
 40. What a screen reader hears for the line: the hours and the drinks between them (§5.3).
 41. The Czech wording: "Večer", "Od 20:00 do 02:00", "20:00 až 21:00: 2 drinky".
+42. A flag that changes while a page is open adds no section to it and takes none away (§5.6).
+43. A timed night's number block is drawn again when its clock moves on a step, as well as when a block lands (§5.4).
 
 ## 7. The flag
 
