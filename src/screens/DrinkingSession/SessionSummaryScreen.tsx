@@ -226,6 +226,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
     sessionId,
     ownerID: userID,
     numbers: isSessionLoaded && preferences && userID ? topNumbers : undefined,
+    isOn: hasReplayTop,
   });
   // Drinks info
   const totalUnits = DSUtils.calculateTotalUnits(

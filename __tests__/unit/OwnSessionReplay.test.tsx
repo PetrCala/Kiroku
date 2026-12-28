@@ -510,6 +510,15 @@ async function renderPage(sessionId = SESSION_ID) {
   };
 }
 
+/** How many timers of the length a page waits for its arrival were started. */
+function startedArrivalWaits(
+  timers: jest.SpyInstance<unknown, Parameters<typeof setTimeout>>,
+): number {
+  return timers.mock.calls.filter(
+    ([, delay]) => delay === CONST.SCREEN_TRANSITION_END_TIMEOUT,
+  ).length;
+}
+
 /** The navigator says the page is in. */
 async function arrive() {
   act(() => mockPage.arrive?.());
@@ -644,10 +653,16 @@ describe('with the replay off', () => {
     expect(mockPlays).toHaveLength(0);
   });
 
-  it('never hears that it arrived', async () => {
+  it('never hears that it arrived, and starts no wait for it', async () => {
+    const timers = jest.spyOn(globalThis, 'setTimeout');
+
     await renderPage();
 
     expect(mockPage.arrive).toBeUndefined();
+    // The wait a page gives its arrival would fire a second after it opened,
+    // and draw a page that plays nothing once more.
+    expect(startedArrivalWaits(timers)).toBe(0);
+    timers.mockRestore();
   });
 
   it('has no photo on top, and leaves the urls to the photo section', async () => {
@@ -704,6 +719,15 @@ describe('with the replay on, a session without a photo', () => {
     expect(label).toContain('Advent market');
     expect(label).toContain('3 sessionNumbers.units');
     expect(label).toContain('drinks.beer');
+  });
+
+  it('starts the wait for its arrival, which the page with the replay off does not', async () => {
+    const timers = jest.spyOn(globalThis, 'setTimeout');
+
+    await renderPage();
+
+    expect(startedArrivalWaits(timers)).toBeGreaterThan(0);
+    timers.mockRestore();
   });
 
   it('arrives with the block empty, then plays the night once', async () => {
@@ -1064,6 +1088,35 @@ describe('with the replay on, a session with photos', () => {
       expect.objectContaining({isOnPhoto: true}),
     );
     expect(mockGallery.mock.lastCall?.[0].photoUrls?.isLoading).toBe(true);
+  });
+
+  it('opens with the number under the name when the urls cannot be had, and takes the photo when they come', async () => {
+    // A photo nothing on this device has a url for.
+    const unseen = {...PHOTO_ONE, path: 'p/unseen.jpg'};
+    mockSessions = {[SESSION_ID]: {...SESSION, photos: {u1: unseen}}};
+    mockedUseUrls.mockReturnValue({...NOT_FETCHED, hasError: true});
+
+    const showSession = await renderPage();
+
+    // No empty block where the photo should be: the top of a session
+    // without one, and the photo section is told why.
+    expect(screen.queryByTestId('own-session-photos')).toBeNull();
+    expect(mockNumberBlock.mock.lastCall?.[0].isOnPhoto).toBeUndefined();
+    expect(screen.getByTestId('own-session-replay', HIDDEN)).toBeTruthy();
+    expect(mockGallery.mock.lastCall?.[0].photoUrls?.hasError).toBe(true);
+
+    mockedUseUrls.mockReturnValue({
+      ...FETCHED,
+      photos: {
+        u1: {...unseen, url: 'https://signed/unseen', expires_at: 2e12},
+      },
+    });
+    await showSession(SESSION_ID);
+
+    expect(screen.getByTestId('own-session-photos')).toBeTruthy();
+    expect(mockNumberBlock).toHaveBeenLastCalledWith(
+      expect.objectContaining({isOnPhoto: true}),
+    );
   });
 
   it('goes back to the number under the name when the last photo is removed', async () => {

@@ -3,10 +3,13 @@
 /**
  * The user's own photos for the top of their session page. What this pins
  * down: off, the page asks for nothing and has no photo on top; on, it asks
- * once and shows the photos that are on the session, oldest first, a photo
- * without a url included; until the answer is in, a url one of Home's cards
- * got for the same photo is used; and a photo that won't load brings one fresh
- * fetch for each url that fails.
+ * once and shows the photos that are on the session, oldest first; a photo
+ * keeps its place while its url may still come, and is left out once it can't
+ * (offline, or the request is over without one), so the top never stands
+ * empty; until the answer is in, a url one of Home's cards got for the same
+ * photo is used, and dropped if its image won't load; a photo that won't load
+ * from a fetched url brings one fresh fetch for each url that fails; and the
+ * urls are asked for again when the connection is back.
  */
 import {act, renderHook} from '@testing-library/react-native';
 import {keepFetchedUrls} from '@components/SessionFeed/useFeedPhotos';
@@ -18,6 +21,19 @@ import type {SessionPhotos, SignedSessionPhotos} from '@src/types/onyx';
 jest.mock('@components/SessionPhotoGallery/useSessionPhotoUrls', () => ({
   __esModule: true,
   default: jest.fn(),
+}));
+
+/** The connection as the hook sees it, and what it asked to hear about. */
+const mockNetwork: {isOffline: boolean; onReconnect?: () => void} = {
+  isOffline: false,
+};
+
+jest.mock('@hooks/useNetwork', () => ({
+  __esModule: true,
+  default: (options?: {onReconnect?: () => void}) => {
+    mockNetwork.onReconnect = options?.onReconnect;
+    return {isOffline: mockNetwork.isOffline};
+  },
 }));
 
 const mockedUseUrls = jest.mocked(useSessionPhotoUrls);
@@ -42,14 +58,24 @@ const signed = (record: ReturnType<typeof photo>, url: string) => ({
   expires_at: 2e12,
 });
 
-function answer(photos: SignedSessionPhotos, isLoading = false) {
-  const urls: SessionPhotoUrls = {photos, isLoading, hasError: false, refresh};
+function answer(
+  photos: SignedSessionPhotos,
+  isLoading = false,
+  hasError = false,
+) {
+  const urls: SessionPhotoUrls = {photos, isLoading, hasError, refresh};
   mockedUseUrls.mockReturnValue(urls);
   return urls;
 }
 
+/** The ids on top, each with whether there's a url to show it from. */
+const onTop = (photos: Array<{id: string; signed?: unknown}>) =>
+  photos.map(({id, signed: urls}) => [id, !!urls]);
+
 beforeEach(() => {
   jest.clearAllMocks();
+  mockNetwork.isOffline = false;
+  mockNetwork.onReconnect = undefined;
 });
 
 it('asks for nothing and has no photo on top while it is off', () => {
@@ -94,6 +120,89 @@ it('keeps the place of a photo whose url has not come yet', () => {
     ['n1', true],
     ['n2', false],
   ]);
+});
+
+it('leaves out a photo the answer brought no url for', () => {
+  const kept = photo('over/one.jpg', 1);
+  const photos: SessionPhotos = {o1: kept, o2: photo('over/two.jpg', 2)};
+  answer({o1: signed(kept, 'https://signed/over-one')});
+
+  const {result} = renderHook(() => useOwnSessionPhotos('s1', photos, true));
+
+  expect(onTop(result.current.photos)).toEqual([['o1', true]]);
+});
+
+it('has no photo on top when the request for the urls failed', () => {
+  const photos: SessionPhotos = {f1: photo('failed/one.jpg', 1)};
+  const urls = answer({}, false, true);
+
+  const {result} = renderHook(() => useOwnSessionPhotos('s1', photos, true));
+
+  expect(result.current.photos).toEqual([]);
+  // The photo section still gets the answer, and says why.
+  expect(result.current.urls).toBe(urls);
+});
+
+it('has no photo on top without a connection, and takes it when the urls come', () => {
+  const offline = photo('offline/one.jpg', 1);
+  const photos: SessionPhotos = {x1: offline};
+  mockNetwork.isOffline = true;
+  // The request can't end while there's no connection.
+  answer({}, true);
+
+  const {result, rerender} = renderHook(() =>
+    useOwnSessionPhotos('s1', photos, true),
+  );
+
+  expect(result.current.photos).toEqual([]);
+
+  // The connection is back: the urls are asked for again, and they come.
+  mockNetwork.isOffline = false;
+  act(() => mockNetwork.onReconnect?.());
+  expect(refresh).toHaveBeenCalledTimes(1);
+  answer({x1: signed(offline, 'https://signed/offline-one')});
+  rerender({});
+
+  expect(onTop(result.current.photos)).toEqual([['x1', true]]);
+});
+
+it("still shows a photo offline from a url one of Home's cards got", () => {
+  const seen = photo('offline/seen.jpg', 1);
+  keepFetchedUrls({s1: signed(seen, 'https://signed/seen-by-card')});
+  mockNetwork.isOffline = true;
+  answer({}, true);
+
+  const {result} = renderHook(() =>
+    useOwnSessionPhotos('s1', {s1: seen}, true),
+  );
+
+  // The image itself may be in the device's cache, which goes by the path.
+  expect(result.current.photos[0].signed?.url).toBe(
+    'https://signed/seen-by-card',
+  );
+});
+
+it("drops a card's url whose image will not load, and the photo with it once no other can come", () => {
+  const broken = photo('card/broken.jpg', 1);
+  const photos: SessionPhotos = {b1: broken};
+  keepFetchedUrls({b1: signed(broken, 'https://signed/broken-by-card')});
+  answer({}, true);
+  const {result, rerender} = renderHook(() =>
+    useOwnSessionPhotos('s1', photos, true),
+  );
+  expect(onTop(result.current.photos)).toEqual([['b1', true]]);
+
+  act(() => result.current.onLoadError('b1'));
+
+  // Its place is kept for the page's own url, and nothing is fetched twice.
+  expect(onTop(result.current.photos)).toEqual([['b1', false]]);
+  expect(refresh).not.toHaveBeenCalled();
+
+  // The request is over and brought none.
+  answer({}, false, true);
+  rerender({});
+
+  expect(result.current.photos).toEqual([]);
 });
 
 it('has no photo for a session without one', () => {

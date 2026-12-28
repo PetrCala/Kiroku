@@ -24,6 +24,13 @@ type UseSessionPageReplayParams = {
    * then, and on a page that plays nothing.
    */
   numbers: SessionNumbers | undefined;
+
+  /**
+   * Whether the page has the replay at all. Off on your own page when the
+   * replay was off as it opened: the page is then the one it always was, and
+   * nothing is started for an arrival nobody waits for.
+   */
+  isOn?: boolean;
 };
 
 type SessionPageReplay = {
@@ -67,9 +74,10 @@ function useSessionPageReplay({
   sessionId,
   ownerID,
   numbers,
+  isOn = true,
 }: UseSessionPageReplayParams): SessionPageReplay {
   const {isReady: didArrive, onEntryTransitionEnd} =
-    useReadyAfterScreenTransition();
+    useReadyAfterScreenTransition(isOn);
   const {drive, isPlaying, canReplay, replay, finish} = useSessionReplay({
     sessionId,
     ownerID,
