@@ -312,7 +312,8 @@ async function writeRecap(
   }
   const sessions = getSessions(userID);
   const stored = sessions.stored?.[sessionId];
-  // One that was shared meanwhile is its host's to end.
+  // One that was shared meanwhile is its host's to end, and one that was joined
+  // with others' can hold drinks the user never had.
   if (
     !stored ||
     !isRecapKind(stored) ||

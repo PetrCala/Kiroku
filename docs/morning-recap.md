@@ -25,7 +25,7 @@ The rules and the save come first (§2 to §8, all but what §2 leaves to the co
 | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | It's the user's most recent session: the newest start that isn't in the future                                                           | A night with another one after it isn't last night. A session dated ahead doesn't count                                                                                        |
 | It's still running, in both copies the device has: the stored one and the live one                                                       | A night the user ended never opens it. One copy alone can be hours behind                                                                                                      |
-| It's their own live session in the Sessions v2 format, not a shared one                                                                  | Older sessions can't take a drink with a time of its own. Ending a shared session is its host's                                                                                |
+| It's their own live session in the Sessions v2 format, not a shared one and not one that others' rounds reach                            | Older sessions can't take a drink with a time of its own. Ending a shared session is its host's. For rounds see below                                                          |
 | Something is logged in it                                                                                                                | There is nothing to walk through otherwise                                                                                                                                     |
 | 06:00 has passed since it started, on the clock of the place the device is in now                                                        | Before that it's the same night                                                                                                                                                |
 | Its last drink is between 4 and 30 hours old, both included                                                                              | Under four hours the night may still be going on. Closing forgotten sessions is a setting the user can switch off, and without the upper limit "last night" could be weeks ago |
@@ -36,6 +36,8 @@ The rules and the save come first (§2 to §8, all but what §2 leaves to the co
 "Now" is the server's time (`getRecapNow`), because drinks are stamped with it. A phone whose clock was moved overnight doesn't open the recap early.
 
 06:00 is the same for everybody, also for somebody whose own day starts at another hour ([day-boundary.md](day-boundary.md), section 9). It says when a night is over, not which day it counts on. For the same reason the most recent session is the one with the newest start, whatever day the calendar has it on.
+
+**A joined night** ([joined-sessions.md](joined-sessions.md)) is the user's own to end, and the recap still leaves it alone. A round reaches everybody whose session is running. Whoever went home and forgot theirs goes on getting the others' drinks, and the recap would show them as drinks they had and end the night at the last one. A link nobody else has joined counts too, and so does a night that has left its link with a round in it.
 
 **A recap the user had added a drink in** comes first and goes on where it was, for as long as its session is running in both copies. The rest of the table no longer matters: what they remembered would be lost otherwise. One that was only opened has nothing to lose, so the table decides. If the session was used again that evening, nothing covers the screen.
 
@@ -127,7 +129,7 @@ At its last drink, logged or added (`recapEnd`). A drink added after the last lo
 
 `finishRecap` is the only thing that writes to the session. Nothing is sent while the user is tapping.
 
-1. It reads the session again. If it isn't running in both copies any more (ended, closed or deleted elsewhere), or was shared meanwhile, it writes nothing. The recap says so and offers to open the session, if there still is one.
+1. It reads the session again. If it isn't running in both copies any more (ended, closed or deleted elsewhere), or was shared or joined with others meanwhile, it writes nothing. The recap says so and offers to open the session, if there still is one.
 2. It checks that every added drink fits: 99 units in a session, and no drink type the user counts as 0 units. If one doesn't, nothing is written.
 3. It adds the drinks, one `add_entry` op each, with the rough time and the id the drink got at the first tap. Drinks already in the session are skipped. If the app refuses one all the same, it stops here and the session goes on.
 4. On saving, it ends the session at its last drink. What it saves is the whole night of §3.
@@ -180,29 +182,30 @@ It calls the session functions everybody else uses (`addSessionEntry`, `removeSe
 
 ## 11. Not in it, and known holes
 
-Not in the first version: nights with nothing logged, sessions the server has closed, shared nights, sessions in the old format, opening it by hand, setting exact times.
+Not in the first version: nights with nothing logged, sessions the server has closed, shared and joined nights, sessions in the old format, opening it by hand, setting exact times.
 
 - Somebody who has sessions closed after less than four hours never sees it: theirs is closed before it could open.
 - A watch that still holds the session can end it again, at its own "now".
 - A drink tapped on Home's live card before the recap opens has the morning's time, and puts the recap off by four hours or more.
 - If the server refuses one drink, the others and the end still go through, and the user isn't told. Rare: the session would have to be deleted or shared at that moment.
+- A night that is joined with others while its recap is open can't be saved from it. The session goes on, without the drinks added in the recap.
 - "Done" is known to one device. Another one can still offer a recap that was left with the cross.
 
 ## 12. Decisions
 
-**Petr's:** full screen, not a card on Home. Any hour of the next day. Never for a night that was ended. The clock runs back. Every tap adds one drink. The session ends at its last drink, and one added after it moves the end. Rough times are fine.
+**Petr's:** full screen, not a card on Home. Any hour of the next day. Never for a night that was ended. The clock runs back. Every tap adds one drink. The session ends at its last drink, and one added after it moves the end. Rough times are fine. 06:00 is the same for everybody, whatever hour their day starts at.
 
 **To confirm:**
 
-| #   | Decision                                                               | Instead of                                                |
-| --- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| 1   | From 06:00, and the last drink 4 to 30 hours old                       | right after waking, or with no upper limit                |
-| 2   | Nights over 16 hours and nights typed in the next morning are left out | asking about every one                                    |
-| 3   | 06:00 where the phone is now, by the server's time                     | the session's timezone, or the phone's own clock          |
-| 4   | Drinks within 10 minutes of the first are one group                    | every drink on its own                                    |
-| 5   | At most two gaps, from 90 minutes                                      | every quiet stretch                                       |
-| 6   | The night's own pace, 20 to 45 minutes, and three hours at most        | a fixed one                                               |
-| 7   | A refused drink stops the save before anything is written              | saving the rest and saying which one is missing           |
-| 8   | A recap with something added goes on for as long as the session runs   | forgetting it with the night                              |
-| 9   | Edit after saving                                                      | Undo, which would mean holding the save back for a while  |
-| 10  | 06:00 for everybody, whatever hour their day starts at                 | the hour they chose, which is midnight for whoever hasn't |
+| #   | Decision                                                               | Instead of                                                            |
+| --- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 1   | From 06:00, and the last drink 4 to 30 hours old                       | right after waking, or with no upper limit                            |
+| 2   | Nights over 16 hours and nights typed in the next morning are left out | asking about every one                                                |
+| 3   | 06:00 where the phone is now, by the server's time                     | the session's timezone, or the phone's own clock                      |
+| 4   | Drinks within 10 minutes of the first are one group                    | every drink on its own                                                |
+| 5   | At most two gaps, from 90 minutes                                      | every quiet stretch                                                   |
+| 6   | The night's own pace, 20 to 45 minutes, and three hours at most        | a fixed one                                                           |
+| 7   | A refused drink stops the save before anything is written              | saving the rest and saying which one is missing                       |
+| 8   | A recap with something added goes on for as long as the session runs   | forgetting it with the night                                          |
+| 9   | Edit after saving                                                      | Undo, which would mean holding the save back for a while              |
+| 10  | A joined night is left out                                             | asking there too, once it can tell the others' drinks from the user's |
