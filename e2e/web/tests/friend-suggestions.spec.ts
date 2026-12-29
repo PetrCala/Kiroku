@@ -330,26 +330,43 @@ async function openHome(
 const topOf = async (locator: ReturnType<HomePage['feedCard']>) =>
   (await locator.boundingBox())?.y ?? NaN;
 
-/** A finger on the screen, which the mouse of a desktop browser can't be. */
+/** How many moves a drag is made of, and how long the finger takes over each. */
+const DRAG_STEPS = 10;
+const DRAG_STEP_MS = 16;
+
+/**
+ * A finger on the screen, which the mouse of a desktop browser can't be. Its
+ * touches are sent one by one: the ready-made `Input.synthesizeScrollGesture`
+ * moves nothing in a headless browser on Linux, where the canary runs. The
+ * finger goes down and up there without a move in between.
+ */
 async function dragByTouch(
   page: Page,
   from: {x: number; y: number},
   by: {x: number; y: number},
 ) {
   const session = await page.context().newCDPSession(page);
-  // A headless browser on Linux moves nothing without a touch screen. It gets
-  // one for the drag only, as the app hides the row's arrows from a finger.
-  await session.send('Emulation.setTouchEmulationEnabled', {enabled: true});
-  await session.send('Input.synthesizeScrollGesture', {
-    x: from.x,
-    y: from.y,
-    xDistance: by.x,
-    yDistance: by.y,
-    gestureSourceType: 'touch',
-    speed: 1200,
-    preventFling: true,
+  const touch = (type: 'touchStart' | 'touchMove', step: number) =>
+    session.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: [
+        {
+          x: from.x + (by.x * step) / DRAG_STEPS,
+          y: from.y + (by.y * step) / DRAG_STEPS,
+        },
+      ],
+    });
+  await touch('touchStart', 0);
+  for (let step = 1; step <= DRAG_STEPS; step += 1) {
+    await touch('touchMove', step);
+    await page.waitForTimeout(DRAG_STEP_MS);
+  }
+  // Held still before letting go, so it is a drag and not a flick.
+  await page.waitForTimeout(100);
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
   });
-  await session.send('Emulation.setTouchEmulationEnabled', {enabled: false});
   await session.detach();
 }
 

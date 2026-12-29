@@ -250,8 +250,9 @@ export const LEGACY_SESSION_FLAGS = {
 export async function openHomeWithRemoteFlags(
   page: Page,
   flags: Record<string, unknown>,
+  options: OverrideOptions = {},
 ): Promise<void> {
-  await overrideRemoteFeatureFlags(page, flags);
+  await overrideRemoteFeatureFlags(page, flags, options);
   const homePage = new HomePage(page);
   await homePage.goto();
   await expect(homePage.screen()).toBeVisible();

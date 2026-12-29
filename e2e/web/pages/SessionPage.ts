@@ -62,9 +62,36 @@ export class SessionPage {
     return this.page.getByTestId('session-detail-name');
   }
 
-  // One of the three stats in the detail page's hero strip.
+  // One of the three stats in the detail page's hero strip. With
+  // `SESSION_REPLAY` on the page has the number block in its place.
   detailStat(stat: 'duration' | 'units' | 'drinks'): Locator {
     return this.page.getByTestId(`session-stat-${stat}`);
+  }
+
+  // The units at the top of the detail page, whichever top it has: the stat
+  // strip, or the number block `SESSION_REPLAY` puts there. The block counts up
+  // to its number the first time a session is opened.
+  detailUnits(): Locator {
+    return this.summaryScreen().getByTestId(/^session-(stat|number)-units$/);
+  }
+
+  // The name, the day and what a screen reader says for the number block, on
+  // the detail page with `SESSION_REPLAY` on.
+  detailReplaySummary(): Locator {
+    return this.summaryScreen().getByTestId('own-session-summary');
+  }
+
+  // The photo on top of the detail page, with `SESSION_REPLAY` on.
+  detailTopPhoto(): Locator {
+    return this.summaryScreen().getByTestId('own-session-photo-0');
+  }
+
+  // A tile of the photo gallery. The photo on top of the page has the same
+  // name, and a test ID, which the tiles don't.
+  galleryPhoto(name: string): Locator {
+    return this.summaryScreen()
+      .getByRole('button', {name})
+      .and(this.page.locator(':not([data-testid])'));
   }
 
   // A row of the drink breakdown, one per drink type the session contains.

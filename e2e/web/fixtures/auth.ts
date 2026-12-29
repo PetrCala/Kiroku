@@ -3,6 +3,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {LoginPage} from '../pages/LoginPage';
 import {HomePage} from '../pages/HomePage';
+import {readPersistedOnyxValue} from './featureFlags';
+import {
+  createSuggestionsAnswer,
+  installSuggestionsAnswer,
+  type SuggestionsAnswer,
+} from './suggestionsAnswer';
 import {
   createAssetCache,
   formatCacheSummary,
@@ -27,6 +33,8 @@ type AuthFixtures = {
 type AuthWorkerFixtures = {
   /** Long-lived web assets kept in memory, shared by every context in the worker. */
   assetCache: AssetCache;
+  /** The day's friend suggestions, asked for once and shared the same way. */
+  suggestionsAnswer: SuggestionsAnswer;
   /** Path to the storage-state file, produced once per worker. */
   workerStorageState: string;
 };
@@ -49,6 +57,13 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
     {scope: 'worker'},
   ],
 
+  suggestionsAnswer: [
+    async ({}, use) => {
+      await use(createSuggestionsAnswer());
+    },
+    {scope: 'worker'},
+  ],
+
   // The built-in context (behind the `page` fixture) gets the cache too.
   context: async ({context, assetCache}, use) => {
     await installAssetCache(context, assetCache);
@@ -58,7 +73,7 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
   // Log in a single time per worker and cache the full storage state
   // (cookies + localStorage + IndexedDB, where the Onyx auth token lives).
   workerStorageState: [
-    async ({browser, assetCache}, use) => {
+    async ({browser, assetCache, suggestionsAnswer}, use) => {
       if (fs.existsSync(STORAGE_STATE)) {
         await use(STORAGE_STATE);
         return;
@@ -72,6 +87,7 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
 
       const context = await browser.newContext();
       await installAssetCache(context, assetCache);
+      await installSuggestionsAnswer(context, suggestionsAnswer);
       const page = await context.newPage();
       const loginPage = new LoginPage(page);
       const homePage = new HomePage(page);
@@ -80,6 +96,17 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
       await loginPage.signIn(E2E_TEST_EMAIL, E2E_TEST_PASSWORD);
       // Only snapshot the session once the authenticated shell is up.
       await homePage.waitUntilVisible();
+      // Home can be up before the app-open answer is stored. A snapshot taken in
+      // between has no config, and a spec that adds its flags to that
+      // (`fixtures/plus.ts`) hands the app one without a minimum version, which
+      // it reads as "App Update Required" for the rest of the run.
+      await expect
+        .poll(
+          async () =>
+            (await readPersistedOnyxValue(page, 'config'))?.app_settings,
+          {message: 'the config from the app-open answer is stored'},
+        )
+        .toBeTruthy();
 
       fs.mkdirSync(path.dirname(STORAGE_STATE), {recursive: true});
       await context.storageState({path: STORAGE_STATE, indexedDB: true});
@@ -90,11 +117,15 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
     {scope: 'worker'},
   ],
 
-  authedPage: async ({browser, workerStorageState, assetCache}, use) => {
+  authedPage: async (
+    {browser, workerStorageState, assetCache, suggestionsAnswer},
+    use,
+  ) => {
     const context = await browser.newContext({
       storageState: workerStorageState,
     });
     await installAssetCache(context, assetCache);
+    await installSuggestionsAnswer(context, suggestionsAnswer);
     const page = await context.newPage();
     await use(page);
     // A route handler can still be fetching when the test ends (a reconnect's
