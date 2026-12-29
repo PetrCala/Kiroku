@@ -344,8 +344,8 @@ function flush() {
     return;
   }
 
-  // ONYXKEYS.PERSISTED_REQUESTS is shared across clients, thus every client/tab will have a copy
-  // It is very important to only process the queue from leader client otherwise requests will be duplicated.
+  // ONYXKEYS.PERSISTED_REQUESTS is shared across clients, thus every client/tab will have a copy.
+  // Today every tab is a leader and sends from it: see ActiveClientManager/index.website.ts.
   if (!ActiveClientManager.isClientTheLeader()) {
     Log.info('[SequentialQueue] Unable to flush. Client is not the leader.');
     return;
