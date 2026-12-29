@@ -611,7 +611,10 @@ describe('a change made while the app was closed', () => {
 
   it('brings in an old session added on another device', async () => {
     await launchAndClose();
-    const added = {start_time: subMonths(new Date(), 15).getTime()};
+    const added = {
+      start_time: subMonths(new Date(), 15).getTime(),
+      note: 'added',
+    };
     writeElsewhere(sessions => {
       // eslint-disable-next-line no-param-reassign -- the server's own copy
       sessions.added = added;
@@ -939,7 +942,7 @@ describe('an update whose data never reached storage', () => {
     const screen = await launch();
     await pushFromElsewhere(sessions => {
       // eslint-disable-next-line no-param-reassign -- the server's own copy
-      sessions.added = {start_time: OLD.start_time + 1};
+      sessions.added = {start_time: OLD.start_time + 1, note: 'added'};
     });
     // The next one never reaches the device.
     writeElsewhere(sessions => {
@@ -1278,8 +1281,8 @@ describe('a launch without a connection', () => {
 describe('another account on the same device', () => {
   beforeEach(() => {
     server.sessions[SOMEONE_ELSE] = {
-      theirOld: {start_time: OLD.start_time + 5},
-      theirRecent: {start_time: RECENT.start_time + 5},
+      theirOld: {start_time: OLD.start_time + 5, note: 'theirs'},
+      theirRecent: {start_time: RECENT.start_time + 5, note: 'theirs'},
     };
     server.updateID[SOMEONE_ELSE] = 3;
   });

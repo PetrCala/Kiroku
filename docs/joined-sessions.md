@@ -2,7 +2,7 @@
 
 People who drink together each keep a session of their own, and the sessions are linked. There's no host and no common list. Friends see the evening as one entry in the feed, made of everybody's own.
 
-It's an alternative to shared sessions ([`sessions-v2.md`](./sessions-v2.md) §4 to §7), built next to them so the two can be compared. Everything is behind `JOINED_SESSIONS`, which is on for internal test installs (TestFlight and the Play internal track) and off for store installs. Shared sessions don't change.
+It's an alternative to shared sessions ([`sessions-v2.md`](./sessions-v2.md) §4 to §7), built next to them so the two could be compared. Everything is behind `JOINED_SESSIONS`, which is on for everyone since 1.0.6. Shared sessions are switched off on production since 2026-12-29 (§9).
 
 ---
 
@@ -289,15 +289,18 @@ Three finished layouts with the others' numbers on the Add tab were built and tu
 Petr picked them over shared sessions on 2026-12-27. Removing the shared model is [Kiroku#2267](https://github.com/PetrCala/Kiroku/issues/2267).
 
 - **Where `JOINED_SESSIONS` is on**, the live screen invites to a joined session only (J13). A session that's already shared works as before, and a shared invite or code can still be accepted.
-- **`SHARED_SESSIONS` stays on** while there are installs without joined sessions, which have nothing else. It's one override for every install, so it can't be off for some.
-- **Before it's switched off**, running shared sessions have to end: with it off, a guest in one can't leave it. Past ones stay readable, since everybody has a copy with their own drinks.
-- **Crews and nearby friends** still start a shared session. They have to start a joined one before `SHARED_SESSIONS` goes off, or they can't start one at all.
+- **`SHARED_SESSIONS` is off on production** since 2026-12-29. It's one override for every install, so one without joined sessions (1.0.5 and older) has no way to drink together until it's updated.
+- **Before it's switched off anywhere else**, running shared sessions have to end: with it off, a guest in one can't leave it. Past ones stay readable, since everybody has a copy with their own drinks.
+- **Crews and nearby friends** still start a shared session, so where `SHARED_SESSIONS` is off they can't start one at all. They have to start a joined one before either is switched on for production.
 
-## 10. Before it's switched on
+## 10. What it needs while it's on
 
-1. The API is on the environment.
-2. Enough people have an app version that knows the flag. An invite to somebody on an older version sends a push that leads nowhere for them.
-3. `SESSION_OPS` and `SESSIONS_V2_SCHEMA` stay on. A session stored the old way can't be linked, and isn't offered.
+1. The API on the environment. Production has it since 2026-12-29.
+2. `SESSION_OPS` and `SESSIONS_V2_SCHEMA` on. A session stored the old way can't be linked, and isn't offered.
+
+**One known gap:** an invite to somebody whose app is older than the flag sends a push that leads nowhere for them until they update.
+
+`false` in `config/feature_flags/JOINED_SESSIONS` switches it off for every install without a release.
 
 ## 11. Later
 

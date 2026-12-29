@@ -3,8 +3,8 @@
 
 /**
  * The "Have a session code? Join with a code" line at the end of the friend
- * list. It is part of shared sessions, so it must not exist while they are
- * off.
+ * list. A code opens a shared session or people to join sessions with, so the
+ * line must not exist while both are off.
  */
 import {render} from '@testing-library/react-native';
 import React from 'react';
@@ -15,9 +15,14 @@ import ROUTES from '@src/ROUTES';
 type TextStub = React.ComponentType<{children?: React.ReactNode}>;
 
 let mockSharedSessionsEnabled = false;
+let mockJoinedSessionsEnabled = false;
 jest.mock('@hooks/useSharedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockSharedSessionsEnabled,
+}));
+jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
+  __esModule: true,
+  default: () => mockJoinedSessionsEnabled,
 }));
 jest.mock('@libs/Navigation/Navigation', () => ({
   __esModule: true,
@@ -64,23 +69,31 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPressables.length = 0;
   mockSharedSessionsEnabled = false;
+  mockJoinedSessionsEnabled = false;
 });
 
 describe('JoinSessionEntry', () => {
-  it('renders nothing while shared sessions are off', () => {
+  it('renders nothing while shared and joined sessions are off', () => {
     expect(render(<JoinSessionEntry />).toJSON()).toBeNull();
     expect(mockPressables).toHaveLength(0);
   });
 
-  it('shows the line and opens the code screen once they are on', () => {
-    mockSharedSessionsEnabled = true;
-    const tree = JSON.stringify(render(<JoinSessionEntry />).toJSON());
+  it.each([
+    ['shared', true, false],
+    ['joined', false, true],
+  ])(
+    'shows the line and opens the code screen with %s sessions on',
+    (_name, isSharedOn, isJoinedOn) => {
+      mockSharedSessionsEnabled = isSharedOn;
+      mockJoinedSessionsEnabled = isJoinedOn;
+      const tree = JSON.stringify(render(<JoinSessionEntry />).toJSON());
 
-    expect(tree).toContain('friendListScreen.haveSessionCode');
-    expect(tree).toContain('friendListScreen.joinWithCode');
-    mockPressables[0].onPress();
-    expect(jest.mocked(Navigation.navigate)).toHaveBeenCalledWith(
-      ROUTES.SHARED_SESSION_JOIN_CODE,
-    );
-  });
+      expect(tree).toContain('friendListScreen.haveSessionCode');
+      expect(tree).toContain('friendListScreen.joinWithCode');
+      mockPressables[0].onPress();
+      expect(jest.mocked(Navigation.navigate)).toHaveBeenCalledWith(
+        ROUTES.SHARED_SESSION_JOIN_CODE,
+      );
+    },
+  );
 });
