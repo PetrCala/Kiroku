@@ -15,6 +15,27 @@ import CONST from '@src/CONST';
 const {GROW} = CONST.SESSION_REPLAY;
 
 /**
+ * How far a mark or a tile has come in `time` ms into a play, from its
+ * moment `at`. Whole when it has none, and from the end on. Ahead of what
+ * calls it: a worklet takes along what it names when it's declared.
+ */
+function getGrowthFrom(
+  time: number,
+  timeline: SessionReplayTimeline,
+  at: number | undefined,
+): number {
+  'worklet';
+
+  if (at === undefined || time >= timeline.duration) {
+    return 1;
+  }
+  const start = Math.min(at, timeline.duration - GROW);
+  const progress = Math.max(0, Math.min(1, (time - start) / GROW));
+  const left = 1 - progress;
+  return 1 - left * left * left;
+}
+
+/**
  * How far a mark has come in, from 0 to 1, `time` ms into a play: over `GROW`
  * ms from the moment the play gets to its first group, easing out, the way a
  * block of the bar lands. So it comes in as the marker passes it. One the
@@ -31,14 +52,26 @@ function getNightMarkGrowth(
 ): number {
   'worklet';
 
-  const at = timeline.night?.groups[group]?.at;
-  if (at === undefined || time >= timeline.duration) {
-    return 1;
-  }
-  const start = Math.min(at, timeline.duration - GROW);
-  const progress = Math.max(0, Math.min(1, (time - start) / GROW));
-  const left = 1 - progress;
-  return 1 - left * left * left;
+  return getGrowthFrom(time, timeline, timeline.night?.groups[group]?.at);
+}
+
+/**
+ * How far a photo's tile has come in, from 0 to 1, `time` ms into a play: as
+ * a mark does, from the moment the play gets to the photo's time, so it comes
+ * in as the marker passes it. A tile the play doesn't know is whole, as it is
+ * at rest.
+ *
+ * @param photoId - the photo's id, as in the timeline's `photos`
+ */
+function getNightTileGrowth(
+  time: number,
+  timeline: SessionReplayTimeline,
+  photoId: string,
+): number {
+  'worklet';
+
+  const photo = timeline.photos?.find(({id}) => id === photoId);
+  return getGrowthFrom(time, timeline, photo?.at);
 }
 
 /**
@@ -57,4 +90,4 @@ function getNightMarkerX(
   return clock === undefined ? undefined : getLineX(axis, clock);
 }
 
-export {getNightMarkerX, getNightMarkGrowth};
+export {getNightMarkerX, getNightMarkGrowth, getNightTileGrowth};

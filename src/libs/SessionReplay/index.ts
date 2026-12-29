@@ -62,6 +62,27 @@ type SessionReplayNight = {
   groups: Array<{ts: number; at: number}>;
 };
 
+/**
+ * A photo of a timed night's play (docs/session-replay.md, 9): one on the top
+ * of the page whose time lies on the night, from its first drink to its end.
+ */
+type SessionReplayPhoto = {
+  /** The photo's id, as the top of the page has it */
+  id: string;
+
+  /**
+   * When the play gets to the photo's time, in ms, read off the blocks the
+   * way a group's moment is: its tile on the line comes in then.
+   */
+  at: number;
+
+  /**
+   * Whether it steps in on the top of the page. Every photo does but the
+   * first one there, which is there from the start.
+   */
+  steps: boolean;
+};
+
 /** Everything a play does, and when. Numbers and arrays only. */
 type SessionReplayTimeline = {
   /** The whole play in ms */
@@ -75,6 +96,13 @@ type SessionReplayTimeline = {
 
   /** A timed night's (`getNightReplayTimeline`). A plain night has none. */
   night?: SessionReplayNight;
+
+  /**
+   * A timed night's photos on the night, in the order of the top of the
+   * page (`getNightReplayTimeline`). Left out when there are none, and on a
+   * plain night.
+   */
+  photos?: SessionReplayPhoto[];
 };
 
 /** What the number row shows at one moment of a play. */
@@ -345,6 +373,7 @@ export type {
   SessionReplayDrive,
   SessionReplayFrame,
   SessionReplayNight,
+  SessionReplayPhoto,
   SessionReplayStep,
   SessionReplayTimeline,
 };

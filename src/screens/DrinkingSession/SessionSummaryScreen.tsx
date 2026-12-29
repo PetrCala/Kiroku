@@ -232,6 +232,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
     numbers: isSessionLoaded && preferences && userID ? topNumbers : undefined,
     session,
     now,
+    photos: topPhotos,
     isOn: hasReplayTop,
   });
   // Drinks info
@@ -663,7 +664,13 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
           {/* Who the user was with, each with a session of their own. */}
           <SessionCompanions sessionId={sessionId} session={session} />
           {/* When the drinks were had, on a timed night, with the replay. */}
-          {night ? <SessionNightSection night={night} replay={drive} /> : null}
+          {night ? (
+            <SessionNightSection
+              night={night}
+              replay={drive}
+              photos={topPhotos}
+            />
+          ) : null}
           {/* What was drunk, per type, straight off the entries. One row per
                 type: the counts line up in a column, so they can be compared,
                 and seven types still read as a list rather than a ragged wrap. */}

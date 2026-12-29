@@ -1339,3 +1339,90 @@ describe('a timed night', () => {
     expectStats(true);
   });
 });
+
+describe('a timed night with photos', () => {
+  const photoAt = (path: string, clock: string) => ({
+    ...PHOTO_ONE,
+    path,
+    added_at: at(clock),
+  });
+  const ONE = photoAt('p/quiz-one.jpg', '20:15');
+  const TWO = photoAt('p/quiz-two.jpg', '21:40');
+  const nightWith = (photos: SessionPhotos) => ({
+    [SESSION_ID]: timedSession(PUB_QUIZ, {photos}, ME),
+  });
+  const urlsOf = (photos: SessionPhotos): SessionPhotoUrls => ({
+    ...FETCHED,
+    photos: Object.fromEntries(
+      Object.entries(photos).map(([id, photo]) => [
+        id,
+        {
+          ...photo,
+          card: undefined,
+          url: `https://signed/${photo.path}`,
+          expires_at: 2e12,
+        },
+      ]),
+    ),
+  });
+  const idsInPlay = () => drive()?.timeline.photos?.map(({id}) => id);
+  const line = () => mockNightLine.mock.calls.at(-1)?.[0];
+
+  beforeEach(() => {
+    mockSessions = nightWith({p1: ONE, p2: TWO});
+    mockedUseUrls.mockReturnValue(urlsOf({p1: ONE, p2: TWO}));
+  });
+
+  it('has the photos on top step in, and stand on the line', async () => {
+    await renderPage();
+    await arrive();
+
+    expect(idsInPlay()).toEqual(['p1', 'p2']);
+    expect(
+      screen.getByTestId('own-session-photo-step-p2', HIDDEN),
+    ).toBeTruthy();
+    expect(line()?.photos?.map(({id}) => id)).toEqual(['p1', 'p2']);
+  });
+
+  it('ends the play when a photo is added during it, and rests with the new one', async () => {
+    const showSession = await renderPage();
+    await arrive();
+    expect(mockPlays).toHaveLength(1);
+
+    const photos = {p1: ONE, p2: TWO, p3: photoAt('p/three.jpg', '23:45')};
+    mockSessions = nightWith(photos);
+    mockedUseUrls.mockReturnValue(urlsOf(photos));
+    await showSession(SESSION_ID);
+
+    expectAtRest();
+    expect(mockPlays).toHaveLength(1);
+    expect(idsInPlay()).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('goes on with the play when only the urls of its photos change', async () => {
+    // Asked for, and on their way: the photos keep their places.
+    mockedUseUrls.mockReturnValue({...NOT_FETCHED, isLoading: true});
+    const showSession = await renderPage();
+    await arrive();
+    const before = drive();
+    expect(mockPlays).toHaveLength(1);
+
+    mockedUseUrls.mockReturnValue(urlsOf({p1: ONE, p2: TWO}));
+    await showSession(SESSION_ID);
+
+    expect(drive()).toBe(before);
+    expect(drive()?.time.get()).toBe(0);
+  });
+
+  it('takes a photo that is left out of the top off the line too', async () => {
+    const lost = photoAt('p/never-signed.jpg', '22:30');
+    mockSessions = nightWith({p1: ONE, p2: lost});
+    mockedUseUrls.mockReturnValue(urlsOf({p1: ONE}));
+    await renderPage();
+    await arrive();
+
+    expect(idsInPlay()).toEqual(['p1']);
+    expect(line()?.photos?.map(({id}) => id)).toEqual(['p1']);
+    expect(screen.queryByTestId('own-session-photo-steps', HIDDEN)).toBeNull();
+  });
+});

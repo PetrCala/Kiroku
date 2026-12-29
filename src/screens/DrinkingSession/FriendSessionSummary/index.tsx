@@ -117,6 +117,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
     numbers: shownNumbers,
     session,
     now,
+    photos,
   });
 
   const goBack = () => Navigation.goBack();
@@ -244,6 +245,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             <SessionNightSection
               night={night}
               replay={drive}
+              photos={photos}
               containerStyles={styles.mb3}
             />
           ) : null}

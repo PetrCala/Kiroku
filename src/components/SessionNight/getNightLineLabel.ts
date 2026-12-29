@@ -17,12 +17,17 @@ const HOUR = 60 * 60 * 1000;
  * only that hour still says "02:00 to 02:00", which is rare enough to leave
  * (docs/session-replay.md, 7).
  *
+ * Photos on the line come last, as how many there are: "2 photos". Like a
+ * drink, none has its time told.
+ *
  * @param formatHour - the label of a whole hour, "21:00"
+ * @param photoCount - how many photos stand on the line
  */
 function getNightLineLabel(
   night: SessionNight,
   formatHour: (ts: Timestamp) => string | undefined,
   translate: LocaleContextProps['translate'],
+  photoCount = 0,
 ): string {
   const {from, to, hours} = getNightLineHours(night);
   const counts = hours.slice(1).map(() => 0);
@@ -76,6 +81,9 @@ function getNightLineLabel(
       }),
     );
   });
+  if (photoCount > 0) {
+    parts.push(translate('sessionNight.photos', {photoCount}));
+  }
   return parts.join('. ');
 }
 

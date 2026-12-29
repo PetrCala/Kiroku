@@ -1,5 +1,7 @@
+import isEqual from 'lodash/isEqual';
 import {useMemo, useRef, useState} from 'react';
 import type {ScrollViewProps} from 'react-native';
+import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useReadyAfterScreenTransition from '@hooks/useReadyAfterScreenTransition';
 import useSessionReplay from '@hooks/useSessionReplay';
@@ -7,7 +9,7 @@ import getPlatform from '@libs/getPlatform';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
 import {getSessionNight} from '@libs/SessionReplay/night';
-import type {SessionNight} from '@libs/SessionReplay/night';
+import type {NightPhotoTime, SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
@@ -36,6 +38,13 @@ type UseSessionPageReplayParams = {
 
   /** The moment the page worked `numbers` out at, which a running night ends at */
   now?: number;
+
+  /**
+   * The photos on the top of the page, oldest first, as its pager has them.
+   * On a timed night the ones added on the night step in during a play
+   * (docs/session-replay.md, 9). Left out, none does.
+   */
+  photos?: readonly FeedPhoto[];
 
   /**
    * Whether the page has the replay at all. Off on your own page when the
@@ -95,6 +104,7 @@ function useSessionPageReplay({
   numbers,
   session,
   now,
+  photos,
   isOn = true,
 }: UseSessionPageReplayParams): SessionPageReplay {
   const {isReady: didArrive, onEntryTransitionEnd} =
@@ -111,11 +121,23 @@ function useSessionPageReplay({
         : undefined,
     [hasNight, session, numbers, ownerID, now],
   );
+  // What the play takes of the photos: which ones, and when each was added.
+  // A page hands its photos over anew on most renders, and one list for as
+  // long as they're the same keeps the play's timeline the same.
+  const photoTimes = (photos ?? []).map(({id, photo}): NightPhotoTime => ({
+    id,
+    ts: photo.added_at,
+  }));
+  const [heldPhotoTimes, setHeldPhotoTimes] = useState(photoTimes);
+  if (!isEqual(heldPhotoTimes, photoTimes)) {
+    setHeldPhotoTimes(photoTimes);
+  }
   const {drive, isPlaying, canReplay, replay, finish} = useSessionReplay({
     sessionId,
     ownerID,
     numbers,
     night,
+    photos: heldPhotoTimes,
     isReady: didArrive && !!numbers,
   });
 

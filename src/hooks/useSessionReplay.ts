@@ -18,7 +18,7 @@ import type {
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
-import type {SessionNight} from '@libs/SessionReplay/night';
+import type {NightPhotoTime, SessionNight} from '@libs/SessionReplay/night';
 import {markSessionReplayPlayed} from '@userActions/SessionReplay';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -41,6 +41,15 @@ type UseSessionReplayParams = {
    * clock. Left out, it plays evenly.
    */
   night?: SessionNight;
+
+  /**
+   * The photos on the top of the page, oldest first, for a timed night's
+   * play (docs/session-replay.md, 9): the ones added on the night step in
+   * when the play gets to their time. They change nothing on a plain night.
+   * One list for as long as they're the same photos: another one is another
+   * timeline.
+   */
+  photos?: readonly NightPhotoTime[];
 
   /**
    * The page's word that the session and its owner's preferences are there and
@@ -129,6 +138,7 @@ function useSessionReplay({
   ownerID,
   numbers,
   night,
+  photos,
   isReady,
 }: UseSessionReplayParams): SessionReplay {
   const isEnabled = useFeatureFlag('SESSION_REPLAY');
@@ -166,9 +176,9 @@ function useSessionReplay({
       return undefined;
     }
     return night
-      ? getNightReplayTimeline(numbers, night)
+      ? getNightReplayTimeline(numbers, night, photos)
       : getSessionReplayTimeline(numbers);
-  }, [numbers, night]);
+  }, [numbers, night, photos]);
   // Until the switch is read it counts as on, which keeps the block empty.
   const canReplay =
     isEnabled && !isReducedMotion && isAutoplayOn !== false && !!timeline;
@@ -182,6 +192,7 @@ function useSessionReplay({
   // On a timed night the times count too: a drink's time, or the night
   // being timed at all, change its rhythm and its clock (and "The night"
   // shows the new one), so the play ends when its timeline would be another.
+  // So do its photos on the night: one more, one fewer, or another first.
   // A plain night's timeline is the same for the same numbers.
   const isOver =
     !!play &&

@@ -279,6 +279,12 @@ const CONST = {
     MIN_GAP: 45,
     // The clock of a timed night moves in steps this long, of the night's time.
     CLOCK_STEP: 5 * 60 * 1000,
+    // A photo stepping in on a timed night (docs/session-replay.md, 9): it
+    // fades in over the photo shown so far, over this long.
+    PHOTO_FADE: 220,
+    // How much larger the first photo starts on a play where no photo steps
+    // in, settling to its size over the play.
+    ZOOM: 0.06,
   },
   // The morning recap (docs/morning-recap.md). Times are in ms.
   MORNING_RECAP: {

@@ -245,6 +245,10 @@ export default {
   sessionNightLevelTop: 30,
   sessionNightLevelHeight: 4,
   sessionNightCountOffset: 6,
+  sessionNightTileSize: 28,
+  sessionNightTileRing: 2,
+  sessionNightTileRadius: 7,
+  sessionNightTilesHeight: 38,
 
   // The morning recap's walk. On a screen this low its parts move closer
   // together, and the chips give up height before anything else does.

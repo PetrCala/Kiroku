@@ -1,7 +1,8 @@
 import {getLineX} from '@components/MorningRecap/lineLayout';
 import type {RecapLineAxis} from '@components/MorningRecap/lineLayout';
 import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
-import type {SessionNight} from '@libs/SessionReplay/night';
+import {getNightPhotos} from '@libs/SessionReplay/night';
+import type {NightPhotoTime, SessionNight} from '@libs/SessionReplay/night';
 import {getTimeOfDay, setTimeOfDay} from '@libs/ZonedTime';
 import variables from '@styles/variables';
 import type {DrinkKey} from '@src/types/onyx';
@@ -72,6 +73,15 @@ type NightLineLevel = {
   color: string;
 };
 
+/** A photo standing over the line at its time. */
+type NightLineTile = {
+  /** The photo's id */
+  id: string;
+
+  /** Its middle, where the photo's time is */
+  x: number;
+};
+
 type NightLineLayout = {
   width: number;
   axis: RecapLineAxis;
@@ -79,6 +89,22 @@ type NightLineLayout = {
   marks: NightLineMark[];
   levels: NightLineLevel[];
 };
+
+/**
+ * Where the photos of the night stand (docs/session-replay.md, 9.4), in the
+ * order they're given in. Each is at its own time, also where two lie over
+ * each other. A photo whose time isn't on the night has no tile.
+ */
+function getNightLineTiles(
+  night: SessionNight,
+  photos: readonly NightPhotoTime[],
+  axis: RecapLineAxis,
+): NightLineTile[] {
+  return getNightPhotos(night, photos).map(({id, ts}) => ({
+    id,
+    x: getLineX(axis, ts),
+  }));
+}
 
 function getNightLineHours(night: SessionNight): NightLineHours {
   const {first, end, timezone} = night;
@@ -229,11 +255,12 @@ function getNightLineLayout(
   };
 }
 
-export {getNightLineHours, getNightLineLayout};
+export {getNightLineHours, getNightLineLayout, getNightLineTiles};
 export type {
   NightLineHour,
   NightLineHours,
   NightLineLayout,
   NightLineLevel,
   NightLineMark,
+  NightLineTile,
 };

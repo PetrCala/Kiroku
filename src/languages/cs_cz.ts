@@ -69,6 +69,7 @@ import type {
   SessionPhotoCountParams,
   SessionDurationParams,
   SessionNightHourParams,
+  SessionNightPhotosParams,
   SessionNightSpanParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
@@ -2175,6 +2176,8 @@ export default {
     span: ({from, to}: SessionNightSpanParams) => `Od ${from} do ${to}`,
     hour: ({from, to, drinkCount}: SessionNightHourParams) =>
       `${from} až ${to}: ${drinkCount} ${pluralizeCzech('drink', 'drinky', 'drinků', drinkCount)}`,
+    photos: ({photoCount}: SessionNightPhotosParams) =>
+      `${photoCount} ${pluralizeCzech('fotografie', 'fotografie', 'fotografií', photoCount)}`,
   },
   sessionMenu: {
     open: 'Možnosti relace',

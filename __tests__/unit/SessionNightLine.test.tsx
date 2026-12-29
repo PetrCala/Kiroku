@@ -12,11 +12,13 @@ import {StyleSheet} from 'react-native';
 import type {ViewStyle} from 'react-native';
 import type * as Reanimated from 'react-native-reanimated';
 import type {LocaleContextProps} from '@components/LocaleContextProvider';
+import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import SessionNightSection from '@components/SessionNight';
 import getNightLineLabel from '@components/SessionNight/getNightLineLabel';
 import {
   getNightMarkerX,
   getNightMarkGrowth,
+  getNightTileGrowth,
 } from '@components/SessionNight/nightLineFrame';
 import {
   getNightLineHours,
@@ -50,6 +52,7 @@ jest.mock('react-native-worklets', () =>
   ),
 );
 jest.mock('@components/Icon', () => ({__esModule: true, default: () => null}));
+jest.mock('expo-image', () => ({Image: () => null}));
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<typeof Reanimated>('react-native-reanimated/mock'),
   __esModule: true,
@@ -556,6 +559,104 @@ describe('SessionNightLine', () => {
       expect(styleOf(`session-night-mark-group-${index}`).opacity).toBe(0);
     }
     expect(styleOf('session-night-marker').opacity).toBe(1);
+  });
+});
+
+describe('photos on the line', () => {
+  function feedPhoto(id: string, ts: number): FeedPhoto {
+    return {
+      id,
+      photo: {path: `path/${id}`, w: 800, h: 600, added_at: ts, added_by: 'me'},
+      signed: {url: id, expires_at: 2e12},
+    };
+  }
+  // The first photo of the page, one more on the night, one after the last
+  // drink, and one of the next day.
+  const PHOTOS = [
+    feedPhoto('first', at('20:15')),
+    feedPhoto('second', at('21:40')),
+    feedPhoto('late', at('01:08')),
+    feedPhoto('next-day', at('01:10') + 9 * 60 * 60 * 1000),
+  ];
+  const timeline = getNightReplayTimeline(
+    numbersOf(PUB_QUIZ_SESSION),
+    PUB_QUIZ_NIGHT,
+    PHOTOS.map(({id, photo}) => ({id, ts: photo.added_at})),
+  );
+  if (!timeline) {
+    throw new Error('This night should have a play.');
+  }
+  const tileAt = (id: string) =>
+    timeline.photos?.find(photo => photo.id === id)?.at ?? NaN;
+
+  function renderPhotos(photos?: FeedPhoto[], replay?: SessionReplayDrive) {
+    render(
+      <SessionNightLine
+        night={PUB_QUIZ_NIGHT}
+        photos={photos}
+        replay={replay}
+      />,
+    );
+    fireEvent(screen.getByTestId('session-night-line'), 'layout', {
+      nativeEvent: {layout: {x: 0, y: 0, width: WIDTH, height: 56}},
+    });
+  }
+
+  it('stand at their times, the first photo too, and the ones off the night do not', () => {
+    renderPhotos(PHOTOS);
+    const {axis} = getNightLineLayout(
+      PUB_QUIZ_NIGHT,
+      WIDTH,
+      hourOf(PUB_QUIZ_NIGHT),
+    );
+    PHOTOS.slice(0, 3).forEach(({id, photo}) => {
+      expect(styleOf(`session-night-tile-${id}`)).toMatchObject({
+        left: getLineX(axis, photo.added_at),
+        opacity: 1,
+      });
+    });
+    expect(
+      screen.queryByTestId('session-night-tile-next-day', HIDDEN),
+    ).toBeNull();
+  });
+
+  it('come in as the marker passes them, growing as a mark does', () => {
+    const start = tileAt('second');
+    const growthAt = (time: number) =>
+      getNightTileGrowth(time, timeline, 'second');
+    expect(growthAt(start)).toBe(0);
+    expect(growthAt(start + CONST.SESSION_REPLAY.GROW)).toBe(1);
+
+    renderPhotos(PHOTOS, {time: makeClock(start), timeline});
+    expect(styleOf('session-night-tile-first').opacity).toBe(1);
+    expect(styleOf('session-night-tile-second').opacity).toBe(0);
+    expect(styleOf('session-night-tile-late').opacity).toBe(0);
+  });
+
+  it('are whole by the end of the play and at rest, also one after the last drink', () => {
+    expect(
+      getNightTileGrowth(timeline.duration - 0.001, timeline, 'late'),
+    ).toBeCloseTo(1);
+    renderPhotos(PHOTOS, {time: makeClock(PLAY_MAX), timeline});
+    expect(styleOf('session-night-tile-late').opacity).toBe(1);
+  });
+
+  it('are said by how many there are, with no time', () => {
+    renderPhotos(PHOTOS);
+    expect(
+      screen.getByTestId('session-night-line').props.accessibilityLabel,
+    ).toBe(
+      `${getNightLineLabel(PUB_QUIZ_NIGHT, hourOf(PUB_QUIZ_NIGHT), translate)}. sessionNight.photos:{"photoCount":3}`,
+    );
+  });
+
+  it('change nothing on a line that has none', () => {
+    renderPhotos();
+    const without = JSON.stringify(screen.toJSON());
+    screen.unmount();
+    renderPhotos([PHOTOS[3]]);
+    expect(JSON.stringify(screen.toJSON())).toBe(without);
+    expect(screen.queryByTestId('session-night-tiles', HIDDEN)).toBeNull();
   });
 });
 

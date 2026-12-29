@@ -1,3 +1,4 @@
+import {Image} from 'expo-image';
 import React, {useState} from 'react';
 import {StyleSheet, View} from 'react-native';
 import Animated, {
@@ -6,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import type {RecapLineAxis} from '@components/MorningRecap/lineLayout';
 import RecapDrinkIcon from '@components/MorningRecap/RecapDrinkIcon';
+import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
@@ -13,16 +15,27 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import {getVisibleSwatchEdge} from '@libs/SessionColorPalettes';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
 import formatNightTime from '@libs/SessionReplay/clockText';
+import {getNightPhotos} from '@libs/SessionReplay/night';
 import type {SessionNight} from '@libs/SessionReplay/night';
 import variables from '@styles/variables';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
 import getNightLineLabel from './getNightLineLabel';
-import {getNightMarkerX, getNightMarkGrowth} from './nightLineFrame';
-import {getNightLineLayout} from './nightLineLayout';
-import type {NightLineLevel, NightLineMark} from './nightLineLayout';
+import {
+  getNightMarkerX,
+  getNightMarkGrowth,
+  getNightTileGrowth,
+} from './nightLineFrame';
+import {getNightLineLayout, getNightLineTiles} from './nightLineLayout';
+import type {
+  NightLineLevel,
+  NightLineMark,
+  NightLineTile,
+} from './nightLineLayout';
 
-/** How big a mark starts as it comes in, against its full size */
+/** How big a mark or a tile starts as it comes in, against its full size */
 const MARK_START_SCALE = 0.4;
+
+const NO_PHOTOS: readonly FeedPhoto[] = [];
 
 type NightMarkProps = {
   mark: NightLineMark;
@@ -65,6 +78,51 @@ function NightMark({mark, replay}: NightMarkProps) {
           {mark.countText}
         </Text>
       )}
+    </Animated.View>
+  );
+}
+
+type NightTileProps = {
+  tile: NightLineTile;
+  photo: FeedPhoto;
+  replay?: SessionReplayDrive;
+};
+
+/** A photo over the line at its time. It comes in as a mark does. */
+function NightTile({tile, photo, replay}: NightTileProps) {
+  const styles = useThemeStyles();
+  const {id} = tile;
+  const time = replay?.time;
+  const timeline = replay?.timeline;
+  const growthStyle = useAnimatedStyle(() => {
+    const growth =
+      time && timeline ? getNightTileGrowth(time.get(), timeline, id) : 1;
+    return {
+      opacity: growth > 0 ? 1 : 0,
+      transform: [{scale: MARK_START_SCALE + (1 - MARK_START_SCALE) * growth}],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        styles.sessionNightTile,
+        styles.sessionNightLeft(tile.x),
+        growthStyle,
+      ]}
+      testID={`session-night-tile-${id}`}>
+      <View style={[styles.sessionNightTileImage, styles.skeletonBG]}>
+        {photo.signed ? (
+          <Image
+            // The same file under the same cache entry as on the top of the
+            // page, so a photo shown there isn't downloaded again.
+            source={{uri: photo.signed.url, cacheKey: photo.photo.path}}
+            contentFit="cover"
+            cachePolicy="memory-disk"
+            style={styles.flex1}
+          />
+        ) : null}
+      </View>
     </Animated.View>
   );
 }
@@ -165,18 +223,30 @@ type SessionNightLineProps = {
    * without a drive, it's the line at rest.
    */
   replay?: SessionReplayDrive;
+
+  /**
+   * The photos on the top of the page, oldest first. The ones added on the
+   * night stand over the line at their times (docs/session-replay.md, 9.4).
+   * With none of them the line is as it is without this.
+   */
+  photos?: readonly FeedPhoto[];
 };
 
 /**
  * The line of a timed night: whole hours along it, the drinks standing at
  * their times (drinks close together share a mark with a count), and the line
  * in the colours of the levels the night had reached, in the owner's palette.
- * No time is written on a single drink.
+ * No time is written on a single drink. Photos added on the night stand in a
+ * row over it, and none has its time written either.
  *
- * One picture to a screen reader, which hears the hours and how many drinks
- * there were between them.
+ * One picture to a screen reader, which hears the hours, how many drinks
+ * there were between them and how many photos.
  */
-function SessionNightLine({night, replay}: SessionNightLineProps) {
+function SessionNightLine({
+  night,
+  replay,
+  photos = NO_PHOTOS,
+}: SessionNightLineProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
   const [width, setWidth] = useState<number>();
@@ -185,12 +255,22 @@ function SessionNightLine({night, replay}: SessionNightLineProps) {
     width === undefined
       ? undefined
       : getNightLineLayout(night, width, formatHour);
+  const photosById = new Map(photos.map(photo => [photo.id, photo]));
+  const nightPhotos = getNightPhotos(
+    night,
+    photos.map(({id, photo}) => ({id, ts: photo.added_at})),
+  );
 
-  return (
+  const line = (
     <View
       accessible
       accessibilityRole="image"
-      accessibilityLabel={getNightLineLabel(night, formatHour, translate)}
+      accessibilityLabel={getNightLineLabel(
+        night,
+        formatHour,
+        translate,
+        nightPhotos.length,
+      )}
       onLayout={({nativeEvent}) => setWidth(nativeEvent.layout.width)}
       style={[styles.sessionNightLine, styles.pointerEventsNone]}
       testID="session-night-line">
@@ -220,6 +300,36 @@ function SessionNightLine({night, replay}: SessionNightLineProps) {
           {replay ? <NightMarker axis={layout.axis} replay={replay} /> : null}
         </>
       ) : null}
+    </View>
+  );
+  if (nightPhotos.length === 0) {
+    return line;
+  }
+
+  return (
+    <View>
+      {/* The line's own label says how many there are. */}
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        aria-hidden
+        style={[styles.sessionNightTiles, styles.pointerEventsNone]}
+        testID="session-night-tiles">
+        {layout
+          ? getNightLineTiles(night, nightPhotos, layout.axis).map(tile => {
+              const photo = photosById.get(tile.id);
+              return photo ? (
+                <NightTile
+                  key={tile.id}
+                  tile={tile}
+                  photo={photo}
+                  replay={replay}
+                />
+              ) : null;
+            })
+          : null}
+      </View>
+      {line}
     </View>
   );
 }

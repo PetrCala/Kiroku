@@ -1044,6 +1044,37 @@ const staticStyles = (theme: ThemeColors) =>
       color: theme.text,
     },
 
+    // The photos of the night, in a row of their own over the marks. A line
+    // without photos has no such row, and is as high as it always was.
+    sessionNightTiles: {
+      height: variables.sessionNightTilesHeight,
+    },
+
+    // One photo at its time. The ring round it has the card's own colour, so
+    // it shows only where one photo lies over another, and keeps them apart.
+    sessionNightTile: {
+      position: 'absolute',
+      top: 0,
+      width:
+        variables.sessionNightTileSize + 2 * variables.sessionNightTileRing,
+      height:
+        variables.sessionNightTileSize + 2 * variables.sessionNightTileRing,
+      marginLeft: -(
+        variables.sessionNightTileSize / 2 +
+        variables.sessionNightTileRing
+      ),
+      padding: variables.sessionNightTileRing,
+      borderRadius:
+        variables.sessionNightTileRadius + variables.sessionNightTileRing,
+      backgroundColor: theme.cardBG,
+    },
+
+    sessionNightTileImage: {
+      flex: 1,
+      borderRadius: variables.sessionNightTileRadius,
+      overflow: 'hidden',
+    },
+
     // What a play moves along the line, from the marks down to the hours.
     sessionNightMarker: {
       position: 'absolute',
@@ -1214,6 +1245,14 @@ const staticStyles = (theme: ThemeColors) =>
     },
 
     // The shade reaches this far above the number row, from the photo's bottom.
+    // The first photo's image, which a play without photos stepping in draws
+    // a little larger at its start. It grows from a little above its middle,
+    // where faces are.
+    sessionPagePhotoZoom: {
+      flex: 1,
+      transformOrigin: '50% 40%',
+    },
+
     sessionPagePhotosShade: {
       left: 0,
       right: 0,

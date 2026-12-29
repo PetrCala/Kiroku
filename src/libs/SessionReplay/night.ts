@@ -8,7 +8,7 @@ import type {DrinkingSession, DrinkKey} from '@src/types/onyx';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {getSessionReplayTimeline} from '.';
-import type {SessionReplayTimeline} from '.';
+import type {SessionReplayPhoto, SessionReplayTimeline} from '.';
 
 /**
  * Timed nights (docs/session-replay.md, 8): a session logged live, with its
@@ -63,6 +63,18 @@ type SessionNight = {
    * colour are one level.
    */
   levels: SessionNightLevel[];
+};
+
+/** A photo on the top of a session's page, as a timed night sees it. */
+type NightPhotoTime = {
+  /** The photo's id */
+  id: string;
+
+  /**
+   * The only time a photo has: when it was added (`added_at`). A photo added
+   * while its session ran has it on the night.
+   */
+  ts: Timestamp;
 };
 
 type GetSessionNightOptions = {
@@ -256,6 +268,21 @@ function getPlayMoment(
 }
 
 /**
+ * The photos of a timed night (docs/session-replay.md, 9.1): the ones whose
+ * time lies on the night, from its first drink to its end, both included, in
+ * the order they're given in. A photo added before the first drink, after the
+ * end, or with no time that can be read isn't one.
+ */
+function getNightPhotos<TPhoto extends NightPhotoTime>(
+  night: Pick<SessionNight, 'first' | 'end'>,
+  photos: readonly TPhoto[],
+): TPhoto[] {
+  return photos.filter(
+    ({ts}) => Number.isFinite(ts) && ts >= night.first && ts <= night.end,
+  );
+}
+
+/**
  * The play of a timed night: its blocks land in the night's rhythm
  * (`getNightLands`, or evenly where that doesn't fit), and the timeline has
  * the night along with it (`night`): its timezone, its first and last drink,
@@ -268,11 +295,24 @@ function getPlayMoment(
  * starts at the first drink and gets to the last before its end, and the
  * clock and the marks go through the whole night instead of jumping.
  *
+ * The photos on the night (`getNightPhotos`) get theirs from the moments the
+ * night's clock runs between, its groups' and its last drink's
+ * (`getSessionReplayClock`), so each comes in as the marker on the line gets
+ * to it. Read off the blocks instead, one soon after a round would come in
+ * late: the blocks of a round land one after another while the clock is
+ * already on its way to the next group. One after the last drink gets the
+ * last drink's. Every one steps in on the top of the page but the first
+ * photo there.
+ *
  * Numbers without the blocks' times play as a plain night.
+ *
+ * @param photos - the photos on the top of the page, in its order (oldest
+ *   first). Left out, the play has none.
  */
 function getNightReplayTimeline(
   numbers: SessionNumbers,
   night: SessionNight,
+  photos: readonly NightPhotoTime[] = [],
 ): SessionReplayTimeline | undefined {
   const even = getSessionReplayTimeline(numbers);
   const times = numbers.blockTimes;
@@ -298,21 +338,42 @@ function getNightReplayTimeline(
   const timeline = getSessionReplayTimeline(numbers, lands) ?? even;
   const momentOf = (ts: Timestamp) =>
     getPlayMoment(ts, anchorTimes, anchorLands);
+  const toAt = momentOf(night.last);
+  const groups = night.groups.map(({ts}) => ({ts, at: momentOf(ts)}));
+  const clockTimes = [...groups.map(({ts}) => ts), night.last];
+  const clockLands = [...groups.map(({at}) => at), toAt];
+  const firstPhotoId = photos.at(0)?.id;
+  const nightPhotos = getNightPhotos(night, photos).map(
+    ({id, ts}): SessionReplayPhoto => ({
+      id,
+      at: getPlayMoment(ts, clockTimes, clockLands),
+      steps: id !== firstPhotoId,
+    }),
+  );
   return {
     ...timeline,
     night: {
       timezone: night.timezone,
       from: night.first,
       to: night.last,
-      toAt: momentOf(night.last),
-      groups: night.groups.map(({ts}) => ({ts, at: momentOf(ts)})),
+      toAt,
+      groups,
     },
+    // Only when there are some, so a night without photos plays as before.
+    ...(nightPhotos.length > 0 ? {photos: nightPhotos} : {}),
   };
 }
 
-export {getNightLands, getNightReplayTimeline, getPlayMoment, getSessionNight};
+export {
+  getNightLands,
+  getNightPhotos,
+  getNightReplayTimeline,
+  getPlayMoment,
+  getSessionNight,
+};
 export type {
   GetSessionNightOptions,
+  NightPhotoTime,
   SessionNight,
   SessionNightGroup,
   SessionNightLevel,

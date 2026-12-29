@@ -1,7 +1,12 @@
 import {Image} from 'expo-image';
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
+import type {ReactNode} from 'react';
 import {StyleSheet, View} from 'react-native';
+// The type only: what the app's ScrollView hands out as its ref.
+// eslint-disable-next-line no-restricted-imports
+import type {ScrollView as RNScrollView} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
+import Animated, {useAnimatedStyle} from 'react-native-reanimated';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {
@@ -22,7 +27,10 @@ import getPressLocationY from '@libs/getPressLocationY';
 import type {PressEvent} from '@libs/getPressLocationY/types';
 import type {SessionNumbers} from '@libs/SessionNumbers';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
+import {getReplayPhotoZoom} from '@libs/SessionReplay/photos';
 import CONST from '@src/CONST';
+import SessionPagePhotoSteps from './SessionPagePhotoSteps';
+import useSessionPagePhotoSteps from './useSessionPagePhotoSteps';
 
 /** The photo is 400 high on a 375 wide screen, whatever its shape. */
 const HEIGHT_PER_WIDTH = 400 / 375;
@@ -46,6 +54,37 @@ const SHADE_STOPS = [
   {location: 1, opacity: 0.86},
 ];
 const SCROLL_EVENT_THROTTLE = 16;
+
+type FirstPhotoZoomProps = {
+  replay?: SessionReplayDrive;
+  children: ReactNode;
+};
+
+/**
+ * The first photo's image, which settles in on a play where no photo steps
+ * in (docs/session-replay.md, 9.3): it starts larger and comes to its size
+ * over the play, drawn from the play's one clock. Only the image moves, not
+ * the shade or the number on it. Without a play, and at rest, it's the image
+ * as it always was. It's there with or without a play, so a play that starts
+ * on a tap replaces no view.
+ */
+function FirstPhotoZoom({replay, children}: FirstPhotoZoomProps) {
+  const styles = useThemeStyles();
+  const time = replay?.time;
+  const timeline = replay?.timeline;
+  const zoomStyle = useAnimatedStyle(() => ({
+    transform: [
+      {
+        scale: time && timeline ? getReplayPhotoZoom(time.get(), timeline) : 1,
+      },
+    ],
+  }));
+  return (
+    <Animated.View style={[styles.sessionPagePhotoZoom, zoomStyle]}>
+      {children}
+    </Animated.View>
+  );
+}
 
 type SessionPagePhotosProps = {
   /**
@@ -120,8 +159,24 @@ function SessionPagePhotos({
   // The furthest one swiped to and the next: the rest load when somebody gets
   // near them.
   const [furthest, setFurthest] = useState(0);
-  // A photo that was removed may have been the one on screen.
-  const current = Math.min(page, photos.length - 1);
+  const pagerRef = useRef<RNScrollView>(null);
+  // On a timed night the photos added on it step in during a play, over the
+  // pager (docs/session-replay.md, 9.2).
+  const photoSteps = useSessionPagePhotoSteps({
+    replay,
+    photos,
+    page,
+    width,
+    pagerRef,
+  });
+  const {steps, isCovered, shownIndex} = photoSteps;
+  const firstPhoto = photos.at(0);
+  // Loaded wherever they are in the pager, since one of them is where it's
+  // sent. A page that opened settled has none of them until its night plays.
+  const stepIds = new Set(steps.map(({photo}) => photo.id));
+  // A photo that was removed may have been the one on screen. While a play's
+  // photos cover the pager, it's the one they show.
+  const current = isCovered ? shownIndex : Math.min(page, photos.length - 1);
   const height = Math.round(width * HEIGHT_PER_WIDTH);
   const buttonTop = (onBackPress ? insets.top : 0) + BACK_TOP;
   // How much of the photo's bottom the number and the scale cover. 0 until
@@ -139,7 +194,9 @@ function SessionPagePhotos({
       onNumberPress();
       return;
     }
-    onOpenPhoto(index);
+    // While a play's photos cover the pager, the photo that was tapped is the
+    // one they show.
+    onOpenPhoto(isCovered ? shownIndex : index);
   };
 
   return (
@@ -150,11 +207,13 @@ function SessionPagePhotos({
       ]}
       testID={`${testID}-photos`}>
       <ScrollView
+        ref={pagerRef}
         horizontal
         pagingEnabled
         scrollEnabled={photos.length > 1}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={SCROLL_EVENT_THROTTLE}
+        onScrollBeginDrag={photoSteps.onDragBegin}
         onScroll={({nativeEvent}) => {
           if (width === 0) {
             return;
@@ -164,18 +223,10 @@ function SessionPagePhotos({
           setFurthest(previous => Math.max(previous, next));
         }}
         style={StyleSheet.absoluteFill}>
-        {photos.map((photo, index) => (
-          <PressableWithoutFeedback
-            key={photo.id}
-            accessibilityLabel={translate('sessionPhotos.photo', {
-              index: index + 1,
-              count: photos.length,
-            })}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={event => onPhotoPress(index, event)}
-            style={StyleUtils.getWidthAndHeightStyle(width, height)}
-            testID={`${testID}-photo-${index}`}>
-            {!!photo.signed && index <= furthest + 1 && (
+        {photos.map((photo, index) => {
+          const image =
+            !!photo.signed &&
+            (index <= furthest + 1 || stepIds.has(photo.id)) ? (
               <Image
                 // The path outlives the url, so a photo seen once still shows
                 // after its url expired, and with no connection.
@@ -183,12 +234,46 @@ function SessionPagePhotos({
                 contentFit="cover"
                 cachePolicy="memory-disk"
                 style={styles.flex1}
+                onLoad={() => photoSteps.onPagerLoad(photo.id)}
                 onError={() => onLoadError(photo)}
               />
-            )}
-          </PressableWithoutFeedback>
-        ))}
+            ) : null;
+          return (
+            <PressableWithoutFeedback
+              key={photo.id}
+              accessibilityLabel={translate('sessionPhotos.photo', {
+                index: index + 1,
+                count: photos.length,
+              })}
+              accessibilityRole={CONST.ROLE.BUTTON}
+              onPress={event => onPhotoPress(index, event)}
+              onPressIn={photoSteps.onPressIn}
+              onPressOut={photoSteps.onPressOut}
+              style={[
+                StyleUtils.getWidthAndHeightStyle(width, height),
+                styles.overflowHidden,
+              ]}
+              testID={`${testID}-photo-${index}`}>
+              {index === 0 ? (
+                <FirstPhotoZoom replay={replay}>{image}</FirstPhotoZoom>
+              ) : (
+                image
+              )}
+            </PressableWithoutFeedback>
+          );
+        })}
       </ScrollView>
+      {replay && firstPhoto && steps.length > 0 ? (
+        <SessionPagePhotoSteps
+          replay={replay}
+          firstPhoto={firstPhoto}
+          steps={steps}
+          joins={photoSteps.joins}
+          isShown={isCovered}
+          onLoad={photoSteps.onCoverLoad}
+          testID={testID}
+        />
+      ) : null}
       <View
         style={[
           styles.pAbsolute,
