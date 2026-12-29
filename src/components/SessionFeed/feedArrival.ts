@@ -20,7 +20,10 @@ const GLIDE_CONFIG: WithTimingConfig = {
   easing: Easing.bezier(0.2, 0, 0, 1),
 };
 
-/** The new card waits this long, so the others have started to make room. */
+/**
+ * A card that fades in where another is gliding out waits this long, so that
+ * one has started to make room (see `getWaitingCards`).
+ */
 const ARRIVAL_FADE_DELAY = 80;
 
 /** How strong the highlight is at first, and for how long it stays so. */
@@ -130,6 +133,40 @@ function getCrossingCards(
 }
 
 /**
+ * The cards among those that fade in which wait before they do: a row glides
+ * out of their place or through it, and they would show under it. A place is
+ * free from the start when its row left at once, as a crossing card does, or
+ * is gone. A card that waited there would leave it empty for a moment, which
+ * with two new cards above the friend suggestions is all of the feed's top.
+ * Places are counted in rows, whatever their heights.
+ *
+ * @param previousKeys - the keys of the rows before the change
+ * @param keys - the keys of the rows now
+ * @param fading - the keys of the cards that fade in, new or crossing
+ * @returns the keys of the cards that wait
+ */
+function getWaitingCards(
+  previousKeys: string[],
+  keys: string[],
+  fading: string[],
+): string[] {
+  const isFading = new Set(fading);
+  const wasAt = new Map(previousKeys.map((key, index) => [key, index]));
+  const isGlidedOver = (place: number) =>
+    keys.some((key, index) => {
+      const from = wasAt.get(key);
+      return (
+        from !== undefined &&
+        from !== index &&
+        !isFading.has(key) &&
+        Math.min(from, index) <= place &&
+        place <= Math.max(from, index)
+      );
+    });
+  return keys.filter((key, index) => isFading.has(key) && isGlidedOver(index));
+}
+
+/**
  * Whether the place where the feed's first card starts is on screen.
  *
  * @param scrollY - how far the list is scrolled
@@ -154,6 +191,7 @@ export {
   DRAW_DISTANCE,
   getCrossingCards,
   getFeedArrival,
+  getWaitingCards,
   GLIDE_CONFIG,
   HIGHLIGHT_FADE_CONFIG,
   HIGHLIGHT_HOLD,

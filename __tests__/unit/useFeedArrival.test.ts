@@ -38,8 +38,18 @@ describe('useFeedArrival', () => {
     const {result} = watch(rowsOf('s1', 's2'));
     expect(result.current.fresh).toBeUndefined();
     expect(result.current.crossed).toBeUndefined();
+    expect(result.current.waiting).toBeUndefined();
     expect(result.current.fades.size).toBe(0);
     expect(result.current.keys).toEqual([keyOf('s1'), keyOf('s2')]);
+  });
+
+  it('has the card that lands wait for those that make room, and no longer', () => {
+    const view = watch(rowsOf('s1', 's2'));
+    view.rerender({rows: rowsOf('s0', 's1', 's2'), isWatching: true});
+    expect([...(view.result.current.waiting ?? [])]).toEqual([keyOf('s0')]);
+
+    act(() => jest.advanceTimersByTime(ARRIVAL_LIFETIME));
+    expect(view.result.current.waiting).toBeUndefined();
   });
 
   it('knows a card that lands, in the render that brings it', () => {
@@ -126,6 +136,30 @@ describe('useFeedArrival', () => {
         [keyOf('s0'), 1],
         [keyOf('s2'), 1],
       ]);
+      // A card glides out of the place of each.
+      expect([...(view.result.current.waiting ?? [])]).toEqual([
+        keyOf('s0'),
+        keyOf('s2'),
+      ]);
+    });
+
+    // Both cards above the suggestions cross, so nothing glides up there.
+    it('lets two new cards start at once, and has only those sent past wait', () => {
+      const view = watch(withSuggestions());
+      view.rerender({rows: withSuggestions('a', 'b'), isWatching: true});
+
+      expect([...(view.result.current.fresh ?? [])]).toEqual([
+        keyOf('a'),
+        keyOf('b'),
+      ]);
+      expect([...(view.result.current.crossed ?? [])]).toEqual([
+        keyOf('s1'),
+        keyOf('s2'),
+      ]);
+      expect([...(view.result.current.waiting ?? [])]).toEqual([
+        keyOf('s1'),
+        keyOf('s2'),
+      ]);
     });
 
     it('lets that go with the highlight, and counts on from there', () => {
@@ -152,6 +186,7 @@ describe('useFeedArrival', () => {
         isWatching: true,
       });
       expect(view.result.current.crossed).toBeUndefined();
+      expect(view.result.current.waiting).toBeUndefined();
       expect(view.result.current.fresh?.has(keyOf('s0'))).toBe(true);
     });
 

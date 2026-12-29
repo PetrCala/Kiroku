@@ -3,6 +3,7 @@ import {
   ARRIVAL_LIFETIME,
   getCrossingCards,
   getFeedArrival,
+  getWaitingCards,
 } from './feedArrival';
 import {getHomeRowKey} from './suggestionsRow';
 import type {HomeFeedRow} from './suggestionsRow';
@@ -20,6 +21,12 @@ type FeedArrival = {
    * highlight is gone or the rows change again.
    */
   crossed: ReadonlySet<string> | undefined;
+
+  /**
+   * Those of the two that the last change had wait before they fade in, as a
+   * card was still gliding out of their place (`getWaitingCards`).
+   */
+  waiting: ReadonlySet<string> | undefined;
 
   /**
    * How often each card has faded in for one of these two reasons. A row's
@@ -53,6 +60,7 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
     keys,
     fresh: undefined,
     crossed: undefined,
+    waiting: undefined,
     fades: NO_FADES,
     count: 0,
   });
@@ -64,12 +72,14 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
     const isGliding = arrived !== undefined || state.fresh !== undefined;
     const crossed = isGliding ? getCrossingCards(state.keys, rows) : [];
     const faded = [...(arrived ?? []), ...crossed];
+    const waiting = getWaitingCards(state.keys, keys, faded);
     setState({
       keys,
       fresh: arrived
         ? new Set([...(state.fresh ?? []), ...arrived])
         : state.fresh,
       crossed: crossed.length > 0 ? new Set(crossed) : undefined,
+      waiting: waiting.length > 0 ? new Set(waiting) : undefined,
       fades:
         faded.length > 0
           ? new Map([
@@ -94,6 +104,7 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
           ...previous,
           fresh: undefined,
           crossed: undefined,
+          waiting: undefined,
         })),
       ARRIVAL_LIFETIME,
     );
@@ -104,6 +115,7 @@ function useFeedArrival(rows: HomeFeedRow[], isWatching: boolean): FeedArrival {
     keys: state.keys,
     fresh: state.fresh,
     crossed: state.crossed,
+    waiting: state.waiting,
     fades: state.fades,
   };
 }
