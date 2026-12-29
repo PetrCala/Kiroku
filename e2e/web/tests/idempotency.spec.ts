@@ -10,6 +10,7 @@ import {
   readSessionsStartingAt,
   recordApiCalls,
   recordFinalizeAnswers,
+  sendAuthorized,
   serverHandlesIdempotencyKeys,
   toServerAnswer,
 } from '../fixtures/idempotency';
@@ -98,9 +99,9 @@ async function loseFirstSaveAnswer(
     }
     if (lost.length === 0) {
       const sentAt = Date.now();
-      const answer = route
-        .fetch()
-        .then(response => toServerAnswer(request, response, sentAt));
+      const answer = sendAuthorized(() => route.fetch()).then(response =>
+        toServerAnswer(request, response, sentAt),
+      );
       lost.push({payload: finalizeBody(request), answer});
       if (options.awaitServer) {
         await answer;

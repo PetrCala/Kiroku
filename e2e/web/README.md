@@ -237,6 +237,12 @@ the account should create and remove it itself (a session: with
 accounts have to be seeded again (the seeding script is kept with their passwords, outside
 the repo).
 
+The Actions logs are public, and when a request that Playwright sends itself gets
+no answer, its error prints the request's headers, the account's token included.
+So a route handler that asks the server uses `fixtures/fetchAnswer`, not
+`route.fetch()`, and a spec that calls the API with the token goes through
+`sendAuthorized` (`fixtures/idempotency`).
+
 ## Fast iteration (local build)
 
 No production build or preview deploy per change. Serve the app on :8082 one of

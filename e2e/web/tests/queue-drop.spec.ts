@@ -1,6 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import {test, expect} from '../fixtures/sessionCleanup';
 import {openHomeOnLegacySessionWrites} from '../fixtures/featureFlags';
+import {fetchAnswer} from '../fixtures/fetchAnswer';
 import {ONYX_KEYS, readOnyx} from '../fixtures/reconnect';
 import {SessionPage} from '../pages/SessionPage';
 
@@ -91,7 +92,10 @@ async function interceptSessionUpdates(
       });
       return;
     }
-    const response = await route.fetch();
+    const response = await fetchAnswer(route);
+    if (!response) {
+      return;
+    }
     record.status = response.status();
     await route.fulfill({response});
   });
