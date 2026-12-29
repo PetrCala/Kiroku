@@ -435,6 +435,8 @@ function SessionFeed({
     // A card that was taken across the friend suggestions is there at once,
     // and fades in like a new one.
     const isFadingIn = isArriving || (arrival.crossed?.has(rowKey) ?? false);
+    // It waits only for a card that is gliding out of its place.
+    const fadeDelay = arrival.waiting?.has(rowKey) ? ARRIVAL_FADE_DELAY : 0;
     const fades = arrival.fades.get(rowKey);
     return (
       // The list reuses a row's views for another row. A card that fades in
@@ -443,7 +445,7 @@ function SessionFeed({
       <HandoverContent
         key={fades === undefined ? undefined : `${rowKey}:${fades}`}
         phase={phase}
-        arrivalDelay={isFadingIn ? ARRIVAL_FADE_DELAY : undefined}>
+        arrivalDelay={isFadingIn ? fadeDelay : undefined}>
         {renderRow(item)}
         {isArriving ? <SessionFeedArrivalHighlight /> : null}
       </HandoverContent>

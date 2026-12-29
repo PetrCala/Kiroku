@@ -226,8 +226,9 @@ White on a photo is the existing `white`. The other two photo colours:
 
 - **When.** One or two new cards come among cards that are showing, Home is in front, and the place where the first card starts is on screen. A first load, three or more new cards at once, a later page, and anything that lands while you're scrolled past that place are put where they go with no motion.
 - **The cards that were there** glide to their new places in 280 ms on `cubic-bezier(0.2, 0, 0, 1)`.
-- **The new card** fades in over 200 ms, starting 80 ms later. A wash of `appColor` at 30% lies over it in the card's shape for half a second and then fades away in 0.9 s.
+- **The new card** fades in over 200 ms, starting 80 ms later, so the card that glides out of its place has begun to make room. A wash of `appColor` at 30% lies over it in the card's shape for half a second and then fades away in 0.9 s.
 - **The row of people you may know** keeps its place after the second card, so the card that was second goes to after it. That card doesn't glide across the row: it's in its new place at once and fades in like a new one, without the wash.
+- **A card fades in at once where nothing glides out of its place.** With two new cards and that row showing, both cards above the row go to after it, so the new ones don't wait the 80 ms: the top of the feed would be empty for that long.
 - **With reduced motion on** nothing glides. The cards are in place at once, and the new one still fades in under its wash.
 
 The "new from friends" button and what counts as new don't change, and neither does what loads or when. The rules are in `feedArrival.ts`, and the glide is in `SessionFeedCell.tsx`. A card that has glided is drawn somewhere other than its `top` says, so whatever needs a card's place asks the list or measures the view.

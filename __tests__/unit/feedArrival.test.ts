@@ -5,6 +5,7 @@
 import {
   getCrossingCards,
   getFeedArrival,
+  getWaitingCards,
   isFeedTopInView,
   MAX_ARRIVALS,
 } from '@components/SessionFeed/feedArrival';
@@ -144,6 +145,75 @@ describe('getCrossingCards', () => {
     expect(getCrossingCards(before, [s0, s1, SUGGESTIONS_ROW, s2, s3])).toEqual(
       [],
     );
+  });
+});
+
+describe('getWaitingCards', () => {
+  const [s0, s1, s2, s3, s4] = rowsOf('s0', 's1', 's2', 's3', 's4');
+  const [a, b] = rowsOf('a', 'b');
+
+  it('has a new card wait for the card that glides out of its place', () => {
+    const before = keysOf([s1, s2]);
+    expect(
+      getWaitingCards(before, keysOf([s0, s1, s2]), [keyOf('s0')]),
+    ).toEqual([keyOf('s0')]);
+    expect(
+      getWaitingCards(before, keysOf([s1, s0, s2]), [keyOf('s0')]),
+    ).toEqual([keyOf('s0')]);
+  });
+
+  it('has two new cards wait alike', () => {
+    expect(
+      getWaitingCards(keysOf([s1, s2]), keysOf([a, b, s1, s2]), [
+        keyOf('a'),
+        keyOf('b'),
+      ]),
+    ).toEqual([keyOf('a'), keyOf('b')]);
+  });
+
+  it('has the card that crosses the friend suggestions wait as well', () => {
+    const before = keysOf([s1, s2, SUGGESTIONS_ROW, s3]);
+    const now = keysOf([s0, s1, SUGGESTIONS_ROW, s2, s3]);
+    expect(getWaitingCards(before, now, [keyOf('s0'), keyOf('s2')])).toEqual([
+      keyOf('s0'),
+      keyOf('s2'),
+    ]);
+  });
+
+  // Both cards above the suggestions cross, so nothing glides up there, and
+  // new cards that waited would leave the top of the feed empty.
+  it('lets new cards start at once where the cards before them crossed', () => {
+    const before = keysOf([s1, s2, SUGGESTIONS_ROW, s3, s4]);
+    const now = keysOf([a, b, SUGGESTIONS_ROW, s1, s2, s3, s4]);
+    const fading = [keyOf('a'), keyOf('b'), keyOf('s1'), keyOf('s2')];
+    expect(getWaitingCards(before, now, fading)).toEqual([
+      keyOf('s1'),
+      keyOf('s2'),
+    ]);
+  });
+
+  it('has a card wait in a place that another only glides through', () => {
+    // s3 goes from the fourth place to the sixth, through where s2 lands.
+    const before = keysOf([s1, s2, SUGGESTIONS_ROW, s3]);
+    const now = keysOf([a, b, SUGGESTIONS_ROW, s1, s2, s3]);
+    const fading = [keyOf('a'), keyOf('b'), keyOf('s1'), keyOf('s2')];
+    expect(getWaitingCards(before, now, fading)).toEqual([
+      keyOf('s1'),
+      keyOf('s2'),
+    ]);
+  });
+
+  it('lets a card start at once where nothing was, or what was is gone', () => {
+    expect(
+      getWaitingCards(keysOf([s1]), keysOf([s1, s0]), [keyOf('s0')]),
+    ).toEqual([]);
+    expect(
+      getWaitingCards(keysOf([s1, s2]), keysOf([s0, s2]), [keyOf('s0')]),
+    ).toEqual([]);
+  });
+
+  it('has nobody wait when nobody fades in', () => {
+    expect(getWaitingCards(keysOf([s1, s2]), keysOf([s2, s1]), [])).toEqual([]);
   });
 });
 

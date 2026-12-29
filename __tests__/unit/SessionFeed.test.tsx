@@ -23,6 +23,7 @@ import {
 import SessionFeed from '@components/SessionFeed';
 import {
   ARRIVAL_DRAW_DISTANCE,
+  ARRIVAL_FADE_DELAY,
   ARRIVAL_LIFETIME,
   DRAW_DISTANCE,
 } from '@components/SessionFeed/feedArrival';
@@ -55,12 +56,18 @@ jest.mock('react-native-worklets', () =>
   ),
 );
 let mockIsReducedMotion = false;
+/** Every wait before an animation, in the order they were asked for. */
+const mockDelays: number[] = [];
 jest.mock('react-native-reanimated', () => ({
   ...jest.requireActual<Record<string, unknown>>(
     'react-native-reanimated/mock',
   ),
   createAnimatedPropAdapter: jest.fn,
   useReducedMotion: () => mockIsReducedMotion,
+  withDelay: (delay: number, next: unknown) => {
+    mockDelays.push(delay);
+    return next;
+  },
 }));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
@@ -963,6 +970,9 @@ describe('a session that lands while the feed is in view', () => {
   /** How far past the screen the list is told to keep rows. */
   const getDrawDistance = () =>
     screen.getByTestId('list').props.drawDistance as number;
+  /** How many cards wait before they fade in. */
+  const countWaits = () =>
+    mockDelays.filter(delay => delay === ARRIVAL_FADE_DELAY).length;
   /** Home with two cards, the first of them on the screen. */
   const show = (feedY = 100) => {
     setFeed({entries: [makeItem('s1'), makeItem('s2')]});
@@ -972,6 +982,7 @@ describe('a session that lands while the feed is in view', () => {
 
   beforeEach(() => {
     mockIsReducedMotion = false;
+    mockDelays.length = 0;
   });
 
   it('is highlighted, and the cards below it stay to be glided down', () => {
@@ -981,6 +992,8 @@ describe('a session that lands while the feed is in view', () => {
 
     land('s0', 's1', 's2');
     expect(getHighlights()).toHaveLength(1);
+    // It waits for the card that glides out of its place.
+    expect(countWaits()).toBe(1);
     expect(
       within(getCell('card-s0')).getByTestId(
         'session-feed-arrival-highlight',
@@ -1043,6 +1056,25 @@ describe('a session that lands while the feed is in view', () => {
     // The others are still where they were, to be glided a row down.
     expect(getTop('card-s1')).toBe(0);
     expect(getTop('card-s3')).toBe(3 * MOCK_ROW_HEIGHT);
+    // Both wait: a card glides out of the place of each.
+    expect(countWaits()).toBe(2);
+  });
+
+  // With two new cards both cards above the suggestions go past them. Nothing
+  // glides up there, so new cards that waited would leave the place empty.
+  it('fades in at once where the cards before it went past the suggestions', () => {
+    setSuggestions(3);
+    setFeed({entries: [makeItem('s1'), makeItem('s2'), makeItem('s3')]});
+    render(feed());
+    layOut(SCREEN_HEIGHT, 100);
+    mockCardMounts.length = 0;
+
+    land('a', 'b', 's1', 's2', 's3');
+    expect(getHighlights()).toHaveLength(2);
+    expect(getTop('card-suggestions')).toBe(2 * MOCK_ROW_HEIGHT);
+    expect([...mockCardMounts].sort()).toEqual(['a', 'b', 's1', 's2']);
+    // Of the four that fade in, only the two below the suggestions wait.
+    expect(countWaits()).toBe(2);
   });
 
   it('only fades in with Reduce Motion on: the others are moved at once', () => {

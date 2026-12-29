@@ -172,6 +172,13 @@ describe('a row that arrives in a list that is showing', () => {
     });
   });
 
+  it('fades in at once when it has nothing to wait for', () => {
+    render(row(0));
+    expect(isThere('row')).toBe(true);
+    expect(mockDelays).toEqual([]);
+    expect(mockTimings.map(({to}) => to)).toEqual([1]);
+  });
+
   it('is not mounted again when it has arrived', () => {
     render(row(80));
     screen.rerender(row());
