@@ -547,6 +547,33 @@ describe('the session kept separate, once the shared one is over', () => {
   });
 });
 
+describe('a shared session, once the own one that was live is ended elsewhere', () => {
+  /** What the sync is handed: the own one is over, the shared one is listed. */
+  async function endOwnElsewhere(): Promise<void> {
+    const sessions = {[OWN]: {...own, ongoing: false}, [SHARED]: slice};
+    await Onyx.set(ONYXKEYS.CACHED_DRINKING_SESSIONS, {[ME]: sessions});
+    await DS.syncLocalLiveSessionData(sessions, 50);
+    await settle();
+  }
+
+  it('is live here too when the user joined it on the other device', async () => {
+    await seed({live: own});
+    const live = await watchLive();
+    await endOwnElsewhere();
+    expect(live.ids).toEqual([OWN, SHARED]);
+    expect(await readLive()).toEqual(slice);
+    live.stop();
+  });
+
+  it("isn't when it is over, although the list still has it as running", async () => {
+    await seed({live: own, shared: {...sharedSession(SAM), ongoing: false}});
+    const live = await watchLive();
+    await endOwnElsewhere();
+    expect(live.ids).toEqual([OWN, null]);
+    live.stop();
+  });
+});
+
 describe('a drink of it still on its way when the shared one ends', () => {
   it('is in it once, as soon as it is live again', async () => {
     await joinWithUnsentDrink();
