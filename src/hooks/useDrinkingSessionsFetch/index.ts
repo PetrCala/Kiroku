@@ -4,9 +4,10 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionList} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCachedDrinkingSessions from '@hooks/useCachedDrinkingSessions';
+import useHasReadOnyx from '@hooks/useHasReadOnyx';
 import useIsFriend from '@hooks/useIsFriend';
 import useNetwork from '@hooks/useNetwork';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -112,9 +113,9 @@ function useDrinkingSessionsFetch(
 ): UseDrinkingSessionsFetchReturn {
   // The signed-in user's ID empties while signing out, and Onyx throws when a
   // key goes from a member of a collection to the collection itself.
-  const [monthsLoaded, monthsLoadedMeta] = useOnyx(
-    `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID || 'none'}`,
-  );
+  const monthsKey =
+    `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${userID || 'none'}` as const;
+  const [monthsLoaded, monthsLoadedMeta] = useOnyx(monthsKey);
   // The API delivers the windowed sessions into cachedDrinkingSessions[userID];
   // reading them back here means eviction-on-deny (#786) flows straight to the
   // UI without any local bookkeeping.
@@ -135,8 +136,16 @@ function useDrinkingSessionsFetch(
     ONYXKEYS.SESSIONS_LOADED_FROM,
   );
   const loadedFrom = isSelf ? loadedFromByUser?.[userID] : undefined;
+  // `status` is there a render earlier. But on the web another tab's launch
+  // forgets the depths (`resetCalendarStateForColdLaunch`), and it then says
+  // `loading` for good to whatever opens next in this one.
+  const hasReadDepth = useHasReadOnyx(
+    useMemo(() => [monthsKey, ONYXKEYS.SESSIONS_LOADED_FROM], [monthsKey]),
+  );
   const isDepthReady =
-    monthsLoadedMeta.status === 'loaded' && loadedFromMeta.status === 'loaded';
+    hasReadDepth ||
+    (monthsLoadedMeta.status === 'loaded' &&
+      loadedFromMeta.status === 'loaded');
   const prevSessionsMonthsBackRef = useRef<number | null>(null);
   const isFriend = useIsFriend(userID);
   const [settledRead, setSettledRead] = useState<

@@ -14,11 +14,14 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import useCurrentUserData from './useCurrentUserData';
+import useHasReadOnyx from './useHasReadOnyx';
 import {useIsLeavingLiveSession} from './useIsLeavingSession';
 
 // One decision per JS runtime: a process launch is a cold start, anything
 // after it (a sign-out and back in, a remount) is not.
 let hasDecided = false;
+
+const LIVE_KEYS = [ONYXKEYS.ONGOING_SESSION_DATA];
 
 /**
  * On a cold start with a live session running, open the live session screen
@@ -36,9 +39,10 @@ let hasDecided = false;
  * data by then is dropped rather than hijacking a Home the user is already on.
  */
 function useLiveSessionColdStart(): boolean {
-  const [ongoingSession, ongoingSessionMetadata] = useOnyx(
-    ONYXKEYS.ONGOING_SESSION_DATA,
-  );
+  const [ongoingSession] = useOnyx(ONYXKEYS.ONGOING_SESSION_DATA);
+  // Not by `status`: Android can start the root again while the JS runs, and it
+  // would say `loading` for good about a session that ended before that.
+  const isSessionHydrated = useHasReadOnyx(LIVE_KEYS);
   // `useCurrentUserData` returns {} (truthy) while loading; map empty to
   // undefined so "not loaded yet" reads as such.
   const currentUserData = useCurrentUserData();
@@ -49,7 +53,6 @@ function useLiveSessionColdStart(): boolean {
   const isLeavingLiveSession = useIsLeavingLiveSession();
 
   const isSplashHidden = splashScreenState === CONST.BOOT_SPLASH_STATE.HIDDEN;
-  const isSessionHydrated = ongoingSessionMetadata.status === 'loaded';
   const isResolved =
     !canAutoOpenLiveSessionOnColdStart || hasFinished || isSplashHidden;
 

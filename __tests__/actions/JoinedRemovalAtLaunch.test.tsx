@@ -7,9 +7,9 @@
  * the drink: the live session, the only place an unsent drink is in, and the
  * stored sessions come from storage in either order.
  */
-import {act, render} from '@testing-library/react-native';
+import {act, render, renderHook} from '@testing-library/react-native';
 import React from 'react';
-import Onyx from 'react-native-onyx';
+import Onyx, {useOnyx} from 'react-native-onyx';
 import type * as OnyxModule from 'react-native-onyx';
 import HeldDrinkRemovalSync from '@components/HeldDrinkRemovalSync';
 import * as LiveSessionCache from '@libs/LiveSessionCache';
@@ -262,5 +262,42 @@ describe('a round removed right before the app closed', () => {
     await settle();
     expect(sent).not.toHaveBeenCalled();
     expect(await readHeld()).toBeUndefined();
+  });
+
+  // Onyx says `loading` about a key that was emptied while something follows it
+  // (`useHasReadOnyx`): to whatever mounts next, and from then on to the rest.
+  it('still goes out when the session is opened after another was taken back', async () => {
+    await launch();
+    act(() => DrinkRemoval.holdJoinedDrinkRemoval('-Nother', 'another', 'own'));
+    await settle();
+    act(() => DrinkRemoval.undoDrinkRemoval('another'));
+    await settle();
+    renderHook(() => useOnyx(ONYXKEYS.HELD_DRINK_REMOVAL));
+    await settle();
+
+    await readLiveSession();
+    await settle();
+    expectSentOnce();
+  });
+
+  it('is given up on when the live session ended before the root started again', async () => {
+    jest.mocked(Date.now).mockReturnValue(START + 25 * HOUR);
+    // Actions follow the live session for as long as the JS runs.
+    const action = Onyx.connectWithoutView({
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      callback: () => {},
+    });
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, {
+      ...stored,
+      id: '-Nother',
+    });
+    await settle();
+    await Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
+    await readStoredSessions();
+
+    await launch();
+    expect(sent).not.toHaveBeenCalled();
+    expect(await readHeld()).toBeUndefined();
+    Onyx.disconnect(action);
   });
 });
