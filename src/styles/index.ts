@@ -913,8 +913,12 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.sessionSummaryUnitsLineHeight,
     },
 
+    // Written out instead of `flex: 1`, which `joinedPageDrinks` couldn't undo:
+    // on iOS and Android a `flex` above 0 turns `flexBasis: 'auto'` into 0.
     sessionNumberDrinks: {
-      flex: 1,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'flex-end',
