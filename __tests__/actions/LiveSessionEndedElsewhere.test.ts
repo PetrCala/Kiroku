@@ -1087,6 +1087,143 @@ describe('sessions that go their own way', () => {
   });
 });
 
+// Nothing was written here since the last full load, so the sync goes by any
+// newer copy. Home asks for it once per change of the list, and the session that
+// runs instead is in the same change.
+describe('a session that runs instead of the one ended elsewhere, after a full load', () => {
+  /** A live session with one drink, and everything the server has loaded. */
+  async function haveLoadedSession() {
+    const sessionId = await startSession();
+    const drink = logDrink(sessionId);
+    await settle();
+    await openApp();
+    expect((await getLive())?.id).toBe(sessionId);
+    return {sessionId, drink};
+  }
+
+  /** Every session Home shows as live from here on, and `null` for none. */
+  function watchLive() {
+    const ids: Array<string | null> = [];
+    const connection = Onyx.connect({
+      key: ONYXKEYS.ONGOING_SESSION_DATA,
+      callback: value => {
+        const id = value?.ongoing ? (value.id ?? null) : null;
+        if (id !== ids.at(-1)) {
+          ids.push(id);
+        }
+      },
+    });
+    return {ids, stop: () => Onyx.disconnect(connection)};
+  }
+
+  it('is live here when the other device ended the first one and started another', async () => {
+    const {sessionId, drink} = await haveLoadedSession();
+    const live = watchLive();
+
+    endOnOtherDevice(sessionId);
+    startOnOtherDevice(LATER);
+    await comeBack();
+
+    expect((await getLive())?.id).toBe(LATER);
+    // Without a moment in which Home offers to start one.
+    expect(live.ids).toEqual([sessionId, LATER]);
+    live.stop();
+    const stored = await getStored(sessionId);
+    expect(stored?.ongoing).toBe(false);
+    expect(drinkIds(stored)).toEqual([drink]);
+  });
+
+  it('is live here when starting it is what ended the first one', async () => {
+    await haveLoadedSession();
+
+    startOnOtherDevice(LATER);
+    await push();
+
+    expect((await getLive())?.id).toBe(LATER);
+  });
+
+  it('is live here when the next full load brings the news', async () => {
+    const {sessionId} = await haveLoadedSession();
+
+    endOnOtherDevice(sessionId);
+    startOnOtherDevice(LATER);
+    await openApp();
+
+    expect((await getLive())?.id).toBe(LATER);
+  });
+
+  it('is live here when the first one was deleted', async () => {
+    const {sessionId} = await haveLoadedSession();
+
+    delete server.sessions[sessionId];
+    publish([
+      {
+        onyxMethod: Onyx.METHOD.MERGE,
+        key: ONYXKEYS.CACHED_DRINKING_SESSIONS,
+        value: {[UID]: {[sessionId]: null}},
+      },
+    ]);
+    startOnOtherDevice(LATER);
+    await comeBack();
+
+    expect((await getLive())?.id).toBe(LATER);
+  });
+
+  it('takes the next drink, while a late tap still goes to the first one', async () => {
+    const {sessionId, drink} = await haveLoadedSession();
+    startOnOtherDevice(LATER);
+    await comeBack();
+
+    const late = logDrink(sessionId);
+    const next = logDrink(LATER);
+    await settle();
+
+    expect(drinkIds(server.sessions[sessionId])).toEqual([drink, late].sort());
+    expect(drinkIds(server.sessions[LATER])).toEqual([next]);
+    expect((await getLive())?.id).toBe(LATER);
+    expect(drinkIds(await getLive())).toEqual([next]);
+  });
+
+  it('waits until the server has the drinks this phone logged in the first one', async () => {
+    const {sessionId, drink} = await haveLoadedSession();
+    await setOffline(true);
+    const unsent = logDrink(sessionId);
+
+    startOnOtherDevice(LATER);
+    await push();
+    expect((await getLive())?.id).toBe(sessionId);
+    expect(drinkIds(await getLive())).toEqual([drink, unsent].sort());
+
+    await setOffline(false);
+    await comeBack();
+    expect((await getLive())?.id).toBe(LATER);
+    expect(drinkIds(await getStored(sessionId))).toEqual(
+      [drink, unsent].sort(),
+    );
+  });
+
+  it('stays out while it is open in the edit screen', async () => {
+    await haveLoadedSession();
+    const closeEditor = DS.holdForEditing(LATER);
+
+    startOnOtherDevice(LATER);
+    await comeBack();
+
+    expect(await getLive()).toBeUndefined();
+    closeEditor();
+  });
+
+  it('leaves Home without a live session when that one is over too', async () => {
+    await haveLoadedSession();
+
+    startOnOtherDevice(LATER);
+    endOnOtherDevice(LATER);
+    await comeBack();
+
+    expect(await getLive()).toBeUndefined();
+  });
+});
+
 describe('a joined session ended on another device', () => {
   /** Somebody in the link logs a round: the drink lands in the user's session. */
   function pour(sessionId: string, entryId: string) {

@@ -74,6 +74,7 @@ import type SessionEntries from '@src/types/onyx/SessionEntries';
 import DateUtils from '@libs/DateUtils';
 import isEqual from 'lodash/isEqual';
 import omitBy from 'lodash/omitBy';
+import pickBy from 'lodash/pickBy';
 import type {User} from 'firebase/auth';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
@@ -1322,6 +1323,36 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
 }
 
 /**
+ * The session the snapshot has as running that may go into the live buffer when
+ * no other is in it: the newest one, or `undefined` when there is none or it
+ * has to wait. A shared one can be over for the user while the snapshot still
+ * lists it as running (`isSharedSessionOver`), and doesn't count.
+ */
+function getSessionToTakeUp(
+  sessions: DrinkingSessionList,
+  snapshotUpdateID: number | undefined,
+): (DrinkingSession & {id: DrinkingSessionId}) | undefined {
+  const running = pickBy(
+    sessions,
+    (session, sessionId) => session?.ongoing && !isSharedSessionOver(sessionId),
+  );
+  const id = DSUtils.getOngoingSessionId(running);
+  if (!id || isSnapshotOlderThanAck(id, snapshotUpdateID)) {
+    return undefined;
+  }
+  // A session this device is still writing to, with nothing of it in the
+  // buffer, was just ended, deleted or saved from the edit flow here. The ack
+  // check above can't see that write yet (its ack lands only once the queue
+  // drains), so a snapshot that still calls the session ongoing may simply
+  // predate it (Kiroku#1917, #1918). Wait for the write to settle: its answer
+  // stamps the ack, and the check above then decides.
+  if (!canBecomeLive(id)) {
+    return undefined;
+  }
+  return {...running[id], id};
+}
+
+/**
  * Reconcile the live editing buffer (`ONGOING_SESSION_DATA`) with the cached
  * snapshot, after the snapshot changed.
  *
@@ -1335,8 +1366,9 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
  *
  * - the buffered session is still ongoing on the server: adopt the server
  *   copy (cross-device drinks; the buffer holds nothing the server lacks),
- * - it is finished or gone on the server: clear the buffer, or resume the
- *   session kept separate from it, if it was a shared one,
+ * - it is finished or gone on the server: resume the session kept separate from
+ *   it, if it was a shared one, and otherwise the one a buffer without a session
+ *   would get (below). Clear the buffer if there is none,
  * - there is no buffered session: resume the newest ongoing session the
  *   server lists, unless the snapshot predates this device's own finalize or
  *   discard of it, or that write has not been acknowledged yet.
@@ -1344,7 +1376,7 @@ function pruneSessionWriteAcks(snapshotUpdateID: number | undefined): void {
  * One thing is taken from an older snapshot as well: that the buffered session
  * was ended (`clearLiveBufferOfEndedSession`).
  *
- * The buffer never switches to a different session while it holds one. A
+ * The buffer never switches to a different session while its own is running. A
  * second session the server still flags ongoing stays in the snapshot for the
  * calendar to show and is finished from there (`DrinkingSessionOverview`).
  * Before this rule the first ongoing key in the snapshot, the older session,
@@ -1391,6 +1423,13 @@ async function syncLocalLiveSessionData(
         return;
       }
       endedElsewhereId = bufferedId;
+      // In the same write: the caller comes back only when the snapshot changes
+      // again, so a session left for later would stay out of sight until then.
+      const next = getSessionToTakeUp(drinkingSessionData, snapshotUpdateID);
+      if (next) {
+        await adoptLiveSession(next, next.id);
+        return;
+      }
       Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, null);
       return;
     }
@@ -1402,24 +1441,10 @@ async function syncLocalLiveSessionData(
     return;
   }
 
-  const candidateId = DSUtils.getOngoingSessionId(drinkingSessionData);
-  if (!candidateId || isSnapshotOlderThanAck(candidateId, snapshotUpdateID)) {
-    return;
+  const next = getSessionToTakeUp(drinkingSessionData, snapshotUpdateID);
+  if (next) {
+    await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, next, next.id);
   }
-  // A session this device is still writing to, with nothing of it in the
-  // buffer, was just ended, deleted or saved from the edit flow here. The ack
-  // check above can't see that write yet (its ack lands only once the queue
-  // drains), so a snapshot that still calls the session ongoing may simply
-  // predate it (Kiroku#1917, #1918). Wait for the write to settle: its answer
-  // stamps the ack, and the check above then decides.
-  if (!canBecomeLive(candidateId)) {
-    return;
-  }
-  const candidate = drinkingSessionData[candidateId];
-  if (!candidate) {
-    return;
-  }
-  await updateLocalData(ONYXKEYS.ONGOING_SESSION_DATA, candidate, candidateId);
 }
 
 /** What this device holds of a shared session, for an op on it. */
@@ -1526,9 +1551,10 @@ function sendPendingLiveSessionSave(sessionId: DrinkingSessionId): boolean {
 /**
  * Make `session` the live buffer's session, in place of whatever it held.
  * For a shared session the user has just joined (W6a): opening it is their
- * own choice, unlike the sync rule above, which never switches the buffer to
- * another session by itself. And for the way back, to the session they kept
- * separate (`clearLiveBufferOf`). Everything here is so the next sync keeps it:
+ * own choice, unlike the sync rule above, which never switches the buffer away
+ * from a session that is running. For the way back, to the session they kept
+ * separate (`clearLiveBufferOf`). And for the one that runs instead of a session
+ * ended elsewhere. Everything here is so the next sync keeps it:
  *
  * - The module copy the sync reads is replaced at once, so a sync that runs
  *   before the Onyx callback lands already sees the new session and neither
