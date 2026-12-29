@@ -58,8 +58,10 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
   ],
 
   suggestionsAnswer: [
-    async ({}, use) => {
-      await use(createSuggestionsAnswer());
+    async ({playwright}, use) => {
+      const server = await playwright.request.newContext();
+      await use(createSuggestionsAnswer(server));
+      await server.dispose();
     },
     {scope: 'worker'},
   ],
@@ -110,6 +112,7 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
 
       fs.mkdirSync(path.dirname(STORAGE_STATE), {recursive: true});
       await context.storageState({path: STORAGE_STATE, indexedDB: true});
+      await context.unrouteAll({behavior: 'ignoreErrors'});
       await context.close();
 
       await use(STORAGE_STATE);
@@ -131,6 +134,7 @@ export const test = base.extend<AuthFixtures, AuthWorkerFixtures>({
     // A route handler can still be fetching when the test ends (a reconnect's
     // app open, say), and closing the context under it would fail the test.
     await page.unrouteAll({behavior: 'ignoreErrors'});
+    await context.unrouteAll({behavior: 'ignoreErrors'});
     await context.close();
   },
 });

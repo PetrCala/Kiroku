@@ -1,4 +1,14 @@
-import type {BrowserContext, Request} from '@playwright/test';
+import type {
+  APIRequestContext,
+  BrowserContext,
+  Request,
+} from '@playwright/test';
+
+type Answer = {
+  status: number;
+  headers: Record<string, string>;
+  body: Buffer;
+};
 
 /**
  * The server's answer about who to suggest as friends, kept for the worker.
@@ -14,10 +24,8 @@ import type {BrowserContext, Request} from '@playwright/test';
  * one asks again.
  */
 type SuggestionsAnswer = {
-  /** The day it was given on. The app asks again on the next one */
-  day?: string;
-  headers: Record<string, string>;
-  body: string;
+  /** The kept answer, or the server's when there is none yet. */
+  get: (request: Request) => Promise<Answer>;
 };
 
 /**
@@ -28,59 +36,72 @@ const KEPT_HEADERS = /^(?:content-type|access-control-.+)$/;
 
 const today = () => new Date().toDateString();
 
-function createSuggestionsAnswer(): SuggestionsAnswer {
-  return {headers: {}, body: ''};
+/**
+ * `server` has to outlive the tests. Many of them are over, or on another page,
+ * before the answer is in, and one that a browser context asked for is gone with
+ * it, so the next test would ask again.
+ */
+function createSuggestionsAnswer(server: APIRequestContext): SuggestionsAnswer {
+  let kept: {day: string; answer: Promise<Answer>} | undefined;
+
+  const ask = async (request: Request): Promise<Answer> => {
+    const response = await server.fetch(request);
+    return {
+      status: response.status(),
+      headers: Object.fromEntries(
+        Object.entries(response.headers()).filter(([name]) =>
+          KEPT_HEADERS.test(name),
+        ),
+      ),
+      body: await response.body(),
+    };
+  };
+
+  return {
+    get: async request => {
+      // The app asks again on the next day.
+      if (kept?.day !== today()) {
+        kept = {day: today(), answer: ask(request)};
+      }
+      const current = kept;
+      const forget = () => {
+        if (kept === current) {
+          kept = undefined;
+        }
+      };
+      try {
+        const answer = await current.answer;
+        if (answer.status !== 200) {
+          forget();
+        }
+        return answer;
+      } catch (error) {
+        forget();
+        throw error;
+      }
+    },
+  };
 }
 
-/** Keeps the first answer `context` gets, and gives it to every later request. */
+/**
+ * Answers `context`'s reads of the friend suggestions from `suggestionsAnswer`.
+ * Only for contexts signed in to the shared test account. A spec's own
+ * `page.route` handlers run first, so a made-up answer never gets here.
+ */
 async function installSuggestionsAnswer(
   context: BrowserContext,
-  answer: SuggestionsAnswer,
+  suggestionsAnswer: SuggestionsAnswer,
 ): Promise<void> {
-  // A spec's own `page.route` handlers run first. What they answer never gets
-  // here, so a made-up answer isn't kept for the other specs.
-  const sentToServer = new WeakSet<Request>();
-
   await context.route(
     url => url.pathname === '/v1/friends/suggestions',
     async route => {
-      const request = route.request();
-      if (request.method() !== 'GET') {
+      if (route.request().method() !== 'GET') {
         await route.fallback();
         return;
       }
-      if (answer.day !== today()) {
-        sentToServer.add(request);
-        await route.fallback();
-        return;
-      }
-      await route.fulfill({
-        status: 200,
-        headers: answer.headers,
-        body: answer.body,
-      });
+      await route.fulfill(await suggestionsAnswer.get(route.request()));
     },
   );
-
-  context.on('response', async response => {
-    if (response.status() !== 200 || !sentToServer.has(response.request())) {
-      return;
-    }
-    try {
-      const body = await response.text();
-      Object.assign(answer, {
-        day: today(),
-        headers: Object.fromEntries(
-          Object.entries(response.headers()).filter(([name]) =>
-            KEPT_HEADERS.test(name),
-          ),
-        ),
-        body,
-      });
-    } catch {
-      // The test ended before the body was in. The next one asks again.
-    }
-  });
 }
 
 export {createSuggestionsAnswer, installSuggestionsAnswer};
