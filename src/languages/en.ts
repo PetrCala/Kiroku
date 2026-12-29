@@ -2076,10 +2076,10 @@ export default {
     couldNotLoad: "Couldn't load the sessions.",
     tryAgain: 'Try again',
     leave: 'Leave',
-    leaveDescription: 'Your session stays, just on its own',
+    leaveDescription: 'You keep your session and its drinks',
     leaveTitle: 'Leave the others?',
     leavePrompt:
-      "Your session stays as it is, with every drink in it. It just won't show up together with theirs any more.",
+      "You keep your session and its drinks. It won't be shown together with theirs any more.",
     stay: 'Stay',
   },
   // Joined sessions: everybody keeps their own, and friends see them together
