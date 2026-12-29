@@ -217,42 +217,6 @@ jest.mock('@components/ConfirmModal', () => {
       ) : null,
   };
 });
-jest.mock('@components/PopoverMenu', () => {
-  const {Text, TouchableOpacity, View} =
-    jest.requireActual<NativeStandIns>('react-native');
-  return {
-    __esModule: true,
-    default: ({
-      isVisible,
-      menuItems,
-      onItemSelected,
-    }: {
-      isVisible: boolean;
-      menuItems: Array<{
-        text: string;
-        description: string;
-        onSelected: () => void;
-      }>;
-      onItemSelected: () => void;
-    }) =>
-      isVisible ? (
-        <View testID="kind-sheet">
-          {menuItems.map(({text, description, onSelected}) => (
-            <TouchableOpacity
-              accessibilityRole="button"
-              key={text}
-              onPress={() => {
-                onItemSelected();
-                onSelected();
-              }}>
-              <Text>{text}</Text>
-              <Text>{description}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      ) : null,
-  };
-});
 jest.mock('@components/MenuItem', () => {
   const {Text, TouchableOpacity} =
     jest.requireActual<NativeStandIns>('react-native');
@@ -475,33 +439,14 @@ describe("the live header's button", () => {
       />,
     );
 
-  it('opens inviting while the user is alone', () => {
-    renderButton(session(), false);
+  it.each([
+    ['', false],
+    [', also while the session could be shared', true],
+  ])('opens inviting while the user is alone%s', (_, canInvite) => {
+    renderButton(session(), canInvite);
     fireEvent.press(screen.getByTestId('session-invite-button'));
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
-    );
-    expect(screen.queryByTestId('kind-sheet')).toBeNull();
-  });
-
-  it('asks which kind while both are on', () => {
-    renderButton(session(), true);
-    fireEvent.press(screen.getByTestId('session-invite-button'));
-    expect(Navigation.navigate).not.toHaveBeenCalled();
-    fireEvent.press(
-      screen.getByText(mockTranslate('en', 'joinedSession.kind.joined')),
-    );
-    expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
-    );
-    expect(screen.queryByTestId('kind-sheet')).toBeNull();
-
-    fireEvent.press(screen.getByTestId('session-invite-button'));
-    fireEvent.press(
-      screen.getByText(mockTranslate('en', 'joinedSession.kind.shared')),
-    );
-    expect(Navigation.navigate).toHaveBeenLastCalledWith(
-      ROUTES.DRINKING_SESSION_INVITE.getRoute(MINE),
     );
   });
 
@@ -510,8 +455,6 @@ describe("the live header's button", () => {
     renderButton(session({joined_id: LINK}), true);
     expect(screen.queryByTestId('session-members-button')).toBeNull();
     fireEvent.press(screen.getByTestId('session-invite-button'));
-    // Which kind was settled when the first one was asked.
-    expect(screen.queryByTestId('kind-sheet')).toBeNull();
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(MINE),
     );

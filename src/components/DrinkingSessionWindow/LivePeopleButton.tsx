@@ -53,7 +53,6 @@ function LivePeopleButton({
       <JoinedPeopleButton
         sessionId={sessionId}
         joinedID={session.joined_id}
-        canShare={canInvite}
         isTogether={isTogether}
         onEveryonePress={onEveryonePress}
       />

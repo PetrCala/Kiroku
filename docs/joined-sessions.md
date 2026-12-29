@@ -27,7 +27,7 @@ Petr, 2026-12-26:
 
 ## 2. Decisions
 
-Petr asked for the first three, and later for J14 to J16. The rest are proposals that stand unless he changes them.
+Petr asked for the first three, and later for J13 to J16. The rest are proposals that stand unless he changes them.
 
 | #   | Decision                         | Choice                                                                                                                                                               |
 | --- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -43,7 +43,7 @@ Petr asked for the first three, and later for J14 to J16. The rest are proposals
 | J10 | One link at a time               | **A session is in one link at most.** Joining another asks first, then moves you.                                                                                    |
 | J11 | The table and claims             | **Not here** (§5.3).                                                                                                                                                 |
 | J12 | Totals                           | **No total for the group and no order by units**, in line with "a diary, not a contest" (feed decision F8).                                                          |
-| J13 | Both flags on                    | **Inviting asks which kind you want.** That's for comparing the two, and goes when one of them does (§9).                                                            |
+| J13 | Both flags on                    | **Inviting makes a joined session.** Nothing asks which kind, and a session of your own can't be made a shared one where joined sessions are on (§9).                |
 | J14 | Look                             | **A row each** (look A in §8), in the feed and on the page.                                                                                                          |
 | J15 | Others' numbers while you're out | **A tab of their own, "Everyone"**, next to Add and Details, there only while you're joined. The Add tab stays as it is for a session on your own (§8.3).            |
 | J16 | The Round button                 | **To the left of Add**, in shared sessions too, because it's the same button.                                                                                        |
@@ -284,11 +284,14 @@ It takes the place of a people list like the shared session's, so that there's o
 
 Three finished layouts with the others' numbers on the Add tab were built and turned down, because each put too much on one screen: a card with a row each under your own number, a line a person with all strips on one scale, and one line of faces that opens into rows. Of four places outside it, the others were the people list, a sheet to pull up, and the top of Details.
 
-## 9. If only one stays
+## 9. Joined sessions stay
 
-- **Only joined sessions**: turn the flag on, let shared sessions that are running end, then remove the shared documents' ops and screens. Past shared sessions stay readable: everybody already has a copy with their own drinks. The code pool, invites and Round stay.
-- **Only shared sessions**: remove `JOINED_SESSIONS` and what's listed as separate in §3.4. Linked sessions are ordinary sessions, so nothing has to be converted; `joined_id` can stay on them unread.
-- **Both**: the choice in J13 needs better words than a comparison does, and somebody in a shared session still can't join a link.
+Petr picked them over shared sessions on 2026-12-27. Removing the shared model is [Kiroku#2267](https://github.com/PetrCala/Kiroku/issues/2267).
+
+- **Where `JOINED_SESSIONS` is on**, the live screen invites to a joined session only (J13). A session that's already shared works as before, and a shared invite or code can still be accepted.
+- **`SHARED_SESSIONS` stays on** while there are installs without joined sessions, which have nothing else. It's one override for every install, so it can't be off for some.
+- **Before it's switched off**, running shared sessions have to end: with it off, a guest in one can't leave it. Past ones stay readable, since everybody has a copy with their own drinks.
+- **Crews and nearby friends** still start a shared session. They have to start a joined one before `SHARED_SESSIONS` goes off, or they can't start one at all.
 
 ## 10. Before it's switched on
 
