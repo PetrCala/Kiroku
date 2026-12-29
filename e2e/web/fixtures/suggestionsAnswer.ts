@@ -99,7 +99,17 @@ async function installSuggestionsAnswer(
         await route.fallback();
         return;
       }
-      await route.fulfill(await suggestionsAnswer.get(route.request()));
+      let answer: Answer;
+      try {
+        answer = await suggestionsAnswer.get(route.request());
+      } catch {
+        // The server couldn't be reached, which the app takes as being offline.
+        // Passed on, the error would fail the test and print the request with
+        // the account's token.
+        await route.abort();
+        return;
+      }
+      await route.fulfill(answer);
     },
   );
 }
