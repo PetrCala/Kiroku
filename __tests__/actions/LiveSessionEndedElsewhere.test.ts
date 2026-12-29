@@ -298,11 +298,22 @@ async function getStored(
 const drinkIds = (session: DrinkingSession | undefined) =>
   Object.keys(session?.entries ?? {}).sort();
 
-/** Hand over to the sync whatever changes, the way Home's effect does. */
-function followLikeHome(): () => void {
+/**
+ * Hand over to the sync whatever changes, the way Home's effect does.
+ *
+ * @param isLate Whether what the change sets off elsewhere goes first. Home's
+ *   effect waits for a render.
+ */
+function followLikeHome(isLate = false): () => void {
   let sessions: DrinkingSessionList | undefined;
   let snapshotUpdateID: number | undefined;
   const sync = () => {
+    if (isLate) {
+      setTimeout(() => {
+        DS.syncLocalLiveSessionData(sessions, snapshotUpdateID);
+      }, 0);
+      return;
+    }
     DS.syncLocalLiveSessionData(sessions, snapshotUpdateID);
   };
   const connections = [
@@ -1302,5 +1313,62 @@ describe('a joined session ended on another device', () => {
     const live = await getLive();
     expect(live?.id).toBe(LATER);
     expect(drinkIds(live)).toEqual([]);
+  });
+
+  it.each([
+    ['before', false],
+    ['after', true],
+  ])(
+    'makes room after a full load too, with Home hearing of it %s the round is taken in',
+    async (_when, isLate) => {
+      stopFollowing();
+      stopFollowing = followLikeHome(isLate);
+      const sessionId = await startJoinedSession();
+      const mine = logDrink(sessionId);
+      await settle();
+      await openApp();
+
+      pour(sessionId, '-Nround1');
+      startOnOtherDevice(LATER);
+      await comeBack();
+
+      const live = await getLive();
+      expect(live?.id).toBe(LATER);
+      // The round belongs to the night that is over.
+      expect(drinkIds(live)).toEqual([]);
+      expect(live?.joined_id).toBeUndefined();
+      expect(drinkIds(await getStored(sessionId))).toEqual(
+        [mine, '-Nround1'].sort(),
+      );
+    },
+  );
+
+  it('takes over a joined session with its rounds, and the ones after', async () => {
+    await startSession();
+    await openApp();
+
+    startOnOtherDevice(LATER);
+    server.sessions[LATER] = {
+      ...server.sessions[LATER],
+      joined_id: '-Njoined',
+    };
+    publish([echo(LATER, {joined_id: '-Njoined'})]);
+    pour(LATER, '-Nround1');
+    await comeBack();
+
+    const live = await getLive();
+    expect(live?.id).toBe(LATER);
+    expect(live?.joined_id).toBe('-Njoined');
+    expect(drinkIds(live)).toEqual(['-Nround1']);
+
+    const mine = logDrink(LATER);
+    await settle();
+    pour(LATER, '-Nround2');
+    await push();
+
+    expect((await getLive())?.id).toBe(LATER);
+    expect(drinkIds(await getLive())).toEqual(
+      ['-Nround1', '-Nround2', mine].sort(),
+    );
   });
 });
