@@ -13,7 +13,10 @@ import Onyx from 'react-native-onyx';
 import {Easing} from 'react-native-reanimated';
 import type * as Reanimated from 'react-native-reanimated';
 import useSessionReplay from '@hooks/useSessionReplay';
-import type {UseSessionReplayParams} from '@hooks/useSessionReplay';
+import type {
+  SessionReplay,
+  UseSessionReplayParams,
+} from '@hooks/useSessionReplay';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import {getFeedItemId} from '@libs/SessionFeed';
 import type {SessionNumbers} from '@libs/SessionNumbers';
@@ -28,6 +31,7 @@ import type {SessionReplayPlayed} from '@src/types/onyx';
 import {beers, night, OWNER} from '../utils/sessionNights';
 import settleTurns from '../utils/settleTurns';
 import {
+  at,
   numbersOf,
   PUB_QUIZ,
   timedNightOf,
@@ -115,7 +119,10 @@ async function setPlayed(userID: string = ME): Promise<void> {
   await settleTurns(3);
 }
 
-type Props = Pick<UseSessionReplayParams, 'numbers' | 'night' | 'isReady'>;
+type Props = Pick<
+  UseSessionReplayParams,
+  'numbers' | 'night' | 'photos' | 'isReady'
+>;
 
 /** Whether two nights have the same blocks and counts, at other times. */
 function isOnlyMoved(
@@ -132,12 +139,13 @@ function isOnlyMoved(
 
 async function render(initialProps: Partial<Props> = {}) {
   const view = renderHook(
-    ({numbers, night: timed, isReady}: Props) =>
+    ({numbers, night: timed, photos, isReady}: Props) =>
       useSessionReplay({
         sessionId: SESSION_ID,
         ownerID: OWNER,
         numbers,
         night: timed,
+        photos,
         isReady,
       }),
     {initialProps: {numbers: THREE, isReady: true, ...initialProps}},
@@ -555,6 +563,48 @@ describe('useSessionReplay', () => {
           time === '22:25' ? [drink, '22:35'] : [drink, time],
         ),
       );
+
+      describe('with photos', () => {
+        const ONE = {id: 'p1', ts: at('20:15')};
+        const TWO = {id: 'p2', ts: at('21:40')};
+        const idsOf = (current: SessionReplay) =>
+          current.drive?.timeline.photos?.map(({id}) => id);
+
+        it("has the ones on the night in the play's timeline", async () => {
+          const view = await render({...timed(), photos: [ONE, TWO]});
+          expect(view.result.current.isPlaying).toBe(true);
+          expect(idsOf(view.result.current)).toEqual(['p1', 'p2']);
+        });
+
+        it('ends when one on the night comes or goes', async () => {
+          const view = await render({...timed(), photos: [ONE]});
+          expect(view.result.current.isPlaying).toBe(true);
+
+          await view.update({...timed(), photos: [ONE, TWO]});
+
+          expectAtRest(view.result.current);
+          expect(idsOf(view.result.current)).toEqual(['p1', 'p2']);
+          expect(mockPlays).toHaveLength(1);
+        });
+
+        it('goes on when one off the night comes, or the same ones come again', async () => {
+          const nextDay = {id: 'p3', ts: at('01:10') + 9 * 60 * 60 * 1000};
+          const view = await render({...timed(), photos: [ONE, TWO]});
+
+          await view.update({...timed(), photos: [{...ONE}, TWO, nextDay]});
+
+          expect(view.result.current.isPlaying).toBe(true);
+          expect(mockPlays).toHaveLength(1);
+        });
+
+        it('has none on a plain night', async () => {
+          const view = await render({photos: [ONE, TWO]});
+          expect(view.result.current.isPlaying).toBe(true);
+          expect(view.result.current.drive?.timeline).not.toHaveProperty(
+            'photos',
+          );
+        });
+      });
 
       it('ends when a drink gets another time, and rests on the new night', async () => {
         const view = await render(timed());

@@ -1,6 +1,7 @@
 import React from 'react';
 import type {StyleProp, ViewStyle} from 'react-native';
 import Section from '@components/Section';
+import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {SessionReplayDrive} from '@libs/SessionReplay';
@@ -14,6 +15,9 @@ type SessionNightSectionProps = {
   /** The page's play of the night, the one its number block has */
   replay?: SessionReplayDrive;
 
+  /** The photos on the top of the page: the ones of the night stand on the line */
+  photos?: readonly FeedPhoto[];
+
   containerStyles?: StyleProp<ViewStyle>;
 };
 
@@ -25,6 +29,7 @@ type SessionNightSectionProps = {
 function SessionNightSection({
   night,
   replay,
+  photos,
   containerStyles,
 }: SessionNightSectionProps) {
   const styles = useThemeStyles();
@@ -36,7 +41,7 @@ function SessionNightSection({
       titleStyles={styles.sectionTitleSimple}
       containerStyles={containerStyles}
       childrenStyles={styles.pt3}>
-      <SessionNightLine night={night} replay={replay} />
+      <SessionNightLine night={night} replay={replay} photos={photos} />
     </Section>
   );
 }

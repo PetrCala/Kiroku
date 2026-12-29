@@ -195,6 +195,7 @@ jest.mock('@components/Switch', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,
 }));
+jest.mock('expo-image', () => ({Image: () => null}));
 jest.mock('@components/Icon', () => ({
   __esModule: true,
   default: ({children}: {children?: React.ReactNode}) => children ?? null,

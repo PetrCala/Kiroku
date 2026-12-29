@@ -300,6 +300,11 @@ type SessionNightHourParams = {
   drinkCount: number;
 };
 
+/** How many photos stand on a timed night's line. */
+type SessionNightPhotosParams = {
+  photoCount: number;
+};
+
 type BreakdownCenterUnitsParams = {
   count: number;
 };
@@ -685,6 +690,7 @@ export type {
   UnitCountParams,
   SessionDurationParams,
   SessionNightHourParams,
+  SessionNightPhotosParams,
   SessionNightSpanParams,
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,

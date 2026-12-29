@@ -1065,3 +1065,107 @@ describe('a timed night', () => {
     expect(mockPlays).toHaveLength(0);
   });
 });
+
+describe('a timed night with photos', () => {
+  const photo = (path: string, clock: string) => ({
+    path,
+    w: 800,
+    h: 600,
+    added_at: at(clock),
+    url: `https://signed/${path}`,
+    expires_at: Date.now() + 600_000,
+  });
+
+  async function seedNight(photos: Record<string, ReturnType<typeof photo>>) {
+    await Onyx.set(ONYXKEYS.SESSION_FEED, {
+      items: {
+        [`${OWNER}_${SESSION_ID}`]: {
+          owner_uid: OWNER,
+          session_id: SESSION_ID,
+          session: {...timedSession(PUB_QUIZ, {}, OWNER), photos},
+        },
+      },
+    });
+  }
+
+  const idsInPlay = () => drive()?.timeline.photos?.map(({id}) => id);
+  const line = () => mockNightLine.mock.calls.at(-1)?.[0];
+
+  it('has them step in on the page and stand on the line', async () => {
+    await seedNight({p2: photo('two', '21:40'), p1: photo('one', '20:15')});
+    await renderPage();
+    await arrive();
+
+    expect(idsInPlay()).toEqual(['p1', 'p2']);
+    expect(
+      screen.getByTestId('friend-session-photo-step-p2', HIDDEN),
+    ).toBeTruthy();
+    expect(line()?.photos?.map(({id}) => id)).toEqual(['p1', 'p2']);
+  });
+
+  it('keeps one drive through a play, however often the page is drawn', async () => {
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '21:40')});
+    await renderPage();
+    const before = drive();
+    await arrive();
+    expect(mockPlays).toHaveLength(1);
+    await land();
+
+    expect(drive()).toBe(before);
+    expectAtRest();
+  });
+
+  it('has them up on a page that opens settled, before a tap plays the night', async () => {
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '21:40')});
+    await renderPage();
+    await arrive();
+    await land();
+    screen.unmount();
+    mockNumberBlock.mockClear();
+
+    await renderPage();
+    await arrive();
+
+    expect(drive()).toBeUndefined();
+    expect(
+      screen.getByTestId('friend-session-photo-step-p2', HIDDEN),
+    ).toBeTruthy();
+  });
+
+  it('has no photo step in when only the first was added on the night', async () => {
+    // The first is on the night, and the other was added the next day.
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '11:00')});
+    await renderPage();
+    await arrive();
+
+    expect(idsInPlay()).toEqual(['p1']);
+    expect(
+      screen.queryByTestId('friend-session-photo-steps', HIDDEN),
+    ).toBeNull();
+  });
+
+  it('has nothing over the photo with the flag off', async () => {
+    await setFlag(false);
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '21:40')});
+    await renderPage();
+    await arrive();
+
+    expect(
+      screen.queryByTestId('friend-session-photo-steps', HIDDEN),
+    ).toBeNull();
+    expect(screen.getByTestId('friend-session-photo-count')).toBeTruthy();
+  });
+
+  it('opens on the first photo with Reduce Motion, the line with its photos', async () => {
+    mockMotion.isReduced = true;
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '21:40')});
+    await renderPage();
+    await arrive();
+
+    expect(
+      screen.queryByTestId('friend-session-photo-steps', HIDDEN),
+    ).toBeNull();
+    expect(line()?.photos).toHaveLength(2);
+    expect(line()?.replay).toBeUndefined();
+  });
+});

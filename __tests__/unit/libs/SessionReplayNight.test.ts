@@ -18,6 +18,7 @@ import {
   getNightLands,
   getNightReplayTimeline,
   getPlayMoment,
+  getSessionNight,
 } from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -271,6 +272,48 @@ describe('getSessionNight: what makes a night timed', () => {
     expect(nightOf(running, at('21:00') + 3 * 24 * HOUR)?.end).toBe(
       at('21:00'),
     );
+  });
+
+  describe('with photos on the top of the page', () => {
+    const DRINKS: TimedDrink[] = [
+      ['beer', '20:00'],
+      ['beer', '21:00'],
+    ];
+    const NOW_THEN = at('21:20');
+    const endWith = (
+      overrides: Partial<DrinkingSession>,
+      photoTimes: number[],
+      now = NOW_THEN,
+    ) => {
+      const session = timedSession(DRINKS, overrides);
+      return getSessionNight(session, numbersOf(session, now), {
+        ownerID: OWNER,
+        now,
+        photoTimes,
+      })?.end;
+    };
+    const RUNNING = {ongoing: true, end_time: undefined};
+
+    it('reaches the latest one while it runs, when that is after now', () => {
+      expect(endWith(RUNNING, [at('20:30'), at('21:45'), at('21:30')])).toBe(
+        at('21:45'),
+      );
+      expect(endWith(RUNNING, [at('20:30')])).toBe(NOW_THEN);
+      expect(endWith(RUNNING, [NaN])).toBe(NOW_THEN);
+    });
+
+    it('goes no further than the longest night', () => {
+      expect(endWith(RUNNING, [at('20:00') + 20 * HOUR])).toBe(
+        at('20:00') + CONST.SESSION_REPLAY.TIMED_MAX_SPAN,
+      );
+    });
+
+    it('keeps its own end once it has ended, or was forgotten', () => {
+      expect(endWith({end_time: at('21:05')}, [at('21:45')])).toBe(at('21:05'));
+      expect(endWith(RUNNING, [at('21:45')], at('21:00') + 3 * 24 * HOUR)).toBe(
+        at('21:00'),
+      );
+    });
   });
 
   it('colours the levels as the strip colours its blocks, from their times on', () => {

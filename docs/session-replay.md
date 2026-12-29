@@ -1,12 +1,12 @@
 # Session replay
 
-A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it, except on a timed night (§8), which has a section, "The night", above its drinks. Your own session page has the same top and plays the same way (§1.1).
+A tap on a friend's session in Home's feed opens its page, and the night plays once on the page's own number block: the bar under the number fills block by block, the units count up and the drink counts follow. Nothing is added to the page for it, except on a timed night (§8), which has a section, "The night", above its drinks. Photos added on such a night step in on the top of the page as the play gets to them (§9). Your own session page has the same top and plays the same way (§1.1).
 
-Four things are Petr's decisions of 2026-12-28. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night**, which is a later step and isn't built. **Your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). And on a timed night **friends may see whole hours** (§8). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
+Four things are Petr's decisions of 2026-12-28, and one of 2026-12-29. The motion is **forward only**: the page arrives empty and fills, and a rewind before it was turned down. **Photos step through the night** (§9), and one with no time inside the night doesn't step (2026-12-29). **Your own session page may take the friend's page's top and the replay** ("Yes, build step 2"). And on a timed night **friends may see whole hours** (§8). Everything else in this file is a default nobody has confirmed yet, listed in §5. That includes how the top sits on your own page.
 
 Flag: `SESSION_REPLAY`, off in every build, internal ones included (§6). It has no server half.
 
-Two of four steps are built. Every night plays at an even pace, on a friend's session page and on your own. The later steps (nights with real times, photos) build on the contract in §4.
+All four steps are built: the play on a friend's session page, the same on your own, nights with real times (§8) and photos (§9). They share the contract in §4.
 
 ## 1. What the user gets
 
@@ -114,7 +114,7 @@ getSessionReplayTimeline(numbers: SessionNumbers, lands?: number[]): SessionRepl
 - Every "when" is in `at`. Nothing that draws works a time out from an index. Without `lands` the pace is even (§2). A step with its own rhythm passes `lands`, one moment for each block, and changes nothing that draws. A list of another length is ignored.
 - The last step is the settled block exactly: its `units` is `numbers.units` and its `counts` are those of `numbers.drinkCounts`. The steps before it are rounded to two decimals, like the session's own number.
 - `SessionNumbers` has an optional `blockDrinks`, the drinks each block stands for, because a block alone is units and a colour. `getSessionNumbers` fills it, only the timeline reads it, and numbers without it play with every count whole from the start.
-- A later step adds optional fields to the timeline. A timed night adds `night` (§8.4).
+- A later step adds optional fields to the timeline. A timed night adds `night` (§8.4), and its photos add `photos` (§9.5).
 
 ### 4.3 A frame is a pure function
 
@@ -142,7 +142,7 @@ type SessionReplayDrive = {
 };
 ```
 
-`SessionNumberBlock` and the bar under it (`SessionScale`) take an optional `replay?: SessionReplayDrive`. Without it they draw what they always drew, with the same output and the same test ids, and pay nothing. The feed card, the photo viewer and the joined rows never pass it. With it they draw the frame at `time`.
+`SessionNumberBlock` and the bar under it (`SessionScale`) take an optional `replay?: SessionReplayDrive`. Without it they draw what they always drew, with the same output and the same test ids, and pay nothing. The feed card, the photo viewer and the joined rows never pass it. With it they draw the frame at `time`. The photo on the top (`SessionPagePhotos`) takes the same drive for its photos (§9.2, §9.3), and so does the line of a timed night (§8.3).
 
 **With the clock at the end, the same views draw the block at rest**: the same number, counts and blocks, laid out as a block without a drive lays them out. So a page keeps the drive when a play ends (§4.5), and the end of a play replaces no view. A view replaced under a finger can cut a scroll short, which is why.
 
@@ -155,8 +155,9 @@ type SessionReplayDrive = {
 ### 4.5 The page's side: one hook
 
 ```ts
-useSessionReplay({sessionId, ownerID, numbers, night?, isReady}): {
+useSessionReplay({sessionId, ownerID, numbers, night?, photos?, isReady}): {
   drive: SessionReplayDrive | undefined;
+  nightPhotos: SessionReplayPhoto[] | undefined;
   isPlaying: boolean;
   canReplay: boolean;
   replay: () => void;
@@ -167,12 +168,14 @@ useSessionReplay({sessionId, ownerID, numbers, night?, isReady}): {
 - It knows nothing about the page that calls it.
 - It owns every reason not to play (§3) and both values on the device. A page reads the flag and the switch through it, never by itself. One thing is read beside it: whether your own page has the new top at all is the flag as `SessionSummaryScreen` read it when the screen opened (§1.1). Whether anything plays on that top is the hook's word alone.
 - `night` is the session's timed night (§8), worked out from the same `numbers`. With it the night plays in its own rhythm and has a clock; left out, it plays evenly.
+- `photos` are the photos on the top of the page with their times, oldest first (§9.1). They only count together with `night`.
 - `isReady` is the page's word that the session and its owner's preferences are there and the page has arrived. The clock starts then, if storage has been read (§3).
 - `drive` is there from the block's first frame when the session is going to play by itself, and stays for the life of the page: at rest its clock stands at the end (§4.1). A session that opens settled has no drive until its night is played, so the block of such a page changes over to the driven views on a tap, never under a scroll. The drive goes when the night can no longer be played: the flag, the switch, Reduce Motion or the night itself changed while the page was open.
+- `nightPhotos` are the timeline's `photos` (§9.5) for as long as the night can be played, with a drive or without one. A page that opens settled has the images up from them before the first tap (§9.2).
 - `isPlaying` is true while the block isn't at rest: empty and waiting for the page or for storage, or filling.
 - `canReplay` says whether a tap can play the night on this device at all. A page offers the tap only then.
 - `replay()` plays from empty on a page at rest, whether the session played before or not. `finish()` puts the block at rest at once: a play ends in its end state, and one that was still waiting never starts and isn't marked as played. Each does nothing when there's nothing to do.
-- A play keeps the numbers it began with. When they change under it (a live session gets a drink), the play is over and the page rests on the new numbers. A timed night's play ends too when its timeline would be another: a drink's time changes, or the night is no longer timed (§8.4).
+- A play keeps the numbers it began with. When they change under it (a live session gets a drink), the play is over and the page rests on the new numbers. A timed night's play ends too when its timeline would be another: a drink's time changes, the night is no longer timed (§8.4), or a photo on the night comes or goes (§9.1).
 
 ### 4.6 What a page does
 
@@ -180,22 +183,26 @@ useSessionReplay({sessionId, ownerID, numbers, night?, isReady}): {
 - **One hook for each page instance.** A page that shows another session has to be another instance, so `SessionSummaryScreen` keys the friend's page by owner and session, and your own page by session, when the flag was on as the screen opened. A flag that arrives while a friend's page is open leaves that page the instance it is. It has drawn its night at rest, and the hook starts no play by itself on such a page, so it stays at rest and a tap on the number plays it. Your own page keeps the top it opened with (§1.1).
 - **Arriving.** `useReadyAfterScreenTransition`, wired to `ScreenWrapper`'s `onEntryTransitionEnd`, is the navigator's word that the page is in. Your own page that opened with the flag off waits for no arrival: `useSessionPageReplay` gets `isOn: false` and starts no timer, so nothing is drawn again a second after it opened. It still reads the switch and the list of played sessions, which changes nothing it shows.
 - **Touches.** While the night can be played, a view around the page's content looks at every touch as it begins (`onStartShouldSetResponderCapture`), calls `finish()` and takes none of them. On your own page that view holds the header with edit and the menu, the scroll view and Confirm, so a touch on any of them ends a play and then does what it would have done. The session menu and the photo viewer are outside it, as the viewer is on a friend's page. It does so from the page's first frame, so a touch while the page is still coming in settles it and no play starts behind whatever the touch opened. The scroll view calls `finish()` when a drag begins (`onScrollBeginDrag`) while `isPlaying`. In a browser, where a wheel or a key scrolls a page with no touch at all, it also listens to every scroll event for as long. On a phone it doesn't: a phone scrolls a page by itself while it comes in (insets, layout), and that must not end a play. A tap on the number calls `replay()`, unless that same touch has just put the block at rest.
-- **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and the photo tells by where it landed whether it was meant for the number. `getPressLocationY` (`src/libs/getPressLocationY`) says where, and a phone and a browser need different ways to it. A phone's touch has `locationY`, which on iOS and on Android is its place in the view it landed on, not in the view that handles the press. Here that is the photo's pressable or the image inside it, and the image fills the pressable, so either way it's the place in the photo. Anything put inside the pressable that doesn't fill it would break that. A browser's click has no `locationY`: it's the click's `clientY` less the top of the pressed element. A press with no place, such as a key press, opens the photo.
+- **On a photo** the number lies over the photo pager and takes no touches, so a swipe that begins on it still turns the page. A tap is the photo's, and opens the one that's shown, also when it's the touch that ended a play (§9.2). The photo tells by where it landed whether it was meant for the number. `getPressLocationY` (`src/libs/getPressLocationY`) says where, and a phone and a browser need different ways to it. A phone's touch has `locationY`, which on iOS and on Android is its place in the view it landed on, not in the view that handles the press. Here that is the photo's pressable or the image inside it, and the image fills the pressable, so either way it's the place in the photo. Anything put inside the pressable that doesn't fill it would break that. A browser's click has no `locationY`: it's the click's `clientY` less the top of the pressed element. A press with no place, such as a key press, opens the photo.
 - **Your own photos.** A friend's photos come signed with the feed. Your own are records on the session, and their urls have to be asked for. `useOwnSessionPhotos` asks once and hands the answer to the photo section (`photoUrls` of `SessionPhotoGallery`), so the page makes one request for the top and the tiles together. Until it's answered, the top uses a url one of Home's cards got for the same photo, so a page opened from the feed has its photo from the first frame. A photo stays in the list for the top while its url may still come (the request is running and there's a connection) and leaves it once it can't, so the pager never draws an empty page: with no photo left the page has the top without one (§1.1). A card's url whose image won't load is dropped the same way, since only the page's own request replaces it. An image that won't load from the page's own url makes the hook ask again, once for each photo: the server signs a url without looking whether the file is there, so asking for as long as they fail would never end. When the fresh url fails too, or the request for it does, the photo leaves the list, and the viewer closes if it was open on the only one. A request for a fresh url that fails takes nothing else with it: the hook keeps the last urls that came for the same photos, so the other photos stay on top and the photo section keeps its tiles and shows no error. `useSessionPhotoUrls` itself gives up every url when a request fails, as it always did, and that is what the section shows with the flag off. The hook asks again when the connection is back, and a photo that was left out is then tried once more. A friend's page is different and was left as it is: its photos carry the urls the feed stored, so offline it shows a photo the device has in its image cache, and one it never loaded stays an empty block with the number on it. With the flag off the page asks for nothing and the photo section asks for itself, as it always did.
 - **The photo's width** is the page's (`useSessionPageWidth`). On a phone that's the window, and in a browser too, where a wide window draws the app in a 480 frame and reports that width. Only a native screen wider than 800 opens the page in a side pane, and there the hook gives the pane's width. Your own page uses it. A friend's page still takes the window's width, as it did before this step, so on such a screen its photo is sized to the window. Nobody has seen either page on one.
 
 ### 4.7 Constants
 
-`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. `PLAY_MAX` is also where the clock rests. The wait for storage is `CONST.SCREEN_TRANSITION_END_TIMEOUT`, 1,000 ms. The bar's height is the one it always had. A timed night's are in §8.5.
+`CONST.SESSION_REPLAY`: `PLAY_BASE` 400, `PLAY_PER_DRINK` 80, `PLAY_MAX` 1400, `GROW` 140 (all ms) and `PLAYED_LIMIT` 500. `PLAY_MAX` is also where the clock rests. The wait for storage is `CONST.SCREEN_TRANSITION_END_TIMEOUT`, 1,000 ms. The bar's height is the one it always had. A timed night's are in §8.5 and the photos' in §9.5.
 
 ## 5. What's decided and what isn't
 
 Decided by Petr on 2026-12-28:
 
 - Forward only. No rewind before the play.
-- Photos step through the night. Not built yet.
+- Photos step through the night (§9).
 - Your own session page may take the friend's page's top and the replay. How the top sits on that page wasn't part of it: defaults 22 to 32.
 - On a timed night friends may see whole hours: a clock in five-minute steps while it plays, and whole hours with the drinks between them on "The night", no time on a single drink (§8).
+
+Decided by Petr on 2026-12-29:
+
+- A photo with no time inside the night doesn't step. Asked "For step 4, what should photos with no known time do?", he picked "First settles in" over "Store taken_at first": the first photo settles in and the others wait in the pager. So no photo gets a `taken_at` field (§9.1).
 
 Defaults nobody has confirmed:
 
@@ -237,11 +244,24 @@ Defaults nobody has confirmed:
 36. Times are told in 24 hours, as the app writes them everywhere: "21:35" on the clock and "20:00" on the line, not in the device's 12 or 24 hour form. They're told by the app's own `formatTime`, so they follow it if it ever changes (§8.2).
 37. The section's name, "The night", its place right above the drinks, and that both pages get it. With the switch off or Reduce Motion it's there and stands still (§8.3, §8.6).
 38. The line coloured by level in the owner's palette, one mark for a group with the count beside it, and groups too close to draw apart sharing a mark (§8.3).
-39. Photo tiles on the line are left to step 4.
+39. Photo tiles on the line were left to step 4. They're built (defaults 50 to 53).
 40. What a screen reader hears for the line: the hours and the drinks between them (§8.3).
 41. The Czech wording: "Večer", "Od 20:00 do 02:00", "20:00 až 21:00: 2 drinky".
 42. A flag that changes while a page is open adds no section to it and takes none away (§8.6).
 43. A first drink before the first block's, or a last one after the last block's, is a moment of the rhythm: the bar waits for the night's first block, and the play gets to the last drink before it ends (§8.2).
+44. Which photos step in: on a timed night only, the ones added from its first drink to its end, but never the first photo, which is there from the start whatever its time (§9.1).
+45. The 220 ms fade, starting earlier for a photo near the end, so that it's whole when the play ends (§9.1).
+46. The page rests on the last photo that came in. One that opens settled is on the first, and a tap on the number starts on the first again (§9.2).
+47. A photo that hasn't loaded at its moment is left out of that play, also when it loads later in it (§9.2).
+48. A touch during a play brings in every photo that has loaded, as it brings in every block, and the page rests on the last of them. A touch before the play has begun leaves the page on the first (§9.2).
+49. The first photo starts 6% larger and settles over the whole play, easing out, the image alone, and only on a play where no photo steps in (§9.3).
+50. The tiles: 28 square with rounded corners, in a row of their own over the line, each in the middle over its time. Tiles closer than their width overlap, the later one on top (§9.4).
+51. The first photo has a tile too when it was added on the night (§9.4).
+52. A tile comes in the way a drink's mark does, and a tap on one does nothing (§9.4).
+53. What a screen reader hears of the tiles: how many photos there are, at the end of the line's label, and no time (§9.4).
+54. The Czech wording: "1 fotografie", "2 fotografie", "5 fotografií".
+55. A running night's line reaches its latest photo when that was added after the page opened. An ended night keeps its end (§9.1).
+56. What is loaded, which costs data on a phone: where the night can be played on this device, every photo that steps in as soon as its page opens, also a page that opens settled, every photo up to the one after the photo a play rests on, and the full-size file for a tile (§9.2, §9.4).
 
 ## 6. The flag
 
@@ -249,7 +269,7 @@ Defaults nobody has confirmed:
 
 ## 7. Not built, not checked
 
-Not built: photos stepping in, nights had together.
+Not built: nights had together.
 
 As of 2026-12-28 nothing here has run on a phone. It has run in a browser: Chromium against a static build, with the flag forced on for that browser alone. Seen there: the arrival and its timing, the tap, a touch or a scroll during a play and before it, the second open, one drink, the switch, Reduce Motion, flag off, the tap on the number over a photo with a mouse and with a touch, storage read late, the counts keeping their places in every frame of a play, and the block at rest pixel for pixel the same with the flag off, after a play and opened settled. The rule for the room the words get (§4.4) was changed after those rounds. One more round ran on the merged commit, 393 and 320 wide, and passed: on a night of 16 drinks the words were away only at 10.5 and 11.5, for about 170 ms, and nothing overlapped. A page made narrower or wider after it loaded gave the words the same room as one loaded at that width. Not seen for that rule: a phone, Czech, whose words may be another width, and real speed.
 
@@ -269,7 +289,21 @@ Known: the photo section's viewer still asks for new urls once for each url that
 
 Known: with the flag off your own page is drawn again when the connection goes or comes back, which it wasn't before, because `useOwnSessionPhotos` listens to the network either way. It shows nothing different and sends nothing.
 
-No timed night (§8) has run in a browser or on a phone. They have run in unit tests only. Still to be seen: the rhythm, the clock and the line's marker at real speed, a long night on an old Android phone, "The night" in light and dark and in Czech, the clock on a photo, and VoiceOver on the line.
+No timed night (§8) has run on a phone. The rhythm, the clock on a photo, the line and its marker ran in a browser with the photos below. Still to be seen: all of it at real speed on a phone, a long night on an old Android phone, and VoiceOver on the line.
+
+The photos of §9 ran in a browser on 2026-12-29: headless Chromium, on a page of its own with the real photo top, the real line and the page's own hook, and with drawn pictures for photos. Not the whole session page, and not signed in. Seen there, frame by frame: each photo fading in and staying, the count, the dots and the tiles in step, the pager sent ahead in the first frame under the cover, and no other picture or empty frame in between when the cover goes. A tap during a play opened the photo it rested on, and a swipe went on to the next one. A photo that loaded late stayed out, also afterwards. With the first photo's file missing none stepped in. The first photo settled in on a plain night, a tap on the number started again on the first, Reduce Motion opened on the first with the tiles there, and each file was downloaded once. The tiles were seen in light and dark, overlapping, and in Czech at 320 wide.
+
+Still to be seen on a phone: the fade at real speed over a real photo, that nothing jumps or flashes when the cover goes at the end of a play, a tap and a swipe on the photo in the middle of a play and right as it ends, a photo that loads slowly, the first photo settling in, an old Android phone with many photos on a night, and VoiceOver on the line with its photos. Photos added or removed on your own page during a play have run in unit tests only, and so have two things that came after the browser: a running night reaching a photo added while the page is open (§9.1), and the first tap on a page that opened settled with its images up (§9.2).
+
+Known: in a browser a sideways wheel over the photo during a play isn't a touch, so it doesn't end the play, and the pager goes back to where the play sends it until the play rests (§9.2).
+
+Known: when the first photo's image never loads, no photo steps in on that page, since the first is what covers the pager (§9.2). The play goes on without them.
+
+Known: when a touch ends a play within a few frames of a photo loading, the pager may not have got to that photo yet. The photo stays in view, a tap opens it, and the pager moves once the finger is up. A swipe in that moment starts from where the pager is. In a browser, which says nothing when a drag begins, such a swipe can also be sent back to the photo the play rests on.
+
+Known: until the list of played sessions is read, the first photo of a play where no photo steps in stands 6% larger beside the empty number block. If the session turns out to have been played, it goes to its size at once, in the same moment the block fills.
+
+Known: a photo's `added_at` is when the server got it. One taken in the night and uploaded after the session ended, as from a phone that was offline, is off the night: it has no tile and doesn't step in.
 
 Known: on a timed night whose duration isn't known (a running session past its time), the clock takes a line of its own beside the number during a play, where there's no duration for it to stand in for, and the words sit a little higher for as long.
 
@@ -292,7 +326,7 @@ A session that was logged live, with its drinks spread over the evening, plays i
 | Its drinks are at least two groups by the recap's rule: drinks within 10 minutes of the first of their group are one (`getRecapGroups`, `CONST.MORNING_RECAP.GROUP_WINDOW`) | Drinks typed in at once are one group. With the rule above it always holds, since one group never spans more than 10 minutes, so it isn't checked apart |
 | From its first drink to its last is at most 16 hours                                                                                                                        | A longer one is as a rule a forgotten session used again the next night, the recap's `MAX_SPAN`                                                         |
 
-A night that can't be read as timed is a plain night: no drinks, a missing start, every drink at one time. Drinks out of order are read by their times (`getSessionEntries` sorts them). The line of the night ends at the session's end, at now for a session that's running, and at the last drink for one that was never ended. A drink after the end moves the end to the drink.
+A night that can't be read as timed is a plain night: no drinks, a missing start, every drink at one time. Drinks out of order are read by their times (`getSessionEntries` sorts them). The line of the night ends at the session's end, at now for a session that's running, or at its latest photo when that is later (§9.1), and at the last drink for one that was never ended. A drink after the end moves the end to the drink.
 
 | Night                                        | Timed                |
 | -------------------------------------------- | -------------------- |
@@ -333,7 +367,7 @@ During a play a marker runs along the line at the night's time, the line's colou
 
 A screen reader hears the line as one picture: the whole hours it runs between, then how many drinks there were between each two whole hours, for the hours that had any. "From 20:00 to 02:00. 20:00 to 21:00: 2 drinks. 23:00 to 00:00: 3 drinks". A group counts in the hour of its first drink, where its mark stands. The hour told twice the night the clocks go back is said as one where the line runs past it: "02:00 to 03:00". A line that is only that hour is the exception (§7).
 
-Photos on the line are step 4's.
+The photos added on the night stand over the line (§9.4).
 
 ### 8.4 What the contract gains
 
@@ -358,7 +392,7 @@ type SessionReplayTimeline = {
   night?: SessionReplayNight;
 };
 
-getSessionNight(session, numbers, {ownerID, now}): SessionNight | undefined;
+getSessionNight(session, numbers, {ownerID, now, photoTimes?}): SessionNight | undefined; // photoTimes: a running night reaches the latest (§9.1)
 getNightReplayTimeline(numbers, night): SessionReplayTimeline | undefined; // the lands and `night`
 getSessionReplayClock(time, timeline): number | undefined; // a worklet; undefined at rest and on a plain night
 getSessionReplayClockStep(time, timeline): number | undefined; // a worklet: the same, down to CLOCK_STEP
@@ -380,3 +414,90 @@ formatNightTime(ts, timezone): string | undefined; // "21:35", the app's formatT
 Both pages get it through their shared top. `useSessionPageReplay` takes the session and the moment the page worked its numbers out at, works the night out with `getSessionNight`, hands it to `useSessionReplay` and gives it back to the page as `night`. The page puts `SessionNightSection` right above its drinks when there is one, with the number block's `drive`: on a friend's page between the top and the drinks, on your own after the photos and the people you were with. The number block shows the clock from the drive, on a photo and under the name alike.
 
 A night is worked out only when the replay was on as the page opened, as your own page's top is: a flag that changes while a page is open adds no section to it and takes none away. With the flag off, or on a plain night, `night` is `undefined` and both pages are as §1 to §4 have them. With the switch off, or with Reduce Motion, the section is there and stands still, since nothing plays.
+
+## 9. Photos
+
+Photos added while a night was on step in on the top of its page when the play gets to their time, and stand as small tiles on "The night". On every other play the first photo settles in. With Reduce Motion, with the switch off, or when nothing plays, the page opens on the first photo as before, nothing zooms, and the tiles are simply there. With the flag off, on a page without photos and on the line of a night with none, nothing is different.
+
+### 9.1 Which photos, and when
+
+A photo has one time, `added_at`. That's when the server got it, not when it was taken, and for a photo added during the session the two are close enough. One picked from the library the next day has no time on the night, nor has one that was uploaded only after the session ended, and by Petr's answer of 2026-12-29 (§5) it doesn't step and no other time is stored for it.
+
+A photo is **on the night** when the night is timed (§8.1) and its `added_at` lies from the first drink to the night's end as the line has it, both included (`getNightPhotos`). The photos on the night are in the timeline (`photos`), each with its moment, and each has a tile (§9.4). All of them but the page's first photo **step in** (`steps`). The first is there from the start, whatever its time, because it's the one the card showed.
+
+| Photo, on a night from 20:05 to a last drink at 01:05, ended 01:10 | On the night | Steps in |
+| ------------------------------------------------------------------ | ------------ | -------- |
+| The page's first, added at 20:15                                   | yes          | no       |
+| The page's first, added at 19:00                                   | no           | no       |
+| A later one, added at 20:05 or at 01:10                            | yes          | yes      |
+| A later one, added at 20:04, at 01:11 or the next day              | no           | no       |
+
+**A photo's moment is when the marker on the line gets to its time.** It's read off the points the clock runs between, each group's first drink and the last drink (`getPlayMoment` over `night.groups` and `toAt`, §8.2). It isn't read off the blocks: the blocks of a round land one after another while the clock is already on its way to the next group, so a photo from right after a round would come in behind the marker. A photo added after the last drink has the last drink's moment. Two of one minute have one moment, and come in together with the later one on top.
+
+A photo fades in over 220 ms (`PHOTO_FADE`) from its moment. Near the end the fade starts early enough to be whole when the play ends (`getReplayPhotoFadeStart`).
+
+**A running night reaches its latest photo.** The page works its night out with the "now" it opened with, and a photo added while it's open is later than that. A photo's time is also the server's, so a phone whose clock is behind sees even a fresh one as later than now. So while a session is live, the night's end is now or the time of its latest photo, whichever is later, and the line grows to it as it does for a late drink (`getSessionNight`'s `photoTimes`). It's still at most 16 hours after the first drink. An ended session keeps its end.
+
+The photos are the ones on the top, and that list can change while the page is open: a photo is added to a running session, one is removed, or one leaves the top because its url won't come (§4.6). When that adds or takes a photo on the night, the timeline is another and the play is over (§4.5), and the page rests. The same goes when the page's first photo becomes another one that's on the night, because the first doesn't step in. A new url for a photo that's there changes nothing, and neither does a photo off the night that isn't the first.
+
+### 9.2 Stepping in
+
+While a play is on, its photos **cover the pager** (`SessionPagePhotoSteps`): the first photo at the bottom, whole, and over it the ones that step in, in their order, each as opaque as the clock says (`getReplayPhotoOpacity`). They lie under the shade and the number and take no touches.
+
+Under them the pager is **sent ahead**, once the play has begun, to the photo the play is going to rest on (`getReplayRestPhoto`): the last one that is in, or that has loaded and is still to come. It moves with no animation, and none of it can be seen. When the play rests the cover goes, and what was under it is the same photo in the pager's own place. So:
+
+- **Nothing flickers.** The cover and the pager draw the same file at the same place and size, and the cover goes only once the pager stands there.
+- **No view is replaced.** The cover is there for as long as the night can be played, before a play and after it too, unseen by opacity.
+- **No touch is lost.** Any touch on the page ends a play as it begins (§4.6), so no finger is ever on the pager while it's being sent. The touch that ends a play has the right photo under it: a tap opens it, and a swipe goes on from it. If the pager isn't there yet, the cover stays, and the pager waits until the finger is up. On a phone a drag takes the pager at once. A browser has no event for it (§7).
+
+**A photo joins only if it has loaded when its moment comes.** Loaded means the image over the pager, the pager's own, and the first photo's over the pager, which is the ground the others need. An image says so on the JS thread and the moment is on the UI thread, so what has loaded is kept in a shared value, and the clock's side decides as the moment passes (`getReplayPhotoJoins`). The answer holds for the rest of that play: a photo that loads later stays out of it. Nothing waits and there's no timer.
+
+A play that is cut short ends in its end state (§4.5), so every photo that has loaded is in then. One that is put at rest before it begins has none in it and rests on the first photo.
+
+The count in the corner and the dots follow the photo that's shown, from when it's half in (`getReplayShownPhoto`), with a render for each.
+
+**The images are up before the play.** The cover and the pager's images of the photos that step in are there from when the page opens, unseen, whenever the night can be played (`nightPhotos`, §4.5). That includes a page that opens settled, which has no drive yet: its first play is a tap, the clock starts at once, and a photo from the start of the night would otherwise not have loaded by its moment.
+
+**What it loads.** On such a page, the file of every photo that steps in is asked for when the page opens. Where the night can't be played it's the first two, and the next one as somebody swipes. Sending the pager ahead counts as getting near the photos on the way, as a swipe there does. So once a play has begun, every photo up to the one after the photo it's going to rest on loads too, also the ones off the night, and the next one is ready for a swipe at rest. A photo on the night is drawn three times (over the pager, in it and as a tile) from one cache entry, so it's downloaded once. The tiles ask for their photos' files on every page of a timed night (§9.4), so a page that opens settled asks for nothing more than they do.
+
+### 9.3 The first photo settling in
+
+On a play where no photo steps in (a plain night, a single photo, or photos that aren't on the night), the first photo starts 6% larger (`ZOOM`) and comes to its size over the whole play, easing out (`getReplayPhotoZoom`). Only the image moves, inside the photo's own edges, and not the shade or the number. The other photos wait in the pager. When a photo steps in, nothing zooms. A play begins on the first photo, so a tap on the number brings the pager back to it.
+
+### 9.4 Tiles on "The night"
+
+Each photo on the night stands over the line at its time, as a square of 28 with rounded corners, in a row of its own above the drinks' marks. Unlike the drinks they aren't grouped: tiles closer than their width overlap, the later one on top, each with a ring in the card's colour that keeps them apart. The first photo has one too when it's on the night: it doesn't step in, but it was added then like the others. No time is written on a tile.
+
+During a play a tile comes in as the marker passes it, growing in over 140 ms as a mark does (`getNightTileGrowth`). At rest they're all there, also one whose photo was left out of the play. They take no touches. A screen reader hears how many there are at the end of the line's label: "From 20:00 to 02:00. 20:00 to 21:00: 2 drinks. 3 photos".
+
+A line with no photo on its night is the view it was, with no row over it.
+
+### 9.5 What the contract gains
+
+```ts
+type SessionReplayPhoto = {
+  id: string;
+  at: number; // when the play gets to it, in ms into the play
+  steps: boolean; // false for the page's first photo
+};
+
+type SessionReplayTimeline = {
+  // ...as in §4.2 and §8.4
+  photos?: SessionReplayPhoto[]; // only when some photo is on the night
+};
+
+getNightReplayTimeline(numbers, night, photos?): SessionReplayTimeline | undefined; // photos: {id, ts}[], in the page's order
+
+// src/libs/SessionReplay/photos.ts, all worklets
+hasReplayPhotoSteps(timeline): boolean;
+getReplayPhotoFadeStart(photo, timeline): number;
+getReplayPhotoJoins(time, previous, timeline, loaded, joins): ReplayPhotoJoins; // which photos are in this play
+getReplayPhotoOpacity(time, photo, timeline, joined): number;
+getReplayShownPhoto(time, timeline, joins): string | undefined; // undefined is the first photo
+getReplayRestPhoto(time, timeline, loaded, joins): string | undefined;
+getReplayPhotoZoom(time, timeline): number;
+```
+
+- The timeline has only what is known when a play is worked out. Which photos had loaded in time is not in it, since it differs from play to play.
+- `useSessionPageReplay` takes the photos on the top (`photos`), hands their ids and times on, and gives `nightPhotos` back for `SessionPagePhotos`. `useSessionPagePhotoSteps` is the pager's side of §9.2.
+- `CONST.SESSION_REPLAY`: `PHOTO_FADE` 220 ms and `ZOOM` 0.06. The tiles' sizes are `sessionNightTile*` in `src/styles/variables.ts`.

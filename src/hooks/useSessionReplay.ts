@@ -15,10 +15,11 @@ import type {SessionNumbers} from '@libs/SessionNumbers';
 import {getSessionReplayTimeline} from '@libs/SessionReplay';
 import type {
   SessionReplayDrive,
+  SessionReplayPhoto,
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
-import type {SessionNight} from '@libs/SessionReplay/night';
+import type {NightPhotoTime, SessionNight} from '@libs/SessionReplay/night';
 import {markSessionReplayPlayed} from '@userActions/SessionReplay';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -43,6 +44,15 @@ type UseSessionReplayParams = {
   night?: SessionNight;
 
   /**
+   * The photos on the top of the page, oldest first, for a timed night's
+   * play (docs/session-replay.md, 9): the ones added on the night step in
+   * when the play gets to their time. They change nothing on a plain night.
+   * One list for as long as they're the same photos: another one is another
+   * timeline.
+   */
+  photos?: readonly NightPhotoTime[];
+
+  /**
    * The page's word that the session and its owner's preferences are there and
    * the page has arrived. The clock starts then, once storage has been read.
    */
@@ -57,6 +67,14 @@ type SessionReplay = {
    * session that opens settled has none until its night is played.
    */
   drive: SessionReplayDrive | undefined;
+
+  /**
+   * The photos on the night of the play a tap would start, or of the one that
+   * runs, for as long as the night can be played (`canReplay`). They're there
+   * without a drive too, so that a page that opens settled can have the images
+   * up before the first tap: a play waits for none.
+   */
+  nightPhotos: SessionReplayPhoto[] | undefined;
 
   /**
    * While the block isn't at rest: empty and waiting, for the page to arrive
@@ -129,6 +147,7 @@ function useSessionReplay({
   ownerID,
   numbers,
   night,
+  photos,
   isReady,
 }: UseSessionReplayParams): SessionReplay {
   const isEnabled = useFeatureFlag('SESSION_REPLAY');
@@ -166,9 +185,9 @@ function useSessionReplay({
       return undefined;
     }
     return night
-      ? getNightReplayTimeline(numbers, night)
+      ? getNightReplayTimeline(numbers, night, photos)
       : getSessionReplayTimeline(numbers);
-  }, [numbers, night]);
+  }, [numbers, night, photos]);
   // Until the switch is read it counts as on, which keeps the block empty.
   const canReplay =
     isEnabled && !isReducedMotion && isAutoplayOn !== false && !!timeline;
@@ -182,6 +201,7 @@ function useSessionReplay({
   // On a timed night the times count too: a drink's time, or the night
   // being timed at all, change its rhythm and its clock (and "The night"
   // shows the new one), so the play ends when its timeline would be another.
+  // So do its photos on the night: one more, one fewer, or another first.
   // A plain night's timeline is the same for the same numbers.
   const isOver =
     !!play &&
@@ -293,6 +313,7 @@ function useSessionReplay({
 
   return {
     drive,
+    nightPhotos: canReplay ? shownTimeline?.photos : undefined,
     isPlaying: !!running || isWaiting,
     canReplay,
     replay,

@@ -69,6 +69,7 @@ import type {
   SessionPhotoCountParams,
   SessionDurationParams,
   SessionNightHourParams,
+  SessionNightPhotosParams,
   SessionNightSpanParams,
   SessionPhotoLimitParams,
   SessionPhotoParams,
@@ -2046,6 +2047,8 @@ export default {
     span: ({from, to}: SessionNightSpanParams) => `From ${from} to ${to}`,
     hour: ({from, to, drinkCount}: SessionNightHourParams) =>
       `${from} to ${to}: ${drinkCount} ${drinkCount === 1 ? 'drink' : 'drinks'}`,
+    photos: ({photoCount}: SessionNightPhotosParams) =>
+      `${photoCount} ${photoCount === 1 ? 'photo' : 'photos'}`,
   },
   // What can be done to one of your own sessions, wherever it's listed.
   sessionMenu: {

@@ -106,6 +106,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
   // section "The night" (docs/session-replay.md, 8).
   const {
     drive,
+    nightPhotos,
     night,
     onNumberPress,
     onTouchStart,
@@ -117,6 +118,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
     numbers: shownNumbers,
     session,
     now,
+    photos,
   });
 
   const goBack = () => Navigation.goBack();
@@ -203,6 +205,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
               numbers={shownNumbers}
               width={windowWidth}
               replay={drive}
+              nightPhotos={nightPhotos}
               onNumberPress={onNumberPress}
               onOpenPhoto={setViewerIndex}
               onLoadError={onLoadError}
@@ -244,6 +247,7 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             <SessionNightSection
               night={night}
               replay={drive}
+              photos={photos}
               containerStyles={styles.mb3}
             />
           ) : null}
