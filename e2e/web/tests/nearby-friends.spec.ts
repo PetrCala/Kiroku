@@ -71,7 +71,7 @@ test.describe('nearby friends', () => {
     const {deviceId} = turnOn.body as {deviceId: string};
     expect(turnOn).toMatchObject({
       path: '/v1/nearby/settings',
-      body: {deviceId: expect.stringMatching(/.+/) as string, enabled: true},
+      body: {deviceId: expect.stringMatching(/.+/) as unknown, enabled: true},
     });
     // The whole body, so that anything added to it shows up here.
     expect(pings()[0].body).toEqual({
