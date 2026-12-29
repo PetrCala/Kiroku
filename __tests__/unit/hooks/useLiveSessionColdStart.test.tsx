@@ -27,6 +27,12 @@ jest.mock('react-native-onyx', () => ({
   __esModule: true,
   useOnyx: () => [mockSession, {status: 'loaded'}],
 }));
+// It goes by real Onyx, which this fakes. useLiveSessionColdStartEmptied.test.ts
+// has that one.
+jest.mock('@hooks/useHasReadOnyx', () => ({
+  __esModule: true,
+  default: () => true,
+}));
 jest.mock('@context/global/SplashScreenStateContext', () => ({
   useSplashScreenStateContext: () => ({splashScreenState: 'visible'}),
 }));

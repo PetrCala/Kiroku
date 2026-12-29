@@ -429,6 +429,31 @@ describe('the own-session window', () => {
 
     expect(await readOnce(LEVER)).toBe(12);
   });
+
+  // On the web another tab's launch forgets the depths this tab still follows.
+  it('is read by a screen opened after another tab was started', async () => {
+    const friend = 'friend-1';
+    await Onyx.set(
+      `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${friend}`,
+      12,
+    );
+    const profile = renderHook(() => useDrinkingSessionsFetch(friend));
+    await settle();
+    expect(windowReads()).toHaveLength(1);
+
+    await act(async () => Calendar.resetCalendarStateForColdLaunch());
+    await settle();
+    const readsBefore = windowReads().length;
+
+    const day = renderHook(() => useDrinkingSessionsFetch(friend));
+    // The read goes out as the first one ends, and is answered in the second.
+    await settle();
+    await settle();
+    expect(windowReads()).toHaveLength(readsBefore + 1);
+    expect(day.result.current.isLoading).toBe(false);
+    profile.unmount();
+    day.unmount();
+  });
 });
 
 describe('the rest of the history, read behind app open', () => {

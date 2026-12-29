@@ -31,6 +31,11 @@ jest.mock('react-native-onyx', () => {
     useOnyx: (key: string) => [mockStore[key], {status: 'loaded'}],
   };
 });
+// It goes by real Onyx, which this fakes. groupEmptiedKeys.test.ts has that one.
+jest.mock('@hooks/useHasReadOnyx', () => ({
+  __esModule: true,
+  default: () => true,
+}));
 jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => mockIsFocused,
 }));

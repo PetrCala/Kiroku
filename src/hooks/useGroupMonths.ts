@@ -1,11 +1,12 @@
 import {useIsFocused} from '@react-navigation/native';
-import {useCallback, useEffect, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import * as GroupActions from '@userActions/Group';
 import type {GroupErrorKind} from '@userActions/Group';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {GroupID, GroupMonths} from '@src/types/onyx';
 import useAppFocusEvent from './useAppFocusEvent';
+import useHasReadOnyx from './useHasReadOnyx';
 import useNetwork from './useNetwork';
 import useStoredGroup, {NO_GROUP} from './useStoredGroup';
 
@@ -37,14 +38,16 @@ function useGroupMonths(groupID: GroupID | undefined): GroupMonthsState {
   const isFocused = useIsFocused();
   const {isOffline} = useNetwork();
   const {group} = useStoredGroup(groupID);
-  const [storedMonths, monthsMeta] = useOnyx(
-    `${ONYXKEYS.COLLECTION.GROUP_MONTHS}${groupID ?? NO_GROUP}`,
-  );
+  const monthsKey =
+    `${ONYXKEYS.COLLECTION.GROUP_MONTHS}${groupID ?? NO_GROUP}` as const;
+  const [storedMonths] = useOnyx(monthsKey);
+  // The server empties the key while a page follows it, and `status` would then
+  // say `loading` to the next one for good.
+  const areMonthsRead = useHasReadOnyx(useMemo(() => [monthsKey], [monthsKey]));
   const [errorKind, setErrorKind] = useState<GroupErrorKind>();
   const isSharing = !!group?.shares_month;
   const hasMonths = !!storedMonths;
-  const canRead =
-    isSharing && !!groupID && !isOffline && monthsMeta.status === 'loaded';
+  const canRead = isSharing && !!groupID && !isOffline && areMonthsRead;
 
   const read = useCallback((): Promise<void> => {
     if (!canRead || !groupID) {
