@@ -5,6 +5,7 @@ import {
   isOnboardingSkipped,
   setForceOffline,
 } from '../fixtures/e2eHooks';
+import {readPersistedOnyxValue} from '../fixtures/featureFlags';
 import {reachOnboarding, serveFirstRun} from '../fixtures/firstRun';
 import {FirstRunPage} from '../pages/FirstRunPage';
 import {HomePage} from '../pages/HomePage';
@@ -421,6 +422,16 @@ test.describe('Usual drinks in Settings', () => {
       preferences: {usual_drinks: PICKED},
     });
     await new HomePage(authedPage).goto();
+    // Home comes up from the cached sign-in, before the faked account is in, and
+    // the screen keeps the drinks that it opened with.
+    await expect
+      .poll(
+        async () =>
+          (await readPersistedOnyxValue(authedPage, 'preferences'))
+            ?.usual_drinks,
+        {message: 'the usual drinks of the faked account are stored'},
+      )
+      .toEqual(PICKED);
     await new TabNav(authedPage).open('Settings');
     await authedPage.getByRole('menuitem', {name: 'Preferences'}).click();
     await authedPage.getByRole('menuitem', {name: 'Your usual drinks'}).click();
