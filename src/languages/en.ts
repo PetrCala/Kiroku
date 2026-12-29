@@ -2105,16 +2105,6 @@ export default {
         `Others logged ${count} drinks for you`,
       show: 'Show',
     },
-    // The question on the live screen while there are two kinds to pick from.
-    kind: {
-      title: 'Add people',
-      joined: 'Join sessions',
-      joinedDescription:
-        'Everyone keeps their own session. Friends see them together.',
-      shared: 'Share this session',
-      sharedDescription:
-        "Everyone logs into this one session, and you're the host.",
-    },
     // The code, the link and the friends to invite.
     invite: {
       explain: 'Everyone keeps their own session. Friends see them together.',

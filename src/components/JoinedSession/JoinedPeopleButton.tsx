@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
@@ -12,13 +12,12 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import {getInvitedPeople, getJoinedPeople} from '@libs/JoinedSessionUtils';
+import {getJoinedPeople} from '@libs/JoinedSessionUtils';
 import Navigation from '@libs/Navigation/Navigation';
 import variables from '@styles/variables';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSessionId, JoinedSessionId} from '@src/types/onyx';
-import InviteKindSheet from './InviteKindSheet';
 
 const FACE_OVERLAP = 8;
 
@@ -40,9 +39,6 @@ type JoinedPeopleButtonProps = {
   /** The link it's in, if it's in one */
   joinedID: JoinedSessionId | undefined;
 
-  /** Whether the session can be made a shared one instead */
-  canShare: boolean;
-
   /** Whether anybody else is in the link, see `useIsTogether` */
   isTogether: boolean;
 
@@ -60,7 +56,6 @@ type JoinedPeopleButtonProps = {
 function JoinedPeopleButton({
   sessionId,
   joinedID,
-  canShare,
   isTogether,
   onEveryonePress,
 }: JoinedPeopleButtonProps) {
@@ -70,47 +65,28 @@ function JoinedPeopleButton({
   const {translate} = useLocalize();
   const joined = useJoinedSession(joinedID);
   const {windowWidth} = useWindowDimensions();
-  const [isKindSheetVisible, setIsKindSheetVisible] = useState(false);
   const people = getJoinedPeople(joined);
-  // Once somebody has been asked to join, that's the kind it is.
-  const canPickKind = canShare && getInvitedPeople(joined).length === 0;
-
-  const invite = () => {
-    if (canPickKind) {
-      setIsKindSheetVisible(true);
-      return;
-    }
-    Navigation.navigate(
-      ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(sessionId),
-    );
-  };
-
   if (!isTogether) {
     return (
-      <>
-        <Tooltip text={translate('joinedSession.people.invite')}>
-          <PressableWithFeedback
-            accessibilityLabel={translate('joinedSession.people.invite')}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={invite}
-            style={styles.sessionPeopleButton}
-            testID="session-invite-button">
-            <Icon
-              src={KirokuIcons.AddUser}
-              fill={theme.icon}
-              width={variables.iconSizeNormal}
-              height={variables.iconSizeNormal}
-            />
-          </PressableWithFeedback>
-        </Tooltip>
-        {canShare ? (
-          <InviteKindSheet
-            sessionId={sessionId}
-            isVisible={isKindSheetVisible}
-            onClose={() => setIsKindSheetVisible(false)}
+      <Tooltip text={translate('joinedSession.people.invite')}>
+        <PressableWithFeedback
+          accessibilityLabel={translate('joinedSession.people.invite')}
+          accessibilityRole={CONST.ROLE.BUTTON}
+          onPress={() =>
+            Navigation.navigate(
+              ROUTES.DRINKING_SESSION_JOINED_INVITE.getRoute(sessionId),
+            )
+          }
+          style={styles.sessionPeopleButton}
+          testID="session-invite-button">
+          <Icon
+            src={KirokuIcons.AddUser}
+            fill={theme.icon}
+            width={variables.iconSizeNormal}
+            height={variables.iconSizeNormal}
           />
-        ) : null}
-      </>
+        </PressableWithFeedback>
+      </Tooltip>
     );
   }
 

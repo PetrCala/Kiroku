@@ -79,7 +79,6 @@ describe('the JOINED_SESSIONS defaults', () => {
       FeatureFlags.setIsInternalBuild(true);
     });
     expect(isJoinedSessionsEnabled()).toBe(true);
-    // With both on, inviting asks which kind.
     expect(FeatureFlags.isEnabled('SHARED_SESSIONS')).toBe(false);
   });
 

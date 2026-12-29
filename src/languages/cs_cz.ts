@@ -2224,15 +2224,6 @@ export default {
         `Ostatní vám zaznamenali ${count} ${pluralizeCzech('drink', 'drinky', 'drinků', count)}`,
       show: 'Zobrazit',
     },
-    kind: {
-      title: 'Přidat lidi',
-      joined: 'Propojit relace',
-      joinedDescription:
-        'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
-      shared: 'Sdílet tuto relaci',
-      sharedDescription:
-        'Všichni zaznamenávají do této jedné relace a hostinský jste vy.',
-    },
     invite: {
       explain: 'Každý má dál svou vlastní relaci. Přátelé je uvidí společně.',
       qrCodeLabel: 'QR kód s odkazem pro propojení s vaší relací',
