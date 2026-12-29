@@ -19,14 +19,12 @@ const FAKE_PHOTO_ID = 'e2e-photo-1';
  * For a session created inside the spec, the record arrives with the write:
  * `/v1/sessions/update` echoes the whole session the server stored, and with
  * `SESSION_OPS` on, `/v1/sessions/ops` echoes the part each op changed.
- * `/v1/app/open` carries the window of existing sessions, for a spec that opens
- * one it did not just create.
+ *
+ * `/v1/app/open` carries the window of existing sessions and isn't one of them:
+ * a spec that sets its flags has that response in hand already, and two
+ * `page.route` handlers can't both change it. It takes `addPhoto` there.
  */
-const SESSION_BEARING_PATHS = [
-  '/v1/sessions/update',
-  '/v1/sessions/ops',
-  '/v1/app/open',
-];
+const SESSION_BEARING_PATHS = ['/v1/sessions/update', '/v1/sessions/ops'];
 
 /**
  * Attach the photo record to `sessionId` wherever the response carries that
@@ -73,11 +71,15 @@ function attachPhotoRecord(
  * Attach before the session is created. `sessionId` is resolved lazily through
  * a getter, so a spec can attach this before it knows which session it will
  * create: the id only has to be known by the time the session is saved.
+ *
+ * Pass `addPhoto` on as the `transformOnyxData` of the spec's flags
+ * (`fixtures/featureFlags`), or an app open after the save takes the photo off
+ * the session again.
  */
 export async function serveOneSessionPhoto(
   page: Page,
   getSessionId: () => string | undefined,
-): Promise<{photoId: string}> {
+): Promise<{addPhoto: (updates: OnyxUpdate[]) => OnyxUpdate[]}> {
   const photo = {
     path: `session_images/e2e/${FAKE_PHOTO_ID}/photo.png`,
     w: 2,
@@ -128,7 +130,15 @@ export async function serveOneSessionPhoto(
     },
   );
 
-  return {photoId: FAKE_PHOTO_ID};
+  return {
+    addPhoto: updates => {
+      const sessionId = getSessionId();
+      if (sessionId) {
+        attachPhotoRecord(updates, sessionId, photo);
+      }
+      return updates;
+    },
+  };
 }
 
 /**

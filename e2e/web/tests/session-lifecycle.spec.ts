@@ -63,7 +63,7 @@ test.describe('drinking session lifecycle', () => {
     await expect(authedPage).toHaveURL(
       new RegExp(`drinking-session/${sessionId}/summary`),
     );
-    await expect(session.detailStat('units')).toHaveText(editedUnits);
+    await expect(session.detailUnits()).toHaveText(editedUnits);
 
     // Delete it and confirm. Deleting from a summary pops the whole session
     // modal flow, since that summary now describes a session that is gone.
