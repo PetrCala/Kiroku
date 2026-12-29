@@ -12,6 +12,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {NotificationRecord} from '@src/types/onyx';
+import settleTurns from '../../utils/settleTurns';
 
 let mockLocale = 'en';
 
@@ -95,13 +96,6 @@ jest.mock('@components/Pressable', () => ({
   },
 }));
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 20);
-    });
-  });
-
 const items = (count: number): Record<string, NotificationRecord> =>
   Object.fromEntries(
     Array.from({length: count}, (_, index) => [
@@ -120,7 +114,7 @@ async function show(count?: number) {
     await Onyx.set(ONYXKEYS.NOTIFICATIONS, {items: items(count), seen_at: 0});
   }
   render(<NotificationBell />);
-  await settle();
+  await settleTurns();
 }
 
 const label = () =>
@@ -172,20 +166,20 @@ it('follows what arrives and what is seen, here or on another device', async () 
       },
     }),
   );
-  await settle();
+  await settleTurns();
   expect(label()).toBe('Notifications, 3 new');
 
   // Somebody else's on this device says nothing about mine.
   await act(() => Onyx.merge(ONYXKEYS.NOTIFICATIONS_SEEN_AT, {other: 9000}));
-  await settle();
+  await settleTurns();
   expect(label()).toBe('Notifications, 3 new');
 
   await act(() => Onyx.merge(ONYXKEYS.NOTIFICATIONS_SEEN_AT, {me: 1001}));
-  await settle();
+  await settleTurns();
   expect(label()).toBe('Notifications, 1 new');
 
   await act(() => Onyx.merge(ONYXKEYS.NOTIFICATIONS, {seen_at: 5000}));
-  await settle();
+  await settleTurns();
   expect(label()).toBe('Notifications');
   expect(screen.queryByTestId('notification-bell-count')).toBeNull();
 });
@@ -196,7 +190,7 @@ it('tells the server once what it missed, when the app opens', async () => {
   await show(2);
   expect(label()).toBe('Notifications');
   await act(() => Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: items(3)}));
-  await settle();
+  await settleTurns();
   expect(jest.mocked(API.makeRequestWithSideEffects).mock.calls).toEqual([
     [SIDE_EFFECT_REQUEST_COMMANDS.MARK_NOTIFICATIONS_SEEN, {seenAt: 1001}],
   ]);

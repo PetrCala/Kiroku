@@ -12,6 +12,7 @@ import type useLiveSessionColdStartType from '@hooks/useLiveSessionColdStart';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession} from '@src/types/onyx';
 import {SAMPLE_NIGHTS} from '../../utils/morningRecapNights';
+import settleTurns from '../../utils/settleTurns';
 
 const {night, sessionId} = SAMPLE_NIGHTS.fiveDrinks;
 const LIVE_ROUTE = ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId);
@@ -66,11 +67,7 @@ async function launch() {
     default: typeof useLiveSessionColdStartType;
   }>('@hooks/useLiveSessionColdStart').default;
   const view = renderHook(() => useLiveSessionColdStart());
-  await act(async () => {
-    await new Promise(resolve => {
-      setTimeout(resolve, 50);
-    });
-  });
+  await settleTurns();
   return view;
 }
 

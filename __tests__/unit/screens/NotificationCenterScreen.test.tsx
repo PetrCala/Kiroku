@@ -30,6 +30,7 @@ import type {
   NotificationsData,
 } from '@src/types/onyx';
 import {buildGroupListItem, GROUP_ID} from '../../utils/groupFixtures';
+import settleTurns from '../../utils/settleTurns';
 
 const ME = 'me';
 const {TYPE} = CONST.NOTIFICATIONS;
@@ -223,13 +224,6 @@ const profile = (name: string) => ({
   profile: {display_name: name, photo_url: ''},
 });
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 30);
-    });
-  });
-
 async function open({
   data,
   users = {},
@@ -259,11 +253,11 @@ async function open({
     ...(data && {[ONYXKEYS.NOTIFICATIONS]: data}),
   });
   const view = render(<NotificationCenterScreen />);
-  await settle();
+  await settleTurns();
   return {
     rerender: async () => {
       view.rerender(<NotificationCenterScreen />);
-      await settle();
+      await settleTurns();
     },
   };
 }
@@ -337,7 +331,7 @@ function hold(answer: Answer): {answer: Answer; release: () => Promise<void>} {
       }),
     release: async () => {
       resolve(answer());
-      await settle();
+      await settleTurns();
     },
   };
 }
@@ -361,7 +355,7 @@ let appStateListeners: Array<(state: AppStateStatus) => void> = [];
 async function changeAppState(state: AppStateStatus) {
   appState = state;
   act(() => appStateListeners.forEach(listener => listener(state)));
-  await settle();
+  await settleTurns();
 }
 
 beforeAll(() => {
@@ -481,7 +475,7 @@ describe('the sections', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[second.id]: second}}),
     );
-    await settle();
+    await settleTurns();
     expect(texts()).toEqual([
       'New · 2',
       'Lucie',
@@ -522,7 +516,7 @@ describe('what counts as seen', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[second.id]: second}}),
     );
-    await settle();
+    await settleTurns();
     expect(seenCalls()).toEqual([first.created_at]);
     await changeAppState('active');
     expect(seenCalls()).toEqual([first.created_at, second.created_at]);
@@ -539,7 +533,7 @@ describe('what counts as seen', () => {
 
     screen.unmount();
     render(<NotificationCenterScreen />);
-    await settle();
+    await settleTurns();
     expect(seenCalls()).toEqual([item.created_at, item.created_at]);
     // It's not new again for that.
     expect(texts()).toEqual(['Terka', 'Accepted your friend request']);
@@ -566,13 +560,13 @@ describe('what counts as seen', () => {
     await page.release();
     // App open can do the same, at any time.
     await act(() => Onyx.set(ONYXKEYS.NOTIFICATIONS, list([item], older)));
-    await settle();
+    await settleTurns();
     expect(seenCalls()).toEqual([item.created_at]);
     expect(texts()).toContain('New · 1');
 
     screen.unmount();
     render(<NotificationCenterScreen />);
-    await settle();
+    await settleTurns();
     expect(texts()).toEqual(['Terka', 'Accepted your friend request']);
   });
 });
@@ -602,7 +596,7 @@ describe('the rows', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.USER_DATA_LIST, {ann: profile('Ann')} as never),
     );
-    await settle();
+    await settleTurns();
     expect(texts()).toEqual(['Ann', NEWS, 'Bob', NEWS]);
   });
 
@@ -643,7 +637,7 @@ describe('the rows', () => {
         return {};
       });
       render(<NotificationCenterScreen />);
-      await settle();
+      await settleTurns();
       expect(texts()).toEqual(['Ann', NEWS]);
     },
   );
@@ -695,7 +689,7 @@ describe('a row about a session of theirs', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {[ME]: sessions} as never),
     );
-    await settle();
+    await settleTurns();
   };
   const row = () => screen.getByTestId(`notification-${closed.id}`);
   const isPressable = () => row().props.accessibilityRole === 'button';
@@ -734,10 +728,10 @@ describe('a row about a session of theirs', () => {
         runID: 'run',
       }),
     );
-    await settle();
+    await settleTurns();
     expect(isPressable()).toBe(false);
     await act(() => Onyx.set(ONYXKEYS.HELD_SESSION_DELETE, null));
-    await settle();
+    await settleTurns();
     expect(isPressable()).toBe(true);
   });
 });
@@ -766,14 +760,14 @@ describe('the buttons', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: {pendingAction: 'update'}}),
     );
-    await settle();
+    await settleTurns();
     fireEvent.press(screen.getByLabelText(label));
     expect(Friends.acceptFriendRequest).not.toHaveBeenCalled();
 
     await act(() =>
       Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: {errors: {'1': 'Failed'}}}),
     );
-    await settle();
+    await settleTurns();
     expect(screen.getByText('Failed')).toBeTruthy();
     // The error line has only just come, so the rows have moved.
     const afterThePause = performance.now() + 400;
@@ -820,7 +814,7 @@ describe('a press right after the rows have moved', () => {
   const request = (userID: string) => `friend_request_received:${userID}`;
   const changeMe = async (me: Record<string, unknown>) => {
     await act(() => Onyx.merge(ONYXKEYS.USER_DATA_LIST, {[ME]: me} as never));
-    await settle();
+    await settleTurns();
   };
   const accept = jest.mocked(Friends.acceptFriendRequest);
   const decline = jest.mocked(Friends.deleteFriendRequest);
@@ -910,7 +904,7 @@ describe('a press right after the rows have moved', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.NOTIFICATIONS, {items: {[latest.id]: latest}}),
     );
-    await settle();
+    await settleTurns();
     press('accept', request('ann'));
     expect(accept).toHaveBeenCalledTimes(1);
   });
@@ -924,7 +918,7 @@ describe('a press right after the rows have moved', () => {
       await act(() =>
         Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: metadata} as never),
       );
-      await settle();
+      await settleTurns();
     };
     clock = 1000;
     await changeAnn({pendingAction: 'update', errors: {e1: 'No'}});
@@ -951,7 +945,7 @@ describe('a press right after the rows have moved', () => {
     await act(() =>
       Onyx.merge(ONYXKEYS.USER_DATA_LIST, {bob: profile('Bob')} as never),
     );
-    await settle();
+    await settleTurns();
     press('accept', request('bob'));
     expect(accept).toHaveBeenCalledTimes(1);
   });
@@ -1223,7 +1217,7 @@ describe('older pages', () => {
     expect(pages()).toEqual([NEWEST]);
     const reachTheEnd = async () => {
       fireEvent(screen.getByTestId('notifications-list'), 'endReached');
-      await settle();
+      await settleTurns();
     };
     await reachTheEnd();
     expect(pages()).toEqual([NEWEST, 'c1']);
@@ -1252,7 +1246,7 @@ describe('older pages', () => {
     const page = hold(answerMerge(list(rows(5, 100))));
     serve({older: page.answer});
     fireEvent.press(screen.getByText('Refresh'));
-    await settle();
+    await settleTurns();
     expect(isBusy()).toBe(true);
     // One at a time.
     expect(screen.queryByTestId('notifications-loading-more')).toBeNull();
@@ -1336,7 +1330,7 @@ describe('without a list on the device', () => {
     serve({newest: page.answer});
     expect(isBusy()).toBe(false);
     fireEvent.press(screen.getByText('Refresh'));
-    await settle();
+    await settleTurns();
     expect(isBusy()).toBe(true);
     fireEvent.press(screen.getByText('Refresh'));
     await page.release();
@@ -1359,7 +1353,7 @@ describe('without a list on the device', () => {
     ]);
     serve({newest: answerList(list([]))});
     fireEvent.press(screen.getByText('Refresh'));
-    await settle();
+    await settleTurns();
     expect(texts()).not.toContain('Refresh');
     expect(pages()).toEqual([NEWEST, NEWEST]);
   });
@@ -1396,7 +1390,7 @@ describe('on a server without notifications', () => {
     const before = seenCalls().length;
     screen.unmount();
     render(<NotificationCenterScreen />);
-    await settle();
+    await settleTurns();
     expect(seenCalls()).toHaveLength(before);
   });
 
@@ -1428,7 +1422,7 @@ describe('on a server without notifications', () => {
       ).refreshing;
     act(() => onRefresh());
     expect(isRefreshing()).toBe(true);
-    await settle();
+    await settleTurns();
     expect(isRefreshing()).toBe(false);
     expect(pages()).toEqual([NEWEST, NEWEST]);
   });

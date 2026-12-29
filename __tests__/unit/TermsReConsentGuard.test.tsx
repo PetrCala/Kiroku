@@ -2,7 +2,7 @@
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds Onyx directly, the way app open delivers it */
 
 /** When the terms have to be accepted again, and that the prompt goes by it. */
-import {act, render, screen} from '@testing-library/react-native';
+import {render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import OnyxProvider from '@components/OnyxProvider';
@@ -10,6 +10,7 @@ import {ConfigProvider} from '@context/global/ConfigContext';
 import useTermsReConsent from '@hooks/useTermsReConsent';
 import TermsReConsentGuard from '@libs/Navigation/guards/TermsReConsentGuard';
 import ONYXKEYS from '@src/ONYXKEYS';
+import settleTurns from '../utils/settleTurns';
 
 type MockReactNative = {
   Text: React.ComponentType<{children?: React.ReactNode}>;
@@ -78,11 +79,7 @@ async function show(): Promise<void> {
       </ConfigProvider>
     </OnyxProvider>,
   );
-  await act(async () => {
-    await new Promise(resolve => {
-      setTimeout(resolve, 20);
-    });
-  });
+  await settleTurns();
 }
 
 beforeAll(() => {

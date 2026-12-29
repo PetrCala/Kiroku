@@ -20,6 +20,7 @@ import {openJoinedEntries} from '@userActions/JoinedSession';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {JoinedEntries, JoinedSession} from '@src/types/onyx';
+import settleTurns from '../utils/settleTurns';
 
 const ME = 'me';
 const ANN = 'ann';
@@ -71,14 +72,6 @@ jest.mock('@hooks/useNetwork', () => ({
 jest.mock('@userActions/JoinedSession', () => ({
   openJoinedEntries: jest.fn(),
 }));
-
-const settle = () =>
-  act(
-    () =>
-      new Promise<void>(resolve => {
-        setTimeout(resolve, 20);
-      }),
-  );
 
 type Wire = {
   items: Record<string, unknown>;
@@ -194,7 +187,7 @@ function holdReads() {
   );
   return async (kind: 'ok' | 'unknown' = 'ok') => {
     waiting.shift()?.(kind);
-    await settle();
+    await settleTurns();
   };
 }
 
@@ -204,7 +197,7 @@ async function open(joinedID: string | undefined = LINK) {
     useOpenJoinedEntries(joinedID);
     return useJoinedRows(joinedID);
   });
-  await settle();
+  await settleTurns();
   return {
     ...view,
     rows: () => view.result.current.rows,
@@ -214,7 +207,7 @@ async function open(joinedID: string | undefined = LINK) {
       view.result.current.rows.find(row => row.userID === userID),
     again: async () => {
       view.rerender(undefined);
-      await settle();
+      await settleTurns();
     },
   };
 }
@@ -252,10 +245,10 @@ beforeEach(async () => {
   onServer = {items: {}};
   // Forgets every read of the test before.
   await setOffline(true);
-  await settle();
+  await settleTurns();
   await Onyx.clear();
   await setOffline(false);
-  await settle();
+  await settleTurns();
   jest.mocked(openJoinedEntries).mockImplementation(joinedID =>
     JoinedEntriesReads.readOnce(joinedID, async () => {
       await Onyx.set(ENTRIES_KEY, {as_of: serverTime, ...onServer} as never);
@@ -346,7 +339,7 @@ describe('who is on the rows', () => {
     const view = await open();
     expect(order(view)).toEqual(['ann?', 'bob?', 'cat*']);
     await push({items: {[getFeedItemId(CAT, 'cats')]: {owner_uid: null}}});
-    await settle();
+    await settleTurns();
     expect(order(view)).toEqual(['ann?', 'bob?', 'cat?']);
   });
 });
@@ -370,7 +363,7 @@ describe('what a push does', () => {
       }),
       others: {[ANN]: null},
     });
-    await settle();
+    await settleTurns();
     expect(drinksOf(view, ANN)).toEqual(['a', 'c']);
     // Nobody else's changed, so nobody else's has to be drawn again.
     expect(view.row(BOB)?.item?.session).toBe(bobs);
@@ -382,13 +375,13 @@ describe('what a push does', () => {
       }),
       others: {[ANN]: null},
     });
-    await settle();
+    await settleTurns();
     expect(drinksOf(view, ANN)).toEqual(['c']);
     await push({
       items: wire(ANN, START, {...ABSENT, entries: null}),
       others: {[ANN]: null},
     });
-    await settle();
+    await settleTurns();
     expect(drinksOf(view, ANN)).toEqual([]);
     expect(order(view)).toEqual(['ann*', 'bob*']);
     expect(view.asOf()).toBeUndefined();
@@ -405,7 +398,7 @@ describe('what a push does', () => {
       items: wire(ANN, START, {...ABSENT, ongoing: false, end_time: NOW}),
       others: {[ANN]: null},
     });
-    await settle();
+    await settleTurns();
     expect(order(view)).toEqual(['bob*', 'ann*']);
     expect(view.row(ANN)).toMatchObject({
       isLive: false,
@@ -423,7 +416,7 @@ describe('what a push does', () => {
       items: {[getFeedItemId(ANN, 'anns')]: null},
       others: {[ANN]: {display_name: 'ANN', photo_url: ''}},
     });
-    await settle();
+    await settleTurns();
     expect(order(view)).toEqual(['ann', 'bob*']);
     expect(view.row(ANN)).toEqual({
       userID: ANN,
@@ -436,7 +429,7 @@ describe('what a push does', () => {
       items: wire(ANN, START, {...ABSENT, entries: {a: drink(START)}}),
       others: {[ANN]: null},
     });
-    await settle();
+    await settleTurns();
     expect(order(view)).toEqual(['ann*', 'bob*']);
     expect(drinksOf(view, ANN)).toEqual(['a']);
   });
@@ -455,7 +448,7 @@ describe('what a push does', () => {
       }),
       others: {[BOB]: null},
     });
-    await settle();
+    await settleTurns();
     // Nobody could say how old it is once the read has failed.
     expect(order(view)).toEqual(['ann?', 'bob?', 'kim']);
     expect(view.asOf()).toBeNull();
@@ -544,7 +537,7 @@ describe('how old the numbers are', () => {
     await setOffline(true);
     await view.again();
     answer();
-    await settle();
+    await settleTurns();
     expect(view.asOf()).toBe(START);
     await setOffline(false);
     await view.again();
@@ -555,7 +548,7 @@ describe('how old the numbers are', () => {
   it('ends with the app in the background, for every link', async () => {
     const view = await open();
     renderHook(() => useOpenJoinedEntries('-Another'));
-    await settle();
+    await settleTurns();
     expect(view.asOf()).toBeUndefined();
     expect(JoinedEntriesReads.isCurrent('-Another')).toBe(true);
 
@@ -627,7 +620,7 @@ describe('a push while the numbers are old', () => {
   it("doesn't make the others' look newer, and asks for them", async () => {
     const {view, answer} = await openAfterFailure();
     await push(news(BOB, ['b']));
-    await settle();
+    await settleTurns();
     expect(drinksOf(view, BOB)).toEqual(['b']);
     // It says nothing of Ann.
     expect([view.asOf(), view.statedAsOf()]).toEqual([NOW, NOW]);
@@ -640,7 +633,7 @@ describe('a push while the numbers are old', () => {
     expect(view.asOf()).toBeUndefined();
     expect(view.row(ANN)?.item?.session.name).toBe('Pub');
     await push(news(BOB, ['b', 'c']));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(2);
   });
 
@@ -649,13 +642,13 @@ describe('a push while the numbers are old', () => {
     await push(news(BOB, ['b']));
     await push(news(BOB, ['b', 'c']));
     await push(news(ANN, ['a']));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(2);
     await answer('unknown');
     expect(askedTimes()).toBe(2);
     expect(view.statedAsOf()).toBe(NOW);
     await push(news(ANN, ['a', 'd']));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(3);
   });
 
@@ -664,7 +657,7 @@ describe('a push while the numbers are old', () => {
     mockIsOnScreen = false;
     await view.again();
     await push(news(BOB, ['b']));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(1);
     view.unmount();
     await push(news(BOB, ['b', 'c']));
@@ -682,9 +675,9 @@ describe('when the live screen asks', () => {
     const turnTo = async (isTab: boolean) => {
       isInSight = isTab;
       rerender(undefined);
-      await settle();
+      await settleTurns();
     };
-    await settle();
+    await settleTurns();
     // Neither on the Add tab nor for somebody who joins meanwhile
     await Onyx.merge(LINK_KEY, link(ANN, BOB));
     await turnTo(false);
@@ -699,7 +692,7 @@ describe('when the live screen asks', () => {
     setInBackground(false);
     await turnTo(false);
     await push({items: wire(ANN, START), others: {[ANN]: null}});
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(1);
     await turnTo(true);
     // One read has whoever came meanwhile, too.
@@ -713,7 +706,7 @@ describe('when the live screen asks', () => {
     const answer = holdReads();
     const view = await open();
     await Onyx.merge(LINK_KEY, link(ANN, BOB));
-    await settle();
+    await settleTurns();
     // Answered before Bob was there
     onServer = {items: wire(ANN, START)};
     await answer();
@@ -730,7 +723,7 @@ describe('when the live screen asks', () => {
     const answer = holdReads();
     await open();
     await Onyx.merge(LINK_KEY, link(ANN, BOB));
-    await settle();
+    await settleTurns();
     await answer('unknown');
     expect(askedTimes()).toBe(1);
   });
@@ -740,7 +733,7 @@ describe('when the live screen asks', () => {
     await open();
     expect(askedTimes()).toBe(1);
     await Onyx.merge(LINK_KEY, {members: {[ANN]: {session_id: 'annsNext'}}});
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(2);
   });
 
@@ -773,7 +766,7 @@ describe('when the live screen asks', () => {
     await view.again();
     expect(jest.mocked(openJoinedEntries).mock.calls).toEqual([[LINK]]);
     renderHook(() => useJoinedRows(LINK));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(1);
   });
 
@@ -782,7 +775,7 @@ describe('when the live screen asks', () => {
     const view = await open();
     expect(askedTimes()).toBe(1);
     await Onyx.set(LINK_KEY, link(ANN));
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(1);
 
     await Onyx.merge(LINK_KEY, {
@@ -790,16 +783,16 @@ describe('when the live screen asks', () => {
         [BOB]: {status: 'invited', invited_by: ANN, invited_at: NOW},
       },
     });
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(1);
     await Onyx.merge(LINK_KEY, {
       members: {[BOB]: {status: 'active', session_id: 'bobs', joined_at: NOW}},
     });
-    await settle();
+    await settleTurns();
     expect(askedTimes()).toBe(2);
     await end(ANN, NOW);
     await Onyx.merge(LINK_KEY, {members: {[BOB]: null}});
-    await settle();
+    await settleTurns();
     expect(order(view)).toEqual(['ann?']);
     expect(askedTimes()).toBe(2);
   });
@@ -819,7 +812,7 @@ describe('when the live screen asks', () => {
     await setOffline(false);
     await view.again();
     await Onyx.merge(LINK_KEY, link(ANN, BOB));
-    await settle();
+    await settleTurns();
     expect(view.result.current).toEqual({rows: []});
     expect(openJoinedEntries).not.toHaveBeenCalled();
   });

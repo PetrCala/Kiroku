@@ -17,6 +17,7 @@ import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
 import ProfileScreen from '@screens/Profile/ProfileScreen';
 import ONYXKEYS from '@src/ONYXKEYS';
+import settleTurns from '../../utils/settleTurns';
 
 const ME = 'me';
 const ANN = 'ann';
@@ -300,13 +301,6 @@ let preferencesAreReady: Promise<void> = Promise.resolve();
 /** What the server waits for before it gives the sessions. */
 let sessionsAreReady: Promise<void> = Promise.resolve();
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 30);
-    });
-  });
-
 const mergeUsers = (users: Record<string, unknown>) =>
   Onyx.merge(ONYXKEYS.USER_DATA_LIST, users as never);
 
@@ -318,7 +312,7 @@ const written = () =>
 async function answerWrite(outcome: 'successData' | 'failureData') {
   const data = mockedWrite.mock.calls.at(-1)?.[2] as unknown as OnyxData;
   await act(() => Onyx.update(data[outcome]));
-  await settle();
+  await settleTurns();
 }
 
 async function open(
@@ -339,17 +333,17 @@ async function open(
     return <ProfileScreen {...props} />;
   };
   const view = render(profile());
-  await settle();
+  await settleTurns();
   return {
     unmount: view.unmount,
     rerender: async () => {
       view.rerender(profile());
-      await settle();
+      await settleTurns();
     },
     /** The same screen, with somebody else on it. */
     show: async (userID: string) => {
       view.rerender(profile(userID));
-      await settle();
+      await settleTurns();
     },
   };
 }
@@ -474,7 +468,7 @@ describe('a request that waits for an answer', () => {
   it('makes it the profile of a friend once accepted', async () => {
     await open(asked);
     press(ACCEPT);
-    await settle();
+    await settleTurns();
     expect(written()).toEqual([
       [WRITE_COMMANDS.ACCEPT_FRIEND_REQUEST, {fromUserId: ANN}],
     ]);
@@ -496,7 +490,7 @@ describe('a request that waits for an answer', () => {
   /** Accepts, and the server agrees. */
   async function becomeFriends() {
     press(ACCEPT);
-    await settle();
+    await settleTurns();
     mockTranslated.length = 0;
     areFriends = true;
     await answerWrite('successData');
@@ -514,7 +508,7 @@ describe('a request that waits for an answer', () => {
     expect(screen.queryByText(NOT_LOADED)).toBeNull();
 
     givePreferences();
-    await settle();
+    await settleTurns();
     expect(screen.queryByTestId('skeleton')).toBeNull();
     expect(screen.getByTestId('calendar').props.children).toBe('s1');
     expect(mockTranslated).not.toContain('profileScreen.privateTitle');
@@ -536,7 +530,7 @@ describe('a request that waits for an answer', () => {
       noAnswer = undefined;
       fireEvent.press(screen.getByText(TRY_AGAIN));
       expect(screen.getByTestId('skeleton')).toBeTruthy();
-      await settle();
+      await settleTurns();
       expect(screen.queryByText(NOT_LOADED)).toBeNull();
       expectMonth();
       expect(mockTranslated).not.toContain('profileScreen.privateTitle');
@@ -602,7 +596,7 @@ describe('a request that waits for an answer', () => {
     expect(screen.getByTestId('skeleton')).toBeTruthy();
 
     giveSessions();
-    await settle();
+    await settleTurns();
     expectMonth();
     expect(mockTranslated).not.toContain('homeScreen.stats.noChange');
     expect(mockTranslated).not.toContain('profileScreen.privateTitle');
@@ -627,12 +621,12 @@ describe('a request that waits for an answer', () => {
       readAgain();
       expect(screen.getByTestId('skeleton')).toBeTruthy();
       expect(screen.queryByText(NO_SESSIONS)).toBeNull();
-      await settle();
+      await settleTurns();
       expect(screen.getByText(NO_SESSIONS)).toBeTruthy();
 
       noSessionsAnswer = undefined;
       readAgain();
-      await settle();
+      await settleTurns();
       expectMonth();
     },
   );
@@ -640,7 +634,7 @@ describe('a request that waits for an answer', () => {
   it('leaves the profile without the buttons once declined', async () => {
     await open(asked);
     press(DECLINE);
-    await settle();
+    await settleTurns();
     expect(written()).toEqual([
       [WRITE_COMMANDS.DELETE_FRIEND_REQUEST, {otherUserId: ANN}],
     ]);
@@ -661,7 +655,7 @@ describe('a request that waits for an answer', () => {
     try {
       await open(asked);
       press(label);
-      await settle();
+      await settleTurns();
       await answerWrite('failureData');
       expect(screen.getByText(message)).toBeTruthy();
       expect(screen.getByLabelText(ACCEPT)).toBeTruthy();
@@ -684,7 +678,7 @@ describe('a request that waits for an answer', () => {
     await open(asked);
     expect(screen.queryByText(NOT_LOADED)).toBeNull();
     press(DECLINE);
-    await settle();
+    await settleTurns();
     expect(mockedWrite).toHaveBeenCalledTimes(1);
     // Still there, and waiting for the connection.
     press(ACCEPT);
@@ -698,7 +692,7 @@ describe('a request that waits for an answer', () => {
       await open({});
       expectNoAnswer();
       await act(() => mergeUsers({[ME]: asked}));
-      await settle();
+      await settleTurns();
       clock.mockReturnValue(1300);
       press(DECLINE);
       expect(mockedWrite).not.toHaveBeenCalled();
@@ -713,7 +707,7 @@ describe('a request that waits for an answer', () => {
   it('is gone when it is answered somewhere else', async () => {
     await open(asked);
     await act(() => mergeUsers({[ME]: {friend_requests: {[ANN]: null}}}));
-    await settle();
+    await settleTurns();
     expectNoAnswer();
   });
 });
@@ -758,7 +752,7 @@ describe("a friend's month", () => {
     noSessionsAnswer = {value: undefined};
     reconnect();
     expectMonth();
-    await settle();
+    await settleTurns();
     expectMonth();
   });
 
@@ -842,7 +836,7 @@ describe('"Add friend" on a stranger’s profile', () => {
   it('sends the request and says so', async () => {
     await open({});
     press(ADD);
-    await settle();
+    await settleTurns();
     expect(written()).toEqual([
       [WRITE_COMMANDS.SEND_FRIEND_REQUEST, {toUserId: ANN}],
     ]);
@@ -856,13 +850,13 @@ describe('"Add friend" on a stranger’s profile', () => {
   it('is there again, with the reason, after a refusal', async () => {
     await open({});
     press(ADD);
-    await settle();
+    await settleTurns();
     await answerWrite('failureData');
     expect(screen.getByTestId('error')).toBeTruthy();
     expect(screen.queryByText(SENT)).toBeNull();
 
     press(ADD);
-    await settle();
+    await settleTurns();
     expect(written()).toHaveLength(2);
     expect(screen.queryByTestId('error')).toBeNull();
     expect(screen.getByText(SENT)).toBeTruthy();
@@ -890,7 +884,7 @@ describe('"Add friend" on a stranger’s profile', () => {
   it('stays away for the visit in which a request was declined', async () => {
     const {unmount} = await open({friend_requests: {[ANN]: 'received'}});
     press(DECLINE);
-    await settle();
+    await settleTurns();
     await answerWrite('successData');
     expectNoAnswer();
     expect(isOffered()).toBe(false);
@@ -906,7 +900,7 @@ describe('"Add friend" on a stranger’s profile', () => {
       mergeUsers({bob: {profile: {display_name: 'Bob', photo_url: ''}}}),
     );
     press(DECLINE);
-    await settle();
+    await settleTurns();
     await answerWrite('successData');
 
     await show('bob');

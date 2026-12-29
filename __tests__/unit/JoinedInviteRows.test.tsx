@@ -26,6 +26,7 @@ import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {JoinedInvite} from '@src/types/onyx';
+import settleTurns from '../utils/settleTurns';
 
 const ME = 'me';
 const DAY = 24 * 60 * 60 * 1000;
@@ -129,13 +130,6 @@ jest.mock('@components/StackedAvatars', () => ({
 
 const mockDecline = jest.mocked(declineJoinedInvite);
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 20);
-    });
-  });
-
 function joinedInvite(overrides: Partial<JoinedInvite> = {}): JoinedInvite {
   return {
     joined_id: 'link',
@@ -156,7 +150,7 @@ async function have(me: Record<string, unknown>) {
       jana: {profile: {display_name: 'Jana', photo_url: ''}},
     },
   });
-  await settle();
+  await settleTurns();
 }
 
 const rowIDs = () =>
@@ -178,7 +172,7 @@ describe("Home's card", () => {
   it('has a row for an invite, which opens the screen that answers it', async () => {
     await have({joined_invites: {link: joinedInvite()}});
     render(<SessionInvitesCard />);
-    await settle();
+    await settleTurns();
     expect(screen.getByTestId('joined-invite-link')).toBeTruthy();
     expect(screen.getByText('Pivo')).toBeTruthy();
     // Taps right after the rows moved are dropped (`useSteadyPress`).
@@ -203,7 +197,7 @@ describe("Home's card", () => {
       joined_invites: {link: joinedInvite({invited_at: now - 2000})},
     });
     render(<SessionInvitesCard />);
-    await settle();
+    await settleTurns();
     fireEvent.press(screen.getByTestId('session-invites-card-toggle'));
     expect(rowIDs()).toEqual([
       'session-invite-name-new',
@@ -217,7 +211,7 @@ describe("Home's card", () => {
       joined_invites: {link: joinedInvite({invited_at: Date.now() - 8 * DAY})},
     });
     const {rerender} = render(<SessionInvitesCard />);
-    await settle();
+    await settleTurns();
     expect(screen.queryByTestId('session-invites-card')).toBeNull();
 
     mockAreJoinedOn = false;
@@ -254,12 +248,12 @@ describe('without a name', () => {
 
   it('goes by the hour of the friend who sent it, in both places', async () => {
     await haveDaysFrom(8);
-    await settle();
+    await settleTurns();
     render(<SessionInvitesCard />);
-    await settle();
+    await settleTurns();
     expect(screen.getByText('Friday night')).toBeTruthy();
     const {result} = renderHook(() => useWaitingNotifications());
-    await settle();
+    await settleTurns();
     expect(result.current[0].text).toBe('Invited you to Friday night');
   });
 
@@ -267,7 +261,7 @@ describe('without a name', () => {
     await Onyx.merge(ONYXKEYS.CONFIG, {feature_flags: {DAY_BOUNDARY: true}});
     await have(early());
     render(<SessionInvitesCard />);
-    await settle();
+    await settleTurns();
     expect(screen.getByText('Saturday morning')).toBeTruthy();
   });
 });
@@ -275,7 +269,7 @@ describe('without a name', () => {
 describe('waiting for you', () => {
   const show = async () => {
     const {result} = renderHook(() => useWaitingNotifications());
-    await settle();
+    await settleTurns();
     return result;
   };
 
@@ -304,12 +298,12 @@ describe('waiting for you', () => {
     await have({joined_invites: {link: joinedInvite()}});
     const result = await show();
     act(() => result.current[0].decline.onPress());
-    await settle();
+    await settleTurns();
     expect(mockDecline).toHaveBeenCalledWith('link');
     expect(result.current).toEqual([]);
 
     answer({kind: 'unknown'});
-    await settle();
+    await settleTurns();
     expect(Object.keys(result.current[0].errors ?? {})).toHaveLength(1);
     act(() => result.current[0].onDismissErrors?.());
     expect(result.current[0].errors).toBeUndefined();
@@ -320,7 +314,7 @@ describe('waiting for you', () => {
     await have({joined_invites: {link: joinedInvite()}});
     const result = await show();
     act(() => result.current[0].decline.onPress());
-    await settle();
+    await settleTurns();
     expect(result.current).toEqual([]);
   });
 
