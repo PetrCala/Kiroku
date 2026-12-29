@@ -261,7 +261,7 @@ Defaults nobody has confirmed:
 53. What a screen reader hears of the tiles: how many photos there are, at the end of the line's label, and no time (§9.4).
 54. The Czech wording: "1 fotografie", "2 fotografie", "5 fotografií".
 55. A running night's line reaches its latest photo when that was added after the page opened. An ended night keeps its end (§9.1).
-56. What is loaded, which costs data on a phone: every photo that steps in as soon as its page opens, also one that opens settled, every photo up to the one after the photo a play rests on, and the full-size file for a tile (§9.2, §9.4).
+56. What is loaded, which costs data on a phone: where the night can be played on this device, every photo that steps in as soon as its page opens, also a page that opens settled, every photo up to the one after the photo a play rests on, and the full-size file for a tile (§9.2, §9.4).
 
 ## 6. The flag
 
@@ -301,7 +301,7 @@ Known: when the first photo's image never loads, no photo steps in on that page,
 
 Known: when a touch ends a play within a few frames of a photo loading, the pager may not have got to that photo yet. The photo stays in view, a tap opens it, and the pager moves once the finger is up. A swipe in that moment starts from where the pager is. In a browser, which says nothing when a drag begins, such a swipe can also be sent back to the photo the play rests on.
 
-Known: until the list of played sessions is read, the first photo of a plain night stands 6% larger beside the empty number block. If the session turns out to have been played, it goes to its size at once, in the same moment the block fills.
+Known: until the list of played sessions is read, the first photo of a play where no photo steps in stands 6% larger beside the empty number block. If the session turns out to have been played, it goes to its size at once, in the same moment the block fills.
 
 Known: a photo's `added_at` is when the server got it. One taken in the night and uploaded after the session ended, as from a phone that was offline, is off the night: it has no tile and doesn't step in.
 
