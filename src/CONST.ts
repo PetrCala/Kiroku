@@ -185,13 +185,11 @@ const CONST = {
     FIRST_RUN_SETUP: false,
     // Joined sessions: each person keeps a session of their own, and a link
     // between them says they were out together. Unlike `SHARED_SESSIONS` there
-    // is no common session and no host. Off for store installs until it has
-    // been used on a real evening; test installs have it on
-    // (`INTERNAL_BUILD_FEATURES`). It only counts while `SESSION_OPS` and
-    // `SESSIONS_V2_SCHEMA` are on too (a round is an op, and names drinks by
-    // id); read it through `useJoinedSessionsEnabled` or
-    // `isJoinedSessionsEnabled`.
-    JOINED_SESSIONS: false,
+    // is no common session and no host. On for everyone since 1.0.6. It only
+    // counts while `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too (a round
+    // is an op, and names drinks by id); read it through
+    // `useJoinedSessionsEnabled` or `isJoinedSessionsEnabled`.
+    JOINED_SESSIONS: true,
     // The morning recap (docs/morning-recap.md): a full screen that opens the
     // day after a live session was left running, asks what's missing and ends
     // it. Off for store installs until it has been judged on real mornings;
@@ -229,10 +227,6 @@ const CONST = {
     // The new screen is best judged with a long history, which the accounts
     // made for testing don't have.
     NEW_STATISTICS: true,
-    // Friends with a test install go out with it before the stores get it.
-    // Test installs run on production, so kiroku-api's `/v1/joined-sessions`
-    // routes have to be there before a build with this in it goes out.
-    JOINED_SESSIONS: true,
     // It can only be judged the morning after a night out. Test installs run on
     // production, so what it saves there ends real sessions.
     MORNING_RECAP: true,

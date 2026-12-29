@@ -82,8 +82,8 @@ jest.setTimeout(30000);
 const ME = 'user-1';
 const LEVER: OnyxKey = `${ONYXKEYS.COLLECTION.SESSIONS_CALENDAR_MONTHS_BY_USER_ID}${ME}`;
 
-const RECENT = {start_time: subMonths(new Date(), 1).getTime()};
-const OLD = {start_time: subMonths(new Date(), 10).getTime()};
+const RECENT = {start_time: subMonths(new Date(), 1).getTime(), note: 'recent'};
+const OLD = {start_time: subMonths(new Date(), 10).getTime(), note: 'old'};
 
 type Data = Record<string, unknown>;
 
