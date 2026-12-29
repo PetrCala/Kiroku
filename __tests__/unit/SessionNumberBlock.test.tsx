@@ -500,6 +500,23 @@ describe('the number row', () => {
     expect(styles.sessionNumberRow).not.toHaveProperty('height');
   });
 
+  it('lets a joined row make the drinks as wide as they are', () => {
+    const styles = createStyles(lightTheme);
+
+    // Yoga turns `flexBasis: 'auto'` into 0 next to a `flex` above 0, and the
+    // drinks then have no width: the icon leaves the card, the count is gone.
+    expect(
+      StyleSheet.flatten([styles.sessionNumberDrinks, styles.joinedPageDrinks]),
+    ).toEqual(
+      expect.objectContaining({
+        flexGrow: 0,
+        flexShrink: 0,
+        flexBasis: 'auto',
+      }),
+    );
+    expect(styles.sessionNumberDrinks).not.toHaveProperty('flex');
+  });
+
   it('keeps the bar from screen readers', () => {
     renderBlock();
 
