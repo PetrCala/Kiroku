@@ -212,6 +212,19 @@ describe('getWaitingCards', () => {
     ).toEqual([]);
   });
 
+  it('has a card wait for a row that glides up through its place', () => {
+    // s1 and s2 are gone, so s3 goes from the third place to the first.
+    const before = keysOf([s1, s2, s3, s4]);
+    const now = keysOf([s3, s0, s4]);
+    expect(getWaitingCards(before, now, [keyOf('s0')])).toEqual([keyOf('s0')]);
+  });
+
+  it('has a card wait for an ad as for any other row', () => {
+    const before = keysOf([makeAd(0), s1]);
+    const now = keysOf([s0, makeAd(0), s1]);
+    expect(getWaitingCards(before, now, [keyOf('s0')])).toEqual([keyOf('s0')]);
+  });
+
   it('has nobody wait when nobody fades in', () => {
     expect(getWaitingCards(keysOf([s1, s2]), keysOf([s2, s1]), [])).toEqual([]);
   });
