@@ -1,8 +1,9 @@
 /**
- * Phase 0 web stub. Real multi-tab leader election (tracking clientIDs in Onyx so only one tab
- * processes the persisted write queue) is deferred to a later web increment — it needs an
- * `ACTIVE_CLIENTS` Onyx key + an `ActiveClients` action that Kiroku doesn't have yet (see #930/#934).
- * Until then web behaves like native: a single client that is always the leader.
+ * Every tab counts as the leader, so each one sends from the queue of unsent requests they share.
+ * A request may go out from two tabs, with the same idempotency key. The server applies a session write
+ * once and answers the second one from its record. Its other routes handle both.
+ * With one leading tab, a drink logged in another would wait for it, and a browser can freeze or slow
+ * down a tab in the background. `StoredRequestQueue` keeps the tabs from losing each other's requests.
  */
 import type {Init, IsClientTheLeader, IsReady} from './types';
 

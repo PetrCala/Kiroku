@@ -322,6 +322,24 @@ class JoinedStage {
   }
 
   /**
+   * Open the app a second time in the browser of somebody who is signed in, and
+   * wait for its Home. The two tabs share what the browser stores and nothing
+   * else, as real ones do. Pushes still go to the first one only.
+   */
+  async openTab(person: string): Promise<JoinedPerson> {
+    const {context} = this.browserOf(person);
+    const tab = new JoinedPerson(
+      person,
+      context,
+      await context.newPage(),
+      this.world,
+    );
+    await tab.install();
+    await new HomePage(tab.page).goto();
+    return tab;
+  }
+
+  /**
    * Let time pass at once, for the server and in every browser. What was due in
    * them meanwhile happens now, each thing once. Only for a world with a time of
    * its own (`startsAt`).
@@ -379,11 +397,15 @@ class JoinedStage {
 
   async close(): Promise<void> {
     await Promise.all(
-      [...this.people.values()].map(async ({page, context}) => {
+      [...this.people.values()].map(async ({context}) => {
         // Once the routes are gone, what the app still sends would reach the
         // real server.
         await context.setOffline(true);
-        await page.unrouteAll({behavior: 'ignoreErrors'});
+        await Promise.all(
+          context
+            .pages()
+            .map(page => page.unrouteAll({behavior: 'ignoreErrors'})),
+        );
         await context.close();
       }),
     );

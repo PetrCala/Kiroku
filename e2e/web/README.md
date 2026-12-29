@@ -94,6 +94,11 @@ flows the web surface can exercise:
   of it with the `JOINED_SESSIONS` flag off. Both browsers sign in with the one
   account, and a server played in the test (`fixtures/joinedWorld.ts`) takes
   them for two people, so nothing reaches the backend.
+- **Two tabs** (`two-tabs.spec.ts`): the app open twice in one browser, which
+  share one queue of unsent writes. A drink logged in a tab the other hasn't heard
+  from yet, drinks logged in both at once, and what two closed tabs left unsent
+  all reach the server, in order. It runs on the server of the joined sessions'
+  specs, with one person in it (`joined.openTab` opens the second tab).
 - **Morning recap** (`morning-recap.spec.ts`): the day after a night whose
   session was left running, the recap opens by itself, two missing drinks go in,
   and the session ends at the last of them, with a bar on Home that says so. An

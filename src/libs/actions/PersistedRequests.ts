@@ -2,6 +2,8 @@ import isEqual from 'lodash/isEqual';
 import Onyx from 'react-native-onyx';
 import {getLoggableRequest} from '@libs/API/privateCommands';
 import Log from '@libs/Log';
+import StoredRequestQueue from '@libs/StoredRequestQueue';
+import type {QueueChange} from '@libs/StoredRequestQueue/types';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Request} from '@src/types/onyx';
 
@@ -11,6 +13,14 @@ import type {Request} from '@src/types/onyx';
  */
 function markAsAttempted(request: Request): Request {
   return {...request, isRollbacked: true};
+}
+
+/** Whether two copies are of one write, marked as attempted or not. */
+function isSameWrite(a: Request, b: Request): boolean {
+  const key = a.data?.idempotencyKey;
+  return key
+    ? key === b.data?.idempotencyKey
+    : isEqual(markAsAttempted(a), markAsAttempted(b));
 }
 
 let persistedRequests: Request[] = [];
@@ -36,7 +46,7 @@ Onyx.connect({
     Log.info('[PersistedRequests] hit Onyx connect callback', false, {
       isValNullish: val == null,
     });
-    persistedRequests = val ?? [];
+    persistedRequests = StoredRequestQueue.withPendingChanges(val ?? []);
 
     if (ongoingRequest && persistedRequests.length > 0) {
       const nextRequestToProcess = persistedRequests.at(0);
@@ -74,7 +84,13 @@ Onyx.connect({
 function clear() {
   ongoingRequest = null;
   Onyx.set(ONYXKEYS.PERSISTED_ONGOING_REQUESTS, null);
-  return Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, []);
+  const cleared = StoredRequestQueue.storeChange(
+    () => [],
+    () => Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, []),
+  );
+  // Where that takes a moment, nothing may be sent from the old queue in it.
+  persistedRequests = StoredRequestQueue.withPendingChanges(persistedRequests);
+  return cleared;
 }
 
 function hasLoaded(): boolean {
@@ -107,11 +123,36 @@ function toStoredQueue(requests: Request[]): Request[] {
     : requests;
 }
 
+/**
+ * Store the queue after a change to it, which `persistedRequests` has already.
+ * In a browser another tab may have changed the stored queue meanwhile, so
+ * there `change` is made to that one (see `StoredRequestQueue`).
+ */
+function store(change: QueueChange): Promise<void> {
+  const sent = ongoingRequest;
+  const held = persistedRequests;
+  const isAttempted = (request: Request) =>
+    (!!sent && isSameWrite(sent, request)) ||
+    held.some(other => !!other.isRollbacked && isSameWrite(other, request));
+  return StoredRequestQueue.storeChange(
+    // What `toStoredQueue` marks, and what this app has put back to be retried.
+    stored =>
+      change(stored).map(request =>
+        isAttempted(request) ? markAsAttempted(request) : request,
+      ),
+    () =>
+      Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(persistedRequests)),
+  );
+}
+
 function save(requestToPersist: Request) {
   // If the command is not in the keepLastInstance array, add the new request as usual
-  const requests = [...persistedRequests, requestToPersist];
-  persistedRequests = requests;
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(requests)).then(() => {
+  persistedRequests = [...persistedRequests, requestToPersist];
+  store(stored =>
+    stored.some(request => isSameWrite(request, requestToPersist))
+      ? stored
+      : [...stored, requestToPersist],
+  ).then(() => {
     Log.info(
       `[SequentialQueue] '${requestToPersist.command}' command queued. Queue length is ${getLength()}`,
     );
@@ -138,9 +179,18 @@ function endRequestAndRemoveFromQueue(requestToRemove: Request) {
   // already dropped the request, the value written below is the same one.
   notify();
 
-  Onyx.multiSet({
-    [ONYXKEYS.PERSISTED_REQUESTS]: persistedRequests,
-  }).then(() => {
+  StoredRequestQueue.storeChange(
+    stored => {
+      const first = stored.findIndex(request =>
+        isSameWrite(request, requestToRemove),
+      );
+      return stored.filter((_, i) => i !== first);
+    },
+    () =>
+      Onyx.multiSet({
+        [ONYXKEYS.PERSISTED_REQUESTS]: persistedRequests,
+      }),
+  ).then(() => {
     Log.info(
       `[SequentialQueue] '${requestToRemove.command}' removed from the queue. Queue length is ${getLength()}`,
     );
@@ -152,18 +202,21 @@ function deleteRequestsByIndices(indices: number[]) {
   const indicesSet = new Set(indices);
 
   // Create a new array excluding elements at the specified indices
+  const removed = persistedRequests.filter((_, index) => indicesSet.has(index));
   persistedRequests = persistedRequests.filter(
     (_, index) => !indicesSet.has(index),
   );
 
   // Update the persisted requests in storage or state as necessary
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(persistedRequests)).then(
-    () => {
-      Log.info(
-        `Multiple (${indices.length}) requests removed from the queue. Queue length is ${persistedRequests.length}`,
-      );
-    },
-  );
+  store(stored =>
+    stored.filter(
+      request => !removed.some(other => isSameWrite(other, request)),
+    ),
+  ).then(() => {
+    Log.info(
+      `Multiple (${indices.length}) requests removed from the queue. Queue length is ${persistedRequests.length}`,
+    );
+  });
 }
 
 function update(oldRequestIndex: number, newRequest: Request) {
@@ -176,7 +229,18 @@ function update(oldRequestIndex: number, newRequest: Request) {
   });
   requests.splice(oldRequestIndex, 1, newRequest);
   persistedRequests = requests;
-  Onyx.set(ONYXKEYS.PERSISTED_REQUESTS, toStoredQueue(requests));
+  store(stored => {
+    if (stored.some(request => isSameWrite(request, newRequest))) {
+      return stored;
+    }
+    const index = stored.findIndex(
+      request => !!oldRequest && isSameWrite(request, oldRequest),
+    );
+    // Another tab has had the old one answered. The new one still has to go.
+    return index === -1
+      ? [...stored, newRequest]
+      : stored.map((request, i) => (i === index ? newRequest : request));
+  });
 }
 
 function processNextRequest(): Request | null {
