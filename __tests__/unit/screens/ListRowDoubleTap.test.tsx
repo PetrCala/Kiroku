@@ -20,6 +20,7 @@ import BlockedUsersScreen from '@screens/Settings/Privacy/BlockedUsersScreen';
 import FriendRequestScreen from '@screens/Social/FriendRequestScreen';
 import {respondToSessionInvite} from '@userActions/SharedSession';
 import ONYXKEYS from '@src/ONYXKEYS';
+import settleTurns from '../../utils/settleTurns';
 
 const ME = 'me';
 
@@ -198,17 +199,10 @@ type Written = {
 };
 let written: Written[] = [];
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 20);
-    });
-  });
-
 /** The server's answer to the write with this number, first is 0. */
 async function answer(index: number, kind: 'successData' | 'failureData') {
   await act(() => Onyx.update(written[index][kind]));
-  await settle();
+  await settleTurns();
 }
 
 /** Whom the calls were about, in the order they went out. */
@@ -230,7 +224,7 @@ async function tapFirst(button: string | RegExp, at: number) {
   if (first) {
     fireEvent.press(first);
   }
-  await settle();
+  await settleTurns();
 }
 
 const profile = (name: string) => ({
@@ -245,7 +239,7 @@ const PEOPLE = {
 async function open(screenToOpen: ReactNode, data: Record<string, unknown>) {
   await Onyx.multiSet(data as Parameters<typeof Onyx.multiSet>[0]);
   render(screenToOpen as React.ReactElement);
-  await settle();
+  await settleTurns();
 }
 const openWithMe = (screenToOpen: ReactNode, me: Record<string, unknown>) =>
   open(screenToOpen, {
@@ -369,7 +363,7 @@ describe('the friend requests', () => {
     // And up again once it's closed.
     clock = 3000;
     await act(() => Onyx.merge(ONYXKEYS.FRIENDS_METADATA, {ann: null}));
-    await settle();
+    await settleTurns();
     clock = 3250;
     removeBob();
     expect(removed()).toEqual([]);

@@ -8,6 +8,7 @@ import {markFeedItemsSeen} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {SessionFeedSeen} from '@src/types/onyx';
+import settleTurns from '../utils/settleTurns';
 
 // Reading the feed isn't what this is about, and the real one reaches native
 // modules Jest can't load.
@@ -17,12 +18,6 @@ jest.mock('@libs/API', () => ({
 }));
 
 const UID = 'u1';
-
-/** Onyx batches its writes and its subscribers hear of them a moment later. */
-const settle = () =>
-  new Promise<void>(resolve => {
-    setTimeout(resolve, 20);
-  });
 
 function friends(sessionId: string, isOwn = false): SessionFeedItem {
   return {
@@ -53,12 +48,12 @@ async function render(initialProps: Props) {
       useNewFeedItems(UID, items, visit, hasLoaded),
     {initialProps},
   );
-  await act(settle);
+  await settleTurns();
   return {
     ...view,
     update: async (props: Props) => {
       view.rerender(props);
-      await act(settle);
+      await settleTurns();
     },
   };
 }
@@ -66,7 +61,7 @@ async function render(initialProps: Props) {
 beforeAll(() => Onyx.init({keys: ONYXKEYS}));
 beforeEach(async () => {
   await Onyx.clear();
-  await settle();
+  await settleTurns();
 });
 
 describe('useNewFeedItems', () => {
@@ -96,18 +91,18 @@ describe('useNewFeedItems', () => {
   });
 
   it('keeps the count while cards scroll by, and drops it on the next visit', async () => {
-    await act(async () => {
+    act(() => {
       markFeedItemsSeen(UID, []);
-      await settle();
     });
+    await settleTurns();
     const items = [friends('s1'), friends('s2')];
     const view = await render({items, visit: 1, hasLoaded: true});
     expect(view.result.current.count).toBe(2);
 
-    await act(async () => {
+    act(() => {
       view.result.current.markSeen([items[0], friends('mine', true)]);
-      await settle();
     });
+    await settleTurns();
     expect(view.result.current.count).toBe(2);
     expect(Object.keys((await readRecord())?.[UID] ?? {})).toEqual(['ann_s1']);
 
@@ -116,16 +111,16 @@ describe('useNewFeedItems', () => {
   });
 
   it('counts nothing on the next visit once all are marked, but what came since', async () => {
-    await act(async () => {
+    act(() => {
       markFeedItemsSeen(UID, []);
-      await settle();
     });
+    await settleTurns();
     const items = [friends('s1'), friends('s2'), friends('s3')];
     const view = await render({items, visit: 1, hasLoaded: true});
-    await act(async () => {
+    act(() => {
       view.result.current.markAllSeen();
-      await settle();
     });
+    await settleTurns();
 
     await view.update({items, visit: 2, hasLoaded: true});
     expect(view.result.current.count).toBe(0);
@@ -149,7 +144,7 @@ describe('useNewFeedItems', () => {
         {joinedID: 'link', parts: [mine, ...parts]},
       ]),
     );
-    await act(settle);
+    await settleTurns();
     expect(Object.keys((await readRecord())?.[UID] ?? {}).sort()).toEqual([
       'ann_s1',
       'ann_s2',
@@ -157,19 +152,19 @@ describe('useNewFeedItems', () => {
   });
 
   it('marks no more than the page that counts', async () => {
-    await act(async () => {
+    act(() => {
       markFeedItemsSeen(UID, []);
-      await settle();
     });
+    await settleTurns();
     const pageSize = CONST.SESSION_FEED_PAGE_SIZE;
     const items = Array.from({length: pageSize + 5}, (_, index) =>
       friends(`s${index}`),
     );
     const view = await render({items, visit: 1, hasLoaded: true});
-    await act(async () => {
+    act(() => {
       view.result.current.markAllSeen();
-      await settle();
     });
+    await settleTurns();
     expect(Object.keys((await readRecord())?.[UID] ?? {})).toHaveLength(
       pageSize,
     );
@@ -180,17 +175,17 @@ describe('markFeedItemsSeen', () => {
   it('forgets the ones seen longest ago past the limit', async () => {
     const limit = CONST.SESSION_FEED_SEEN_LIMIT;
     markFeedItemsSeen(UID, ['oldest'], 1);
-    await settle();
+    await settleTurns();
     markFeedItemsSeen(
       UID,
       Array.from({length: limit - 1}, (_, index) => `s${index}`),
       2,
     );
-    await settle();
+    await settleTurns();
     expect(Object.keys((await readRecord())?.[UID] ?? {})).toHaveLength(limit);
 
     markFeedItemsSeen(UID, ['newest'], 3);
-    await settle();
+    await settleTurns();
     const record = (await readRecord())?.[UID] ?? {};
     expect(Object.keys(record)).toHaveLength(limit);
     expect(record).toHaveProperty('newest');
@@ -199,10 +194,10 @@ describe('markFeedItemsSeen', () => {
 
   it('keeps when a card was first seen, and other users apart', async () => {
     markFeedItemsSeen(UID, ['s1'], 1);
-    await settle();
+    await settleTurns();
     markFeedItemsSeen(UID, ['s1'], 2);
     markFeedItemsSeen('u2', ['s1'], 3);
-    await settle();
+    await settleTurns();
     expect(await readRecord()).toEqual({[UID]: {s1: 1}, u2: {s1: 3}});
   });
 });

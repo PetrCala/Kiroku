@@ -166,11 +166,17 @@ function mount() {
   app = create(<Kiroku />);
 }
 
-/** Give React and Onyx the time to do whatever they have waiting. */
-function settle(): Promise<void> {
-  return new Promise(resolve => {
-    setTimeout(resolve, 30);
-  });
+/**
+ * Let React and Onyx do whatever they have waiting. By turns of the event loop,
+ * as in `settleTurns`, but without its `act`: the app is mounted outside one.
+ */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    // eslint-disable-next-line no-await-in-loop -- one turn after another
+    await new Promise<void>(resolve => {
+      setTimeout(resolve, 0);
+    });
+  }
 }
 
 /**

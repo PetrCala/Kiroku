@@ -24,6 +24,7 @@ import type {
   JoinedInvite,
   JoinedSession,
 } from '@src/types/onyx';
+import settleTurns from '../utils/settleTurns';
 
 const ME = 'me';
 const ANN = 'ann';
@@ -77,14 +78,6 @@ jest.mock('@hooks/useNetwork', () => ({
 jest.mock('@userActions/JoinedSession', () => ({
   openJoinedSession: jest.fn(),
 }));
-
-const settle = () =>
-  act(
-    () =>
-      new Promise<void>(resolve => {
-        setTimeout(resolve, 20);
-      }),
-  );
 
 function session(
   start: number,
@@ -141,7 +134,7 @@ beforeEach(async () => {
   mockFriends = {[ANN]: true, [BOB]: true};
   mockBlocked = undefined;
   await Onyx.clear();
-  await settle();
+  await settleTurns();
 });
 
 describe('the feed', () => {
@@ -151,7 +144,7 @@ describe('the feed', () => {
     );
   const render = async () => {
     const view = renderHook(() => useSessionFeed(ME, true));
-    await settle();
+    await settleTurns();
     return view;
   };
 
@@ -179,10 +172,10 @@ describe('the feed', () => {
   it('leaves out a session while its delete can be undone, and only that', async () => {
     const view = await render();
     await hold('mine');
-    await settle();
+    await settleTurns();
     expect(read(view)).toEqual([['anns'], ['alone'], ['bobs']]);
     await hold(null);
-    await settle();
+    await settleTurns();
     expect(read(view)[0]).toEqual(['mine', 'anns']);
   });
 
@@ -197,7 +190,7 @@ describe('the feed', () => {
 describe('useJoinedEntries', () => {
   const render = async (joinedID: string | undefined = LINK) => {
     const view = renderHook(() => useJoinedEntries(joinedID));
-    await settle();
+    await settleTurns();
     return view;
   };
   const parts = (view: Awaited<ReturnType<typeof render>>) =>
@@ -229,7 +222,7 @@ describe('useJoinedEntries', () => {
       },
       others: {kim},
     });
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['mine', 'bobs', 'anns']);
     expect(view.result.current).toMatchObject({
       others: [{userID: 'kim', profile: kim}],
@@ -251,7 +244,7 @@ describe('useJoinedEntries', () => {
       as_of: START,
       items: wire(ANN, 'anns', START - HOUR, LINK),
     });
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['mine', 'anns', 'bobs']);
     expect(view.result.current.parts[1].session.start_time).toBe(START - HOUR);
     expect(view.result.current.hasLoaded).toBe(false);
@@ -261,7 +254,7 @@ describe('useJoinedEntries', () => {
       as_of: START,
       others: {[BOB]: {display_name: 'Bob', photo_url: ''}},
     });
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['mine', 'anns']);
 
     await Onyx.set(ENTRIES_KEY, {
@@ -271,7 +264,7 @@ describe('useJoinedEntries', () => {
         ...wire(ANN, 'anns', START - HOUR, LINK),
       },
     });
-    await settle();
+    await settleTurns();
     expect(view.result.current.hasLoaded).toBe(true);
   });
 
@@ -295,19 +288,19 @@ describe('useJoinedEntries', () => {
 
     // The delete can still be undone.
     await hold('mine');
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['anns']);
     expect(view.result.current.ownSessionId).toBeUndefined();
     await hold(null);
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['mine', 'anns']);
 
     await seedOwn({mine: session(START)});
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['anns']);
 
     await seedOwn({});
-    await settle();
+    await settleTurns();
     expect(parts(view)).toEqual(['anns']);
   });
 
@@ -357,7 +350,7 @@ describe('useJoinedSession', () => {
   };
   const render = async (joinedID?: string) => {
     const view = renderHook(() => useJoinedSession(joinedID));
-    await settle();
+    await settleTurns();
     return view.result.current;
   };
 
@@ -447,7 +440,7 @@ describe('useSessionsForInvite', () => {
   };
   const render = async (given: JoinedInvite | undefined, now = NOW) => {
     const view = renderHook(() => useSessionsForInvite(given, now));
-    await settle();
+    await settleTurns();
     return view.result.current.map(({sessionId}) => sessionId);
   };
 

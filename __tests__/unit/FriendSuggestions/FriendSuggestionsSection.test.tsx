@@ -29,6 +29,7 @@ import type {
   FriendSuggestions,
   Locale,
 } from '@src/types/onyx';
+import settleTurns from '../../utils/settleTurns';
 
 const ME = 'me';
 
@@ -218,13 +219,6 @@ const mockedRead = jest.mocked(API.makeRequestWithSideEffects);
 const written = () =>
   mockedWrite.mock.calls.map(([command, parameters]) => [command, parameters]);
 
-const settle = () =>
-  act(async () => {
-    await new Promise<void>(resolve => {
-      setTimeout(resolve, 20);
-    });
-  });
-
 /** Past the moment in which a tap after the cards moved isn't taken. */
 let clock = 0;
 const waitForSteadyCards = () => {
@@ -275,13 +269,13 @@ async function open(
   const view = render(
     <FriendSuggestionsSection userID={ME} isAllowed={isAllowed} />,
   );
-  await settle();
+  await settleTurns();
   waitForSteadyCards();
   return {
     /** Home has a place for the row, or none, from now on. */
     setIsAllowed: async (next: boolean) => {
       view.rerender(<FriendSuggestionsSection userID={ME} isAllowed={next} />);
-      await settle();
+      await settleTurns();
     },
   };
 }
@@ -294,12 +288,12 @@ const getCards = () =>
     .map(({props}) => String(props.testID).replace('friend-suggestion-', ''));
 const pressLabel = async (label: string) => {
   fireEvent.press(screen.getByLabelText(label));
-  await settle();
+  await settleTurns();
 };
 const answerWrite = async (outcome: 'successData' | 'failureData') => {
   const data = mockedWrite.mock.calls.at(-1)?.[2] as unknown as OnyxData;
   await act(() => Onyx.update(data[outcome]));
-  await settle();
+  await settleTurns();
 };
 const read = (key: string) =>
   new Promise<unknown>(resolve => {
@@ -327,7 +321,7 @@ beforeEach(async () => {
     {optimisticData}: OnyxData,
   ) => Onyx.update(optimisticData)) as unknown as typeof API.write);
   await Onyx.clear();
-  await settle();
+  await settleTurns();
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -493,7 +487,7 @@ describe('the end of the row and its menu', () => {
     await open();
     await pressLabel('Suggestion options');
     fireEvent.press(screen.getByText('Hide for 30 days'));
-    await settle();
+    await settleTurns();
     expect(written()).toEqual([[WRITE_COMMANDS.SNOOZE_FRIEND_SUGGESTIONS, {}]]);
     expect(screen.toJSON()).toBeNull();
   });
@@ -534,7 +528,7 @@ describe('a use, which keeps the row from resting', () => {
       await pressLabel('Suggestion options');
       expect(await read(PACING)).toBeUndefined();
       fireEvent.press(screen.getByText(choice));
-      await settle();
+      await settleTurns();
       expect(await read(PACING)).toMatchObject({untouched_days: 0});
     },
   );
@@ -548,7 +542,7 @@ describe('a use, which keeps the row from resting', () => {
         layoutMeasurement: {width: 393, height: 200},
       },
     });
-    await settle();
+    await settleTurns();
     expect(await read(PACING)).toMatchObject({untouched_days: 0});
   });
 });
@@ -620,7 +614,7 @@ it('is where it was scrolled to when it comes back', async () => {
   fireEvent.scroll(screen.getByTestId('friend-suggestions-scroll'), {
     nativeEvent: {contentOffset: {x: 160, y: 0}},
   });
-  await settle();
+  await settleTurns();
   expect(mockScrollTo).not.toHaveBeenCalled();
   await setIsAllowed(false);
   expect(getCards()).toEqual([]);
