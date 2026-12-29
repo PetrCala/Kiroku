@@ -2199,10 +2199,10 @@ export default {
     couldNotLoad: 'Relace se nepodařilo načíst.',
     tryAgain: 'Zkusit znovu',
     leave: 'Odpojit se',
-    leaveDescription: 'Vaše relace zůstane, jen samostatně',
+    leaveDescription: 'Relace i drinky vám zůstanou',
     leaveTitle: 'Odpojit se od ostatních?',
     leavePrompt:
-      'Vaše relace zůstane, jak je, i se všemi drinky. Jen už se nebude ukazovat společně s ostatními.',
+      'Relace i drinky vám zůstanou. Společně s ostatními se už relace ukazovat nebude.',
     stay: 'Zůstat',
   },
   joinedSession: {
