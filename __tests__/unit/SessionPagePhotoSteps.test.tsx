@@ -8,7 +8,13 @@
  * and whether a finger is ever lost can only be seen on a phone.
  */
 import React from 'react';
-import {act, fireEvent, render, screen} from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import {StyleSheet} from 'react-native';
 import type {ScrollViewProps, ViewStyle} from 'react-native';
 import type * as Reanimated from 'react-native-reanimated';
@@ -16,6 +22,7 @@ import type {FeedPhoto} from '@components/SessionFeed/useFeedPhotos';
 import {getSessionReplayTimeline} from '@libs/SessionReplay';
 import type {
   SessionReplayDrive,
+  SessionReplayPhoto,
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
@@ -122,13 +129,17 @@ jest.mock('@components/Pressable', () => {
   };
 });
 
-/** The images on the screen: which photo, and how to say it has loaded. */
-type MockImageProps = {source: {uri: string}; onLoad?: () => void};
+/** The images on the screen: which photo, and how to say it has loaded or won't. */
+type MockImageProps = {
+  source: {uri: string};
+  onLoad?: () => void;
+  onError?: () => void;
+};
 jest.mock('expo-image', () => {
   const {View} = require('react-native') as {View: React.ElementType};
   return {
-    Image: ({source, onLoad}: MockImageProps) => (
-      <View testID={`image-${source.uri}`} onLoad={onLoad} />
+    Image: ({source, onLoad, onError}: MockImageProps) => (
+      <View testID={`image-${source.uri}`} onLoad={onLoad} onError={onError} />
     ),
   };
 });
@@ -224,8 +235,13 @@ function makeClock(start: number): Clock {
 }
 
 const onOpenPhoto = jest.fn();
+const onLoadError = jest.fn();
 
-function show(replay: SessionReplayDrive | undefined, photos = PHOTOS) {
+function show(
+  replay: SessionReplayDrive | undefined,
+  photos = PHOTOS,
+  nightPhotos?: SessionReplayPhoto[],
+) {
   const element = (drive: typeof replay, list: FeedPhoto[]) => (
     <SessionPagePhotos
       testID="page"
@@ -233,8 +249,9 @@ function show(replay: SessionReplayDrive | undefined, photos = PHOTOS) {
       numbers={NUMBERS}
       width={WIDTH}
       replay={drive}
+      nightPhotos={nightPhotos}
       onOpenPhoto={onOpenPhoto}
-      onLoadError={jest.fn()}
+      onLoadError={onLoadError}
     />
   );
   const view = render(element(replay, photos));
@@ -249,6 +266,10 @@ async function moveTo(clock: Clock, time: number) {
     await Promise.resolve();
   });
 }
+
+/** The pager's own image of a photo, and the one that lies over the pager. */
+const imageIn = (part: 'pager' | 'page-photo-steps', id: string) =>
+  within(screen.getByTestId(part, HIDDEN)).getByTestId(`image-${id}`, HIDDEN);
 
 /** Every image of these photos on the screen loads: the pager's and the cover's. */
 function load(...ids: string[]) {
@@ -290,6 +311,7 @@ beforeEach(() => {
   mockSentTo.length = 0;
   mockPager.isMoving = true;
   onOpenPhoto.mockClear();
+  onLoadError.mockClear();
 });
 
 describe('a play where photos step in', () => {
@@ -370,6 +392,38 @@ describe('a play where photos step in', () => {
     expect(mockSentTo).toEqual([WIDTH]);
     expect(isCovered()).toBe(false);
     expect(countText()).toBe('"2/3"');
+  });
+
+  it.each([
+    ['over the pager', 'page-photo-steps'],
+    ['in the pager', 'pager'],
+  ] as const)('leaves out a photo that has only loaded %s', async (_, part) => {
+    const {clock, update} = await startPlay('one', 'three');
+    fireEvent(imageIn(part, 'two'), 'load');
+    await moveTo(clock, momentOf('two') + 1);
+    await moveTo(clock, momentOf('two') + PHOTO_FADE);
+    update();
+
+    expect(opacityOf('page-photo-step-two')).toBe(0);
+    expect(countText()).toBe('"1/3"');
+  });
+
+  it('leaves out a photo whose image fails, and goes on with the rest', async () => {
+    const {clock, update} = await startPlay('one', 'three');
+    fireEvent(imageIn('pager', 'two'), 'error');
+    expect(onLoadError).toHaveBeenCalledWith(TWO);
+
+    await moveTo(clock, momentOf('two') + PHOTO_FADE);
+    update();
+    expect(opacityOf('page-photo-step-two')).toBe(0);
+    expect(countText()).toBe('"1/3"');
+
+    await moveTo(clock, momentOf('three') + PHOTO_FADE);
+    await moveTo(clock, PLAY_MAX);
+    update();
+    expect(opacityOf('page-photo-step-three')).toBe(1);
+    expect(isCovered()).toBe(false);
+    expect(countText()).toBe('"3/3"');
   });
 
   it('rests on the first photo when none of the others loads', async () => {
@@ -512,11 +566,51 @@ describe('photos that change during a play', () => {
   });
 });
 
+describe('the first play on a page that opened settled', () => {
+  // The second photo is a minute into the night, so its moment is right at
+  // the start of the play.
+  const EARLY = [ONE, feedPhoto('two', '20:06'), THREE];
+  const EARLY_TIMELINE = timelineOf(EARLY);
+
+  it('has the photos up before it, unseen, with the pager on the first', () => {
+    show(undefined, EARLY, EARLY_TIMELINE.photos);
+
+    expect(isCovered()).toBe(false);
+    expect(opacityOf('page-photo-step-two')).toBe(0);
+    expect(countText()).toBe('"1/3"');
+    expect(mockSentTo).toEqual([]);
+  });
+
+  it('brings in a photo from the start of the night, and replaces no view', async () => {
+    const update = show(undefined, EARLY, EARLY_TIMELINE.photos);
+    load('one', 'two', 'three');
+    const parts = ['pager', 'page-photo-steps', 'page-photo-step-two'];
+    const before = parts.map(id => screen.getByTestId(id, HIDDEN));
+
+    // The tap: the page gets its drive, and the clock runs at once.
+    const clock = makeClock(0);
+    update({time: clock, timeline: EARLY_TIMELINE});
+    await moveTo(clock, 0);
+    expect(isCovered()).toBe(true);
+    const moment = EARLY_TIMELINE.photos?.at(1)?.at ?? NaN;
+    expect(moment).toBeLessThan(40);
+    await moveTo(clock, moment + 16);
+    await moveTo(clock, moment + PHOTO_FADE);
+    update({time: clock, timeline: EARLY_TIMELINE});
+
+    expect(opacityOf('page-photo-step-two')).toBe(1);
+    expect(countText()).toBe('"2/3"');
+    parts.forEach((id, index) =>
+      expect(screen.getByTestId(id, HIDDEN)).toBe(before[index]),
+    );
+  });
+});
+
 describe('which images are loaded', () => {
   const imagesOf = (id: string) =>
     screen.queryAllByTestId(`image-${id}`, HIDDEN).length;
 
-  it('is the first two on a page that opens settled, as it always was', () => {
+  it('is the first two on a page whose night cannot be played, as it always was', () => {
     show(undefined);
     expect(PHOTOS.map(({id}) => imagesOf(id))).toEqual([1, 1, 0]);
     expect(screen.queryByTestId('page-photo-steps', HIDDEN)).toBeNull();
@@ -524,6 +618,11 @@ describe('which images are loaded', () => {
 
   it('is every photo that steps in on a page whose night plays, in the pager and over it', () => {
     show({time: makeClock(0), timeline: TIMELINE});
+    expect(PHOTOS.map(({id}) => imagesOf(id))).toEqual([2, 2, 2]);
+  });
+
+  it('is the same on a page that opens settled and can play its night', () => {
+    show(undefined, PHOTOS, TIMELINE.photos);
     expect(PHOTOS.map(({id}) => imagesOf(id))).toEqual([2, 2, 2]);
   });
 });
@@ -534,7 +633,7 @@ describe('a play where no photo steps in', () => {
     throw new Error('This night should have a play.');
   }
   const scaleNow = () => {
-    let view = screen.getByTestId('image-one', HIDDEN).parent;
+    let view = imageIn('pager', 'one').parent;
     while (
       view &&
       !StyleSheet.flatten(view.props.style as ViewStyle)?.transform
@@ -576,8 +675,7 @@ describe('a play where no photo steps in', () => {
   });
 
   it('does not zoom when a photo steps in', () => {
-    // Without a photo over the pager yet, so that there's one first image.
-    show({time: makeClock(0), timeline: TIMELINE}, [ONE]);
+    show({time: makeClock(0), timeline: TIMELINE});
     expect(scaleNow()).toBe(1);
   });
 });

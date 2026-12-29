@@ -221,6 +221,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   // section "The night" (docs/session-replay.md, 8).
   const {
     drive,
+    nightPhotos,
     night,
     onNumberPress,
     onTouchStart,
@@ -553,6 +554,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
                 numbers={topNumbers}
                 width={pageWidth}
                 replay={drive}
+                nightPhotos={nightPhotos}
                 onNumberPress={onNumberPress}
                 onOpenPhoto={setTopViewerIndex}
                 onLoadError={photo => onTopPhotoLoadError(photo.id)}

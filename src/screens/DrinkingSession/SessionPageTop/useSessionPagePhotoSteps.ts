@@ -39,6 +39,9 @@ type PhotoStepReport = {
 type UseSessionPagePhotoStepsParams = {
   replay: SessionReplayDrive | undefined;
 
+  /** The photos on the night while there's no `replay` and it can be played */
+  nightPhotos: SessionReplayPhoto[] | undefined;
+
   /** The photos of the pager, in its order */
   photos: FeedPhoto[];
 
@@ -51,7 +54,10 @@ type UseSessionPagePhotoStepsParams = {
 };
 
 type SessionPagePhotoStepsState = {
-  /** The photos that step in during a play, in its order. Empty when none does. */
+  /**
+   * The photos that step in during a play, in its order. Empty when none does.
+   * They're known before the page has a play, for their images to load.
+   */
   steps: PhotoStep[];
 
   /** Which of them are in the play, for drawing them from the clock */
@@ -107,6 +113,7 @@ const NO_STEPS: PhotoStep[] = [];
  */
 function useSessionPagePhotoSteps({
   replay,
+  nightPhotos,
   photos,
   page,
   width,
@@ -116,7 +123,7 @@ function useSessionPagePhotoSteps({
   const timeline = replay?.timeline;
   const photosById = new Map(photos.map(photo => [photo.id, photo]));
   const steps =
-    timeline?.photos?.flatMap(step => {
+    (timeline ? timeline.photos : nightPhotos)?.flatMap(step => {
       const photo = photosById.get(step.id);
       return step.steps && photo ? [{step, photo}] : [];
     }) ?? NO_STEPS;

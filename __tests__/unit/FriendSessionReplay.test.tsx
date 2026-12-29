@@ -1115,6 +1115,23 @@ describe('a timed night with photos', () => {
     expectAtRest();
   });
 
+  it('has them up on a page that opens settled, before a tap plays the night', async () => {
+    await seedNight({p1: photo('one', '20:15'), p2: photo('two', '21:40')});
+    await renderPage();
+    await arrive();
+    await land();
+    screen.unmount();
+    mockNumberBlock.mockClear();
+
+    await renderPage();
+    await arrive();
+
+    expect(drive()).toBeUndefined();
+    expect(
+      screen.getByTestId('friend-session-photo-step-p2', HIDDEN),
+    ).toBeTruthy();
+  });
+
   it('has no photo step in when only the first was added on the night', async () => {
     // The first is on the night, and the other was added the next day.
     await seedNight({p1: photo('one', '20:15'), p2: photo('two', '11:00')});

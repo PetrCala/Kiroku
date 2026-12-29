@@ -615,6 +615,22 @@ const tapNumber = async () => {
   await settleTurns(3);
 };
 
+/** The number and the scale are laid out along the photo's bottom. */
+function layOutNumber() {
+  fireEvent(screen.getByTestId('own-session-photo-number', HIDDEN), 'layout', {
+    nativeEvent: {
+      layout: {x: 0, y: 0, width: WIDTH, height: NUMBER_HEIGHT},
+    },
+  });
+}
+
+const tapPhotoAt = async (locationY: number) => {
+  fireEvent.press(screen.getByTestId('own-session-photo-0'), {
+    nativeEvent: {locationY},
+  });
+  await settleTurns(3);
+};
+
 const STATS = ['duration', 'units', 'drinks'].map(
   stat => `session-stat-${stat}`,
 );
@@ -1003,26 +1019,6 @@ describe('with the replay on, a session with photos', () => {
     mockSessions = {[SESSION_ID]: {...SESSION, photos: PHOTOS}};
   });
 
-  /** The number and the scale are laid out along the photo's bottom. */
-  function layOutNumber() {
-    fireEvent(
-      screen.getByTestId('own-session-photo-number', HIDDEN),
-      'layout',
-      {
-        nativeEvent: {
-          layout: {x: 0, y: 0, width: WIDTH, height: NUMBER_HEIGHT},
-        },
-      },
-    );
-  }
-
-  const tapPhotoAt = async (locationY: number) => {
-    fireEvent.press(screen.getByTestId('own-session-photo-0'), {
-      nativeEvent: {locationY},
-    });
-    await settleTurns(3);
-  };
-
   it('has the photo on top with the number on it, under the header it always had', async () => {
     await renderPage();
 
@@ -1384,19 +1380,65 @@ describe('a timed night with photos', () => {
     expect(line()?.photos?.map(({id}) => id)).toEqual(['p1', 'p2']);
   });
 
-  it('ends the play when a photo is added during it, and rests with the new one', async () => {
-    const showSession = await renderPage();
+  describe('that is still running', () => {
+    const OPENED_AT = at('22:30');
+    /** The first four drinks, the last at 22:25, and no end yet. */
+    const runningWith = (photos: SessionPhotos) => ({
+      [SESSION_ID]: timedSession(
+        PUB_QUIZ.slice(0, 4),
+        {photos, ongoing: true, end_time: undefined},
+        ME,
+      ),
+    });
+    let clock: jest.SpyInstance<number, []>;
+    beforeEach(() => {
+      clock = jest.spyOn(Date, 'now').mockReturnValue(OPENED_AT);
+      mockSessions = runningWith({p1: ONE, p2: TWO});
+    });
+    afterEach(() => clock.mockRestore());
+
+    it('takes a photo added after the page opened onto the night: the play ends, and the next has it', async () => {
+      const showSession = await renderPage();
+      await arrive();
+      expect(mockPlays).toHaveLength(1);
+      expect(line()?.night.end).toBe(OPENED_AT);
+
+      const photos = {p1: ONE, p2: TWO, p3: photoAt('p/three.jpg', '22:41')};
+      mockSessions = runningWith(photos);
+      mockedUseUrls.mockReturnValue(urlsOf(photos));
+      await showSession(SESSION_ID);
+
+      expectAtRest();
+      expect(mockPlays).toHaveLength(1);
+      expect(idsInPlay()).toEqual(['p1', 'p2', 'p3']);
+      // The line reaches it, so it has a place there.
+      expect(line()?.night.end).toBe(at('22:41'));
+      expect(line()?.photos?.map(({id}) => id)).toEqual(['p1', 'p2', 'p3']);
+    });
+  });
+
+  it('has the photos up on a page that opens settled, and steps them in on a tap on the number', async () => {
+    await renderPage();
     await arrive();
-    expect(mockPlays).toHaveLength(1);
+    await land();
+    screen.unmount();
+    mockNumberBlock.mockClear();
 
-    const photos = {p1: ONE, p2: TWO, p3: photoAt('p/three.jpg', '23:45')};
-    mockSessions = nightWith(photos);
-    mockedUseUrls.mockReturnValue(urlsOf(photos));
-    await showSession(SESSION_ID);
-
-    expectAtRest();
+    await renderPage();
+    await arrive();
+    // Settled, with no drive, and its photos are there already.
+    expect(drive()).toBeUndefined();
     expect(mockPlays).toHaveLength(1);
-    expect(idsInPlay()).toEqual(['p1', 'p2', 'p3']);
+    const step = screen.getByTestId('own-session-photo-step-p2', HIDDEN);
+
+    layOutNumber();
+    await tapPhotoAt(PHOTO_HEIGHT - NUMBER_HEIGHT + 1);
+
+    expect(mockPlays).toHaveLength(2);
+    expect(drive()?.time.get()).toBe(0);
+    expect(idsInPlay()).toEqual(['p1', 'p2']);
+    expect(screen.getByTestId('own-session-photo-step-p2', HIDDEN)).toBe(step);
+    expect(mockViewer).not.toHaveBeenCalled();
   });
 
   it('goes on with the play when only the urls of its photos change', async () => {

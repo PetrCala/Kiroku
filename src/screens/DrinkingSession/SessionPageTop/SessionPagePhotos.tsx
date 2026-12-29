@@ -26,7 +26,7 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import getPressLocationY from '@libs/getPressLocationY';
 import type {PressEvent} from '@libs/getPressLocationY/types';
 import type {SessionNumbers} from '@libs/SessionNumbers';
-import type {SessionReplayDrive} from '@libs/SessionReplay';
+import type {SessionReplayDrive, SessionReplayPhoto} from '@libs/SessionReplay';
 import {getReplayPhotoZoom} from '@libs/SessionReplay/photos';
 import CONST from '@src/CONST';
 import SessionPagePhotoSteps from './SessionPagePhotoSteps';
@@ -106,6 +106,13 @@ type SessionPagePhotosProps = {
   replay?: SessionReplayDrive;
 
   /**
+   * The photos on the night, while it can be played. The ones that step in
+   * have their images up from then on, unseen, so that they've loaded when a
+   * tap plays the night on a page that opened settled and has no `replay` yet.
+   */
+  nightPhotos?: SessionReplayPhoto[];
+
+  /**
    * A tap on the number, when the night can be played again. A tap there then
    * doesn't open the photo. Left out, every tap on a photo opens it.
    */
@@ -145,6 +152,7 @@ function SessionPagePhotos({
   numbers,
   width,
   replay,
+  nightPhotos,
   onNumberPress,
   onOpenPhoto,
   onLoadError,
@@ -164,6 +172,7 @@ function SessionPagePhotos({
   // pager (docs/session-replay.md, 9.2).
   const photoSteps = useSessionPagePhotoSteps({
     replay,
+    nightPhotos,
     photos,
     page,
     width,
@@ -172,7 +181,7 @@ function SessionPagePhotos({
   const {steps, isCovered, shownIndex} = photoSteps;
   const firstPhoto = photos.at(0);
   // Loaded wherever they are in the pager, since one of them is where it's
-  // sent. A page that opened settled has none of them until its night plays.
+  // sent. A page that opened settled has them too, for its first play.
   const stepIds = new Set(steps.map(({photo}) => photo.id));
   // A photo that was removed may have been the one on screen. While a play's
   // photos cover the pager, it's the one they show.
@@ -263,7 +272,7 @@ function SessionPagePhotos({
           );
         })}
       </ScrollView>
-      {replay && firstPhoto && steps.length > 0 ? (
+      {firstPhoto && steps.length > 0 ? (
         <SessionPagePhotoSteps
           replay={replay}
           firstPhoto={firstPhoto}

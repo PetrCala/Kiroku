@@ -35,6 +35,8 @@ import formatNightTime from '@libs/SessionReplay/clockText';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
 import type {SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
+import csCz from '@src/languages/cs_cz';
+import en from '@src/languages/en';
 import type {SelectedTimezone} from '@src/types/onyx/UserData';
 import {
   at,
@@ -648,6 +650,18 @@ describe('photos on the line', () => {
     ).toBe(
       `${getNightLineLabel(PUB_QUIZ_NIGHT, hourOf(PUB_QUIZ_NIGHT), translate)}. sessionNight.photos:{"photoCount":3}`,
     );
+  });
+
+  it.each([
+    [1, '1 photo', '1 fotografie'],
+    [2, '2 photos', '2 fotografie'],
+    [4, '4 photos', '4 fotografie'],
+    [5, '5 photos', '5 fotografií'],
+    [12, '12 photos', '12 fotografií'],
+    [22, '22 photos', '22 fotografií'],
+  ])('are counted in words that fit %i', (photoCount, english, czech) => {
+    expect(en.sessionNight.photos({photoCount})).toBe(english);
+    expect(csCz.sessionNight.photos({photoCount})).toBe(czech);
   });
 
   it('change nothing on a line that has none', () => {

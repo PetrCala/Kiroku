@@ -7,7 +7,7 @@ import useReadyAfterScreenTransition from '@hooks/useReadyAfterScreenTransition'
 import useSessionReplay from '@hooks/useSessionReplay';
 import getPlatform from '@libs/getPlatform';
 import type {SessionNumbers} from '@libs/SessionNumbers';
-import type {SessionReplayDrive} from '@libs/SessionReplay';
+import type {SessionReplayDrive, SessionReplayPhoto} from '@libs/SessionReplay';
 import {getSessionNight} from '@libs/SessionReplay/night';
 import type {NightPhotoTime, SessionNight} from '@libs/SessionReplay/night';
 import CONST from '@src/CONST';
@@ -36,7 +36,10 @@ type UseSessionPageReplayParams = {
    */
   session?: DrinkingSession;
 
-  /** The moment the page worked `numbers` out at, which a running night ends at */
+  /**
+   * The moment the page worked `numbers` out at, which a running night reaches
+   * at least
+   */
   now?: number;
 
   /**
@@ -57,6 +60,13 @@ type UseSessionPageReplayParams = {
 type SessionPageReplay = {
   /** For the page's number block, on a photo or under the name */
   drive: SessionReplayDrive | undefined;
+
+  /**
+   * The photos on the night, for the photo on the top, while the night can be
+   * played: also on a page that opened settled and has no `drive` yet
+   * (docs/session-replay.md, 9.2).
+   */
+  nightPhotos: SessionReplayPhoto[] | undefined;
 
   /**
    * The session's timed night, for the section "The night" above its drinks
@@ -114,13 +124,6 @@ function useSessionPageReplay({
   // is open doesn't add a section to it or take one away.
   const isReplayEnabled = useFeatureFlag('SESSION_REPLAY');
   const [hasNight] = useState(isOn && isReplayEnabled);
-  const night = useMemo(
-    () =>
-      hasNight && session && numbers && now !== undefined
-        ? getSessionNight(session, numbers, {ownerID, now})
-        : undefined,
-    [hasNight, session, numbers, ownerID, now],
-  );
   // What the play takes of the photos: which ones, and when each was added.
   // A page hands its photos over anew on most renders, and one list for as
   // long as they're the same keeps the play's timeline the same.
@@ -132,14 +135,26 @@ function useSessionPageReplay({
   if (!isEqual(heldPhotoTimes, photoTimes)) {
     setHeldPhotoTimes(photoTimes);
   }
-  const {drive, isPlaying, canReplay, replay, finish} = useSessionReplay({
-    sessionId,
-    ownerID,
-    numbers,
-    night,
-    photos: heldPhotoTimes,
-    isReady: didArrive && !!numbers,
-  });
+  const night = useMemo(
+    () =>
+      hasNight && session && numbers && now !== undefined
+        ? getSessionNight(session, numbers, {
+            ownerID,
+            now,
+            photoTimes: heldPhotoTimes.map(({ts}) => ts),
+          })
+        : undefined,
+    [hasNight, session, numbers, ownerID, now, heldPhotoTimes],
+  );
+  const {drive, nightPhotos, isPlaying, canReplay, replay, finish} =
+    useSessionReplay({
+      sessionId,
+      ownerID,
+      numbers,
+      night,
+      photos: heldPhotoTimes,
+      isReady: didArrive && !!numbers,
+    });
 
   // Any touch puts the block at rest, from the page's first frame on: a play
   // ends where it would have ended, and one that was still waiting for the
@@ -168,6 +183,7 @@ function useSessionPageReplay({
 
   return {
     drive,
+    nightPhotos,
     night,
     onNumberPress: canReplay ? onNumberPress : undefined,
     onTouchStart: canReplay ? onTouchStart : undefined,

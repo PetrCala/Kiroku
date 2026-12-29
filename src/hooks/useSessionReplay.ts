@@ -15,6 +15,7 @@ import type {SessionNumbers} from '@libs/SessionNumbers';
 import {getSessionReplayTimeline} from '@libs/SessionReplay';
 import type {
   SessionReplayDrive,
+  SessionReplayPhoto,
   SessionReplayTimeline,
 } from '@libs/SessionReplay';
 import {getNightReplayTimeline} from '@libs/SessionReplay/night';
@@ -66,6 +67,14 @@ type SessionReplay = {
    * session that opens settled has none until its night is played.
    */
   drive: SessionReplayDrive | undefined;
+
+  /**
+   * The photos on the night of the play a tap would start, or of the one that
+   * runs, for as long as the night can be played (`canReplay`). They're there
+   * without a drive too, so that a page that opens settled can have the images
+   * up before the first tap: a play waits for none.
+   */
+  nightPhotos: SessionReplayPhoto[] | undefined;
 
   /**
    * While the block isn't at rest: empty and waiting, for the page to arrive
@@ -304,6 +313,7 @@ function useSessionReplay({
 
   return {
     drive,
+    nightPhotos: canReplay ? shownTimeline?.photos : undefined,
     isPlaying: !!running || isWaiting,
     canReplay,
     replay,

@@ -34,7 +34,7 @@ function CoverImage({photo, onLoad}: CoverImageProps) {
 
 type StepProps = {
   item: PhotoStep;
-  replay: SessionReplayDrive;
+  replay?: SessionReplayDrive;
   joins: SharedValue<ReplayPhotoJoins>;
   onLoad: (photoId: string) => void;
   testID: string;
@@ -42,15 +42,19 @@ type StepProps = {
 
 /** One photo stepping in: it fades in over the photos before it when its moment comes. */
 function Step({item, replay, joins, onLoad, testID}: StepProps) {
-  const {time, timeline} = replay;
+  const time = replay?.time;
+  const timeline = replay?.timeline;
   const {step, photo} = item;
   const fadeStyle = useAnimatedStyle(() => ({
-    opacity: getReplayPhotoOpacity(
-      time.get(),
-      step,
-      timeline,
-      joins.get()[step.id],
-    ),
+    opacity:
+      time && timeline
+        ? getReplayPhotoOpacity(
+            time.get(),
+            step,
+            timeline,
+            joins.get()[step.id],
+          )
+        : 0,
   }));
 
   return (
@@ -63,8 +67,12 @@ function Step({item, replay, joins, onLoad, testID}: StepProps) {
 }
 
 type SessionPagePhotoStepsProps = {
-  /** The page's play, the one its number block has */
-  replay: SessionReplayDrive;
+  /**
+   * The page's play, the one its number block has. A page that opened settled
+   * has none until its night is played, and the images are here before that, to
+   * have loaded by then.
+   */
+  replay?: SessionReplayDrive;
 
   /** The photo the play starts on, under the others */
   firstPhoto: FeedPhoto;

@@ -49,8 +49,8 @@ type SessionNight = {
 
   /**
    * Where the night ends on its line: the session's end, or for one that's
-   * running now, now. Never before the last drink, and never more than
-   * `TIMED_MAX_SPAN` after the first.
+   * running now, now or its latest photo. Never before the last drink, and
+   * never more than `TIMED_MAX_SPAN` after the first.
    */
   end: Timestamp;
 
@@ -83,22 +83,35 @@ type GetSessionNightOptions = {
 
   /** "Now", as `getSessionNumbers` had it */
   now: number;
+
+  /**
+   * When the photos on the top of the page were added. A running night reaches
+   * at least its latest one. An ended night has its own end whatever they are.
+   */
+  photoTimes?: readonly Timestamp[];
 };
 
 /**
  * Where the night ends on its line. A session that ended has its end, one
  * that's running now has now, and one that was never ended has none. A drink
  * after the end moves it to the drink.
+ *
+ * A photo moves the end of a running night too. "Now" is when the page opened,
+ * and a photo added while it's open is later than that. Its time is also the
+ * server's, which may be ahead of the phone's.
  */
 function getNightEnd(
   session: DrinkingSession,
   first: Timestamp,
   last: Timestamp,
   now: number,
+  photoTimes: readonly Timestamp[],
 ): Timestamp {
   let end: number | undefined = session.end_time;
   if (session.ongoing) {
-    end = isSessionLive(session, now) ? now : undefined;
+    end = isSessionLive(session, now)
+      ? Math.max(now, ...photoTimes.filter(ts => Number.isFinite(ts)))
+      : undefined;
   }
   const known = typeof end === 'number' && Number.isFinite(end) ? end : last;
   return Math.max(last, Math.min(known, first + TIMED_MAX_SPAN));
@@ -144,7 +157,7 @@ function getNightLevels(numbers: SessionNumbers): SessionNightLevel[] {
 function getSessionNight(
   session: DrinkingSession,
   numbers: SessionNumbers,
-  {ownerID, now}: GetSessionNightOptions,
+  {ownerID, now, photoTimes = []}: GetSessionNightOptions,
 ): SessionNight | undefined {
   if (
     session.type !== CONST.SESSION.TYPES.LIVE ||
@@ -170,7 +183,7 @@ function getSessionNight(
     timezone: getSessionTimezone(session),
     first,
     last,
-    end: getNightEnd(session, first, last, now),
+    end: getNightEnd(session, first, last, now, photoTimes),
     groups: groups.map(group => ({
       ts: group.from,
       drinkCount: group.drinkCount,
