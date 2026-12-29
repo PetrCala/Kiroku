@@ -1,4 +1,5 @@
 import type {Page, Request, Route} from '@playwright/test';
+import {fetchAnswer} from './fetchAnswer';
 
 /**
  * A stand-in for kiroku-api's `/v1/groups/*` (docs/groups.md, section 8), for
@@ -579,7 +580,10 @@ export class FakeGroupsApi {
       await route.fallback();
       return;
     }
-    const response = await route.fetch();
+    const response = await fetchAnswer(route);
+    if (!response) {
+      return;
+    }
     if (!response.ok()) {
       await route.fulfill({response});
       return;

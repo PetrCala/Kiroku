@@ -4,6 +4,7 @@ import {
   type Page,
   type WebSocketRoute,
 } from '@playwright/test';
+import {sendAuthorized} from './idempotency';
 
 /**
  * Helpers for the reconnect catch-up specs (`reconnect.spec.ts`): reading the
@@ -255,9 +256,9 @@ export class OtherDevice {
     sessionId: string,
     session: ReturnType<typeof makePastSession>,
   ): Promise<void> {
-    const response = await this.api.post('v1/sessions/update', {
-      data: {sessionId, session},
-    });
+    const response = await sendAuthorized(() =>
+      this.api.post('v1/sessions/update', {data: {sessionId, session}}),
+    );
     if (!response.ok()) {
       throw new Error(
         `sessions/update failed: ${response.status()} ${await response.text()}`,
@@ -266,9 +267,9 @@ export class OtherDevice {
   }
 
   async deleteSession(sessionId: string): Promise<void> {
-    const response = await this.api.post('v1/sessions/delete', {
-      data: {sessionId},
-    });
+    const response = await sendAuthorized(() =>
+      this.api.post('v1/sessions/delete', {data: {sessionId}}),
+    );
     if (!response.ok()) {
       throw new Error(
         `sessions/delete failed: ${response.status()} ${await response.text()}`,

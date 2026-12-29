@@ -1,6 +1,7 @@
 import type {Page, Request} from '@playwright/test';
 import {expect} from '@playwright/test';
 import {HomePage} from '../pages/HomePage';
+import {fetchAnswer} from './fetchAnswer';
 
 /** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
@@ -64,7 +65,10 @@ export async function overrideRemoteFeatureFlags(
         await route.continue();
         return;
       }
-      const response = await route.fetch();
+      const response = await fetchAnswer(route);
+      if (!response) {
+        return;
+      }
       if (!response.ok()) {
         await route.fulfill({response});
         return;

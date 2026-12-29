@@ -1,4 +1,5 @@
 import type {Page} from '@playwright/test';
+import {fetchAnswer} from './fetchAnswer';
 
 /** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
@@ -92,7 +93,10 @@ export async function serveOneSessionPhoto(
   await page.route(
     url => SESSION_BEARING_PATHS.some(path => url.pathname.endsWith(path)),
     async route => {
-      const response = await route.fetch();
+      const response = await fetchAnswer(route);
+      if (!response) {
+        return;
+      }
       if (!response.ok()) {
         await route.fulfill({response});
         return;

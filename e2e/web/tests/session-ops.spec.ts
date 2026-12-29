@@ -25,6 +25,7 @@ import {
   readPersistedFeatureFlags,
   LEGACY_SESSION_FLAGS,
 } from '../fixtures/featureFlags';
+import {fetchAnswer} from '../fixtures/fetchAnswer';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 
@@ -217,7 +218,10 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
         await route.continue();
         return;
       }
-      const response = await route.fetch();
+      const response = await fetchAnswer(route);
+      if (!response) {
+        return;
+      }
       firstAnswer = {status: response.status(), body: await response.json()};
       await route.abort('connectionreset');
     });

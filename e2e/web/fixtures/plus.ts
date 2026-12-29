@@ -1,6 +1,7 @@
 import {expect, type Page, type Route} from '@playwright/test';
 import {reachAuthenticatedApp} from './devGates';
 import {readPersistedFeatureFlags} from './featureFlags';
+import {fetchAnswer} from './fetchAnswer';
 import {isApi, userIDOf} from './groups';
 
 /**
@@ -350,7 +351,14 @@ export class FakePlusServer {
       await route.continue();
       return;
     }
-    const response = await route.fetch();
+    const response = await fetchAnswer(route);
+    if (!response) {
+      return;
+    }
+    if (!response.ok()) {
+      await route.fulfill({response});
+      return;
+    }
     const body = (await response.json()) as {users?: Json[]};
     body.users?.forEach(user => {
       user.createdAt = String(accountMadeAt);
@@ -433,7 +441,10 @@ export class FakePlusServer {
 
   private async openApp(route: Route): Promise<void> {
     await this.takeSessions();
-    const response = await route.fetch();
+    const response = await fetchAnswer(route);
+    if (!response) {
+      return;
+    }
     if (!response.ok()) {
       await route.fulfill({response});
       return;

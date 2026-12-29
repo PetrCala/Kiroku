@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import type {Page} from '@playwright/test';
 import {overrideRemoteFeatureFlags} from './featureFlags';
+import {fetchAnswer} from './fetchAnswer';
 
 /** An Onyx update instruction as kiroku-api sends it (`src/lib/onyx.ts`). */
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
@@ -251,7 +252,14 @@ async function serveNearby(
         return;
       }
       if (/\/v1\/users\/[^/]+\/sessions$/.test(pathname)) {
-        const response = await route.fetch();
+        const response = await fetchAnswer(route);
+        if (!response) {
+          return;
+        }
+        if (!response.ok()) {
+          await route.fulfill({response});
+          return;
+        }
         const answer = (await response.json()) as ApiAnswer;
         await route.fulfill({
           response,

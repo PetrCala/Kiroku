@@ -202,7 +202,7 @@ export function trackApiAccess(page: Page): () => ApiAccess | undefined {
  * Playwright's error quotes its headers, the token included, and the reporter
  * prints that into the CI log. So none of the original error is passed on.
  */
-async function sendAuthorized(
+export async function sendAuthorized(
   send: () => Promise<APIResponse>,
 ): Promise<APIResponse> {
   try {
