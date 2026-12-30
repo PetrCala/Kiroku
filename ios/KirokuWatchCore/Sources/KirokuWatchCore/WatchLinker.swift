@@ -95,6 +95,8 @@ public final class WatchLinker {
 
     private var phone: PhoneAccount?
     private var refusedCodes: Set<String> = []
+    /// The code the server had no use for when it was last tried.
+    private var unservedCode: String?
     /// How often each code was swapped in this launch.
     private var swaps: [String: Int] = [:]
     private var running: Task<Void, Never>?
@@ -150,6 +152,12 @@ public final class WatchLinker {
             return false
         }
         return store.load()?.linkedWith != Self.fingerprint(of: code)
+    }
+
+    /// Whether the watch has a code to swap, as far as it knows. All that takes is
+    /// a connection, not the phone.
+    public var canLink: Bool {
+        phone.flatMap(swappableCode).map { $0 != unservedCode } ?? false
     }
 
     /// The phone's account, nil when it signed out.
@@ -238,6 +246,12 @@ public final class WatchLinker {
         case .refused:
             refusedCodes.insert(code)
             onChange?()
+        case .unsupported:
+            // Tried again like one without an answer, but nothing to wait for.
+            if unservedCode != code {
+                unservedCode = code
+                onChange?()
+            }
         case .later:
             break
         }

@@ -153,7 +153,7 @@ final class WatchTransportTests: XCTestCase {
 
         answer(404, "<pre>Cannot POST /v1/watch/redeem</pre>")
         var result = await transport.redeem(linkCode: "code", watchID: "watch", environment: .dev)
-        XCTAssertEqual(result, .later, "a server without the route yet says nothing about the code")
+        XCTAssertEqual(result, .unsupported, "a server without the route says nothing about the code")
 
         answer(200, #"{"jsonCode":200,"onyxData":[]}"#)
         result = await transport.redeem(linkCode: "code", watchID: "watch", environment: .dev)

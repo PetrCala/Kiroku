@@ -102,6 +102,20 @@ final class StateTests: WatchUITestCase {
         expect("units")
         expect("wheel")
         shoot("11-waiting")
+        openDetails()
+        XCTAssertFalse(element("phone-note").exists)
+    }
+
+    func testWaitingForThePhone() {
+        launch("waiting-for-phone")
+        expect("wheel")
+        let value = expect("units").value as? String ?? ""
+        XCTAssertTrue(value.contains("2 to send, Open Kiroku on your iPhone"), value)
+        shoot("17-waiting-for-phone")
+        openDetails()
+        expect("end-session")
+        expect("phone-note")
+        shoot("17-waiting-for-phone-details")
     }
 
     func testRefused() {
@@ -159,6 +173,15 @@ final class VariantTests: WatchUITestCase {
         shoot("22-czech-removed")
     }
 
+    func testCzechWaitingForThePhone() {
+        launch("waiting-for-phone", .czech)
+        expect("units")
+        shoot("28-czech-waiting-for-phone")
+        openDetails()
+        expect("phone-note")
+        shoot("28-czech-waiting-for-phone-details")
+    }
+
     func testCzechEnding() {
         launch("live", .czech)
         openDetails()
@@ -212,6 +235,15 @@ final class VariantTests: WatchUITestCase {
         tap("wheel")
         expect("full")
         shoot("37-largest-full")
+    }
+
+    func testLargestTextWaitingForThePhone() {
+        launch("waiting-for-phone", .largestText, .czech)
+        expect("units")
+        shoot("42-largest-czech-waiting-for-phone")
+        openDetails()
+        scrollTo("phone-note")
+        shoot("42-largest-czech-waiting-for-phone-details")
     }
 
     func testLargestTextInCzech() {

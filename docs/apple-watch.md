@@ -68,23 +68,23 @@ A session holds at most 99 units. At the limit the watch says so; nothing is log
 
 Two pages, the same two as on the phone: **Add**, and **Details** one swipe to the left.
 
-| State                        | What it shows                                                                                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No session                   | "Start with a drink", the wheel, "Start without one". The first drink starts the session                                                                                |
-| Live, Add                    | Units, the four-step scale, the wheel, the last drink with Undo                                                                                                         |
-| Live, Details                | Name, start and running time, "End session", every drink, newest first                                                                                                  |
-| Live with nothing in it      | As live. Details offers "Discard session" in place of End, as an empty session can't be ended                                                                           |
-| Ending                       | One question: "End this session?"                                                                                                                                       |
-| Discarding                   | One question: "Discard this session?" A session begun on the phone can have a note or photos                                                                            |
-| Ended                        | Name, units, the drink by drink bar, number of drinks, length, "Done"                                                                                                   |
-| Ended or discarded elsewhere | The same summary, headed "Ended on your phone". Without a drink in the last 3 hours there is none, as that night isn't news. The watch never logs into a finished night |
-| Started on the phone         | The live screen, as if it had been started here                                                                                                                         |
-| Shared                       | The live screen with a "Shared" mark. The user's own units and drinks only. Ending and leaving are on the phone, and Details says so                                    |
-| Drinks waiting to be sent    | "2 to send" beside the units. Nothing is blocked                                                                                                                        |
-| A drink the server refused   | A notice, once. The drink leaves the list and the units                                                                                                                 |
-| Not signed in                | "Open Kiroku on your iPhone". Only the phone can fix it                                                                                                                 |
-| The first moment             | The wheel's outline, without words. Usually not seen, as the watch keeps what it last knew                                                                              |
-| Wrist down (Always On)       | Units, scale, last drink. The button keeps its outline only                                                                                                             |
+| State                        | What it shows                                                                                                                                                                      |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No session                   | "Start with a drink", the wheel, "Start without one". The first drink starts the session                                                                                           |
+| Live, Add                    | Units, the four-step scale, the wheel, the last drink with Undo                                                                                                                    |
+| Live, Details                | Name, start and running time, "End session", every drink, newest first                                                                                                             |
+| Live with nothing in it      | As live. Details offers "Discard session" in place of End, as an empty session can't be ended                                                                                      |
+| Ending                       | One question: "End this session?"                                                                                                                                                  |
+| Discarding                   | One question: "Discard this session?" A session begun on the phone can have a note or photos                                                                                       |
+| Ended                        | Name, units, the drink by drink bar, number of drinks, length, "Done"                                                                                                              |
+| Ended or discarded elsewhere | The same summary, headed "Ended on your phone". Without a drink in the last 3 hours there is none, as that night isn't news. The watch never logs into a finished night            |
+| Started on the phone         | The live screen, as if it had been started here                                                                                                                                    |
+| Shared                       | The live screen with a "Shared" mark. The user's own units and drinks only. Ending and leaving are on the phone, and Details says so                                               |
+| Drinks waiting to be sent    | "2 to send" beside the units. Nothing is blocked. When only the phone can get them sent, a phone stands there instead of the cloud, and the details page says to open Kiroku on it |
+| A drink the server refused   | A notice, once. The drink leaves the list and the units                                                                                                                            |
+| Not signed in                | "Open Kiroku on your iPhone". Only the phone can fix it                                                                                                                            |
+| The first moment             | The wheel's outline, without words. Usually not seen, as the watch keeps what it last knew                                                                                         |
+| Wrist down (Always On)       | Units, scale, last drink. The button keeps its outline only                                                                                                                        |
 
 A question is taken back when the phone has settled it: the session emptied, was shared or ended, or the drink is gone.
 

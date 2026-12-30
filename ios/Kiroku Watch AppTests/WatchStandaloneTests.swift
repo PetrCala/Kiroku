@@ -524,6 +524,30 @@ final class WatchStandaloneTests: XCTestCase {
         XCTAssertEqual(Set(server.sent.map(\.write.id)).count, 1)
     }
 
+    func testAWatchWithACodeToSwapNeedsAConnectionAndNotThePhone() async {
+        let sync = makeSync()
+        sync.start()
+        server.redeemResult = .later
+        connectivity.apply(context(expiresIn: -1, ["standalone": true, "linkCode": "code-1"]))
+        await settle()
+        XCTAssertEqual(Set(server.redeemed), ["code-1"])
+        XCTAssertFalse(sync.needsPhone)
+
+        server.redeemResult = .refused(code: "link_code_used")
+        connectivity.linker.retry()
+        await waitUntil("the code is no good") { sync.needsPhone }
+
+        server.redeemResult = .unsupported
+        connectivity.apply(context(expiresIn: -1, ["standalone": true, "linkCode": "code-3"]))
+        await waitUntil("asked") { self.server.redeemed.contains("code-3") }
+        await waitUntil("the server doesn't link") { sync.needsPhone }
+
+        server.redeemResult = .linked(credential: "own-token", uid: "uid-1", expiresAt: 5)
+        connectivity.apply(context(expiresIn: -1, ["standalone": true, "linkCode": "code-2"]))
+        await waitUntil("linked") { !sync.needsPhone }
+        XCTAssertNotNil(CredentialStore.loadOwn())
+    }
+
     func testATokenTheServerTurnsDownKeepsTheDrinksUntilTheNextOne() async {
         for refusal in [TransportResult.authExpired, .authRefused(.unspecified)] {
             connectivity.apply(context())

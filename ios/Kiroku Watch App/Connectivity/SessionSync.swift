@@ -391,7 +391,7 @@ final class SessionSync: ObservableObject {
         // Only what changed, so the screens aren't redrawn for nothing.
         let changes = [
             set(\.accountUid, engine.accountUid),
-            set(\.needsPhone, engine.needsPhone),
+            set(\.needsPhone, engine.needsPhone && !connectivity.linker.canLink),
             set(\.waitingDrinks, engine.pendingDrinks),
             set(\.refusedCount, engine.refusedCount),
             set(\.session, engine.session),

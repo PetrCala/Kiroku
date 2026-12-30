@@ -14,6 +14,11 @@ struct DetailsPage: View {
                     .padding(.horizontal, layout.listTextInset)
                 finish
                     .padding(.vertical, layout.rowGap / 2)
+                if model.isWaitingForPhone {
+                    note(strings.openPhoneToSend)
+                        .padding(.bottom, layout.rowGap / 2)
+                        .accessibilityIdentifier("phone-note")
+                }
                 if model.drinks.isEmpty {
                     note(strings.nothingYet)
                 }

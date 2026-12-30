@@ -16,6 +16,7 @@ final class TestClock {
 @MainActor
 final class FakeService: SessionService {
     var link: SessionLink = .ready
+    var needsPhone = false
     var session: DrinkingSession?
     var accountUid: String? = Sample.uid
     var refusedCount = 0

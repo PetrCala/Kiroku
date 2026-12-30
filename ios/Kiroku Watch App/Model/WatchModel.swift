@@ -69,6 +69,8 @@ final class WatchModel {
     private(set) var notice: Notice?
     /// Drinks that have been waiting to be sent for a while.
     private(set) var waitingCount = 0
+    /// They wait for the phone app to be opened, not for a connection.
+    private(set) var isWaitingForPhone = false
     var page: Page = .add
 
     @ObservationIgnored let now: () -> Date
@@ -560,19 +562,24 @@ final class WatchModel {
         guard case let .waiting(count) = service.link else {
             waitingTimer?.cancel()
             waitingTimer = nil
-            waitingCount = 0
+            showWaiting(0)
             return
         }
         if waitingCount > 0 || timing.waitingGrace <= 0 {
-            waitingCount = count
+            showWaiting(count)
         } else if waitingTimer == nil {
             waitingTimer = after(timing.waitingGrace) { model in
                 model.waitingTimer = nil
                 if case let .waiting(count) = model.service.link {
-                    model.waitingCount = count
+                    model.showWaiting(count)
                 }
             }
         }
+    }
+
+    private func showWaiting(_ count: Int) {
+        waitingCount = count
+        isWaitingForPhone = count > 0 && service.needsPhone
     }
 
     private func followRefusals() {

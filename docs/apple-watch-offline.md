@@ -111,3 +111,5 @@ Every drink has its own id, so two devices logging at once can't overwrite each 
 - `signedOut`: only the phone can help.
 - `ready`: signed in, nothing waiting.
 - `waiting(count)`: signed in, with writes the server doesn't have yet. Logging goes on as usual.
+
+`SessionSync.needsPhone` says whether opening the phone app is what it takes to send: there's an account, but no credential that works and no link code the server would swap for one. The screens show it only while drinks are waiting.

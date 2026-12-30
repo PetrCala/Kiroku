@@ -18,6 +18,8 @@ enum SessionLink: Equatable, Sendable {
 @MainActor
 protocol SessionService: AnyObject {
     var link: SessionLink { get }
+    /// Nothing can be sent until the phone app has been opened. Logging goes on.
+    var needsPhone: Bool { get }
     /// The live session to show, `nil` when there is none.
     var session: DrinkingSession? { get }
     /// The account whose drinks these are. `nil` when signed out.
