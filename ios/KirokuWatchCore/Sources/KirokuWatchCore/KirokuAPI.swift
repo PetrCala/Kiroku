@@ -28,14 +28,26 @@ public extension KirokuAPIError {
     /// Mirrors the app's `isDroppableFailure`: only an actual response with a
     /// non-retryable 4xx qualifies. A transport failure carries no status at
     /// all, and 408/425/429 mean "later", not "wrong". A 460 (permission) is a
-    /// deterministic refusal like any other 4xx, so it is dropped too.
+    /// deterministic refusal like any other 4xx, so it is dropped too. An answer
+    /// without a `jsonCode` isn't the API's, so it refuses nothing.
     var isDeterministicRefusal: Bool {
-        guard case let .server(statusCode, _, _) = self else {
+        guard case let .server(statusCode, _?, _) = self else {
             return false
         }
         let retryableClientErrors: Set<Int> = [408, 425, 429]
         return (400..<500).contains(statusCode)
             && !retryableClientErrors.contains(statusCode)
+    }
+
+    /// The API's message for an op on a session it doesn't have.
+    internal static let missingSessionMessage = "No such session"
+
+    /// `true` when the server doesn't have the op's session.
+    var isMissingSession: Bool {
+        guard case let .server(_, _?, message) = self else {
+            return false
+        }
+        return message == Self.missingSessionMessage
     }
 }
 
@@ -56,7 +68,7 @@ public enum KirokuAPIError: Error, Equatable, Sendable {
     case server(statusCode: Int, jsonCode: Int?, message: String?)
     /// A transport-level failure (offline, timeout, DNS, TLS, …).
     case network(message: String)
-    /// The response was not an HTTP response, or could not be interpreted.
+    /// The response was not an HTTP response, or not one of the API's.
     case invalidResponse
 }
 
@@ -166,7 +178,221 @@ public final class KirokuAPI: @unchecked Sendable {
         return try await post(path: "/v1/sessions/delete", body: body)
     }
 
+    // MARK: - Standalone watch
+
+    /// Swap a link code from the phone for the watch's own credential. The code
+    /// is the proof, so the request carries no token. Asking again with the same
+    /// `watchID` is safe when the answer got lost.
+    public func redeem(linkCode: String, watchID: String) async -> RedeemResult {
+        let answer = await exchange(
+            method: "POST",
+            path: "/v1/watch/redeem",
+            body: RedeemRequest(linkCode: linkCode, watchID: watchID),
+            signed: false
+        )
+        switch answer {
+        case let .ok(json):
+            guard let credential = json["credential"] as? String, !credential.isEmpty,
+                  let uid = json["uid"] as? String, !uid.isEmpty else {
+                return .later
+            }
+            let expiresAt = (json["expiresAt"] as? NSNumber)?.doubleValue ?? 0
+            return .linked(credential: credential, uid: uid, expiresAt: expiresAt)
+        case let .refused(_, code, _):
+            return .refused(code: code)
+        case .later, .turnedAway, .noRoute, .authExpired, .authRefused, .notSent, nil:
+            return .later
+        }
+    }
+
+    /// End the credential this client signs with. For the watch's own
+    /// credential only.
+    public func unlink() async -> TransportResult {
+        await transportResult(
+            exchange(method: "POST", path: "/v1/watch/unlink", body: EmptyRequest())
+        )
+    }
+
+    /// Ask for the user's live session. `sessionId` is the session the watch
+    /// holds, to learn whether it's still live, ended or gone.
+    public func liveSession(known sessionId: String?) async -> LiveSessionResult {
+        var query = URLComponents()
+        query.queryItems = sessionId.map { [URLQueryItem(name: "known", value: $0)] }
+        let path = "/v1/watch/session" + (query.percentEncodedQuery.map { "?\($0)" } ?? "")
+        switch await exchange(method: "GET", path: path, body: Optional<EmptyRequest>.none) {
+        case let .ok(json):
+            return Self.parseLiveSession(json)
+        case .noRoute:
+            return .unsupported
+        case .refused, .turnedAway:
+            return .later(answered: true)
+        case let .later(answered):
+            return .later(answered: answered)
+        case .authExpired:
+            return .authExpired
+        case let .authRefused(reason):
+            return .authRefused(reason)
+        case .notSent, nil:
+            return .later(answered: false)
+        }
+    }
+
+    /// Send one queued write, under its own `Idempotency-Key`.
+    public func deliver(_ write: QueuedWrite) async -> TransportResult {
+        await attempt(write).result
+    }
+
+    /// The same, and whether the write may have arrived when no answer came.
+    public func attempt(_ write: QueuedWrite) async -> SendAttempt {
+        let answer: APIAnswer?
+        switch write.change {
+        case let .op(op):
+            answer = await exchange(method: "POST", path: "/v1/sessions/ops", body: op, idempotencyKey: write.id)
+        case .discard:
+            let body = DeleteSessionRequest(sessionId: write.sessionId, sessionIsLive: true)
+            answer = await exchange(method: "POST", path: "/v1/sessions/delete", body: body, idempotencyKey: write.id)
+        }
+        switch answer {
+        case .notSent, .turnedAway:
+            return SendAttempt(result: .later, mayHaveArrived: false)
+        default:
+            return SendAttempt(result: transportResult(answer), mayHaveArrived: true)
+        }
+    }
+
+    private func transportResult(_ answer: APIAnswer?) -> TransportResult {
+        switch answer {
+        case .ok:
+            return .delivered
+        case let .refused(_, code, message):
+            return .refused(code: code, message: message)
+        case .later, .turnedAway, .noRoute, .notSent, nil:
+            return .later
+        case .authExpired:
+            return .authExpired
+        case let .authRefused(reason):
+            return .authRefused(reason)
+        }
+    }
+
+    /// A live session that can't be read is no answer at all: taking it for
+    /// "none is live" would hide a night that's still going on.
+    private static func parseLiveSession(_ json: [String: Any]) -> LiveSessionResult {
+        var live: DrinkingSession?
+        if let value = json["live"], !(value is NSNull) {
+            guard JSONSerialization.isValidJSONObject(value),
+                  let data = try? JSONSerialization.data(withJSONObject: value),
+                  let session = try? JSONDecoder().decode(DrinkingSession.self, from: data) else {
+                return .later(answered: true)
+            }
+            live = session
+        }
+        var known: KnownSession?
+        if let value = json["known"] as? [String: Any],
+           let id = value["id"] as? String,
+           let state = (value["state"] as? String).flatMap(KnownSession.State.init(rawValue:)) {
+            known = KnownSession(id: id, state: state)
+        }
+        return .answer(live: live, known: known)
+    }
+
+    /// Every request leaves through here.
+    private func answer(to request: URLRequest) async throws -> (Data, URLResponse) {
+        #if DEBUG && os(watchOS)
+        if Self.isUnderTest {
+            throw URLError(.notConnectedToInternet)
+        }
+        #endif
+        return try await urlSession.data(for: request)
+    }
+
+    #if DEBUG && os(watchOS)
+    /// The watch app is the host of its own unit tests, and watchOS ignores the
+    /// `URLProtocol` a test would catch requests with. So while they run, no
+    /// request goes out at all.
+    static var isUnderTest: Bool {
+        NSClassFromString("XCTestCase") != nil
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    }
+    #endif
+
+    /// Errors from before there was a secure connection. After any other one the
+    /// server may have had the request.
+    private static let unsentCodes: Set<URLError.Code> = [
+        .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff, .callIsActive,
+        .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+        .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+        .serverCertificateHasBadDate, .serverCertificateNotYetValid,
+    ]
+
+    /// Make a request and read the answer. Nil when there was none.
+    private func exchange<Body: Encodable>(
+        method: String,
+        path: String,
+        body: Body?,
+        idempotencyKey: String? = nil,
+        signed: Bool = true
+    ) async -> APIAnswer? {
+        guard let request = try? makeRequest(
+            method: method,
+            path: path,
+            body: body,
+            idempotencyKey: idempotencyKey,
+            signed: signed
+        ) else {
+            return .notSent
+        }
+        do {
+            let (data, response) = try await answer(to: request)
+            return (response as? HTTPURLResponse).map { APIAnswer(status: $0.statusCode, body: data) }
+        } catch {
+            let isUnsent = (error as? URLError).map { Self.unsentCodes.contains($0.code) } ?? false
+            return isUnsent ? .notSent : nil
+        }
+    }
+
     // MARK: - Internals
+
+    /// How long a request may go without an answer. The system's default is a
+    /// minute, which is longer than a wrist stays up.
+    static let requestTimeout: TimeInterval = 20
+
+    private func makeRequest<Body: Encodable>(
+        method: String,
+        path: String,
+        body: Body?,
+        idempotencyKey: String?,
+        signed: Bool
+    ) throws -> URLRequest {
+        let token = tokenProvider()
+        if signed, token?.isEmpty ?? true {
+            throw KirokuAPIError.missingToken
+        }
+        // Concatenate rather than `appendingPathComponent` so the path is exact
+        // (`https://api-dev.kiroku.cz/v1/sessions/update`) with no slash surprises.
+        guard let url = URL(string: environment.baseURL.absoluteString + path) else {
+            throw KirokuAPIError.invalidResponse
+        }
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.timeoutInterval = Self.requestTimeout
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if signed, let token {
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+        if let idempotencyKey {
+            request.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
+        }
+        if let body {
+            // Envelope keys (`sessionId`, `sessionIsLive`) are camelCase on the
+            // wire; the snake_case session fields carry their own CodingKeys, so
+            // the encoder must use default key coding (no global snake_case
+            // strategy).
+            request.httpBody = try JSONEncoder().encode(body)
+        }
+        return request
+    }
 
     private func postSessionUpdate(_ session: DrinkingSession) async throws -> KirokuAPIResponse {
         let body = UpdateSessionRequest(sessionId: session.id, session: session, sessionIsLive: true)
@@ -178,31 +404,18 @@ public final class KirokuAPI: @unchecked Sendable {
         body: Body,
         idempotencyKey: String? = nil
     ) async throws -> KirokuAPIResponse {
-        guard let token = tokenProvider(), !token.isEmpty else {
-            throw KirokuAPIError.missingToken
-        }
-
-        // Concatenate rather than `appendingPathComponent` so the path is exact
-        // (`https://api-dev.kiroku.cz/v1/sessions/update`) with no slash surprises.
-        guard let url = URL(string: environment.baseURL.absoluteString + path) else {
-            throw KirokuAPIError.invalidResponse
-        }
-        var request = URLRequest(url: url)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        if let idempotencyKey {
-            request.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key")
-        }
-        // Envelope keys (`sessionId`, `sessionIsLive`) are camelCase on the wire;
-        // the snake_case session fields carry their own CodingKeys, so the
-        // encoder must use default key coding (no global snake_case strategy).
-        request.httpBody = try JSONEncoder().encode(body)
+        let request = try makeRequest(
+            method: "POST",
+            path: path,
+            body: body,
+            idempotencyKey: idempotencyKey,
+            signed: true
+        )
 
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await urlSession.data(for: request)
+            (data, response) = try await answer(to: request)
         } catch {
             throw KirokuAPIError.network(message: error.localizedDescription)
         }
@@ -229,6 +442,10 @@ public final class KirokuAPI: @unchecked Sendable {
                 message: Self.parseMessage(from: data)
             )
         }
+        guard jsonCode != nil else {
+            // Some other server's page, such as a Wi-Fi sign-in.
+            throw KirokuAPIError.invalidResponse
+        }
 
         return KirokuAPIResponse(statusCode: status, jsonCode: jsonCode, body: data)
     }
@@ -249,6 +466,9 @@ public final class KirokuAPI: @unchecked Sendable {
     private static func parseMessage(from data: Data) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return nil
+        }
+        if object["code"] as? String == "no_session" {
+            return KirokuAPIError.missingSessionMessage
         }
         for key in ["message", "error", "errorMessage"] {
             if let message = object[key] as? String {
@@ -273,3 +493,12 @@ private struct DeleteSessionRequest: Encodable {
     let sessionId: String
     let sessionIsLive: Bool
 }
+
+/// `{ linkCode, watchID }`, the body of `/v1/watch/redeem`.
+private struct RedeemRequest: Encodable {
+    let linkCode: String
+    let watchID: String
+}
+
+/// `{}`
+private struct EmptyRequest: Encodable {}

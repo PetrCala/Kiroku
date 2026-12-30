@@ -57,12 +57,16 @@ public final class SessionOpOutbox {
     private let maxRetryMillis: Int
     private let maxRefusedKept: Int
 
-    /// An op is on the wire (single-flight guard).
-    private var isSending = false
+    /// The id of the op on the wire (single-flight guard). It's the head of
+    /// `pending`, unless its session was discarded meanwhile.
+    private var sendingId: String?
+    private var isSending: Bool { sendingId != nil }
     /// Consecutive transient failures, for the backoff.
     private var transientFailures = 0
     /// Bumped whenever the schedule changes, so a stale retry fire is ignored.
     private var retryGeneration = 0
+    /// Nothing is handed out while this is set.
+    private var isHeld = false
 
     /// - Parameters:
     ///   - baseRetryMillis: the first backoff after a transient failure.
@@ -102,22 +106,25 @@ public final class SessionOpOutbox {
 
     /// Report the outcome of the op the outbox last handed out.
     public func sendCompleted(_ outcome: Outcome) -> Command {
-        guard isSending else {
+        guard let sentId = sendingId else {
             return .none
         }
-        isSending = false
+        sendingId = nil
+        // Nil when its session was discarded while it was on the wire. The op
+        // at the head is another one then, and hasn't been sent.
+        let sentIndex = pending.firstIndex { $0.opId == sentId }
         switch outcome {
         case .success:
             transientFailures = 0
-            if !pending.isEmpty {
-                pending.removeFirst()
+            if let sentIndex {
+                pending.remove(at: sentIndex)
             }
             return sendNextIfIdle()
         case .refused:
             // The server will refuse it again, so it must not block the ops
             // behind it. Remember it and move on.
-            if !pending.isEmpty {
-                let dropped = pending.removeFirst()
+            if let sentIndex {
+                let dropped = pending.remove(at: sentIndex)
                 refused.append(dropped)
                 if refused.count > maxRefusedKept {
                     refused.removeFirst(refused.count - maxRefusedKept)
@@ -137,6 +144,24 @@ public final class SessionOpOutbox {
         }
     }
 
+    /// The op the outbox last handed out can't be sent now, for want of a
+    /// credential. That's no failure: it stays at the head without a timer, and
+    /// goes out with the next ``resume()`` or ``enqueue(_:)``.
+    public func sendPostponed() {
+        sendingId = nil
+    }
+
+    /// Hand nothing out until ``release()``. An op already on the wire goes on.
+    public func hold() {
+        isHeld = true
+    }
+
+    /// End a ``hold()`` and send the head op if there is one.
+    public func release() -> Command {
+        isHeld = false
+        return sendNextIfIdle()
+    }
+
     /// A retry timer fired. Ignored when a newer enqueue or failure superseded
     /// it; otherwise the head op goes out again.
     public func retryTimerFired(generation: Int) -> Command {
@@ -152,14 +177,15 @@ public final class SessionOpOutbox {
         sendNextIfIdle()
     }
 
-    /// Drop every queued op for `sessionId`, in flight excluded.
+    /// Drop every queued op for `sessionId`. One that is on the wire can't be
+    /// taken back: the next op still waits for its answer, but it isn't sent
+    /// again whatever that answer is.
     ///
-    /// Used when a session is discarded: the session is about to be deleted, so
-    /// its queued drinks have nowhere to land, and sending them would either
-    /// resurrect the session or pile up refusals.
+    /// Used when a session is discarded: its queued drinks have nowhere to land,
+    /// and sending them would either resurrect the session or pile up refusals.
+    /// An armed retry stays armed, because it may be for another session's op.
     public func dropOps(forSessionId sessionId: String) {
         pending.removeAll { $0.sessionId == sessionId }
-        retryGeneration += 1
     }
 
     /// Forget the refused ops the caller has now reported.
@@ -178,7 +204,8 @@ public final class SessionOpOutbox {
     /// a replay from its record).
     public func restore(_ ops: [SessionOp]) {
         pending = ops
-        isSending = false
+        sendingId = nil
+        isHeld = false
         transientFailures = 0
         retryGeneration += 1
     }
@@ -186,10 +213,10 @@ public final class SessionOpOutbox {
     // MARK: - Internals
 
     private func sendNextIfIdle() -> Command {
-        guard !isSending, let next = pending.first else {
+        guard !isSending, !isHeld, let next = pending.first else {
             return .none
         }
-        isSending = true
+        sendingId = next.opId
         return .send(next)
     }
 
