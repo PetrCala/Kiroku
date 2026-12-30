@@ -34,9 +34,10 @@ enum ScreenshotMode {
     /// whose text a simulator's `log show` can fail to put together.
     private static let log = Logger(subsystem: "com.kiroku.app.watchkitapp", category: "ScreenshotMode")
 
-    static var isEnabled: Bool {
-        ProcessInfo.processInfo.arguments.contains(flag)
-    }
+    /// What the app was launched with. A variable only for the tests.
+    @MainActor static var arguments = ProcessInfo.processInfo.arguments
+
+    @MainActor static var isEnabled: Bool { arguments.contains(flag) }
 
     private static let uid = "screenshot-mode-user"
 
@@ -44,6 +45,7 @@ enum ScreenshotMode {
     /// without implying anything a reviewer would object to.
     private static let seededDrinks = 3
 
+    @MainActor
     static func seed(into connectivity: SessionConnectivity = .shared) {
         guard isEnabled else {
             return
@@ -52,7 +54,7 @@ enum ScreenshotMode {
         let nowMs = Date().timeIntervalSince1970 * 1000
         let startedMs = nowMs - 90 * 60 * 1000
 
-        let isRebuild = ProcessInfo.processInfo.arguments.contains(rebuildFlag)
+        let isRebuild = arguments.contains(rebuildFlag)
         let session = isRebuild
             ? schema2Session(now: Int(nowMs), started: Int(startedMs))
             : DrinkingSession(
@@ -124,5 +126,50 @@ enum ScreenshotMode {
             return ""
         }
         return String(data: data, encoding: .utf8) ?? ""
+    }
+}
+
+/// The seeded session for the rebuilt screens. It keeps nothing and sends
+/// nothing: `SessionSync` would sign its requests with the placeholder.
+@MainActor
+final class ScreenshotService: SessionService {
+    var link: SessionLink { phone.uid == nil ? .connecting : .ready }
+    private(set) var session: DrinkingSession?
+    var accountUid: String? { phone.uid }
+    let refusedCount = 0
+    var onChange: (() -> Void)?
+
+    private let phone: WatchProfileStore
+
+    init(phone: WatchProfileStore) {
+        self.phone = phone
+    }
+
+    func start() {
+        phone.observe(self) { [weak self] in self?.show() }
+        show()
+    }
+
+    private func show() {
+        if case let .session(session) = phone.live {
+            self.session = session
+        }
+        onChange?()
+    }
+
+    func submit(_ ops: [SessionOp], session: DrinkingSession) {
+        self.session = session.ongoing ? session : nil
+    }
+
+    func discard(sessionId _: String) {
+        session = nil
+    }
+
+    func refusalsSeen() {}
+    func refresh() {}
+    func flush(upTo _: Double) async {}
+
+    func stop() {
+        phone.stopObserving(self)
     }
 }

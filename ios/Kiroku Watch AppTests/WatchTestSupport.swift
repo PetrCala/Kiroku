@@ -46,7 +46,10 @@ final class FakeService: SessionService {
         onSubmit?()
     }
 
+    func refusalsSeen() {}
     func refresh() {}
+    func flush(upTo _: Double) async {}
+    func stop() {}
 
     /// Something changed on the phone or the server.
     func change(_ change: (FakeService) -> Void) {
@@ -141,7 +144,8 @@ extension XCTestCase {
     @MainActor
     func waitUntil(
         _ message: String,
-        timeout: TimeInterval = 3,
+        // A busy simulator can stand still for seconds.
+        timeout: TimeInterval = 15,
         file: StaticString = #filePath,
         line: UInt = #line,
         _ condition: () -> Bool

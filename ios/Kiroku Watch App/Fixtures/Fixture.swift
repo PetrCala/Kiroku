@@ -196,7 +196,10 @@ private final class FixtureService: SessionService {
         session = nil
     }
 
+    func refusalsSeen() {}
     func refresh() {}
+    func flush(upTo _: Double) async {}
+    func stop() {}
 }
 
 /// What the system would otherwise decide, and a view that tells a test how
@@ -304,7 +307,7 @@ enum OldScreensFixture: String {
     private func context() -> [String: Any] {
         let isDone = FixtureServer.answered.withLock { requests.isSubset(of: $0) }
         if self == .legacy, isDone {
-            return ["v": 1, "signedIn": false]
+            return ["v": 1, "signedIn": false, "signedOut": true]
         }
         let now = Int(Date().timeIntervalSince1970 * 1000)
         var context: [String: Any] = [

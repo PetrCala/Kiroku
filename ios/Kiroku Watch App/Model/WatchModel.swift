@@ -395,6 +395,7 @@ final class WatchModel {
     func dismissNotice() {
         lastScreenTap = now()
         notice = nil
+        service.refusalsSeen()
         refusalsTold = service.refusedCount
     }
 
@@ -717,10 +718,7 @@ extension WatchModel: DrinkLogging {
     }
 
     func drainQueue(upTo seconds: Double) async {
-        let deadline = Date().addingTimeInterval(seconds)
-        while case .waiting = service.link, Date() < deadline, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(100))
-        }
+        await service.flush(upTo: seconds)
     }
 }
 
