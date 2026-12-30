@@ -24,16 +24,6 @@ public enum SessionType: String, Codable, CaseIterable, Sendable {
     case edit
 }
 
-/// A single timestamp bucket of drinks: `drinkKey -> count`.
-///
-/// The keys are `DrinkKey` raw strings. Modelled as `[String: Int]` (not
-/// `[DrinkKey: Int]`) so the JSON encodes as a plain object with string keys —
-/// `{"beer": 2}` — exactly like the source contract and the Phase 0 spike. The
-/// numeric form is the only one the watch writes; the app's richer per-event
-/// `{count, volume_ml, abv}` arm (`DrinkEntry` in `src/types/onyx/Drinks.ts`) is
-/// out of scope for the MVP.
-public typealias DrinkBucket = [String: Int]
-
 /// A collection of timestamped drink buckets, keyed by an epoch-millisecond
 /// timestamp rendered as a string — mirroring `DrinksList`
 /// (`Record<Timestamp, Record<DrinkKey, number>>`) in

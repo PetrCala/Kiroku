@@ -2,11 +2,34 @@
 
 The logic of the Apple Watch app without its screens: the session model, what gets logged and how many units it is, the live session and how two copies of it are merged, and the requests to kiroku-api. What the app does and why is in [`docs/apple-watch.md`](../../docs/apple-watch.md).
 
-It uses only Foundation and Security, with no Firebase and no WatchConnectivity, so the same sources run in the watch app and in tests on a Mac. Where the phone has the same rule, a file names the phone's source it follows. Change both together.
+It uses only Foundation, Security and CryptoKit, with no Firebase and no WatchConnectivity, so the same sources run in the watch app and in tests on a Mac. Where the phone has the same rule, a file names the phone's source it follows. Change both together.
 
 ## How it gets into the app
 
 As source files, not as a package: `kiroku.xcodeproj` compiles `Sources/KirokuWatchCore/*.swift` into the watch target. A new file has to be added to the project by hand, or the tests pass and the app doesn't build. `Package.swift` is there for the tests.
+
+## Logging without the phone
+
+What the user logs on the watch is saved first and sent when it can be. The
+design is in [`docs/apple-watch-offline.md`](../../docs/apple-watch-offline.md).
+
+- `SessionSyncEngine.swift`: the queue and the watch's picture of the live
+  session. One worker sends the oldest write, waits for the answer, then sends
+  the next. The clock, the network, the credential and the disk are passed in.
+- `QueuedWrite.swift`: one write and the `Idempotency-Key` it keeps for good, so
+  the server applies it once however often it arrives.
+- `SessionReplica.swift`: how two devices' copies of a session are combined. A
+  drink is removed by a deletion or by the server's answer, never because a copy
+  lacks it.
+- `SyncState.swift`: the stored state and the file it's in. A file that can't be
+  read is set aside, not overwritten.
+- `WatchTransport.swift`: what each answer means for a write. Only the server's
+  own JSON counts as an answer; a Wi-Fi sign-in page means "try later".
+- `WatchLinker.swift`: swaps the phone's link code for the watch's own
+  credential, and gives it up again.
+
+The app's side (Keychain, WatchConnectivity, background time) is in
+`ios/Kiroku Watch App/Connectivity/`.
 
 ## Tests
 
