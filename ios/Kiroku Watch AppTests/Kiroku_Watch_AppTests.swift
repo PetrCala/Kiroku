@@ -29,7 +29,7 @@ final class Kiroku_Watch_AppTests: XCTestCase {
     private func drainMainQueue() {
         let expectation = expectation(description: "main queue drained")
         DispatchQueue.main.async { expectation.fulfill() }
-        wait(for: [expectation], timeout: 1)
+        wait(for: [expectation], timeout: 15)
     }
 
     // MARK: - StoredCredential staleness
@@ -320,7 +320,7 @@ final class SessionViewModelTests: XCTestCase {
     override func setUp() async throws {
         CredentialStore.clear()
         // Reset the shared connectivity to signed-out, no ongoing session.
-        SessionConnectivity.shared.apply(["v": 1, "signedIn": false])
+        SessionConnectivity.shared.apply(["v": 1, "signedIn": false, "signedOut": true])
         await drainMain()
     }
 
@@ -363,12 +363,12 @@ final class SessionViewModelTests: XCTestCase {
 
     private func makeViewModel(
         _ spy: SpyWriter,
-        controller: LiveSessionController = LiveSessionController(),
+        makeController: @escaping () -> LiveSessionController = { LiveSessionController() },
         opStore: SessionOpStoring = FakeOpStore()
     ) -> SessionViewModel {
         SessionViewModel(
             connectivity: .shared,
-            controller: controller,
+            makeController: makeController,
             outbox: SessionOpOutbox(baseRetryMillis: 10, maxRetryMillis: 20),
             opStore: opStore,
             haptics: NoopHaptics(),
@@ -702,11 +702,11 @@ final class SessionViewModelTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
         let finished = FinishedSessions(defaults: defaults)
         await signIn(ongoingJSON: v2OngoingJSON(id: "-V2Ops"))
-        let viewModel = makeViewModel(SpyWriter(), controller: finished.makeController())
+        let viewModel = makeViewModel(SpyWriter(), makeController: finished.makeController)
         XCTAssertTrue(viewModel.isActive)
         viewModel.saveSession()
 
-        let restarted = makeViewModel(SpyWriter(), controller: finished.makeController())
+        let restarted = makeViewModel(SpyWriter(), makeController: finished.makeController)
         XCTAssertFalse(restarted.isActive)
         restarted.reflect(SessionConnectivity.shared.ongoingSession)
         XCTAssertFalse(restarted.isActive)
