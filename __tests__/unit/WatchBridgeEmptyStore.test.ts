@@ -33,6 +33,7 @@ const mockUser = {
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: () => ({
     currentUser: mockUser,
+    authStateReady: () => Promise.resolve(),
     onIdTokenChanged: (listener: (user: unknown) => void) => listener(mockUser),
   }),
 }));

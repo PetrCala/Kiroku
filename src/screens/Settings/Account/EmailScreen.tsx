@@ -93,7 +93,7 @@ function EmailScreen({route}: EmailScreenProps) {
 
   useEffect(() => {
     const signOut = async () => {
-      await Session.signOut(auth);
+      await Session.signOut(auth, {isByPerson: false});
     };
     if (!user) {
       signOut();
