@@ -5,8 +5,8 @@ import Observation
 /// (docs/apple-watch.md §8).
 ///
 /// It exists without a screen too, because Siri or a widget can wake the app to
-/// log a drink and never show it. Only one of the two apps is ever alive: both
-/// would write the same queue of ops.
+/// log a drink and never show it. Only one of the two apps is ever alive. Each
+/// has its own queue of what is still to be sent, see ``SessionSync``.
 @MainActor
 @Observable
 final class WatchAppHost {
@@ -16,15 +16,19 @@ final class WatchAppHost {
     private(set) var model: WatchModel?
 
     @ObservationIgnored private let phone: WatchProfileStore
-    @ObservationIgnored private let makeService: @MainActor (WatchProfileStore) -> PhoneSessionService
-    @ObservationIgnored private var service: PhoneSessionService?
+    @ObservationIgnored private let makeService: @MainActor (WatchProfileStore) -> SessionService
+    @ObservationIgnored private var service: SessionService?
 
     init(
         phone: WatchProfileStore = .shared,
-        makeService: @escaping @MainActor (WatchProfileStore) -> PhoneSessionService = { PhoneSessionService(phone: $0) }
+        makeService: @escaping @MainActor (WatchProfileStore) -> SessionService = WatchAppHost.service
     ) {
         self.phone = phone
         self.makeService = makeService
+    }
+
+    private static func service(phone: WatchProfileStore) -> SessionService {
+        ScreenshotMode.isEnabled ? ScreenshotService(phone: phone) : SyncedSessionService(phone: phone)
     }
 
     func start() {

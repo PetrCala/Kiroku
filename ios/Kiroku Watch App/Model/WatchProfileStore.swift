@@ -11,16 +11,24 @@ struct PhoneContext: Equatable, Sendable {
         case session(DrinkingSession)
     }
 
-    /// `nil` when signed out.
+    /// `nil` when the phone has no token to give.
     var uid: String?
+    /// A person signed out. Without it, a missing `uid` says nothing about the
+    /// account: the phone's login can end by itself.
+    var isSignedOut: Bool
+    /// The account a person last signed out of. The same as `isSignedOut` if it
+    /// is this watch's, and nothing if it isn't.
+    var signedOutUid: String?
     /// `nil` when the context doesn't say.
     var rebuild: Bool?
     var profile: WatchProfile?
     var live: LiveSession
 
     init(_ context: [String: Any]) {
-        let isSignedIn = context["signedIn"] as? Bool ?? false
-        uid = isSignedIn ? context["uid"] as? String : nil
+        uid = StoredCredential(context: context)?.uid
+        let hasNoLogin = context["signedIn"] as? Bool == false
+        isSignedOut = hasNoLogin && context["signedOut"] as? Bool == true
+        signedOutUid = hasNoLogin ? context["signedOutUid"] as? String : nil
         // The rebuilt screens write schema 2 sessions only.
         rebuild = (context["watchRebuild"] as? Bool).map { $0 && context["sessionsV2Schema"] as? Bool == true }
         profile = PhoneContext.decode(WatchProfile.self, from: context["profile"])
@@ -68,9 +76,6 @@ final class WatchProfileStore: ProfileSource {
     /// The phone's live session as of the last context, `nil` until this launch
     /// has seen one.
     private(set) var live: PhoneContext.LiveSession?
-    /// Whether any context was ever read here. Before that, the account may be
-    /// one from a build that didn't keep it.
-    private(set) var hasHeard: Bool
 
     var uid: String? { saved.uid }
     var isRebuildOn: Bool { saved.rebuild }
@@ -81,7 +86,6 @@ final class WatchProfileStore: ProfileSource {
         let data = defaults.data(forKey: WatchProfileStore.key)
         let kept = data.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) }
         saved = kept ?? Saved()
-        hasHeard = kept != nil
     }
 
     /// Called from WatchConnectivity's own queue, after the credential has been
@@ -94,6 +98,10 @@ final class WatchProfileStore: ProfileSource {
     }
 
     func apply(_ context: PhoneContext) {
+        let isSignOut = context.isSignedOut || (saved.uid != nil && context.signedOutUid == saved.uid)
+        guard context.uid != nil || isSignOut else {
+            return
+        }
         var next = saved
         if let uid = context.uid {
             next.rebuild = context.rebuild ?? false
@@ -111,7 +119,6 @@ final class WatchProfileStore: ProfileSource {
             next.profile = .default
         }
         live = context.uid == nil ? PhoneContext.LiveSession.none : context.live
-        hasHeard = true
         if next != saved || defaults.data(forKey: WatchProfileStore.key) == nil {
             saved = next
             if let data = try? JSONEncoder().encode(next) {

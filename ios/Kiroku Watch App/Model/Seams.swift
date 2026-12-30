@@ -29,12 +29,19 @@ protocol SessionService: AnyObject {
     var onChange: (() -> Void)? { get set }
 
     func start()
-    /// Saves before it returns, sends when it can, each op once. `session` is
+    /// Saves before it sends, sends when it can, each op once. `session` is
     /// the caller's copy after the change. Without ops it only keeps the copy.
     func submit(_ ops: [SessionOp], session: DrinkingSession)
     func discard(sessionId: String)
+    /// The user has been told of the drinks counted in ``refusedCount``.
+    func refusalsSeen()
     /// A good moment to try again: the app came to the front.
     func refresh()
+    /// Wait until everything is sent, but no longer than this. What isn't by
+    /// then goes out later.
+    func flush(upTo seconds: Double) async
+    /// The old screens take over.
+    func stop()
 }
 
 /// Who the user is to the screens: their units, colours, order and language.

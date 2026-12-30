@@ -17,7 +17,9 @@ final class WatchProfileStoreTests: XCTestCase {
     }
 
     private func context(_ more: [String: Any] = [:]) -> PhoneContext {
-        let base: [String: Any] = ["v": 1, "signedIn": true, "uid": Sample.uid, "sessionsV2Schema": true]
+        let base: [String: Any] = [
+            "v": 1, "signedIn": true, "uid": Sample.uid, "idToken": "token", "expiresAt": 5, "sessionsV2Schema": true,
+        ]
         return PhoneContext(base.merging(more) { $1 })
     }
 
@@ -52,10 +54,49 @@ final class WatchProfileStoreTests: XCTestCase {
     func testSigningOutKeepsTheFlagAndDropsTheProfile() {
         let store = WatchProfileStore(defaults: defaults)
         store.apply(context(["watchRebuild": true, "profile": #"{"locale":"cs_cz"}"#]))
-        store.apply(PhoneContext(["v": 1, "signedIn": false]))
+        store.apply(PhoneContext(["v": 1, "signedIn": false, "signedOut": true]))
         XCTAssertTrue(store.isRebuildOn)
         XCTAssertNil(store.uid)
         XCTAssertEqual(store.profile, .default)
+    }
+
+    /// The phone has no token to give, and nobody signed out.
+    func testALoginThatEndedByItselfChangesNothing() {
+        let store = WatchProfileStore(defaults: defaults)
+        let session = Sample.json(DrinkingSession.newLive(id: "s1", now: 1_700_000_000_000))
+        store.apply(context(["profile": Sample.json(WatchProfile(autoCloseHours: 7)), "ongoingSession": session]))
+        let (uid, profile, live) = (store.uid, store.profile, store.live)
+        XCTAssertNotNil(uid)
+        store.apply(PhoneContext(["v": 1, "signedIn": false]))
+        XCTAssertEqual(store.uid, uid)
+        XCTAssertEqual(store.profile, profile)
+        XCTAssertEqual(store.live, live)
+        XCTAssertNotEqual(store.live, PhoneContext.LiveSession.none)
+    }
+
+    /// What a watch gets that was away while a person signed out and another
+    /// account came and went on the phone.
+    func testSigningOutOfThisAccountCountsWheneverItIsHeardOf() {
+        let store = WatchProfileStore(defaults: defaults)
+        store.apply(context(["watchRebuild": true, "profile": #"{"locale":"cs_cz"}"#]))
+        store.apply(PhoneContext(["v": 1, "signedIn": false, "signedOutUid": "somebody-else"]))
+        XCTAssertEqual(store.uid, Sample.uid)
+        XCTAssertEqual(store.profile.locale, "cs_cz")
+
+        store.apply(PhoneContext(["v": 1, "signedIn": false, "signedOutUid": Sample.uid]))
+        XCTAssertNil(store.uid)
+        XCTAssertEqual(store.profile, .default)
+        XCTAssertEqual(store.live, PhoneContext.LiveSession.none)
+        XCTAssertTrue(store.isRebuildOn)
+    }
+
+    func testAnotherAccountCountsOnlyWithAWholeCredential() {
+        let store = WatchProfileStore(defaults: defaults)
+        store.apply(context(["watchRebuild": true, "profile": #"{"locale":"cs_cz"}"#]))
+        store.apply(context(["uid": "somebody-else", "idToken": ""]))
+        XCTAssertEqual(store.uid, Sample.uid)
+        XCTAssertEqual(store.profile.locale, "cs_cz")
+        XCTAssertTrue(store.isRebuildOn)
     }
 
     func testAMissingProfileKeepsTheLastOneOfTheSameAccount() {
@@ -70,6 +111,7 @@ final class WatchProfileStoreTests: XCTestCase {
     func testALiveSessionIsReadOrKnownToBeThere() {
         XCTAssertEqual(context().live, .none)
         XCTAssertEqual(context(["ongoingSession": "{"]).live, .unreadable)
+        XCTAssertEqual(context(["ongoingSession": "unread"]).live, .unreadable, "the phone doesn't know")
         guard case let .session(session) = context(["ongoingSession": Sample.json(Sample.session())]).live else {
             return XCTFail("not read")
         }

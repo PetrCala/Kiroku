@@ -19,6 +19,7 @@ struct KirokuApp: App {
         // last phone-delivered credential/session is restored) before any view
         // model action needs it.
         _ = SessionConnectivity.shared
+        _ = SessionSync.shared
 
         // Before any screen, because a drink can be logged without one.
         WatchAppHost.shared.start()
@@ -28,9 +29,20 @@ struct KirokuApp: App {
         ScreenshotMode.seed()
     }
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             RootView(host: .shared)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            SessionSync.shared.sceneChanged(isActive: phase == .active)
+        }
+        .backgroundTask(.watchConnectivity) {
+            await SessionSync.shared.finishDeliveries()
+        }
+        .backgroundTask(.appRefresh(SessionSync.refreshTask)) {
+            await SessionSync.shared.runInBackground()
         }
     }
 }
