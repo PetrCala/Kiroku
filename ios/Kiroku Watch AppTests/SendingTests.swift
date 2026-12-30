@@ -31,6 +31,8 @@ private final class Wire: @unchecked Sendable {
 
     enum Answer {
         case accept
+        /// The server does its work, and the watch never hears of it.
+        case answerLost
         case offline
         case expired
         case missingSession
@@ -124,7 +126,8 @@ private final class Wire: @unchecked Sendable {
         }
         switch answer {
         case .accept, .missingUntilStarted: return KirokuAPIResponse(statusCode: 200, jsonCode: 200, body: Data())
-        case .offline: throw KirokuAPIError.network(message: "offline")
+        case .answerLost: throw KirokuAPIError.network(message: "timed out")
+        case .offline: throw KirokuAPIError.network(message: "offline", isUnsent: true)
         case .expired: throw KirokuAPIError.tokenExpired
         case .missingSession: throw KirokuAPIError.server(statusCode: 422, jsonCode: 422, message: "No such session")
         }
@@ -175,15 +178,19 @@ private final class AppRun {
         connectivity: SessionConnectivity,
         store: SessionOpStore,
         wire: Wire,
+        finished: FinishedSessions,
         retryMillis: Int,
-        missingSessionGrace: TimeInterval
+        missingSessionGrace: TimeInterval,
+        isInUse: CurrentValueSubject<Bool, Never>
     ) {
         let viewModel = SessionViewModel(
             connectivity: connectivity,
+            makeController: finished.makeController,
             outbox: SessionOpOutbox(baseRetryMillis: retryMillis, maxRetryMillis: retryMillis),
             opStore: store,
             haptics: haptics,
             missingSessionGrace: missingSessionGrace,
+            isInUse: isInUse,
             makeWriter: { _, token in WireWriter(wire: wire, token: token) }
         )
         self.viewModel = viewModel
@@ -298,13 +305,19 @@ final class SendingTests: XCTestCase {
 
     // MARK: The watch
 
-    private func launch(retryMillis: Int = noRetry, missingSessionGrace: TimeInterval = 60) -> AppRun {
+    private func launch(
+        retryMillis: Int = noRetry,
+        missingSessionGrace: TimeInterval = 60,
+        isInUse: CurrentValueSubject<Bool, Never> = .init(true)
+    ) -> AppRun {
         AppRun(
             connectivity: connectivity,
             store: store,
             wire: wire,
+            finished: FinishedSessions(defaults: defaults),
             retryMillis: retryMillis,
-            missingSessionGrace: missingSessionGrace
+            missingSessionGrace: missingSessionGrace,
+            isInUse: isInUse
         )
     }
 
@@ -718,6 +731,105 @@ final class SendingTests: XCTestCase {
         await eventually("tried again") { self.wire.tries(of: later) > 1 }
         wire.answer = .accept
         await eventually("delivered too") { self.wire.acceptedIds.last == later }
+    }
+
+    // MARK: - The rebuilt screens go on and off
+
+    func testASessionSavedWhileTheRebuiltScreensGoOnIsRememberedAsOver() async throws {
+        await phonePushes(context(isSchemaV2: false))
+        let isInUse = CurrentValueSubject<Bool, Never>(true)
+        let run = launch(isInUse: isInUse)
+        run.viewModel.startSession()
+        await eventually("started") { self.wire.acceptedNames == ["whole"] }
+        guard case let .whole(session)? = wire.sent.first?.kind else {
+            return XCTFail("no session")
+        }
+        wire.held = ["whole"]
+        run.viewModel.saveSession()
+        await eventually("on its way") { self.wire.sent.count == 2 }
+        isInUse.send(false)
+        XCTAssertFalse(run.viewModel.isActive)
+        XCTAssertFalse(run.viewModel.isBusy)
+        wire.held = []
+        await eventually("remembered") { FinishedSessions(defaults: self.defaults).ids == [session.id] }
+    }
+
+    func testTheOlderScreensKnowWhatTheRebuiltOnesFinished() async {
+        await phonePushes(context(session: session("s")))
+        let isInUse = CurrentValueSubject<Bool, Never>(true)
+        let run = launch(isInUse: isInUse)
+        XCTAssertTrue(run.viewModel.isActive)
+        isInUse.send(false)
+        XCTAssertFalse(run.viewModel.isActive)
+        FinishedSessions(defaults: defaults).add("s")
+        isInUse.send(true)
+        XCTAssertFalse(run.viewModel.isActive)
+
+        await phonePushes(context(session: session("next")))
+        XCTAssertTrue(run.viewModel.isActive)
+    }
+
+    // MARK: - A start that may have arrived
+
+    /// The rebuilt screens have to know, if they take the queue over.
+    func testAStartWithoutAnAnswerIsNotedUntilItHasOne() async throws {
+        await phonePushes(context())
+        wire.answer = .answerLost
+        let run = launch(retryMillis: 10)
+        run.viewModel.startSession()
+        run.viewModel.addUnit()
+        let start = try XCTUnwrap(idsOnDisk.first)
+        await eventually("tried") { self.wire.tries(of: start) > 1 }
+        XCTAssertEqual(Array(store.startTries().keys), [start])
+        let first = store.startTries()[start]?.first
+        await eventually("noted the last one too") {
+            self.store.startTries()[start].map { $0.first == first && $0.last > $0.first } ?? false
+        }
+
+        // Later tries that never leave the watch, or are turned away, say
+        // nothing about that one.
+        wire.answer = .offline
+        let tries = wire.tries(of: start)
+        await eventually("tried again") { self.wire.tries(of: start) > tries + 2 }
+        XCTAssertEqual(Array(store.startTries().keys), [start])
+
+        wire.answer = .accept
+        await eventually("delivered") { run.viewModel.pendingOpCount == 0 }
+        XCTAssertEqual(store.startTries(), [:])
+
+        wire.answer = .answerLost
+        run.viewModel.addUnit()
+        await eventually("tried too") { self.wire.tries(of: self.idsOnDisk.first) > 1 }
+        XCTAssertEqual(store.startTries(), [:], "only a start closes another session")
+    }
+
+    func testAStartThatNeverGotThroughIsNotNoted() async {
+        await phonePushes(context())
+        wire.answer = .offline
+        let run = launch(retryMillis: 10)
+        run.viewModel.startSession()
+        let start = idsOnDisk.first
+        await eventually("tried") { self.wire.tries(of: start) > 1 }
+        await eventually("no try is open") { self.store.startTries().isEmpty }
+
+        wire.answer = .expired
+        await eventually("turned away") { CredentialStore.load() == nil }
+        await drainMain()
+        XCTAssertEqual(store.startTries(), [:])
+        XCTAssertEqual(idsOnDisk.first, start)
+    }
+
+    func testAnAppClosedBeforeTheAnswerLeavesTheNote() async {
+        await phonePushes(context())
+        wire.held = ["start"]
+        var run: AppRun? = launch()
+        run?.viewModel.startSession()
+        await eventually("on its way") { self.wire.sentNames == ["start"] }
+        await close(&run)
+        XCTAssertEqual(Array(store.startTries().keys), idsOnDisk)
+        wire.held = []
+        await drainMain()
+        XCTAssertEqual(store.startTries().count, 1)
     }
 
     // MARK: - When the queue is tried again

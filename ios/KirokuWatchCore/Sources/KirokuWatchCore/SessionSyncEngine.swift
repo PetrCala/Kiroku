@@ -371,9 +371,16 @@ public final class SessionSyncEngine {
     /// One that was taken over before isn't again. Returns whether they are
     /// safely stored.
     ///
-    /// - Parameter onlyIfThere: the ids of ops that are only good for a session
-    ///   the server or the phone has. This watch doesn't start one for them.
-    public func takeOver(_ ops: [SessionOp], onlyIfThere: Set<String> = []) -> Bool {
+    /// - Parameters:
+    ///   - onlyIfThere: the ids of ops that are only good for a session the
+    ///     server or the phone has. This watch doesn't start one for them.
+    ///   - startTries: when a `start` among them went out without an answer
+    ///     coming back, by op. The server may have it.
+    public func takeOver(
+        _ ops: [SessionOp],
+        onlyIfThere: Set<String> = [],
+        startTries: [String: StartTries] = [:]
+    ) -> Bool {
         load()
         guard isLoaded, state.uid != nil else {
             return false
@@ -391,15 +398,26 @@ public final class SessionSyncEngine {
             state.writes.insert(QueuedWrite(op: op), at: index)
             index += 1
         }
-        if state.liveId == nil,
-           let started = ops.last(where: { $0.type == SessionOp.OpType.start.rawValue })?.sessionId,
-           state.replica(of: started)?.ongoing == true {
-            state.liveId = started
-        }
         state.onlyIfThere.formUnion(onlyIfThere)
+        state.startTries.merge(startTries) { $0.merged(with: $1) }
+        if let start = ops.last(where: { $0.type == SessionOp.OpType.start.rawValue }),
+           state.replica(of: start.sessionId)?.ongoing == true,
+           isTakenOverFromShown(start) {
+            state.liveId = start.sessionId
+        }
         let isSaved = changed()
         workNow()
         return isSaved
+    }
+
+    /// Whether the session of a `start` the older screens saved is the one going
+    /// on, and not the one shown so far. That one is over if the server got a
+    /// start made after it, and an unanswered try says it may have.
+    private func isTakenOverFromShown(_ start: SessionOp) -> Bool {
+        guard let shown = state.shownSession, !isLeftOver(shown) else {
+            return true
+        }
+        return state.startTries[start.opId].map { shown.startTime <= $0.last } ?? false
     }
 
     // MARK: - The app's life
@@ -499,7 +517,7 @@ public final class SessionSyncEngine {
             early.gone.ids.forEach { stored.gone.insert($0) }
             early.finished.ids.forEach { stored.finished.insert($0) }
             stored.phoneSessionId = early.phoneSessionId ?? stored.phoneSessionId
-            stored.startTried.merge(early.startTried) { $1 }
+            stored.startTries.merge(early.startTries) { $1 }
             if let uid = early.uid, let owner = stored.uid, uid != owner {
                 // Another account signed in before the store could be read.
                 stored = early
@@ -775,10 +793,10 @@ public final class SessionSyncEngine {
                     return
                 }
             }
-            let lastTried = state.startTried[write.id]
+            let earlierTries = state.startTries[write.id]
             if write.startsLiveSession {
                 // Saved first: the app may end before there is an answer.
-                state.startTried[write.id] = deps.now()
+                state.startTries[write.id] = StartTries(after: earlierTries, at: deps.now())
                 changed()
             }
             sending = write.id
@@ -789,7 +807,7 @@ public final class SessionSyncEngine {
             }
             if write.startsLiveSession, attempt.result != .later || !attempt.mayHaveArrived {
                 // Answered or never sent, so nothing is left open by this try.
-                state.startTried[write.id] = lastTried
+                state.startTries[write.id] = earlierTries
                 changed()
             }
             if !settle(attempt.result, for: write, credential: credential) {
@@ -857,7 +875,10 @@ public final class SessionSyncEngine {
             if write.change != .discard {
                 state.onServer.insert(id)
                 if write.startsLiveSession {
-                    state.startLanded[id] = deps.now()
+                    // After tries without an answer there's no telling which of
+                    // them the server got first. It may have been the first, so
+                    // a session the phone began since goes before this one.
+                    state.startLanded[id] = state.startTries[write.id]?.first ?? deps.now()
                 }
                 write.op?.payload.entryId.map { _ = seenOnServer.insert($0) }
                 if !state.gone.contains(id) {
@@ -1062,7 +1083,7 @@ public final class SessionSyncEngine {
             // other session, which the phone hasn't heard yet. The same write
             // again settles that. A session begun since is another matter: its
             // start closed this one.
-            if !isServersWord, let tried = state.startTried[write.id], other.startTime <= tried {
+            if !isServersWord, let tries = state.startTries[write.id], other.startTime <= tries.last {
                 return .send
             }
             moveDrinks(from: id, to: other)

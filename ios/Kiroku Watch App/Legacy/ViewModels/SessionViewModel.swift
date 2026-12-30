@@ -79,11 +79,12 @@ final class SessionViewModel: ObservableObject {
     private let haptics: WatchHaptics
     private let makeWriter: (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting
     private let missingSessionGrace: TimeInterval
+    private let isInUse: CurrentValueSubject<Bool, Never>
 
     /// The account the queue and the session on screen belong to. Use
     /// ``knownAccount()`` to log for it.
     private var accountUid: String?
-    /// Goes up when an account's queue and session are dropped, so an answer to
+    /// Goes up when the queue and the session are dropped, so an answer to
     /// something from before changes nothing.
     private var accountEpoch = 0
     private var subscriptions: Set<AnyCancellable> = []
@@ -108,6 +109,7 @@ final class SessionViewModel: ObservableObject {
         opStore: SessionOpStoring = SessionOpStore(),
         haptics: WatchHaptics = SystemWatchHaptics(),
         missingSessionGrace: TimeInterval = 60,
+        isInUse: CurrentValueSubject<Bool, Never> = .init(true),
         makeWriter: @escaping (KirokuEnvironment, @escaping @Sendable () -> String?) -> SessionWriting = {
             KirokuAPI(environment: $0, tokenProvider: $1)
         }
@@ -120,6 +122,7 @@ final class SessionViewModel: ObservableObject {
         self.opStore = opStore
         self.haptics = haptics
         self.missingSessionGrace = missingSessionGrace
+        self.isInUse = isInUse
         self.makeWriter = makeWriter
 
         // Seed from whatever the phone has already delivered so a cold start with
@@ -156,6 +159,20 @@ final class SessionViewModel: ObservableObject {
             MainActor.assumeIsolated { self?.resumeOutbox() }
         }
         .store(in: &subscriptions)
+        isInUse.removeDuplicates().dropFirst().sink { [weak self] isInUse in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if isInUse {
+                    // A new one, which knows what was finished in between.
+                    self.controller = self.makeController()
+                    self.controller.reflectOngoing(self.connectivity.ongoingSession)
+                    self.syncPublished()
+                } else {
+                    self.letGo()
+                }
+            }
+        }
+        .store(in: &subscriptions)
         NotificationCenter.default.publisher(for: WKApplication.didBecomeActiveNotification).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.resumeOutbox() }
         }
@@ -165,19 +182,30 @@ final class SessionViewModel: ObservableObject {
     /// The phone signed in as `uid`, or signed out.
     private func accountChanged(to uid: String?) {
         if uid == nil || (accountUid != nil && accountUid != uid) {
-            accountEpoch += 1
-            cancelLivePersist()
-            opRetryTask?.cancel()
-            opRetryTask = nil
-            opSendTask = nil
-            outbox.restore([])
+            letGo()
             persistOutbox()
-            controller = makeController()
-            isBusy = false
-            lastError = nil
-            syncPublished()
         }
         accountUid = uid
+    }
+
+    /// Drop the queue and the session held here, and whatever answer is still on
+    /// its way. The stored queue stays as it is.
+    ///
+    /// Also when the rebuilt screens go on: they take the stored queue over, and
+    /// a view can hold on to this one for a while longer. Sent from here as well,
+    /// a drink they moved to another session would count twice.
+    private func letGo() {
+        accountEpoch += 1
+        cancelLivePersist()
+        opRetryTask?.cancel()
+        opRetryTask = nil
+        opSendTask = nil
+        outbox.restore([])
+        pendingOpCount = 0
+        controller = makeController()
+        isBusy = false
+        lastError = nil
+        syncPublished()
     }
 
     // MARK: - Connectivity glue (driven by the view's `.onReceive`)
@@ -393,10 +421,24 @@ final class SessionViewModel: ObservableObject {
     /// Without a usable credential the op stays queued and waits for the next
     /// one, which ``resumeOutbox()`` hears about: the drink is real, and trying
     /// again before then can't work.
+    ///
+    /// These screens send a `start` again whatever happens. The rebuilt ones may
+    /// take the queue over in between, and have to know whether the server may
+    /// have it already.
     private func sendOp(_ op: SessionOp) {
+        guard isInUse.value else {
+            letGo()
+            return
+        }
         guard let writer = currentWriter() else {
             outbox.sendPostponed()
             return
+        }
+        let isStart = op.type == SessionOp.OpType.start.rawValue
+        let earlierTries = isStart ? opStore.startTries()[op.opId] : nil
+        if isStart {
+            // Saved first: the app may end before there is an answer.
+            opStore.noteStart(op.opId, tries: StartTries(after: earlierTries, at: DrinkingSession.nowMillis()))
         }
         let epoch = accountEpoch
         opSendTask = Task { [weak self] in
@@ -412,6 +454,10 @@ final class SessionViewModel: ObservableObject {
             // gone, so is the queue this op was in, and it must not be saved over
             // the one there is now.
             guard let self, epoch == self.accountEpoch else { return }
+            if isStart, failure?.mayHaveArrived != true {
+                // Answered or never sent, so nothing is left open by this try.
+                self.opStore.noteStart(op.opId, tries: earlierTries)
+            }
             if let failure {
                 self.handleBackgroundSyncError(failure, token: writer.token)
             }
@@ -630,7 +676,8 @@ final class SessionViewModel: ObservableObject {
     /// keep the session and surface an error on failure so it can be retried. Any
     /// live-update PUT already on the wire is awaited first so this finalizing
     /// write is the last one the server sees (last-writer-wins). `finally` runs
-    /// after either. None of it happens once the account has changed.
+    /// after either. If the session was let go of in the meantime, all that's left
+    /// to do is to remember that it's over.
     private func runBlocking(
         with writer: SignedWriter,
         work: @escaping (SessionWriting) async throws -> Void,
@@ -640,6 +687,7 @@ final class SessionViewModel: ObservableObject {
         lastError = nil
         isBusy = true
         let epoch = accountEpoch
+        let controller = controller
         Task {
             await self.flushTask?.value
             let result: Result<Void, Error>
@@ -648,7 +696,12 @@ final class SessionViewModel: ObservableObject {
             } catch {
                 result = .failure(error)
             }
-            guard epoch == self.accountEpoch else { return }
+            guard epoch == self.accountEpoch else {
+                if case .success = result {
+                    controller.markFinished()
+                }
+                return
+            }
             switch result {
             case .success:
                 onSuccess()
