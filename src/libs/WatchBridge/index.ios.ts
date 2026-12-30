@@ -10,7 +10,7 @@
  * watch caches the last token until its expiry and then asks the user to open
  * the app on the phone.
  */
-import {NativeModules} from 'react-native';
+import {NativeEventEmitter, NativeModules} from 'react-native';
 import pickBy from 'lodash/pickBy';
 import throttle from 'lodash/throttle';
 import Onyx from 'react-native-onyx';
@@ -40,6 +40,7 @@ import type Locale from '@src/types/onyx/Locale';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import buildWatchProfile from './buildWatchProfile';
 import type {WatchBridgeModule, WatchCredentialPayload} from './types';
+import * as WatchLink from './WatchLink';
 
 // Under jest the react-native mock has no NativeModules at all, hence the
 // optional chain; on a device the module is compiled into the app target.
@@ -47,12 +48,15 @@ const WatchBridge: WatchBridgeModule | undefined = NativeModules?.WatchBridge;
 
 const SIGNED_OUT_SENTINEL = 'signed-out';
 
+/** The native module's event for a change on the watch's side. */
+const WATCH_STATE_EVENT = 'watchStateChanged';
+
 /** The longest the first push waits for the store. */
 const FIRST_SESSION_TIMEOUT_MS = 10 * 1000;
 
 /**
- * No session is written like this. The rebuilt screens take it as "no news",
- * the old ones as no session.
+ * No session is written like this. The watch takes it as "no news": a session
+ * on its screen stays there.
  */
 const UNREAD_SESSION = 'unread';
 
@@ -74,8 +78,10 @@ type Source =
  * device they can arrive in any order.
  *
  * A read that fails at launch can leave Onyx silent for the whole run. So after
- * `FIRST_SESSION_TIMEOUT_MS` the push goes out with what there is. Only the
- * account is waited for longer: without it there is no token to send.
+ * `FIRST_SESSION_TIMEOUT_MS` the push goes out with what there is, and says
+ * nothing about the rest: the session is `UNREAD_SESSION`, and `profile`, which
+ * is made of all of these, is left out. Only the account is waited for longer:
+ * without it there is no token to send.
  */
 const unheardSources = new Set<Source>([
   'auth',
@@ -179,6 +185,19 @@ function serializeOngoingSession(
 }
 
 /**
+ * Nobody is signed in. Whether a person signed out, or the login ended by
+ * itself, is stored by the native module (`markSignOut`). Deduped like the
+ * credential.
+ */
+function clearCredential(): void {
+  if (lastPayloadKey === SIGNED_OUT_SENTINEL) {
+    return;
+  }
+  lastPayloadKey = SIGNED_OUT_SENTINEL;
+  WatchBridge?.clearCredential();
+}
+
+/**
  * Gather the current credential (+ ongoing-session snapshot and profile) and
  * hand it to the native module. Deduped here on the composed payload; the
  * native side dedupes again as a backstop before touching WCSession.
@@ -187,23 +206,26 @@ async function pushCredentialToWatch(): Promise<void> {
   if (!WatchBridge) {
     return;
   }
-  const user = getFirebaseAuth().currentUser;
+  const auth = getFirebaseAuth();
+  // `currentUser` is null for everybody until Firebase has loaded the stored
+  // user, and the watch clears what it holds when it hears of a sign-out.
+  await auth.authStateReady();
+  const user = auth.currentUser;
   if (!user) {
-    if (lastPayloadKey !== SIGNED_OUT_SENTINEL) {
-      lastPayloadKey = SIGNED_OUT_SENTINEL;
-      WatchBridge.clearCredential();
-    }
+    clearCredential();
     return;
   }
   try {
     // Returns the cached token unless it is about to expire; only then does it
     // hit the network, so this is cheap to call on every trigger.
     const result = await user.getIdTokenResult();
-    // The refresh can take a while. Whoever signed out during it must not come
-    // back on the watch.
-    if (getFirebaseAuth().currentUser?.uid !== user.uid) {
+    if (auth.currentUser !== user || WatchLink.isLeaving(user)) {
+      // Signed out, or signing out, while the token was on its way. That has
+      // its own push.
       return;
     }
+    const standalone = WatchLink.isStandalone();
+    const linkCode = WatchLink.getLinkCode(user);
     const sessionsV2Schema = FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA');
     const watchRebuild =
       sessionsV2Schema && FeatureFlags.isEnabled('WATCH_REBUILD');
@@ -213,6 +235,7 @@ async function pushCredentialToWatch(): Promise<void> {
     const ongoingSessionId = ongoingSession?.id;
     const isSessionUnread =
       isStoreOverdue && unheardSources.has(ONYXKEYS.ONGOING_SESSION_DATA);
+    const isProfileUnread = isStoreOverdue && unheardSources.size > 0;
     const ongoingSessionJson = isSessionUnread
       ? UNREAD_SESSION
       : serializeOngoingSession(ongoingSession, {
@@ -221,7 +244,8 @@ async function pushCredentialToWatch(): Promise<void> {
             : undefined,
           onlyDrinksOf: watchRebuild ? user.uid : undefined,
         });
-    const profileJson = watchRebuild
+    const hasProfile = watchRebuild && !isProfileUnread;
+    const profileJson = hasProfile
       ? JSON.stringify(
           buildWatchProfile({
             userID: user.uid,
@@ -243,6 +267,8 @@ async function pushCredentialToWatch(): Promise<void> {
       watchRebuild,
       ...(ongoingSessionJson ? {ongoingSession: ongoingSessionJson} : {}),
       ...(profileJson ? {profile: profileJson} : {}),
+      ...(standalone !== undefined ? {standalone} : {}),
+      ...(linkCode ? {linkCode} : {}),
     };
     const payloadKey = [
       payload.uid,
@@ -253,6 +279,8 @@ async function pushCredentialToWatch(): Promise<void> {
       payload.watchRebuild,
       ongoingSessionJson ?? '',
       profileJson ?? '',
+      standalone ?? '',
+      linkCode ?? '',
     ].join('|');
     if (payloadKey === lastPayloadKey) {
       return;
@@ -300,6 +328,38 @@ function onSourceChange(source: Source): void {
   }
 }
 
+/** Get the watch a link code if it needs one, and send it. */
+async function updateWatchLink(): Promise<void> {
+  if (await WatchLink.refreshLinkCode()) {
+    requestPush();
+  }
+}
+
+/**
+ * A person is signing out or closing the account. When the login has ended by
+ * then, the watch was told so before this was stored, and is told again.
+ */
+async function markSignOut(): Promise<void> {
+  if (!WatchBridge) {
+    return;
+  }
+  await WatchLink.markSignOut();
+  if (!getFirebaseAuth().currentUser) {
+    lastPayloadKey = undefined;
+    clearCredential();
+  }
+}
+
+/** The sign-out failed. What it held back goes out now. */
+function cancelSignOut(): void {
+  if (!WatchBridge) {
+    return;
+  }
+  WatchLink.cancelSignOut();
+  requestPush();
+  updateWatchLink();
+}
+
 function init(): void {
   if (isInitialized || !WatchBridge) {
     return;
@@ -315,18 +375,39 @@ function init(): void {
   // so one listener covers "after login" and "after the 407 refresh".
   getFirebaseAuth().onIdTokenChanged(user => {
     if (!user) {
-      // A sign-out needs nothing from the store, and waits for nothing.
-      pushCredentialToWatch();
+      // At once, so that the native module hears of every sign-out, however
+      // soon somebody signs in again: the watch needs a new link code then.
+      clearCredential();
     }
     onSourceChange('auth');
+    updateWatchLink();
   });
 
   // App foreground: the recovery path after long background gaps, during
   // which no refresh could run (see the limitation note above).
-  AppStateMonitor.addBecameActiveListener(requestPush);
+  AppStateMonitor.addBecameActiveListener(() => {
+    requestPush();
+    updateWatchLink();
+  });
 
-  // A flag switched remotely reaches the watch without a restart.
-  FeatureFlags.subscribe(requestPush);
+  // The watch linked or unlinked itself, its app was installed, or another
+  // watch took over.
+  new NativeEventEmitter(WatchBridge).addListener(WATCH_STATE_EVENT, () => {
+    updateWatchLink();
+  });
+
+  // A flag switched remotely reaches the watch without a restart. Its own
+  // sign-in depends on one of them, or on the config that was only just read.
+  let wasStandalone = WatchLink.isStandalone();
+  FeatureFlags.subscribe(() => {
+    requestPush();
+    const standalone = WatchLink.isStandalone();
+    if (standalone === wasStandalone) {
+      return;
+    }
+    wasStandalone = standalone;
+    updateWatchLink();
+  });
 
   // Ongoing-session changes; sign-out's Onyx.clear and the finalize/discard
   // `Onyx.set(null)` land here too and clear the mirrored snapshot.
@@ -385,5 +466,11 @@ function init(): void {
   });
 }
 
-export default {init};
+export default {
+  init,
+  markSignOut,
+  cancelSignOut,
+  resumeLogin: WatchLink.resumeLogin,
+  unlink: WatchLink.unlink,
+};
 export {pushCredentialToWatch, serializeOngoingSession};

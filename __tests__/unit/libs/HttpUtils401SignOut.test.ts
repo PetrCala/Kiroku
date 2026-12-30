@@ -85,6 +85,9 @@ describe('HttpUtils 401 (revoked token) sign-out', () => {
     ).rejects.toMatchObject({name: 'HttpsError', status: '401'});
 
     expect(signOut).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveBeenCalledWith(expect.anything(), {
+      isByPerson: false,
+    });
   });
 
   it('collapses a burst of concurrent 401s into a single sign-out', async () => {

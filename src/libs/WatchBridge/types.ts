@@ -1,3 +1,4 @@
+import type {NativeModule} from 'react-native';
 import type {TimeBucket} from '@libs/DrinkRanking/types';
 import type {DrinkKey, SessionVisibility} from '@src/types/onyx';
 import type Locale from '@src/types/onyx/Locale';
@@ -97,12 +98,57 @@ type WatchCredentialPayload = {
    * is left out while they are off
    */
   profile?: string;
+
+  /**
+   * Whether the watch may have its own sign-in (`WATCH_STANDALONE`). `false`
+   * makes a linked watch unlink itself. Omitted while the app doesn't know yet,
+   * which changes nothing on the watch.
+   */
+  standalone?: boolean;
+
+  /**
+   * The single-use code the watch trades for its own sign-in. Omitted when it
+   * needs none, or when there is none yet: the native module then repeats the
+   * one it sent, until the watch reports that it is linked or the login ends.
+   */
+  linkCode?: string;
 };
 
-/** The native module surface (ios/kiroku/WatchBridge.swift) */
-type WatchBridgeModule = {
+/** What the native module knows about the watch */
+type WatchState = {
+  /** A watch is paired with this phone and has the Kiroku app */
+  isWatchAppInstalled: boolean;
+
+  /**
+   * The account the watch has its own sign-in for, if any. Only when the watch
+   * got it with the last link code sent in this login: whatever else it reports
+   * is about a sign-in that has ended or been replaced.
+   */
+  linkedUid?: string;
+
+  /**
+   * The account a link code has gone out for since a person last signed out, if
+   * any. Remembered across launches, and when a login ends by itself.
+   */
+  linkCodeSentFor?: string;
+};
+
+/**
+ * The native module surface (ios/kiroku/WatchBridge.swift). It sends
+ * `watchStateChanged` when what `getWatchState` answers may have changed.
+ */
+type WatchBridgeModule = NativeModule & {
   updateCredential: (payload: WatchCredentialPayload) => void;
+  /** Nobody is signed in. The native module knows whether a person signed out. */
   clearCredential: () => void;
+  /**
+   * A person is about to sign out of this account, or `null` when the login has
+   * ended already. Resolves once that is stored.
+   */
+  markSignOut: (uid: string | null) => Promise<void>;
+  /** The sign-out failed after `markSignOut`. */
+  cancelSignOut: () => void;
+  getWatchState: () => Promise<WatchState>;
 };
 
 export type {
@@ -110,4 +156,5 @@ export type {
   WatchCredentialPayload,
   WatchProfile,
   WatchServing,
+  WatchState,
 };

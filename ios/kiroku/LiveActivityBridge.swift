@@ -59,8 +59,7 @@ final class LiveActivityBridge: RCTEventEmitter, @unchecked Sendable {
 
     private var hasListeners = false
 
-    // RCTEventEmitter declares this, so it is an override here (unlike in
-    // WatchBridge, which is a plain NSObject).
+    // RCTEventEmitter declares this, so it is an override here.
     override static func requiresMainQueueSetup() -> Bool {
         false
     }

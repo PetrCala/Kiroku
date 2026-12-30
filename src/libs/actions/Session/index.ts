@@ -15,6 +15,7 @@ import * as Subscriptions from '@userActions/Subscriptions';
 import Log from '@libs/Log';
 import Navigation from '@libs/Navigation/Navigation';
 import * as Pusher from '@libs/Pusher/pusher';
+import WatchBridge from '@libs/WatchBridge';
 import Timing from '@userActions/Timing';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ERRORS from '@src/ERRORS';
@@ -120,12 +121,21 @@ function cleanupSession() {
   Timing.clearData();
 }
 
+type SignOutOptions = {
+  /**
+   * `false` when the login ended by itself, or was never complete, and nobody
+   * asked to be signed out. An Apple Watch with a sign-in of its own then keeps
+   * it, together with the drinks it hasn't sent yet.
+   */
+  isByPerson?: boolean;
+};
+
 /**
  * Signs out the user from the app. All errors should be handled within this function.
  *
  * @param auth Auth object from firebase
  */
-async function signOut(auth: Auth) {
+async function signOut(auth: Auth, {isByPerson = true}: SignOutOptions = {}) {
   try {
     // Also needs the ID token. Runs next to the steps below, so it hardly ever
     // adds to them, and it gives up after half a second.
@@ -137,10 +147,21 @@ async function signOut(auth: Auth) {
     // token, and it can't be queued (cleanupSession drops the queue). Bounded
     // and never throws, so sign-out can't hang on it. With no current user
     // (account just deleted, the server already dropped its devices) only the
-    // local FCM token is deleted.
-    await PushNotification.unregisterDevice(!!auth.currentUser);
+    // local FCM token is deleted. The Apple Watch's own sign-in ends the same
+    // way, at the same time, so that sign-out waits once.
+    await Promise.all([
+      PushNotification.unregisterDevice(!!auth.currentUser),
+      ...(isByPerson ? [WatchBridge.markSignOut(), WatchBridge.unlink()] : []),
+    ]);
     await nearbyCleared;
-    await fbSignOut(auth);
+    try {
+      await fbSignOut(auth);
+    } catch (error) {
+      if (isByPerson) {
+        WatchBridge.cancelSignOut();
+      }
+      throw error;
+    }
     Subscriptions.forget();
   } catch (error) {
     ErrorUtils.raiseAppError(ERRORS.AUTH.SIGN_OUT_FAILED, error);
