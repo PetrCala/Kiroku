@@ -243,8 +243,12 @@ public final class KirokuAPI: @unchecked Sendable {
             return Self.parseLiveSession(json)
         case .noRoute:
             return .unsupported
-        case .refused, .turnedAway:
+        case .refused:
             return .later(answered: true)
+        case .turnedAway:
+            // Too many requests. It will have an answer in a while, and a start
+            // that didn't wait for it could close the phone's session.
+            return .later(answered: false)
         case let .later(answered):
             return .later(answered: answered)
         case .authExpired:

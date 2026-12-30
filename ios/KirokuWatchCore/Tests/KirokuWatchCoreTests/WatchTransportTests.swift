@@ -207,6 +207,12 @@ final class WatchTransportTests: XCTestCase {
         XCTAssertEqual(result, .later(answered: true))
     }
 
+    func testALookTheServerHasNoTimeForIsWorthWaitingFor() async {
+        answer(429, #"{"jsonCode":429,"message":"slow down"}"#)
+        let result = await transport.liveSession(known: nil, as: own)
+        XCTAssertEqual(result, .later(answered: false))
+    }
+
     func testOnlyTheServersOwn404MeansTheRouteIsMissing() async {
         answer(404, "<!DOCTYPE html><pre>Cannot GET /v1/watch/session</pre>")
         var result = await transport.liveSession(known: nil, as: own)

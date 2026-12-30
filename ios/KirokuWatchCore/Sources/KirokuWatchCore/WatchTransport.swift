@@ -86,7 +86,7 @@ public enum LiveSessionResult: Equatable, Sendable {
     case answer(live: DrinkingSession?, known: KnownSession?)
     /// This server has no such route yet.
     case unsupported
-    /// No answer. `answered` says the server itself was reached.
+    /// No answer. `answered` says the server was reached and had none to give.
     case later(answered: Bool)
     case authExpired
     case authRefused(AuthRefusal)
