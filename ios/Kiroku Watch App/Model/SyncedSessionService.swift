@@ -26,6 +26,8 @@ final class SyncedSessionService: SessionService {
 
     var refusedCount: Int { sync.refusedCount }
 
+    var needsPhone: Bool { sync.needsPhone }
+
     /// Counts drinks. A start or an end alone is still something waiting.
     var link: SessionLink {
         switch sync.link {

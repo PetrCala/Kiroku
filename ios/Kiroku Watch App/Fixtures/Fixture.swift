@@ -16,6 +16,8 @@ struct Fixture: Sendable {
         case liveEmpty = "live-empty"
         case shared
         case waiting
+        /// The same, and only opening the phone app helps.
+        case waitingForPhone = "waiting-for-phone"
         /// The server has just turned a drink down.
         case refused
         /// One more drink is over the limit.
@@ -96,7 +98,7 @@ struct Fixture: Sendable {
             return session(of: [])
         case .full:
             return session(of: [(.beer, 41, 99)])
-        case .live, .shared, .waiting, .refused, .endedOnPhone:
+        case .live, .shared, .waiting, .waitingForPhone, .refused, .endedOnPhone:
             // 5.5 units: the wheel starts on a beer.
             return session(of: [
                 (.beer, 131, 1), (.smallBeer, 104, 1), (.beer, 80, 1),
@@ -157,6 +159,7 @@ private final class FixtureService: SessionService {
     private(set) var refusedCount = 0
     var onChange: (() -> Void)?
     var accountUid: String? { fixture.name == .signedOut ? nil : Fixture.uid }
+    var needsPhone: Bool { fixture.name == .waitingForPhone }
 
     private let fixture: Fixture
 
@@ -166,7 +169,7 @@ private final class FixtureService: SessionService {
         switch fixture.name {
         case .loading: link = .connecting
         case .signedOut: link = .signedOut
-        case .waiting: link = .waiting(count: 2)
+        case .waiting, .waitingForPhone: link = .waiting(count: 2)
         case .refused: refusedCount = 1
         default: break
         }

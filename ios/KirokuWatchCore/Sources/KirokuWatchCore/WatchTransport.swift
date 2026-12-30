@@ -99,6 +99,8 @@ public enum RedeemResult: Equatable, Sendable {
     case refused(code: String?)
     /// No answer. The same code may be tried again.
     case later
+    /// The server doesn't link watches, at least not now.
+    case unsupported
 }
 
 /// The requests ``SessionSyncEngine`` makes, as a protocol so its tests can be

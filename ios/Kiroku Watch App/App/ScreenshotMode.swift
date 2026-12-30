@@ -136,6 +136,7 @@ final class ScreenshotService: SessionService {
     var link: SessionLink { phone.uid == nil ? .connecting : .ready }
     private(set) var session: DrinkingSession?
     var accountUid: String? { phone.uid }
+    let needsPhone = false
     let refusedCount = 0
     var onChange: (() -> Void)?
 

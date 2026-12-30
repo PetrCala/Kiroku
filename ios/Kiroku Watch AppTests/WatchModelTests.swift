@@ -466,6 +466,41 @@ final class WatchModelTests: XCTestCase {
         XCTAssertEqual(model.waitingCount, 0)
     }
 
+    func testDrinksThatWaitForThePhoneSaySoAndBlockNothing() {
+        var timing = WatchModel.Timing()
+        timing.waitingGrace = 0
+        let model = makeModel(Sample.session(drinks: [("a", .beer, 20)]), timing: timing)
+        service.change { $0.needsPhone = true }
+        XCTAssertFalse(model.isWaitingForPhone, "there's nothing to send")
+        service.change { $0.link = .waiting(count: 1) }
+        XCTAssertTrue(model.isWaitingForPhone)
+        model.log()
+        XCTAssertEqual(model.drinks.count, 2)
+        XCTAssertTrue(model.isWaitingForPhone)
+        // The phone has been opened. Sending takes its time.
+        service.change { $0.needsPhone = false }
+        XCTAssertFalse(model.isWaitingForPhone)
+        XCTAssertEqual(model.waitingCount, 1)
+        service.change {
+            $0.needsPhone = true
+            $0.link = .ready
+        }
+        XCTAssertFalse(model.isWaitingForPhone)
+    }
+
+    func testAShortWaitForThePhoneIsNotWorthAWord() async {
+        var timing = WatchModel.Timing()
+        timing.waitingGrace = 0.2
+        let model = makeModel(Sample.session(drinks: [("a", .beer, 20)]), timing: timing)
+        service.change {
+            $0.needsPhone = true
+            $0.link = .waiting(count: 1)
+        }
+        XCTAssertFalse(model.isWaitingForPhone)
+        await waitUntil("it says so") { model.isWaitingForPhone }
+        XCTAssertEqual(model.waitingCount, 1)
+    }
+
     func testARefusedDrinkIsToldOnce() {
         let model = makeModel(Sample.session(drinks: [("a", .beer, 20)]))
         service.change { $0.refusedCount = 1 }

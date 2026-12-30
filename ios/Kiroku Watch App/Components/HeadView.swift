@@ -54,7 +54,7 @@ struct HeadView: View {
 
     private var status: (picture: Picture, text: String, short: String?)? {
         if model.waitingCount > 0 {
-            return (.cloud, strings.toSend(model.waitingCount), "\(model.waitingCount)")
+            return (model.isWaitingForPhone ? .phone : .cloud, strings.toSend(model.waitingCount), "\(model.waitingCount)")
         }
         return model.isShared ? (.people, strings.shared, nil) : nil
     }
@@ -64,6 +64,7 @@ struct HeadView: View {
             strings.scaleStep(model.step.rawValue + 1, SessionStep.allCases.count),
             model.isShared ? strings.shared : nil,
             model.waitingCount > 0 ? strings.toSend(model.waitingCount) : nil,
+            model.isWaitingForPhone ? strings.openPhone : nil,
         ]
         .compactMap { $0 }
         .joined(separator: ", ")

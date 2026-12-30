@@ -79,6 +79,21 @@ class WatchUITestCase: XCTestCase {
     /// The drink in the middle and its serving.
     var drink: String { expect("wheel").value as? String ?? "" }
 
+    /// Scroll down in small steps until it's about in the middle. A list has no
+    /// rows for what is far from the screen.
+    func scrollTo(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let element = element(identifier)
+        func isInTheMiddle() -> Bool {
+            element.exists && abs(element.frame.midY - app.frame.midY) < app.frame.height / 4
+        }
+        for _ in 0..<12 where !isInTheMiddle() {
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(isInTheMiddle(), "\(identifier) isn't on the screen", file: file, line: line)
+    }
+
     func openDetails() {
         expect("wheel").swipeLeft()
         expect("session")

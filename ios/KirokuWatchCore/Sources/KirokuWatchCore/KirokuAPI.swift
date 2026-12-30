@@ -217,7 +217,9 @@ public final class KirokuAPI: @unchecked Sendable {
             return .linked(credential: credential, uid: uid, expiresAt: expiresAt)
         case let .refused(_, code, _):
             return .refused(code: code)
-        case .later, .turnedAway, .noRoute, .authExpired, .authRefused, .notSent, nil:
+        case .noRoute:
+            return .unsupported
+        case .later, .turnedAway, .authExpired, .authRefused, .notSent, nil:
             return .later
         }
     }

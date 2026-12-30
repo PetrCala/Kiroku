@@ -359,6 +359,36 @@ final class SyncedSessionServiceTests: XCTestCase {
 
     /// A token lasts an hour and the phone may not be opened for the rest of the
     /// night. Every tap still counts, also after sending one was tried.
+    /// The word "Open Kiroku on your iPhone" beside drinks that wait.
+    func testItSaysWhenOnlyThePhoneCanGetTheDrinksSent() async {
+        await hear(Sample.session(drinks: [("a", .beer, 20)]))
+        let model = open()
+        XCTAssertFalse(service.needsPhone)
+        // No connection, and a token that works: the phone wouldn't help.
+        server.answer = .later
+        model.log()
+        await waitUntil("tried") { self.server.attempts > 0 }
+        XCTAssertFalse(service.needsPhone)
+
+        // The token runs out.
+        server.answer = .authExpired
+        sync.refresh()
+        await waitUntil("turned down") { self.service.needsPhone }
+        XCTAssertEqual(service.link, .waiting(count: 1))
+        model.log()
+        XCTAssertEqual(model.drinks.count, 3)
+        await waitUntil("on the screen") { model.isWaitingForPhone }
+        XCTAssertEqual(model.waitingCount, 2)
+
+        // The phone app is opened.
+        server.answer = .delivered
+        newToken()
+        await hear(Sample.session(drinks: [("a", .beer, 20)]))
+        await waitUntilSent()
+        XCTAssertFalse(service.needsPhone)
+        XCTAssertFalse(model.isWaitingForPhone)
+    }
+
     func testTapsGoOnCountingAfterTheTokenExpired() async {
         let model = open()
         model.log()

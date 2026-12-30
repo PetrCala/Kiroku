@@ -55,6 +55,7 @@ struct WatchStrings: Sendable {
 
     let openPhone: String
     let openPhoneNote: String
+    let openPhoneToSend: String
     let loading: String
 
     let limitTitle: @Sendable (Int) -> String
@@ -153,6 +154,7 @@ extension WatchStrings {
         done: "Done",
         openPhone: "Open Kiroku on your iPhone",
         openPhoneNote: "Sign in there once. The watch follows by itself.",
+        openPhoneToSend: "Open Kiroku on your iPhone to send your drinks. They're kept here until then.",
         loading: "Loading",
         limitTitle: { "\($0) units is the limit" },
         limitNote: "Take a drink back, or end this session.",
@@ -205,6 +207,7 @@ extension WatchStrings {
         done: "Hotovo",
         openPhone: "Otevřete Kiroku na iPhonu",
         openPhoneNote: "Stačí se tam jednou přihlásit. Hodinky se připojí samy.",
+        openPhoneToSend: "Drinky se odešlou, až na iPhonu otevřete Kiroku. Do té doby zůstanou uložené tady.",
         loading: "Načítání",
         limitTitle: { "\($0) jednotek je maximum" },
         limitNote: "Odeberte některý drink, nebo relaci ukončete.",

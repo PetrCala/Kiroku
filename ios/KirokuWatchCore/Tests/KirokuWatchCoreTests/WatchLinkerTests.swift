@@ -19,6 +19,7 @@ final class WatchLinkerTests: XCTestCase {
         var usedBy: [String: String] = [:]
         var loseAnswers = 0
         var isOffline = false
+        var isSwitchedOff = false
         var onArrival: (@MainActor () async -> Void)?
         private(set) var attempts: [String] = []
         private(set) var unlinked: [String] = []
@@ -32,6 +33,7 @@ final class WatchLinkerTests: XCTestCase {
             defer { running -= 1 }
             await onArrival?()
             if isOffline { return .later }
+            if isSwitchedOff { return .unsupported }
             guard let uid = owners[linkCode] else { return .refused(code: "link_code_invalid") }
             guard usedBy[linkCode, default: watchID] == watchID else { return .refused(code: "link_code_used") }
             usedBy[linkCode] = watchID
@@ -125,6 +127,44 @@ final class WatchLinkerTests: XCTestCase {
         XCTAssertNil(store.kept)
 
         linker.phoneSays(phone(code: "code-3"))
+        await settle()
+        XCTAssertNotNil(store.kept)
+    }
+
+    func testItCanLinkForAsLongAsThereIsACodeToSwap() async {
+        XCTAssertFalse(linker.canLink)
+        service.isOffline = true
+        linker.phoneSays(phone())
+        await settle()
+        XCTAssertTrue(linker.canLink, "with a connection, the same code does it")
+        service.isOffline = false
+        service.usedBy["code-1"] = "another watch"
+        linker.retry()
+        await settle()
+        XCTAssertFalse(linker.canLink, "it takes a new one from the phone")
+        linker.phoneSays(phone(code: "code-3"))
+        XCTAssertTrue(linker.canLink)
+        await settle()
+        XCTAssertNotNil(store.kept)
+        XCTAssertFalse(linker.canLink, "it's linked")
+        linker.phoneSays(phone(standalone: false, code: nil))
+        XCTAssertFalse(linker.canLink)
+    }
+
+    func testAServerThatDoesNotLinkIsNothingToWaitFor() async {
+        service.isSwitchedOff = true
+        linker.phoneSays(phone())
+        XCTAssertTrue(linker.canLink, "not known yet")
+        await settle()
+        XCTAssertFalse(linker.canLink)
+        XCTAssertEqual(changes, 1)
+        linker.retry()
+        await settle()
+        XCTAssertEqual(service.attempts, ["code-1", "code-1"], "tried again all the same")
+        XCTAssertEqual(changes, 1)
+
+        service.isSwitchedOff = false
+        linker.retry()
         await settle()
         XCTAssertNotNil(store.kept)
     }
