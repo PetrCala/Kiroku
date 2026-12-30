@@ -149,7 +149,7 @@ A session without a name shows the phone's default name ("Friday evening", "Pát
 
 The watch keeps the last profile, so it is right from the first moment of a cold start. Signing out on the phone removes it.
 
-After a start, the phone first reads everything above from its storage and finds out whether somebody is signed in. Otherwise its cold start would look like "the session has ended" or "signed out". It waits for the storage for ten seconds at most, because a read that fails at launch can leave the rest silent until the app is restarted. Then the sign-in goes out with what the phone has. A live session it hasn't read goes out as `unread`: the rebuilt screens take that as no news, the old ones as no session. Only the account is waited for longer, because without it there is no token to send and a push would sign the watch out.
+After a start, the phone first reads everything above from its storage and finds out whether somebody is signed in. Otherwise its cold start would look like "the session has ended" or "signed out". It waits for the storage for ten seconds at most, because a read that fails at launch can leave the rest silent until the app is restarted. Then the sign-in goes out with what the phone has. A live session it hasn't read goes out as `unread`, which leaves a session on the watch's screen as it is. `profile` is left out until everything it is made of has been read, so that no defaults replace the user's settings on the watch. Only the account is waited for longer, because without it there is no token to send and a push would sign the watch out.
 
 ## 7. One session on two devices
 
@@ -158,7 +158,7 @@ After a start, the phone first reads everything above from its storage and finds
 - A session the phone had and no longer has was ended or discarded there.
 - A session is over `autoCloseHours` after its last drink, when the server closes it too, whatever an old copy from the phone says. Without that field it never is by itself. For a shared session the server goes by the admin's hours and everybody's drinks, which the watch doesn't know, so there it can be early or late.
 - A drink the server turned down is taken out, and stays out like a removed one. A summary that counted it goes too.
-- With two sessions at once, the one started on the watch stands until the server has taken its `start`, which closes the other. After that, only a session started later replaces it.
+- With two sessions at once, the one started on the watch stands until its `start` has been settled. If the phone has one going on by then, the watch's drinks move into it. If not, the server takes the start and closes whatever else is live; after that, only a session started later replaces it.
 - The live session is kept on the watch, so a restarted app opens on it. What was ended, discarded or removed on the watch stays so, whatever an old copy from the phone says.
 
 ## 8. The flag, and the target
