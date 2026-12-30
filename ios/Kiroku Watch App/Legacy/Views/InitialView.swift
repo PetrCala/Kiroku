@@ -31,17 +31,17 @@ struct InitialView: View {
     }
 
     private static func makeViewModel() -> SessionViewModel {
-        let controller = FinishedSessions().makeController()
+        let makeController = FinishedSessions().makeController
         #if DEBUG
         if OldScreensFixture.current != nil {
             return SessionViewModel(
-                controller: controller,
+                makeController: makeController,
                 opStore: OldScreensFixture.opStore,
                 makeWriter: { _, _ in FixtureServer() }
             )
         }
         #endif
-        return SessionViewModel(controller: controller)
+        return SessionViewModel(makeController: makeController)
     }
 
     @ViewBuilder
