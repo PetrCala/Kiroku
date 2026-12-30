@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import Observation
 
@@ -14,6 +15,10 @@ final class WatchAppHost {
 
     /// The rebuilt app, `nil` while the old screens are the ones to show.
     private(set) var model: WatchModel?
+
+    /// Whether the old screens are the ones in use. They hear of a change before
+    /// the other app starts.
+    @ObservationIgnored let showsOldScreens = CurrentValueSubject<Bool, Never>(true)
 
     @ObservationIgnored private let phone: WatchProfileStore
     @ObservationIgnored private let makeService: @MainActor (WatchProfileStore) -> SessionService
@@ -51,11 +56,13 @@ final class WatchAppHost {
             DrinkLogCenter.logger = nil
             // The old screens log nothing from outside the app.
             GlanceCenter.publish(.launcher)
+            showsOldScreens.send(true)
             return
         }
         guard model == nil else {
             return
         }
+        showsOldScreens.send(false)
         let service = makeService(phone)
         let model = WatchModel(service: service, profiles: phone)
         self.service = service

@@ -49,6 +49,22 @@ public extension KirokuAPIError {
         }
         return message == Self.missingSessionMessage
     }
+
+    /// Whether the server may have applied the request all the same. False when
+    /// it never left the watch, or when the API answered that it did nothing.
+    var mayHaveArrived: Bool {
+        switch self {
+        case .missingToken, .tokenExpired, .tokenRevoked:
+            return false
+        case let .network(_, isUnsent):
+            return !isUnsent
+        case .invalidResponse:
+            return true
+        case let .server(statusCode, jsonCode, _):
+            // "Slow down" turns this one request away.
+            return !isDeterministicRefusal && !(statusCode == 429 && jsonCode != nil)
+        }
+    }
 }
 
 /// A typed outcome of an API call. Mirrors the auth split documented in
@@ -66,8 +82,9 @@ public enum KirokuAPIError: Error, Equatable, Sendable {
     /// Any other non-2xx response. Carries the HTTP status, any `jsonCode` from
     /// the body, and a best-effort server message.
     case server(statusCode: Int, jsonCode: Int?, message: String?)
-    /// A transport-level failure (offline, timeout, DNS, TLS, …).
-    case network(message: String)
+    /// A transport-level failure (offline, timeout, DNS, TLS, …). `isUnsent`
+    /// when it came before there was a connection to send the request over.
+    case network(message: String, isUnsent: Bool = false)
     /// The response was not an HTTP response, or not one of the API's.
     case invalidResponse
 }
@@ -325,6 +342,10 @@ public final class KirokuAPI: @unchecked Sendable {
         .serverCertificateHasBadDate, .serverCertificateNotYetValid,
     ]
 
+    private static func isUnsent(_ error: Error) -> Bool {
+        (error as? URLError).map { unsentCodes.contains($0.code) } ?? false
+    }
+
     /// Make a request and read the answer. Nil when there was none.
     private func exchange<Body: Encodable>(
         method: String,
@@ -346,8 +367,7 @@ public final class KirokuAPI: @unchecked Sendable {
             let (data, response) = try await answer(to: request)
             return (response as? HTTPURLResponse).map { APIAnswer(status: $0.statusCode, body: data) }
         } catch {
-            let isUnsent = (error as? URLError).map { Self.unsentCodes.contains($0.code) } ?? false
-            return isUnsent ? .notSent : nil
+            return Self.isUnsent(error) ? .notSent : nil
         }
     }
 
@@ -417,7 +437,7 @@ public final class KirokuAPI: @unchecked Sendable {
         do {
             (data, response) = try await answer(to: request)
         } catch {
-            throw KirokuAPIError.network(message: error.localizedDescription)
+            throw KirokuAPIError.network(message: error.localizedDescription, isUnsent: Self.isUnsent(error))
         }
 
         guard let http = response as? HTTPURLResponse else {

@@ -30,6 +30,14 @@ protocol SessionOpStoring {
     /// already has. No session is made for them.
     func onlyIfThere() -> Set<String>
 
+    /// When a persisted `start` went out without an answer coming back, by op.
+    /// The server may have applied it.
+    func startTries() -> [String: StartTries]
+
+    /// Note the open tries of the persisted `start` with this id, nil when there
+    /// are none.
+    func noteStart(_ opId: String, tries: StartTries?)
+
     /// Match the ops without an account by time, and put them ahead of the
     /// persisted queue. As long as there's no time to go by, they stay where
     /// they are and nothing of them is sent. Returns whether the queue has
@@ -48,6 +56,8 @@ extension SessionOpStoring {
     func owner() -> String? { nil }
     func save(_ ops: [SessionOp], owner: String?) { save(ops) }
     func onlyIfThere() -> Set<String> { [] }
+    func startTries() -> [String: StartTries] { [:] }
+    func noteStart(_ opId: String, tries: StartTries?) {}
     func adoptUnowned(for uid: String?, with credential: StoredCredential?) -> Bool { false }
     func clear() { save([]) }
 }
@@ -69,6 +79,15 @@ struct SessionOpStore: SessionOpStoring {
         let owner: String
         var ops: [SessionOp] = []
         var onlyIfThere: Set<String> = []
+        /// Nil in a queue from a build that didn't note this.
+        var startTries: [String: StartTries]?
+
+        /// Leave no marks of ops that aren't in it any more.
+        mutating func prune() {
+            let ids = Set(ops.map(\.opId))
+            onlyIfThere.formIntersection(ids)
+            startTries = startTries?.filter { ids.contains($0.key) }
+        }
     }
 
     private let defaults: UserDefaults
@@ -96,6 +115,17 @@ struct SessionOpStore: SessionOpStoring {
     func load() -> [SessionOp] { queue?.ops ?? [] }
     func owner() -> String? { queue?.owner }
     func onlyIfThere() -> Set<String> { queue?.onlyIfThere ?? [] }
+    func startTries() -> [String: StartTries] { queue?.startTries ?? [:] }
+
+    func noteStart(_ opId: String, tries: StartTries?) {
+        guard var queue, queue.ops.contains(where: { $0.opId == opId }),
+              queue.startTries?[opId] != tries else {
+            return
+        }
+        queue.startTries = queue.startTries ?? [:]
+        queue.startTries?[opId] = tries
+        set(queue, under: Self.key)
+    }
 
     func save(_ ops: [SessionOp]) {
         save(ops, owner: nil)
@@ -111,8 +141,10 @@ struct SessionOpStore: SessionOpStoring {
             set(kept + ops.filter { op in !kept.contains { $0.opId == op.opId } }, under: Self.unownedKey)
             return
         }
-        let marked = queue.flatMap { $0.owner == owner ? $0.onlyIfThere : nil } ?? []
-        set(Queue(owner: owner, ops: ops, onlyIfThere: marked.intersection(ops.map(\.opId))), under: Self.key)
+        var queue = queue.flatMap { $0.owner == owner ? $0 : nil } ?? Queue(owner: owner)
+        queue.ops = ops
+        queue.prune()
+        set(queue, under: Self.key)
     }
 
     func clear() {

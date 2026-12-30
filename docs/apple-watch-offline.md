@@ -71,7 +71,7 @@ What they don't do is read the live session from the server: while a session is 
 
 When the flag changes, each set of screens keeps to its own queue:
 
-- **On:** `SessionSync.start()` takes over what the older screens still had to send, each op in the place its time gives it, and empties their queue. An op is taken over once, also when the older screens save it again. A request that is already out at that moment can be sent once more from here, with the same key, and the server answers it from its record.
+- **On:** `SessionSync.start()` takes over what the older screens still had to send, each op in the place its time gives it, and empties their queue. An op is taken over once, also when the older screens save it again. A request that is already out at that moment can be sent once more from here, with the same key, and the server answers it from its record. The older queue also notes a session start that went out without an answer coming back, so that `SessionSync` repeats it instead of moving its drinks into a session the server has closed. From then on the older screens send nothing, also while a view still holds on to them.
 - **Off:** `SessionSync.stop()`. What is still waiting goes out from there, and nothing new goes in. Once it's empty, `SessionSync` rests until the flag is on again.
 - Both write down which sessions were ended or discarded on this watch (`FinishedSessions`), so neither shows one again because of an old copy from the phone.
 - A session the phone doesn't know about yet isn't shown after a change until the phone or the server names it. Its drinks are safe either way. Only one whose start was still waiting in the older queue is there at once.

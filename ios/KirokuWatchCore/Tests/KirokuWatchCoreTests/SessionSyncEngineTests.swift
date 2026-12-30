@@ -1249,6 +1249,119 @@ final class SessionSyncEngineTests: XCTestCase {
         await checkThatTheStartGivesWay(after: .answers(.authRefused(.unspecified)))
     }
 
+    /// The older screens started "mine" beside the phone's session, and their
+    /// queue comes over. `tried` when no answer came to that start.
+    private func takeOverAStartBesideThePhones(tried: Bool) async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        server.otherStarts("theirs")
+        server.otherAdds("p", to: "theirs")
+        let theirs = snapshot("theirs", at: clock.now)
+        clock.advance(60_000)
+        let start = SessionOp.start(snapshot("mine", at: clock.now), now: clock.now)
+        if tried {
+            _ = await server.send(QueuedWrite(op: start), as: TestWatch.phone())
+            XCTAssertEqual(server.live?.id, "mine")
+        }
+        watch.phoneSnapshot = theirs
+        watch.engine.phoneHas(theirs)
+        server.fault = .offline
+        XCTAssertTrue(watch.engine.takeOver(
+            [start, phoneAdd("a", to: "mine", now: clock.now)],
+            startTries: tried ? [start.opId: StartTries(first: clock.now, last: clock.now)] : [:]
+        ))
+        // Kept over a restart.
+        await watch.relaunch()
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertEqual(watch.engine.pendingCount, 0)
+    }
+
+    func testAStartTheOlderScreensTriedIsRepeatedAndKeepsItsDrinks() async {
+        await takeOverAStartBesideThePhones(tried: true)
+        XCTAssertEqual(server.live?.id, "mine")
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+        XCTAssertEqual(server.ids(in: "theirs"), ["p"])
+        XCTAssertEqual(watch.engine.session?.id, "mine")
+    }
+
+    /// The first try arrived, then the phone began a session, which closed that
+    /// one, and then came another try without an answer.
+    func testAfterTwoUnansweredTriesTheSessionThePhoneBeganInBetweenIsFollowed() async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        let firstTry = clock.now
+        let start = SessionOp.start(snapshot("mine", at: firstTry), now: firstTry)
+        _ = await server.send(QueuedWrite(op: start), as: TestWatch.phone())
+        clock.advance(60_000)
+        server.otherStarts("theirs")
+        let theirs = snapshot("theirs", at: clock.now)
+        watch.engine.phoneHas(theirs)
+        clock.advance(60_000)
+        XCTAssertTrue(watch.engine.takeOver(
+            [start, phoneAdd("a", to: "mine", now: clock.now)],
+            startTries: [start.opId: StartTries(first: firstTry, last: clock.now)]
+        ))
+        await watch.pass(70_000)
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+        // The phone says it again, as it does with every token.
+        watch.engine.phoneHas(theirs)
+        await watch.settle()
+        XCTAssertEqual(server.live?.id, "theirs")
+        XCTAssertEqual(watch.engine.session?.id, "theirs")
+        watch.add("b")
+        await watch.settle()
+        XCTAssertEqual(server.ids(in: "theirs"), ["b"])
+    }
+
+    /// The phone began a session the watch hadn't heard of, and the watch's start
+    /// closed it. Only the answer to that got lost.
+    func testALostAnswerDoesNotBringBackTheSessionTheStartClosed() async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        server.fault = .offline
+        watch.start("mine")
+        clock.advance(3_600_000)
+        server.otherStarts("theirs")
+        let theirs = snapshot("theirs", at: clock.now)
+        clock.advance(60_000)
+        server.fault = nil
+        server.nextFaults = [.answerLost]
+        await watch.pass(70_000)
+        XCTAssertEqual(server.live?.id, "mine")
+        // The phone doesn't know yet, and says so with its next token.
+        watch.engine.phoneHas(theirs)
+        await watch.settle()
+        XCTAssertEqual(watch.engine.session?.id, "mine")
+        watch.add("a")
+        await watch.settle()
+        XCTAssertEqual(server.ids(in: "mine"), ["a"])
+    }
+
+    func testAStartOfTheOlderScreensIsShownOverASessionLongOver() async {
+        watch.isStandalone = false
+        await watch.relaunch()
+        watch.start("yesterday")
+        await watch.settle()
+        clock.advance(30 * 3_600_000)
+        watch.engine.refresh()
+        XCTAssertNil(watch.engine.session)
+        server.fault = .offline
+        XCTAssertTrue(watch.engine.takeOver([SessionOp.start(snapshot("mine", at: clock.now), now: clock.now)]))
+        XCTAssertEqual(watch.engine.session?.id, "mine")
+        server.fault = nil
+        await watch.pass(70_000)
+        XCTAssertEqual(server.live?.id, "mine")
+        XCTAssertEqual(watch.engine.session?.id, "mine")
+    }
+
+    func testAStartTheOlderScreensNeverTriedGivesWay() async {
+        await takeOverAStartBesideThePhones(tried: false)
+        XCTAssertNil(server.sessions["mine"])
+        XCTAssertEqual(server.live?.id, "theirs", "the phone's night goes on")
+        XCTAssertEqual(server.ids(in: "theirs"), ["a", "p"])
+    }
+
     /// What the server says is live now goes, also after a try that may have
     /// arrived: here it didn't.
     func testTheServersWordGoesBeforeRepeatingAStart() async {

@@ -32,16 +32,18 @@ struct InitialView: View {
 
     private static func makeViewModel() -> SessionViewModel {
         let makeController = FinishedSessions().makeController
+        let isInUse = WatchAppHost.shared.showsOldScreens
         #if DEBUG
         if OldScreensFixture.current != nil {
             return SessionViewModel(
                 makeController: makeController,
                 opStore: OldScreensFixture.opStore,
+                isInUse: isInUse,
                 makeWriter: { _, _ in FixtureServer() }
             )
         }
         #endif
-        return SessionViewModel(makeController: makeController)
+        return SessionViewModel(makeController: makeController, isInUse: isInUse)
     }
 
     @ViewBuilder

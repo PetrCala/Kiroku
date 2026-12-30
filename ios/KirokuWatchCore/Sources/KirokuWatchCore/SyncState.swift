@@ -135,8 +135,8 @@ struct SyncState: Equatable {
     /// The older screens' ops that were taken over.
     var takenOver = RecentIDs()
     /// Waiting starts the server may have had without an answer reaching the
-    /// watch, by write, and when that was last.
-    var startTried: [String: Int] = [:]
+    /// watch, by write.
+    var startTries: [String: StartTries] = [:]
     /// Waiting writes that no session is started for if theirs isn't there.
     var onlyIfThere: Set<String> = []
     /// The last writes the server refused, for a look at what went wrong.
@@ -147,10 +147,31 @@ struct SyncState: Equatable {
     var unreadableWrites = 0
 }
 
+/// When a `start` went out without an answer coming back. The server may have
+/// got any of those tries, and only the first it got closed another session.
+public struct StartTries: Codable, Equatable, Sendable {
+    public var first: Int
+    public var last: Int
+
+    public init(first: Int, last: Int) {
+        self.first = first
+        self.last = last
+    }
+
+    /// One more try, after the `earlier` ones.
+    public init(after earlier: StartTries?, at time: Int) {
+        self.init(first: earlier?.first ?? time, last: time)
+    }
+
+    func merged(with other: StartTries) -> StartTries {
+        StartTries(first: min(first, other.first), last: max(last, other.last))
+    }
+}
+
 extension SyncState: Codable {
     private enum CodingKeys: String, CodingKey {
         case version, uid, writes, liveId, confirmed, finished, onServer, gone, moved
-        case phoneSessionId, startLanded, startTried, takenOver, onlyIfThere, refused, refusedDrinks
+        case phoneSessionId, startLanded, startTries, takenOver, onlyIfThere, refused, refusedDrinks
     }
 
     /// Reads one element without letting a bad one spoil the list it's in.
@@ -189,7 +210,7 @@ extension SyncState: Codable {
         phoneSessionId = try? container.decodeIfPresent(String.self, forKey: .phoneSessionId)
         startLanded = (try? container.decodeIfPresent([String: Int].self, forKey: .startLanded)) ?? [:]
         takenOver = (try? container.decodeIfPresent(RecentIDs.self, forKey: .takenOver)) ?? RecentIDs()
-        startTried = (try? container.decodeIfPresent([String: Int].self, forKey: .startTried)) ?? [:]
+        startTries = (try? container.decodeIfPresent([String: StartTries].self, forKey: .startTries)) ?? [:]
         onlyIfThere = (try? container.decodeIfPresent(Set<String>.self, forKey: .onlyIfThere)) ?? []
         let turnedDown = try? container.decodeIfPresent([Lossy<QueuedWrite>].self, forKey: .refused)
         refused = (turnedDown ?? []).compactMap(\.value)
@@ -210,7 +231,7 @@ extension SyncState: Codable {
         try container.encodeIfPresent(phoneSessionId, forKey: .phoneSessionId)
         try container.encode(startLanded, forKey: .startLanded)
         try container.encode(takenOver, forKey: .takenOver)
-        try container.encode(startTried, forKey: .startTried)
+        try container.encode(startTries, forKey: .startTries)
         try container.encode(onlyIfThere.sorted(), forKey: .onlyIfThere)
         try container.encode(refused, forKey: .refused)
         try container.encode(refusedDrinks, forKey: .refusedDrinks)
@@ -257,7 +278,7 @@ extension SyncState {
         confirmed = confirmed.filter { id, _ in id == liveId || hasWrites(for: id) }
         startLanded = startLanded.filter { id, _ in id == liveId }
         let waiting = Set(writes.map(\.id))
-        startTried = startTried.filter { waiting.contains($0.key) }
+        startTries = startTries.filter { waiting.contains($0.key) }
         onlyIfThere.formIntersection(waiting)
         if moved.count > RecentIDs.limit {
             moved = moved.filter { finished.contains($0.key) }

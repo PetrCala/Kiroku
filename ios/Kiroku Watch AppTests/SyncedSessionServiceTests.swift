@@ -10,6 +10,8 @@ private final class SpyServer: WatchTransport, WatchLinkService, @unchecked Send
     var badTokens: Set<String> = []
     /// Whether answers are slow to come.
     var isHeld = false
+    /// Whether it does its work and the answer gets lost.
+    var losesAnswers = false
     /// How many times it was asked for the live session.
     private(set) var looks = 0
     /// How many times a request was made, answered or not.
@@ -48,7 +50,7 @@ private final class SpyServer: WatchTransport, WatchLinkService, @unchecked Send
         if answer == .delivered, keys.insert(key).inserted {
             work(self)
         }
-        return answer
+        return losesAnswers ? .later : answer
     }
 
     @MainActor
@@ -76,7 +78,7 @@ private struct OldWriter: SessionWriting {
 
     func apply(_ op: SessionOp) async throws -> KirokuAPIResponse {
         guard await server.send(op, token: token() ?? "") == .delivered else {
-            throw KirokuAPIError.network(message: "offline")
+            throw KirokuAPIError.network(message: "no answer", isUnsent: !server.losesAnswers)
         }
         return KirokuAPIResponse(statusCode: 200, jsonCode: 200, body: Data())
     }
@@ -172,6 +174,7 @@ final class SyncedSessionServiceTests: XCTestCase {
     private var disk: Disk?
     private var sync: SessionSync!
     private var service: SyncedSessionService!
+    private weak var host: WatchAppHost?
 
     /// The phone's token, and whether it still works by the time it says.
     private var token = "token-1"
@@ -1040,13 +1043,15 @@ final class SyncedSessionServiceTests: XCTestCase {
     // MARK: - The flag
 
     private func makeHost() -> WatchAppHost {
-        WatchAppHost(phone: phone) { [weak self] phone in
+        let host = WatchAppHost(phone: phone) { [weak self] phone in
             guard let self else {
                 fatalError("the test is over")
             }
             self.service = SyncedSessionService(phone: phone, sync: self.sync)
             return self.service
         }
+        self.host = host
+        return host
     }
 
     /// The old screens, as the app makes them.
@@ -1058,6 +1063,7 @@ final class SyncedSessionServiceTests: XCTestCase {
             outbox: SessionOpOutbox(baseRetryMillis: 20, maxRetryMillis: 40),
             opStore: SessionOpStore(defaults: defaults),
             haptics: NoHaptics(),
+            isInUse: host?.showsOldScreens ?? .init(true),
             makeWriter: { _, token in OldWriter(server: server, token: token) }
         )
     }
@@ -1151,6 +1157,119 @@ final class SyncedSessionServiceTests: XCTestCase {
     }
 
     /// The old screens don't use the answers, so nobody asks for them.
+    /// A session begun on the old screens, which can't get through, while the
+    /// phone shows an earlier one. Then the flag goes on. Returns its id.
+    private func switchOnAfterAnOldStart() async throws -> String {
+        let earlier = Sample.session(id: "phones", drinks: [("x", .wine, 30)])
+        await hear(nil, isRebuildOn: false)
+        var old: SessionViewModel? = openOldScreens()
+        old?.startSession()
+        old?.addUnit()
+        let mine = try XCTUnwrap(oldQueue.first?.sessionId)
+        let before = server.attempts
+        // A try that never got through leaves no mark once the screens know.
+        let isMarkLeft = server.losesAnswers
+        await waitUntil("tried") {
+            self.server.attempts > before + 1
+                && SessionOpStore(defaults: self.defaults).startTries().isEmpty != isMarkLeft
+        }
+        old = nil
+
+        let host = makeHost()
+        host.start()
+        sync.sceneChanged(isActive: true)
+        await hear(earlier)
+        server.answer = .delivered
+        server.losesAnswers = false
+        sync.refresh()
+        await waitUntilSent()
+        XCTAssertTrue(oldQueue.isEmpty)
+        return mine
+    }
+
+    /// A view can hold on to the old screens until it is drawn again.
+    func testTheOldScreensSendNothingOnceTheRebuiltOnesAreOn() async throws {
+        isTokenOld = true
+        await hear(nil, isRebuildOn: false)
+        let host = makeHost()
+        host.start()
+        let old = openOldScreens()
+        old.startSession()
+        old.addUnit()
+        old.addUnit()
+        XCTAssertEqual(oldQueue.map(\.type), ["start", "add_entry", "add_entry"])
+
+        // The phone has had a session all along, so the drinks go into that one.
+        let phones = Sample.session(id: "phones", drinks: [("x", .wine, 30)])
+        await hear(phones)
+        XCTAssertNotNil(host.model)
+        XCTAssertTrue(oldQueue.isEmpty)
+        sync.sceneChanged(isActive: true)
+        newToken()
+        await hear(phones)
+        await waitUntilSent()
+        await pause()
+        XCTAssertEqual(server.applied.map(\.type), ["add_entry", "add_entry"])
+        XCTAssertEqual(server.applied.map(\.sessionId), ["phones", "phones"])
+        XCTAssertEqual(old.pendingOpCount, 0)
+        host.stopForTest()
+    }
+
+    /// On and off again while a request of the old screens is still out.
+    func testAnAnswerFromBeforeTheSwitchDoesNotBringTheOldQueueBack() async throws {
+        await hear(nil, isRebuildOn: false)
+        let host = makeHost()
+        host.start()
+        let old = openOldScreens()
+        server.isHeld = true
+        old.startSession()
+        old.addUnit()
+        old.addUnit()
+        await waitUntil("on its way") { self.server.attempts == 1 }
+
+        // The phone has begun a session since, which takes the drinks.
+        var phones = Sample.session(id: "phones", drinks: [])
+        phones.startTime = DrinkingSession.nowMillis() + 60_000
+        await hear(phones)
+        XCTAssertNotNil(host.model)
+        XCTAssertTrue(oldQueue.isEmpty)
+        sync.sceneChanged(isActive: true)
+        await hear(phones, isRebuildOn: false)
+        XCTAssertNil(host.model)
+        XCTAssertEqual(old.pendingOpCount, 0)
+
+        server.isHeld = false
+        await waitUntil("the drinks are sent") { !self.isAnythingWaiting }
+        newToken()
+        await hear(phones, isRebuildOn: false)
+        await pause()
+        let adds = server.applied.filter { $0.type == "add_entry" }
+        XCTAssertEqual(adds.map(\.sessionId), ["phones", "phones"])
+        XCTAssertTrue(oldQueue.isEmpty)
+
+        // The same screens go on with the phone's session.
+        XCTAssertTrue(old.isActive)
+        old.addUnit()
+        await waitUntil("sent") { self.server.applied.filter { $0.type == "add_entry" }.count == 3 }
+        XCTAssertEqual(server.applied.last?.sessionId, "phones")
+    }
+
+    func testDrinksStayInASessionTheOldScreensMayHaveStarted() async throws {
+        server.losesAnswers = true
+        let mine = try await switchOnAfterAnOldStart()
+        XCTAssertEqual(server.applied.map(\.type), ["start", "add_entry"])
+        XCTAssertEqual(Set(server.applied.map(\.sessionId)), [mine])
+        XCTAssertEqual(service.session?.id, mine)
+    }
+
+    func testDrinksOfAStartTheOldScreensNeverGotThroughGoIntoThePhones() async throws {
+        server.answer = .later
+        _ = try await switchOnAfterAnOldStart()
+        XCTAssertEqual(server.applied.map(\.type), ["add_entry"])
+        XCTAssertEqual(server.applied.map(\.sessionId), ["phones"])
+        XCTAssertEqual(service.session?.id, "phones")
+    }
+
     func testTheServerIsNotAskedForTheSessionWhileTheOldScreensAreShown() async throws {
         let session = Sample.session(drinks: [("a", .beer, 20)])
         server.liveSession = .answer(live: session, known: nil)

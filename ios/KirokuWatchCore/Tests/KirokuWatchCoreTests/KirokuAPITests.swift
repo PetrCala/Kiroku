@@ -156,11 +156,55 @@ final class KirokuAPITests: XCTestCase {
         do {
             _ = try await makeAPI().update(makeSession())
             XCTFail("expected a network error")
-        } catch let KirokuAPIError.network(message) {
+        } catch let KirokuAPIError.network(message, isUnsent) {
             XCTAssertFalse(message.isEmpty)
+            XCTAssertTrue(isUnsent)
         } catch {
             XCTFail("unexpected error: \(error)")
         }
+    }
+
+    func testAnErrorSaysWhetherTheRequestMayHaveArrived() async {
+        func mayHaveArrived(_ handler: @escaping (URLRequest) throws -> (HTTPURLResponse, Data)) async -> Bool? {
+            MockURLProtocol.handler = handler
+            do {
+                _ = try await makeAPI().update(makeSession())
+                return nil
+            } catch {
+                return (error as? KirokuAPIError)?.mayHaveArrived
+            }
+        }
+        func answer(_ status: Int, _ body: String) async -> Bool? {
+            await mayHaveArrived { request in
+                let response = HTTPURLResponse(
+                    url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil
+                )!
+                return (response, Data(body.utf8))
+            }
+        }
+        for code in [URLError.Code.notConnectedToInternet, .cannotFindHost, .secureConnectionFailed] {
+            let offline = await mayHaveArrived { _ in throw URLError(code) }
+            XCTAssertEqual(offline, false, "\(code)")
+        }
+        for code in [URLError.Code.timedOut, .networkConnectionLost] {
+            let cut = await mayHaveArrived { _ in throw URLError(code) }
+            XCTAssertEqual(cut, true, "\(code)")
+        }
+        for (status, body, expected) in [
+            (200, #"{"jsonCode":407}"#, false),
+            (401, #"{"jsonCode":401}"#, false),
+            (422, #"{"jsonCode":422}"#, false),
+            (429, #"{"jsonCode":429}"#, false),
+            (429, "Too Many Requests", true),
+            (408, #"{"jsonCode":408}"#, true),
+            (500, #"{"jsonCode":500}"#, true),
+            (404, "a Wi-Fi sign-in page", true),
+            (200, "a Wi-Fi sign-in page", true),
+        ] {
+            let result = await answer(status, body)
+            XCTAssertEqual(result, expected, "\(status) \(body)")
+        }
+        XCTAssertFalse(KirokuAPIError.missingToken.mayHaveArrived)
     }
 
     func testMissingTokenThrowsAndMakesNoRequest() async {
