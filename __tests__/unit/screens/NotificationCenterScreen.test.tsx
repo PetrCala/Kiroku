@@ -244,7 +244,6 @@ async function open({
         NOTIFICATION_BELL: isEnabled,
         SHARED_SESSIONS: true,
         SESSION_OPS: true,
-        SESSIONS_V2_SCHEMA: true,
         GROUPS: !!groups,
       },
     },

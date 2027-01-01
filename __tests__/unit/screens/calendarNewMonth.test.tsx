@@ -228,13 +228,14 @@ jest.mock('@hooks/useScrollToTopOnTabPress', () => mockNothing());
 jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/ScrollView', () => mockPassThrough());
 jest.mock('@components/Button', () => mockNothing());
-jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
-  mockNothing(),
-);
 jest.mock('@components/Social/AddFriendButton', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
-// The profile's list of sessions, which the feed flag is off for here.
-jest.mock('@components/SessionFeed/ProfileSessionFeed', () => mockNothing());
+// The profile's list of sessions, without the cards: what's above it is the
+// profile.
+jest.mock('@components/SessionFeed/ProfileSessionFeed', () => ({
+  __esModule: true,
+  default: ({header}: {header: unknown}) => header,
+}));
 jest.mock('@components/FlexibleLoadingIndicator', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());
 jest.mock('@components/HeaderWithBackButton', () => mockNothing());

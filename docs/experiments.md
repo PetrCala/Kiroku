@@ -308,9 +308,10 @@ Only what was known at the end counts: a session logged after the end is left ou
 ## 7. What to run first
 
 1. **`AA_CHECK`**: a flag that changes nothing. Half on, half off, for two weeks. It shows that the split, the counting and the readout agree before anything depends on them. A sound setup still gives a false "better" or "worse" about once in 13 tries (5% from the main outcome, 2.5% from the safety checks), so one alarm there means running it again, not taking the thing apart. It's the only flag added here besides the two switches.
-2. **The Home feed** (`SESSION_FEED`). It's on for everyone, but an experiment can still take it away from a control group, and the exposure hook is in place. It's social, so read it as a check for harm.
 
-How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready list and shouldn't be: taking it away again leaves half the sessions in the other form.
+The Home feed was next on this list. Its flag was removed on 2027-01-01, so every account has it.
+
+How data is written (`SESSION_OPS`) isn't on the ready list and shouldn't be: taking it away again leaves half the sessions in the other form.
 
 ---
 
@@ -330,7 +331,7 @@ How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready lis
 2. **Consent: off until switched on** (§4). The alternative, on until switched off, gives far more data and, as read here, isn't allowed.
 3. **180 days** for product events.
 4. **When `EXPERIMENTS` goes on for store installs.** Proposal: a one-line change of the default in a release, then `AA_CHECK`. No remote override needed.
-5. **The Home feed as the first real experiment** (§7), with a tenth held back for four weeks. It's already on for everyone, so this means taking it from them.
+5. ~~The Home feed as the first real experiment.~~ Dropped on 2027-01-01 with the feed's flag, so there's nothing to decide.
 6. **The main outcome is "weeks with something logged".** It rewards keeping a log. It doesn't reward drinking on more days, because a week counts once. What it can't rule out is somebody drinking in a week they otherwise wouldn't have, which is why drinks per logged night and per week are printed next to it.
 7. **No "better" while a quarter more drinks per logged night can't be ruled out** (§6.2). Stricter than usual on purpose: a real gain will more often read "can't tell", the more so the fewer people take part.
 8. **The English and Czech texts** of the switch (§4).
@@ -339,7 +340,7 @@ How data is written (`SESSION_OPS`, `SESSIONS_V2_SCHEMA`) isn't on the ready lis
 11. **Four more events, and the rules for adding one** (§10.3, §10.5), among them a limit of twelve events.
 12. **Asking once with a card** (§10.6): after the third saved session, with a no that is final, the texts of its two buttons, and the switch's description with notifications in it.
 
-Items 9 to 12 were confirmed on 2026-12-27. Items 1 to 8 are still open.
+Items 9 to 12 were confirmed on 2026-12-27. Items 1 to 4 and 6 to 8 are still open.
 
 ---
 

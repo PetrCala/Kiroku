@@ -1833,7 +1833,6 @@ export default {
     noDrinkingSessions: 'No drinking sessions',
     addSessionExplained: 'Add a session (Floating action)',
     selectSessionDate: 'Select a date for the new session',
-    ongoing: 'Ongoing',
   },
   // All of your own sessions in one list. A day in your calendar opens it.
   ownSessions: {

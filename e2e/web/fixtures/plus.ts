@@ -66,11 +66,9 @@ export type PlusWorld = {
   lab?: Json;
 };
 
-/** The sessions revamp as testers have it, with the feed. */
+/** The sessions revamp as testers have it. */
 export const REVAMP_FLAGS = {
-  SESSION_FEED: true,
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
 };
 
 let sessionCount = 0;

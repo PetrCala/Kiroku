@@ -462,7 +462,7 @@ describe('the card on Home', () => {
       'the one-time screen of the feed',
       async () => {
         await change(() => Onyx.set(ONYXKEYS.PREFERENCES, {}));
-        await setFlags({KIROKU_PLUS: true, SESSION_FEED: true});
+        await setFlags({KIROKU_PLUS: true});
       },
       () =>
         change(() => Onyx.set(ONYXKEYS.PREFERENCES, {feed_intro_seen_at: NOW})),
@@ -474,7 +474,6 @@ describe('the card on Home', () => {
           KIROKU_PLUS: true,
           SHARED_SESSIONS: true,
           SESSION_OPS: true,
-          SESSIONS_V2_SCHEMA: true,
         });
         await change(() =>
           Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
@@ -504,7 +503,6 @@ describe('the card on Home', () => {
           KIROKU_PLUS: true,
           JOINED_SESSIONS: true,
           SESSION_OPS: true,
-          SESSIONS_V2_SCHEMA: true,
         });
         await change(() =>
           Onyx.merge(ONYXKEYS.USER_DATA_LIST, {
@@ -535,7 +533,6 @@ describe('the card on Home', () => {
           KIROKU_PLUS: true,
           SHARED_SESSIONS: true,
           SESSION_OPS: true,
-          SESSIONS_V2_SCHEMA: true,
         });
         await change(() =>
           Onyx.merge(ONYXKEYS.SESSION_OP_REJECTIONS, {op: LATE_DRINK_REFUSAL}),

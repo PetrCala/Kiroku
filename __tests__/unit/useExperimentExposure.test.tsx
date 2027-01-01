@@ -50,7 +50,7 @@ function setEventsOn(areEventsOn: boolean) {
   });
 }
 
-const FLAG = 'SESSION_FEED';
+const FLAG = 'KIROKU_PLUS';
 
 // Buckets 479 and 5851 in `aa_check_1`: on either side of a share of 50.
 const IN_TREATMENT = 'AbCdEfGhIjKlMnOpQrStUvWxYz01';

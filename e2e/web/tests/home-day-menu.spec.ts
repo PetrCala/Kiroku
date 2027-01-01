@@ -18,7 +18,7 @@ type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
  * start button on Home and from the calendar. The sessions logged here are real
  * and are deleted afterwards.
  */
-const FLAGS = {HOME_DAY_MENU: true, SESSION_FEED: false};
+const FLAGS = {HOME_DAY_MENU: true};
 
 /** The local day `count` days ago. */
 function daysAgo(count: number): Date {

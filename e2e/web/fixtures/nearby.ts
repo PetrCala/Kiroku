@@ -29,7 +29,6 @@ const FLAGS = {
   NEARBY_FRIENDS: true,
   SHARED_SESSIONS: true,
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
 };
 
 type NearbyServer = {

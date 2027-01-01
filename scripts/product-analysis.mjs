@@ -231,7 +231,7 @@ function parseArgs(argv) {
     opts.command === 'experiment' &&
     !/^[A-Z][A-Z0-9_]*$/.test(opts.flag ?? '')
   ) {
-    throw new Error('experiment needs the name of a flag, like SESSION_FEED');
+    throw new Error('experiment needs the name of a flag, like KIROKU_PLUS');
   }
   if (opts.command === 'power') {
     const byHand = ['baseline', 'sd', 'rho'].some(k => opts[k] !== undefined);

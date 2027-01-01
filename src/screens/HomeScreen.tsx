@@ -63,7 +63,6 @@ import NoSessionsInfo from '@components/NoSessionsInfo';
 import FirstDrinkList from '@components/FirstDrinkList';
 import useNetwork from '@hooks/useNetwork';
 import useBottomTabBarHeight from '@hooks/useBottomTabBarHeight';
-import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSuggestionsSection';
 import SessionFeed from '@components/SessionFeed';
 import FeedIntro from '@components/FeedIntro';
 import getFeedIntroState from '@components/FeedIntro/getFeedIntroState';
@@ -138,12 +137,8 @@ function HomeScreen({route}: HomeScreenProps) {
   // Most recent completed session, for the "last session" banner (null when
   // there's no history; a brand-new user shows no banner).
   const lastSession = useLastSession();
-  // The session feed below the calendar (RFC §10). Read as a hook so the
-  // remote kill switch takes Home back to the plain scroll without a restart.
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
-  // Home is where the feed's two groups first differ, and where everybody ends
-  // up, so the experiment that changes nothing is counted here too.
-  useExperimentExposure('SESSION_FEED');
+  // Home is where everybody ends up, so the experiment that changes nothing is
+  // counted here.
   useExperimentExposure('AA_CHECK');
   // Kiroku Plus's own ads, or the tip jar's card: the first thing that differs.
   useExperimentExposure('KIROKU_PLUS');
@@ -154,10 +149,7 @@ function HomeScreen({route}: HomeScreenProps) {
   const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
   // The feed waits for its one-time screen (docs/session-feed.md, 8.10), which
   // comes up over Home for a user who hasn't been past it yet.
-  const {isFeedShown, isFeedIntroDue} = getFeedIntroState(
-    isFeedEnabled,
-    preferences,
-  );
+  const {isFeedShown, isFeedIntroDue} = getFeedIntroState(preferences);
 
   // The calendar's visible month: the last-viewed day from an enlarged calendar
   // / day-overview scroll when present, otherwise the locally-navigated month.
@@ -356,9 +348,10 @@ function HomeScreen({route}: HomeScreenProps) {
     );
   };
 
-  // While a session is live, its card sits at the very top. Otherwise the
-  // last-session banner does, unless the feed is on: its newest card says the
-  // same. A brand-new user (no completed session and not in one) shows neither.
+  // While a session is live, its card sits at the very top. Otherwise the feed's
+  // newest card says what came last, so the last-session banner shows only while
+  // the feed waits for its one-time screen. A brand-new user (no completed
+  // session and not in one) shows neither.
   // Invites to friends' sessions follow, one compact row, so they never push
   // adding a drink further down than that (`SessionInvitesCard`). Friends who
   // might be nearby come after them, in the same shape (`NearbyCard`).
@@ -497,10 +490,6 @@ function HomeScreen({route}: HomeScreenProps) {
               StyleUtils.getPaddingBottom(contentPaddingBottom),
             ]}>
             {topBlock}
-            <FriendSuggestionsSection
-              userID={user.uid}
-              isAllowed={areSuggestionsAllowed}
-            />
           </ScrollView>
         )}
         <OfflineIndicator
@@ -527,16 +516,14 @@ function HomeScreen({route}: HomeScreenProps) {
       {!!loadingText && (
         <FullScreenLoadingIndicator loadingText={loadingText} />
       )}
-      {/* Mounted with the flag, so that Continue can slide it away. Up only
-          while Home is in front and has something to show behind it. */}
-      {isFeedEnabled ? (
-        <FeedIntro
-          isVisible={isFeedIntroVisible}
-          userID={user.uid}
-          profile={userData?.profile}
-          preferences={preferences}
-        />
-      ) : null}
+      {/* Always mounted, so that Continue can slide it away. Up only while
+          Home is in front and has something to show behind it. */}
+      <FeedIntro
+        isVisible={isFeedIntroVisible}
+        userID={user.uid}
+        profile={userData?.profile}
+        preferences={preferences}
+      />
     </>
   );
 }

@@ -36,8 +36,7 @@ jest.mock('@libs/HttpUtils', () => ({
 
 let mockAreOpsOn = true;
 jest.mock('@libs/FeatureFlags', () => ({
-  isEnabled: (flag: string) =>
-    flag === 'SESSION_OPS' ? mockAreOpsOn : flag === 'SESSIONS_V2_SCHEMA',
+  isEnabled: (flag: string) => flag === 'SESSION_OPS' && mockAreOpsOn,
 }));
 
 /** Whether the person said yes, known for sure. */

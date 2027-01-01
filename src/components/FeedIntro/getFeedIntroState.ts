@@ -19,12 +19,8 @@ type FeedIntroState = {
  * layout on every start for the sake of the few who haven't.
  */
 function getFeedIntroState(
-  isFeedEnabled: boolean,
   preferences: Pick<Preferences, 'feed_intro_seen_at'> | undefined,
 ): FeedIntroState {
-  if (!isFeedEnabled) {
-    return {isFeedShown: false, isFeedIntroDue: false};
-  }
   if (!preferences) {
     return {isFeedShown: true, isFeedIntroDue: false};
   }

@@ -2,7 +2,6 @@ import React, {useRef} from 'react';
 import {View} from 'react-native';
 import {addDrinksToSession} from '@hooks/useAddDrinks';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useStartSession from '@hooks/useStartSession';
 import useTheme from '@hooks/useTheme';
@@ -114,8 +113,6 @@ function FirstDrinkList() {
   const {translate} = useLocalize();
   const usualDrinks = useUsualDrinks();
   const preferences = useCurrentUserPreferences();
-  // A new session has servings exactly when this is on.
-  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   const {startLiveDrinkingSession, createEditDrinkingSession} =
     useStartSession();
   const isStarting = useRef(false);
@@ -173,16 +170,12 @@ function FirstDrinkList() {
           <FirstDrinkRow
             key={drinkKey}
             drinkKey={drinkKey}
-            serving={
-              hasServings
-                ? getQuickAddServing(
-                    undefined,
-                    drinkKey,
-                    undefined,
-                    usualDrinks,
-                  )
-                : undefined
-            }
+            serving={getQuickAddServing(
+              undefined,
+              drinkKey,
+              undefined,
+              usualDrinks,
+            )}
             onPress={() => startOnce(() => startLive(drinkKey))}
           />
         ))}

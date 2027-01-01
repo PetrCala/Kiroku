@@ -10,7 +10,6 @@ import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import {useFirebase} from '@context/global/FirebaseContext';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useFriendPreferences from '@hooks/useFriendPreferences';
 import useDrinkingSessionsFetch from '@hooks/useDrinkingSessionsFetch';
 import {dateStringToDate, dateToDateData, formatDate} from '@libs/DataHandling';
@@ -50,11 +49,6 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
   const {auth} = useFirebase();
   const user = auth.currentUser;
   const isSelf = user?.uid === userID;
-  // The signed-in user's own days open in the list of all their sessions
-  // (docs/session-feed.md, 9), which looks like the feed and comes with it.
-  // Everybody else's, and everything while the feed is off, stays the list of
-  // days.
-  const isOwnSessionList = useFeatureFlag('SESSION_FEED') && isSelf;
   const startEditSessionForDate = useStartEditSessionForDate();
   const [loadingText] = useOnyx(ONYXKEYS.APP_LOADING_TEXT);
   const today = useToday();
@@ -144,7 +138,7 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
       onEntryTransitionEnd={onEntryTransitionEnd}>
       <HeaderWithBackButton
         title={translate(
-          isOwnSessionList ? 'ownSessions.title' : 'calendar.fullscreenTitle',
+          isSelf ? 'ownSessions.title' : 'calendar.fullscreenTitle',
         )}
         onBackButtonPress={Navigation.goBack}
         shouldAlignTitleStart
@@ -155,7 +149,10 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
             // Mounted-but-invisible until the list applies its initial scroll, so the
             // user never sees a jump to the focused day.
             style={[styles.flex1, !isScrollReady && styles.opacity0]}>
-            {isOwnSessionList ? (
+            {/* The signed-in user's own days open in the list of all their
+                sessions (docs/session-feed.md, 9), which looks like the feed.
+                Everybody else's open in the list of days. */}
+            {isSelf ? (
               <OwnSessionList
                 userID={userID}
                 preferences={preferences}
@@ -185,18 +182,13 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
                 initialDay={visibleDay ?? date}
                 onInitialScrollReady={onInitialScrollReady}
                 onVisibleDayChange={setVisibleDay}
-                isReadOnly={!isSelf}
               />
             )}
           </View>
         )}
         {showSkeleton && (
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            {isOwnSessionList ? (
-              <OwnSessionListSkeleton />
-            ) : (
-              <DayOverviewSkeleton />
-            )}
+            {isSelf ? <OwnSessionListSkeleton /> : <DayOverviewSkeleton />}
           </View>
         )}
         {!showSkeleton && isSelf && (

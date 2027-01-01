@@ -12,7 +12,6 @@ import type {Route} from '@src/ROUTES';
 import ROUTES from '@src/ROUTES';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useWaitForNavigation from '@hooks/useWaitForNavigation';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
@@ -58,9 +57,6 @@ function SessionDetailsWindow({
   const waitForNavigate = useWaitForNavigation();
   const popoverAnchor = useRef(null);
   const styles = useThemeStyles();
-  // The caption is what friends read on the session's card, so it comes with
-  // the feed (docs/session-feed.md, 4.3).
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const dayStartHour = useOwnDayStartHour();
 
   const blackoutSwitch: ReactNode = (
@@ -121,19 +117,13 @@ function SessionDetailsWindow({
       rightComponent: blackoutSwitch,
       disabled: true,
     },
-    ...(isFeedEnabled
-      ? [
-          {
-            translationKey: 'liveSessionScreen.caption' as const,
-            description: session.caption ?? '',
-            shouldShowRightIcon: true,
-            routeName:
-              ROUTES.DRINKING_SESSION_SESSION_CAPTION_SCREEN.getRoute(
-                sessionId,
-              ),
-          },
-        ]
-      : []),
+    {
+      translationKey: 'liveSessionScreen.caption',
+      description: session.caption ?? '',
+      shouldShowRightIcon: true,
+      routeName:
+        ROUTES.DRINKING_SESSION_SESSION_CAPTION_SCREEN.getRoute(sessionId),
+    },
     {
       translationKey: 'liveSessionScreen.note',
       description: session.note ?? '',

@@ -21,8 +21,8 @@
 //      away and still holds that account, it means the same as `signedOut`)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
-//    sessionsV2Schema: Bool (the SESSIONS_V2_SCHEMA flag: whether a session
-//      the watch starts is schema 2)
+//    sessionsV2Schema: Bool (always true from this app: a session the watch
+//      starts is schema 2. The watch reads an absent field as false)
 //    watchRebuild: Bool (whether to show the rebuilt screens)
 //    profile: String (JSON of WatchProfile fields; absent while watchRebuild
 //      is false)

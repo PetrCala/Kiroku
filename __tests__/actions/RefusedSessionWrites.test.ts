@@ -119,8 +119,8 @@ const DRINKS_TO_UNITS = {
 };
 
 /** The two ways a session is written: store builds, and builds on ops. */
-const WHOLE = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false};
-const OPS = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+const WHOLE = {SESSION_OPS: false};
+const OPS = {SESSION_OPS: true};
 const BOTH_PATHS = [
   {path: 'whole session', flags: WHOLE},
   {path: 'ops', flags: OPS},

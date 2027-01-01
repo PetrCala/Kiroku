@@ -250,7 +250,7 @@ describe('togglePickedDrink', () => {
 });
 
 describe('getUsualDrinksFromOnboarding', () => {
-  const FIRST_ANSWER = {usualDrinks: undefined, hasServings: true, now: NOW};
+  const FIRST_ANSWER = {now: NOW};
 
   it('saves the order and when it was answered', () => {
     expect(
@@ -290,20 +290,6 @@ describe('getUsualDrinksFromOnboarding', () => {
     expect(getUsualDrinksFromOnboarding(pick, FIRST_ANSWER).servings).toEqual([
       {key: KEYS.SMALL_BEER, volume_ml: 300, abv: 0.05},
     ]);
-  });
-
-  it('saves no serving that the picker did not show', () => {
-    const pick = togglePickedDrink(getOnboardingPick('CZ'), KEYS.WINE);
-    const hidden = {...FIRST_ANSWER, hasServings: false};
-    expect(getUsualDrinksFromOnboarding(pick, hidden)).toEqual(
-      usual({order: [KEYS.WINE], order_at: NOW}),
-    );
-
-    const stored = usual({servings: [{...WINE_200, volume_ml: 100}]});
-    expect(
-      getUsualDrinksFromOnboarding(pick, {...hidden, usualDrinks: stored})
-        .servings,
-    ).toEqual(stored.servings);
   });
 });
 
@@ -376,7 +362,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(togglePickedDrink(startingPick, KEYS.BEER), {
         usualDrinks,
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual(usual({order: [KEYS.WINE, KEYS.BEER], order_at: NOW}));
@@ -388,7 +373,7 @@ describe('getUsualDrinksFromSettings', () => {
     expect(
       getUsualDrinksFromSettings(
         {...startingPick, order: [KEYS.BEER, KEYS.WINE]},
-        {usualDrinks, startingPick, hasServings: true, now: NOW},
+        {usualDrinks, startingPick, now: NOW},
       ),
     ).toEqual(usual({order: [KEYS.BEER, KEYS.WINE], order_at: NOW}));
   });
@@ -400,7 +385,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(withWine200(startingPick), {
         usualDrinks,
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual({...usualDrinks, servings: [WINE_200]});
@@ -412,7 +396,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(withWine200(startingPick), {
         usualDrinks: undefined,
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual({order: [], order_at: 0, servings: [WINE_200]});
@@ -424,7 +407,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(withWine200(startingPick), {
         usualDrinks: usual(),
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual(usual({servings: [WINE_200]}));
@@ -436,7 +418,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(togglePickedDrink(startingPick, KEYS.BEER), {
         usualDrinks: undefined,
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual(usual({order: [KEYS.WINE], order_at: NOW}));
@@ -449,7 +430,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(togglePickedDrink(startingPick, KEYS.WINE), {
         usualDrinks,
         startingPick,
-        hasServings: true,
         now: NOW,
       }),
     ).toEqual(usual({order_at: NOW}));
@@ -461,7 +441,7 @@ describe('getUsualDrinksFromSettings', () => {
     expect(
       getUsualDrinksFromSettings(
         {...startingPick, servings: DEFAULTS},
-        {usualDrinks, startingPick, hasServings: true, now: NOW},
+        {usualDrinks, startingPick, now: NOW},
       ),
     ).toEqual(usual({order: [KEYS.WINE]}));
   });
@@ -478,7 +458,6 @@ describe('getUsualDrinksFromSettings', () => {
       getUsualDrinksFromSettings(pick, {
         usualDrinks: stored,
         startingPick,
-        hasServings: true,
         now: NOW,
       });
 
@@ -511,23 +490,5 @@ describe('getUsualDrinksFromSettings', () => {
         servings: [BEER_330],
       });
     });
-  });
-
-  it('leaves the saved servings alone while the picker shows none', () => {
-    const usualDrinks = usual({order: [KEYS.WINE], servings: [WINE_200]});
-    const startingPick = open(usualDrinks);
-    // Small beer comes with a Czech pour that nobody could have seen.
-    const pick = [KEYS.WINE, KEYS.SMALL_BEER].reduce(
-      togglePickedDrink,
-      startingPick,
-    );
-    expect(
-      getUsualDrinksFromSettings(pick, {
-        usualDrinks,
-        startingPick,
-        hasServings: false,
-        now: NOW,
-      }),
-    ).toEqual({order: [KEYS.SMALL_BEER], order_at: NOW, servings: [WINE_200]});
   });
 });

@@ -167,7 +167,7 @@ const LEGACY_SESSION: DrinkingSession = {
 
 async function show(
   session: DrinkingSession,
-  flags: {FIRST_RUN_SETUP?: boolean; SESSIONS_V2_SCHEMA?: boolean},
+  flags: {FIRST_RUN_SETUP?: boolean},
   usualDrinks: UsualDrinks | null = USUAL,
 ) {
   await act(async () => {
@@ -204,7 +204,7 @@ function tap(drinkKey: DrinkKey) {
   fireEvent.press(screen.getByTestId(`${ADD_PREFIX}${drinkKey}`));
 }
 
-const ON = {FIRST_RUN_SETUP: true, SESSIONS_V2_SCHEMA: true};
+const ON = {FIRST_RUN_SETUP: true};
 
 beforeAll(() => {
   Onyx.init({keys: ONYXKEYS});
@@ -224,7 +224,7 @@ describe('what a quick add logs', () => {
         ...V2_SESSION,
         entries: {a: entry('beer', {volume_ml: 300, abv: 0.05})},
       },
-      {SESSIONS_V2_SCHEMA: true},
+      {},
     );
     tap('wine');
     tap('beer');
@@ -304,12 +304,6 @@ describe('what a quick add logs', () => {
     tap('wine');
     expect(mockAddDrinks.mock.calls).toEqual([['wine', 1]]);
   });
-
-  it('names no serving where the session screen shows none', async () => {
-    await show(V2_SESSION, {FIRST_RUN_SETUP: true, SESSIONS_V2_SCHEMA: false});
-    tap('wine');
-    expect(mockAddDrinks.mock.calls).toEqual([['wine', 1]]);
-  });
 });
 
 describe('the order of the row', () => {
@@ -353,7 +347,7 @@ describe('the order of the row', () => {
   });
 
   it('ignores the pick while the flag is off', async () => {
-    await show(V2_SESSION, {SESSIONS_V2_SCHEMA: true});
+    await show(V2_SESSION, {});
     const before = row();
     expect(before.at(0)).toBe('beer');
 

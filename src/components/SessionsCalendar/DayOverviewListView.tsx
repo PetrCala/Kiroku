@@ -6,9 +6,7 @@ import {format} from 'date-fns';
 import lodashDebounce from 'lodash/debounce';
 import Text from '@components/Text';
 import DrinkingSessionOverview from '@components/DrinkingSessionOverview';
-import useSessionMenu from '@components/SessionMenu/useSessionMenu';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
-import {closeOpenSwipeRow} from '@components/SwipeToRevealRow/openSwipeRow';
 import useInitialListScroll from '@hooks/useInitialListScroll';
 import type {ListLanding} from '@hooks/useInitialListScroll';
 import useLocalize from '@hooks/useLocalize';
@@ -88,9 +86,6 @@ type DayOverviewListViewProps = {
   /** Debounced report of the center-most visible day as the user scrolls — the
    *  screen uses it to open the add-session picker on the viewed month. */
   onVisibleDayChange?: (day: DateString) => void;
-  /** Render the session tiles non-interactively (viewing another user's
-   *  history). */
-  isReadOnly?: boolean;
   /** Records the day the viewer is looking at (debounced) into the viewed user's
    *  own per-user last-viewed slot, so backing out restores that user's calendar
    *  position. Per-user keyed by the parent, so it never repoints another user's
@@ -102,7 +97,8 @@ type DayOverviewListViewProps = {
 };
 
 /**
- * Continuous, all-days scroll of the user's drinking sessions.
+ * Continuous, all-days scroll of another user's drinking sessions. The rows
+ * open nothing: the signed-in user's own days are `OwnSessionList`.
  *
  * One vertical list: a header per day (date + total units), followed by that
  * day's session tiles. Headers scroll with the content (not pinned) so the
@@ -122,13 +118,11 @@ function DayOverviewListView({
   onInitialScrollReady,
   onVisibleDayChange,
   onRecordLastViewedDay,
-  isReadOnly,
   onSwipeBack,
 }: DayOverviewListViewProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const drinkProfile = useDrinkProfile();
-  const {openMenu, menu} = useSessionMenu();
   const theme = useTheme();
   const {translate, preferredLocale} = useLocalize();
   // Explicit date-fns locale for the day-header labels (date-fns ignores the
@@ -146,8 +140,6 @@ function DayOverviewListView({
     () =>
       hasSessions
         ? [
-            // Here, and not around the list: a row that's swiped aside leaves
-            // at the edge of the screen instead of being cut off short of it.
             styles.ph2,
             StyleUtils.getPaddingBottom(
               Math.round(windowHeight * BOTTOM_SPACER_RATIO),
@@ -225,7 +217,6 @@ function DayOverviewListView({
   const hasUserScrolledRef = useRef(false);
   const onScrollBeginDrag = useCallback(() => {
     hasUserScrolledRef.current = true;
-    closeOpenSwipeRow();
   }, []);
 
   const landing = useMemo<ListLanding>(() => {
@@ -349,11 +340,7 @@ function DayOverviewListView({
       }
       return (
         <DrinkingSessionOverview
-          sessionId={item.entry.sessionId}
           session={item.entry.session}
-          readOnly={isReadOnly}
-          enableLongPressToEdit
-          onOpenMenu={openMenu}
           preferences={preferences}
           drinkProfile={drinkProfile}
         />
@@ -362,8 +349,6 @@ function DayOverviewListView({
     [
       preferences,
       drinkProfile,
-      isReadOnly,
-      openMenu,
       translate,
       dateFnsLocale,
       styles.sessionsCalendarMonthLabel,
@@ -427,27 +412,24 @@ function DayOverviewListView({
   const initialScrollIndex = targetIndex ?? Math.max(0, items.length - 1);
 
   return (
-    <>
-      <SwipeBackGestureDetector onSwipeBack={onSwipeBack}>
-        <FlashList
-          ref={listRef}
-          data={items}
-          renderItem={renderItem}
-          keyExtractor={keyExtractor}
-          getItemType={getItemType}
-          initialScrollIndex={initialScrollIndex}
-          contentContainerStyle={contentContainerStyle}
-          showsVerticalScrollIndicator
-          ListHeaderComponent={listHeader}
-          ListEmptyComponent={listEmpty}
-          onLoad={handleListLoad}
-          onScrollBeginDrag={onScrollBeginDrag}
-          onViewableItemsChanged={onViewableItemsChanged}
-          viewabilityConfig={VIEWABILITY_CONFIG}
-        />
-      </SwipeBackGestureDetector>
-      {menu}
-    </>
+    <SwipeBackGestureDetector onSwipeBack={onSwipeBack}>
+      <FlashList
+        ref={listRef}
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={keyExtractor}
+        getItemType={getItemType}
+        initialScrollIndex={initialScrollIndex}
+        contentContainerStyle={contentContainerStyle}
+        showsVerticalScrollIndicator
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={listEmpty}
+        onLoad={handleListLoad}
+        onScrollBeginDrag={onScrollBeginDrag}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY_CONFIG}
+      />
+    </SwipeBackGestureDetector>
   );
 }
 

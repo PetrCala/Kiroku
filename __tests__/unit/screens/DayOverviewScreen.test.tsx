@@ -2,15 +2,13 @@
 
 /**
  * Which list a day in a calendar opens: your own days the list of all your
- * sessions, a friend's the days one by one, and yours too while the feed is off
- * (docs/session-feed.md, 9).
+ * sessions, a friend's the days one by one (docs/session-feed.md, 9).
  */
 import React from 'react';
 import type {ComponentProps, ComponentType, ReactNode} from 'react';
 import {act, render, screen} from '@testing-library/react-native';
 import DayOverviewScreen from '@screens/DayOverview/DayOverviewScreen';
 
-let mockIsFeedOn = true;
 type ListProps = {
   day: string;
   onReady: () => void;
@@ -19,10 +17,6 @@ type ListProps = {
 let mockList: ListProps | undefined;
 let mockPicker: {initialDate: Date} | undefined;
 
-jest.mock('@hooks/useFeatureFlag', () => ({
-  __esModule: true,
-  default: () => mockIsFeedOn,
-}));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
@@ -135,7 +129,6 @@ const addButton = () =>
   screen.queryByLabelText('dayOverviewScreen.addSessionExplained');
 
 beforeEach(() => {
-  mockIsFeedOn = true;
   mockList = undefined;
   mockPicker = undefined;
 });
@@ -172,13 +165,5 @@ describe('DayOverviewScreen', () => {
     expect(has('day-list')).toBe(true);
     expect(has('own-list')).toBe(false);
     expect(addButton()).toBeNull();
-  });
-
-  it('keeps them in yours while the feed is off', () => {
-    mockIsFeedOn = false;
-    open('me');
-    expect(has('day-list')).toBe(true);
-    expect(has('own-list')).toBe(false);
-    expect(has('own-skeleton')).toBe(false);
   });
 });

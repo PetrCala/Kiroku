@@ -47,7 +47,7 @@ type ProfileSessionFeedProps = {
 };
 
 /**
- * A profile's scroll container while the feed is on (docs/session-feed.md, 10):
+ * A profile's scroll container (docs/session-feed.md, 10):
  * one virtualised list whose header is everything the profile showed before and
  * whose rows are that person's sessions, newest first, as the cards of Home's
  * feed. Without any there's only the header.

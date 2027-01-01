@@ -42,7 +42,7 @@ const FULL_BACKOFF_MS = 35_000;
 type SessionUpdateBody = {
   sessionId?: string;
   sessionIsLive?: boolean;
-  session?: {drinks?: Record<string, unknown>; ongoing?: boolean};
+  session?: {entries?: Record<string, unknown>; ongoing?: boolean};
 };
 
 type SeenUpdate = {
@@ -51,7 +51,7 @@ type SeenUpdate = {
   sessionIsLive: boolean;
   /** A live flush carries `ongoing: true`; the finalize carries `false`. */
   ongoing: boolean;
-  drinks: number;
+  entries: number;
   /** HTTP status handed to the page. */
   status: number;
 };
@@ -75,7 +75,7 @@ async function interceptSessionUpdates(
       sessionId: body.sessionId ?? '',
       sessionIsLive: !!body.sessionIsLive,
       ongoing: !!body.session?.ongoing,
-      drinks: Object.keys(body.session?.drinks ?? {}).length,
+      entries: Object.keys(body.session?.entries ?? {}).length,
       status: 0,
     };
     seen.push(record);
@@ -207,7 +207,7 @@ async function startSessionOnTestClock(
 const isLiveFlushWithDrinks = (body: SessionUpdateBody, sessionId: string) =>
   body.sessionId === sessionId &&
   !!body.session?.ongoing &&
-  Object.keys(body.session?.drinks ?? {}).length > 0;
+  Object.keys(body.session?.entries ?? {}).length > 0;
 
 const isFinalize = (body: SessionUpdateBody, sessionId: string) =>
   body.sessionId === sessionId && body.session?.ongoing === false;
@@ -226,7 +226,7 @@ test.describe('request queue failure handling', () => {
       isLiveFlushWithDrinks(body, sessionId) ? {status: 422} : undefined,
     );
     const liveFlushes = () =>
-      seen.filter(update => update.ongoing && update.drinks > 0);
+      seen.filter(update => update.ongoing && update.entries > 0);
 
     const unitsBefore = Number(await session.totalUnits().innerText());
     await session.logOneDrink();
@@ -255,7 +255,7 @@ test.describe('request queue failure handling', () => {
     expect(finalize?.status).toBe(200);
     expect((finalize?.at ?? Infinity) - savedAt).toBeLessThan(5_000);
     // The drink survived the dropped flushes: the finalize carried it.
-    expect(finalize?.drinks).toBe(1);
+    expect(finalize?.entries).toBe(1);
 
     await session.openEditFromSummary();
     await expect(session.totalUnits()).toHaveText(loggedUnits);
@@ -293,6 +293,7 @@ test.describe('request queue failure handling', () => {
     const loggedUnits = await session.totalUnits().innerText();
 
     await session.saveButton().click();
+    await session.endConfirmButton().click();
     await expect(session.summaryScreen()).toBeVisible();
 
     const describeFinalizes = () =>
@@ -331,7 +332,7 @@ test.describe('request queue failure handling', () => {
       30_000,
       describeFinalizes,
     );
-    expect(finalizes().find(update => update.status === 200)?.drinks).toBe(1);
+    expect(finalizes().find(update => update.status === 200)?.entries).toBe(1);
 
     await session.openEditFromSummary();
     await expect(session.totalUnits()).toHaveText(loggedUnits);

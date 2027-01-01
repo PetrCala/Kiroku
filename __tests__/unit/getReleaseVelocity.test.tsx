@@ -6,7 +6,7 @@
  * a flick. Here every gesture that asks for the speed gets such a release, with
  * the browser's own file in place of the phones' one.
  */
-import {act, render, screen} from '@testing-library/react-native';
+import {act, render} from '@testing-library/react-native';
 import React from 'react';
 import {View} from 'react-native';
 import type * as Reanimated from 'react-native-reanimated';
@@ -14,7 +14,6 @@ import DrinkWheel from '@components/DrinkingSessionWindow/DrinkWheel';
 import SessionTabPager from '@components/DrinkingSessionWindow/SessionTabPager';
 import SessionsCalendarView from '@components/SessionsCalendar/SessionsCalendarView';
 import SwipeBackGestureDetector from '@components/SwipeBackGestureDetector';
-import SwipeToRevealRow from '@components/SwipeToRevealRow';
 import {dateToDateData} from '@libs/DataHandling';
 import type GetReleaseVelocity from '@libs/getReleaseVelocity/types';
 import CONST from '@src/CONST';
@@ -279,32 +278,6 @@ describe('a fast drag in a browser', () => {
     expect(onSelect).toHaveBeenLastCalledWith('wine');
     drag({translationY: -10, velocityY: -500}, FLICKED);
     expect(onSelect).toHaveBeenLastCalledWith('beer');
-  });
-
-  it("uncovers a row's buttons, unless it was held before it was let go", () => {
-    render(
-      <SwipeToRevealRow
-        rowID="row"
-        onPress={jest.fn()}
-        accessibilityLabel="Row"
-        actions={[
-          {
-            name: 'delete',
-            label: 'Delete',
-            icon: () => null,
-            backgroundColor: 'red',
-            color: 'white',
-            onPress: jest.fn(),
-            testID: 'delete',
-          },
-        ]}>
-        <View />
-      </SwipeToRevealRow>,
-    );
-    drag({translationX: -15, velocityX: -940}, HELD);
-    expect(screen.queryByTestId('delete')).toBeNull();
-    drag({translationX: -15, velocityX: -940}, FLICKED);
-    expect(screen.getByTestId('delete')).toBeTruthy();
   });
 
   it('turns the calendar back a month, unless it was held before it was let go', () => {

@@ -5,10 +5,8 @@ import OnboardingScreenLayout from '@components/OnboardingScreenLayout';
 import SafeAreaConsumer from '@components/SafeAreaConsumer';
 import Text from '@components/Text';
 import UsualDrinksPicker from '@components/UsualDrinksPicker';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
-import useUsualDrinks from '@hooks/useUsualDrinks';
 import {getDeviceCountryCode} from '@libs/DeviceLocale';
 import Log from '@libs/Log';
 import {
@@ -40,9 +38,6 @@ function UsualDrinksScreen() {
   const [pick, setPick] = useState(() =>
     getOnboardingPick(getDeviceCountryCode()),
   );
-  const usualDrinks = useUsualDrinks();
-  // The picker shows servings by the same flag.
-  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   const isFinishing = useRef(false);
   const hasPick = pick.order.length > 0;
 
@@ -51,10 +46,7 @@ function UsualDrinksScreen() {
       return;
     }
     isFinishing.current = true;
-    const answer = getUsualDrinksFromOnboarding(pick, {
-      usualDrinks,
-      hasServings,
-    });
+    const answer = getUsualDrinksFromOnboarding(pick);
     finishOnboarding(answer).catch((error: unknown) => {
       isFinishing.current = false;
       Log.warn('[UsualDrinksScreen] could not finish onboarding', {error});

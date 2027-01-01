@@ -60,9 +60,8 @@ export class HomePage {
   }
 
   /**
-   * Open the user's most recent session's detail page from Home: from the
-   * banner, or from its card while `SESSION_FEED` is on, which the dev backend
-   * can override.
+   * Open the user's most recent session's detail page from Home: from its card
+   * in the feed, or from the banner Home has until the feed's one-time screen.
    */
   async openLastSession(): Promise<void> {
     const banner = this.lastSessionBanner();
@@ -81,9 +80,9 @@ export class HomePage {
     await this.page.waitForURL(/\/profile\//);
   }
 
-  // --- Session feed (Sessions v2 W5, behind `SESSION_FEED`) ----------------
+  // --- Session feed (Sessions v2 W5) ----------------------------------------
 
-  /** Home's list while the feed is on: the calendar, and the cards below it. */
+  /** Home's list: the calendar, and the cards below it. */
   feed(): Locator {
     return this.page.getByTestId('session-feed');
   }
@@ -121,11 +120,6 @@ export class HomePage {
   /** The card at the top of Home while the user is in a session. */
   liveSessionCard(): Locator {
     return this.page.getByRole('button', {name: /^Open your live session/});
-  }
-
-  /** The days of the calendar's month. */
-  calendarDays(): Locator {
-    return this.screen().getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/);
   }
 
   /** Clear any dev gates and wait until the Home screen is mounted. */

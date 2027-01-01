@@ -4,7 +4,7 @@ Tracking: epic #1661 (workstreams #1662 to #1671). Code and tests call the piece
 
 This is the design of drinking sessions: how drinks are captured, what a session records, how a live session is surfaced, session identity (names, photos), the feed on Home, and **communal shared sessions**. The data model and write protocol were fixed first, so every piece is compatible with shared sessions.
 
-What's on is decided by `CONST.FEATURES` and `CONST.INTERNAL_BUILD_FEATURES`, under any remote override (`contributingGuides/FEATURE_FLAGS.md`). Ops (`SESSION_OPS`), the v2 schema (`SESSIONS_V2_SCHEMA`) and the feed (`SESSION_FEED`) are on for everyone since 1.0.5. The lock screen (`LIVE_SESSION_LOCK_SCREEN`) is on for internal test installs only. Shared sessions (`SHARED_SESSIONS`) are off in every build.
+What's on is decided by `CONST.FEATURES` and `CONST.INTERNAL_BUILD_FEATURES`, under any remote override (`contributingGuides/FEATURE_FLAGS.md`). Ops (`SESSION_OPS`), the v2 schema and the feed are on for everyone since 1.0.5, and the last two no longer have flags. The lock screen (`LIVE_SESSION_LOCK_SCREEN`) is on for internal test installs only. Shared sessions (`SHARED_SESSIONS`) are off in every build.
 
 ---
 
@@ -367,14 +367,14 @@ Not built: "+1" buttons via App Intents (iOS 17+, a stretch goal), and **push up
 
 The feed is specified in [`session-feed.md`](./session-feed.md). It sits on Home below the calendar, under the live card while a session is live.
 
-It rides on newest-first cursor pagination of the sessions endpoint, and app open no longer ships the whole history: it takes a `sessionsFrom` floor (`SessionWindow.ts`), and the calendar and the feed widen it on demand. Neither depends on `SESSION_FEED`.
+It rides on newest-first cursor pagination of the sessions endpoint, and app open no longer ships the whole history: it takes a `sessionsFrom` floor (`SessionWindow.ts`), and the calendar and the feed widen it on demand.
 
 ---
 
 ## 11. Migration and compatibility
 
 - Stored data holds **both shapes**. Legacy sessions (`drinks[timestamp][key]` buckets) are read through an **adapter** (`src/libs/SessionEntries`) that turns them into entries in memory, with one unit computation for both. The kiroku-cli backfill (`oneoff backfill-sessions-v2`, lossless, one entry per bucket key, `source: 'phone'`, dry run first) converts them.
-- **The write shape follows the stored session, not the flag.** A schema 2 session is edited as `entries` even where the flags are off, and a legacy one stays legacy until the backfill converts it. So schema 2 doesn't mean the capture UI is on (`useShouldShowCaptureUI` checks both).
+- **The write shape follows the stored session, not the flag.** A schema 2 session is edited as `entries` even with `SESSION_OPS` off, and a legacy one stays legacy until the backfill converts it. The capture UI is for schema 2 sessions only (`isSchemaV2Session`).
 - **Raise `min_supported_version` BEFORE a backfill writes anything.** A client from before W1 totals units from `session.drinks`, which the backfill removes, so every converted session reads as zero units on it: the sessions still list, but a calendar day is only painted above zero units, so the history looks empty. Nothing is lost (the drinks are in `entries`) and the old client's writes are still safe. The floor is the only lever over binaries already installed: below it, the app replaces its whole tree with the update prompt at launch.
 - Version enforcement is **client-side only**, read from `config` on every app open and reconnect. kiroku-api has no server-forced 426, so the floor only binds a client that reaches the config, which is every launch in practice. A hard cutoff would need a server gate to be built.
 - **The floor can't separate two builds of the same MAJOR.MINOR.PATCH.** `Validation.cleanSemver` drops the build number, so a release that has to be told apart needs a PATCH bump. `kiroku-cli` also refuses a prerelease floor and a floor above `latest_version`, so both move together.

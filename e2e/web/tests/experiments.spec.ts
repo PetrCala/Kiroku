@@ -8,13 +8,15 @@ import {
   readPersistedOnyxValue,
 } from '../fixtures/featureFlags';
 import {HomePage} from '../pages/HomePage';
+import {PlusPage} from '../pages/PlusPage';
 import {SessionPage} from '../pages/SessionPage';
 import {TabNav} from '../pages/TabNav';
 
 /**
  * Experiments and product events (docs/experiments.md). An experiment gives
- * `SESSION_FEED` to a share of accounts, and the events the app counts reach
- * `POST /v1/events` in batches of a closed shape.
+ * `KIROKU_PLUS` to a share of accounts, which shows as the plan's row in
+ * Settings, and the events the app counts reach `POST /v1/events` in batches
+ * of a closed shape.
  *
  * Nothing here touches the shared account or the dev database for good. The
  * experiment, the flags and the setting that allows counting are put into this
@@ -30,7 +32,7 @@ type EventBatch = {events: Array<Record<string, unknown>>} & Record<
   unknown
 >;
 
-const EXPERIMENT_ID = 'e2e_feed_1';
+const EXPERIMENT_ID = 'e2e_plus_1';
 const CHECK_ID = 'e2e_check_1';
 
 // A batch leaves 10 s after its first event, and its request is given up after
@@ -50,14 +52,15 @@ function experiment(id: string, treatment: number): Record<string, unknown> {
   };
 }
 
-function feedExperiment(treatment: number): Record<string, unknown> {
-  return {SESSION_FEED: experiment(EXPERIMENT_ID, treatment)};
+function plusExperiment(treatment: number): Record<string, unknown> {
+  return {KIROKU_PLUS: experiment(EXPERIMENT_ID, treatment)};
 }
 
 /**
  * Put `experiments` into the config and `preferences` over the account's own.
  * The feed's one-time screen counts as seen, because going past it for real
- * would write to the account.
+ * would write to the account. The account is made a non-member of Kiroku Plus,
+ * whose row in Settings is there whatever the flag says.
  */
 function withExperiments(
   experiments: Record<string, unknown>,
@@ -77,6 +80,7 @@ function withExperiments(
         key: 'preferences',
         value: {feed_intro_seen_at: 1_800_000_000_000, ...preferences},
       },
+      {onyxMethod: 'merge', key: 'private_userData', value: {plus: null}},
     ];
   };
 }
@@ -96,7 +100,8 @@ async function openHome(
 }
 
 /**
- * Open Home with events counted, and the account in the feed's treatment.
+ * Open Home with events counted, and the account in the experiment that changes
+ * nothing.
  *
  * Launches twice. The first launch starts from what the cached sign-in stored,
  * where the account hasn't said yes, so the app counts nothing about it. The
@@ -106,7 +111,10 @@ async function openHomeCounting(page: Page): Promise<HomePage> {
   const homePage = await openHome(
     page,
     {EXPERIMENTS: true, PRODUCT_EVENTS: true},
-    withExperiments(feedExperiment(100), {usage_data_enabled: true}),
+    withExperiments(
+      {AA_CHECK: experiment(CHECK_ID, 100)},
+      {usage_data_enabled: true},
+    ),
   );
   await expect
     .poll(async () => {
@@ -118,6 +126,14 @@ async function openHomeCounting(page: Page): Promise<HomePage> {
   await reachAuthenticatedApp(page);
   await expect(homePage.feed()).toBeVisible();
   return homePage;
+}
+
+/** Open the Settings tab, where the plan's row is what the flag changes. */
+async function openSettings(page: Page): Promise<PlusPage> {
+  const tabs = new TabNav(page);
+  await tabs.open('Settings');
+  await expect(tabs.tabScreen('Settings')).toBeVisible();
+  return new PlusPage(page);
 }
 
 /** Answer `POST /v1/events` here, and keep every batch that was posted. */
@@ -156,7 +172,7 @@ const MODE = /^(live|past)$/;
 const SECONDS = /^\d{1,5}$/;
 const EVENT_PROPS: Record<string, Record<string, RegExp>> = {
   experiment_exposed: {
-    flag: /^(SESSION_FEED|AA_CHECK|KIROKU_PLUS|KIROKU_PLUS_B)$/,
+    flag: /^(AA_CHECK|KIROKU_PLUS|KIROKU_PLUS_B)$/,
     experiment: /^[a-z][a-z0-9_]{0,39}$/,
     group: /^(control|treatment)$/,
   },
@@ -198,24 +214,25 @@ function expectClosedShape(batches: EventBatch[]) {
   }
 }
 
-test.describe('an experiment on the session feed', () => {
-  test('shows the feed to an account in treatment', async ({
+test.describe('an experiment on Kiroku Plus', () => {
+  test('shows the plan to an account in treatment', async ({
     authedPage: page,
   }) => {
     const errors = trackErrors(page);
-    const homePage = await openHome(
+    await openHome(
       page,
       {EXPERIMENTS: true},
-      withExperiments(feedExperiment(100)),
+      withExperiments(plusExperiment(100)),
     );
-    await expect(homePage.feed()).toBeVisible();
+    const plus = await openSettings(page);
+    await expect(plus.settingsRow()).toBeVisible();
 
     expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
       [],
     );
   });
 
-  // The two ways to be without the feed while the experiment is in the config.
+  // The ways to be without the plan while the experiment is in the config.
   for (const {name, flags, treatment} of [
     {
       name: 'an account in control',
@@ -224,30 +241,21 @@ test.describe('an experiment on the session feed', () => {
     },
     {
       name: 'anybody once a remote false is set',
-      flags: {EXPERIMENTS: true, SESSION_FEED: false},
+      flags: {EXPERIMENTS: true, KIROKU_PLUS: false},
+      treatment: 100,
+    },
+    {
+      name: 'anybody while EXPERIMENTS is off',
+      flags: {EXPERIMENTS: false},
       treatment: 100,
     },
   ]) {
     test(`does not show it to ${name}`, async ({authedPage: page}) => {
-      const homePage = await openHome(
-        page,
-        flags,
-        withExperiments(feedExperiment(treatment)),
-      );
-      await expect(homePage.feed()).toHaveCount(0);
+      await openHome(page, flags, withExperiments(plusExperiment(treatment)));
+      const plus = await openSettings(page);
+      await expect(plus.settingsRow()).toHaveCount(0);
     });
   }
-
-  test('takes it from nobody while EXPERIMENTS is off', async ({
-    authedPage: page,
-  }) => {
-    const homePage = await openHome(
-      page,
-      {EXPERIMENTS: false},
-      withExperiments(feedExperiment(0)),
-    );
-    await expect(homePage.feed()).toBeVisible();
-  });
 });
 
 test.describe('product events', () => {
@@ -283,7 +291,7 @@ test.describe('product events', () => {
   });
 
   // One launch, in which the yes arrives with the answer to the app opening. The
-  // group without the feed has to be counted just like the one with it.
+  // group without the plan has to be counted just like the one with it.
   for (const {group, checkGroup, treatment} of [
     {group: 'treatment', checkGroup: 'control', treatment: 100},
     {group: 'control', checkGroup: 'treatment', treatment: 0},
@@ -300,7 +308,7 @@ test.describe('product events', () => {
         {EXPERIMENTS: true, PRODUCT_EVENTS: true},
         withExperiments(
           {
-            ...feedExperiment(treatment),
+            ...plusExperiment(treatment),
             AA_CHECK: experiment(CHECK_ID, 100 - treatment),
           },
           {usage_data_enabled: true},
@@ -309,13 +317,12 @@ test.describe('product events', () => {
       await expect
         .poll(() => namesIn(batches), {timeout: BATCH_TIMEOUT_MS})
         .toContain('experiment_exposed');
-      await expect(homePage.feed()).toHaveCount(treatment ? 1 : 0);
 
       // Coming back to Home isn't a second time. The tabs leave in a later
       // batch, which would carry another exposure too.
+      const plus = await openSettings(page);
+      await expect(plus.settingsRow()).toHaveCount(treatment ? 1 : 0);
       const tabs = new TabNav(page);
-      await tabs.open('Settings');
-      await expect(tabs.tabScreen('Settings')).toBeVisible();
       await tabs.open('Home');
       await expect(homePage.screen()).toBeVisible();
       await expect
@@ -325,8 +332,8 @@ test.describe('product events', () => {
         .toEqual([{tab: 'settings'}, {tab: 'home'}]);
 
       expect(propsIn(batches, 'experiment_exposed')).toEqual([
-        {flag: 'SESSION_FEED', experiment: EXPERIMENT_ID, group},
         {flag: 'AA_CHECK', experiment: CHECK_ID, group: checkGroup},
+        {flag: 'KIROKU_PLUS', experiment: EXPERIMENT_ID, group},
       ]);
       expectClosedShape(batches);
     });
@@ -339,7 +346,7 @@ test.describe('product events', () => {
     await openHome(
       page,
       {EXPERIMENTS: true, PRODUCT_EVENTS: true},
-      withExperiments(feedExperiment(100), {usage_data_enabled: false}),
+      withExperiments(plusExperiment(100), {usage_data_enabled: false}),
     );
     // A batch would leave 10 s after the first event, which is the app opening.
     await page.waitForTimeout(12_000);

@@ -24,7 +24,6 @@ import {TabNav} from '../pages/TabNav';
 /** The whole feature, in sessions that have servings and are written by ops. */
 const FLAGS = {
   FIRST_RUN_SETUP: true,
-  SESSIONS_V2_SCHEMA: true,
   SESSION_OPS: true,
 };
 const PREFERENCES_PATH = '/v1/preferences';

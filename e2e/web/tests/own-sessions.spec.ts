@@ -1,16 +1,14 @@
 import {test, expect} from '../fixtures/sessionCleanup';
 import {trackErrors} from '../fixtures/consoleErrors';
-import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 import {DayOverviewPage, localDateString} from '../pages/DayOverviewPage';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 
 /**
  * The list of all of the user's own sessions (docs/session-feed.md, 9), which a
- * day in their calendar opens while `SESSION_FEED` is on: it lands on the day,
- * searches, and deletes from a card's menu with the usual undo. What a search
- * finds is left to the unit test. The flag is turned on through the app-open
- * response, never in the shared dev RTDB.
+ * day in their calendar opens: it lands on the day, searches, and deletes from
+ * a card's menu with the usual undo. What a search finds is left to the unit
+ * test.
  */
 test('a day in the calendar opens all of your sessions, to search and delete from', async ({
   authedPage: page,
@@ -20,7 +18,6 @@ test('a day in the calendar opens all of your sessions, to search and delete fro
   const homePage = new HomePage(page);
   const dayOverview = new DayOverviewPage(page);
   const session = new SessionPage(page);
-  await overrideRemoteFeatureFlags(page, {SESSION_FEED: true});
 
   await homePage.goto();
   await expect(homePage.screen()).toBeVisible();

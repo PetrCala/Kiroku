@@ -102,11 +102,6 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => mockPreferences,
 }));
-let mockShowCaptureUI = true;
-jest.mock('@hooks/useShouldShowCaptureUI', () => ({
-  __esModule: true,
-  default: () => mockShowCaptureUI,
-}));
 let mockAccess: SharedSessionAccess;
 jest.mock('@hooks/useSharedSessionAccess', () => ({
   __esModule: true,
@@ -307,6 +302,14 @@ const live = {
   entries: {},
 } as unknown as DrinkingSession;
 
+/** A session stored the old way, which the older layout is for. */
+const legacyLive = {
+  ...live,
+  schema_version: undefined,
+  entries: undefined,
+  drinks: {},
+} as unknown as DrinkingSession;
+
 const past = {
   ...live,
   type: CONST.SESSION.TYPES.EDIT,
@@ -364,7 +367,6 @@ function renderWindow(session: DrinkingSession) {
 }
 
 beforeEach(() => {
-  mockShowCaptureUI = true;
   mockHeaderProps = undefined;
   mockTabsProps = undefined;
   mockDetailsProps = undefined;
@@ -414,14 +416,13 @@ describe('ending a shared session', () => {
   });
 
   it('follows the same rules in the older layout', () => {
-    mockShowCaptureUI = false;
     mockAccess = access({});
-    const {unmount} = renderWindow(live);
+    const {unmount} = renderWindow(legacyLive);
     expect(screen.queryByText('liveSessionScreen.endSession')).toBeNull();
     unmount();
 
     mockAccess = access({canEnd: true});
-    renderWindow(live);
+    renderWindow(legacyLive);
     expect(screen.getByText('liveSessionScreen.endSession')).toBeTruthy();
   });
 });
@@ -451,13 +452,6 @@ describe('leaving a shared session', () => {
     mockAccess = access({canLeave: false});
     renderWindow(live);
     expect(mockHeaderProps?.onLeavePress).toBeUndefined();
-  });
-
-  it('is in the older layout too', () => {
-    mockShowCaptureUI = false;
-    mockAccess = access({});
-    renderWindow(live);
-    expect(screen.getByText('sharedSessionAdmin.leave')).toBeTruthy();
   });
 });
 

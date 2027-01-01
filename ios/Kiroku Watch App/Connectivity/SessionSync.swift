@@ -40,7 +40,7 @@ final class SessionSync: ObservableObject {
     /// The account, nil when signed out. Use it as `authorUid`.
     @Published private(set) var accountUid: String?
 
-    /// Whether a session started here is schema 2 (the phone's flag).
+    /// Whether a session started here is schema 2 (what the phone says).
     @Published private(set) var sessionsV2Schema = false
 
     /// The account is known, but nothing can be sent until the phone app is

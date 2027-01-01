@@ -251,7 +251,6 @@ const getConfig = (flags: Record<string, boolean> = {}) => ({
   feature_flags: {
     MORNING_RECAP: true,
     SESSION_OPS: true,
-    SESSION_FEED: true,
     ...flags,
   },
   terms_last_updated: 100,

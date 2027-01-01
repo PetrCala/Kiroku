@@ -1046,7 +1046,7 @@ describe('a full snapshot queued ahead of an offline live session', () => {
   // to put every session write back on it.
   beforeEach(async () => {
     await Onyx.merge(ONYXKEYS.CONFIG, {
-      feature_flags: {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false},
+      feature_flags: {SESSION_OPS: false},
     });
     await settle();
   });
@@ -1149,7 +1149,7 @@ describe('a full snapshot queued ahead of an offline live session', () => {
     );
     expect(buffer?.id).toBe(SESSION_ID);
     expect(buffer?.ongoing).toBe(true);
-    expect(Object.keys(buffer?.drinks ?? {})).toHaveLength(1);
+    expect(Object.keys(buffer?.entries ?? {})).toHaveLength(1);
   });
 
   it('still clears the buffer for a snapshot taken after the writes that no longer lists the session', async () => {
@@ -1237,7 +1237,7 @@ describe('a read answered while a session end or delete is still out', () => {
 
   beforeEach(async () => {
     await Onyx.merge(ONYXKEYS.CONFIG, {
-      feature_flags: {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false},
+      feature_flags: {SESSION_OPS: false},
     });
     await setNetwork(false);
     // A live session on this device, flushed and acknowledged before the

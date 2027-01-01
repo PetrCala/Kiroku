@@ -577,7 +577,7 @@ describe('WatchBridge', () => {
         uid: 'uid-42',
         expiresAt: EXPIRATION_MS,
         apiEnv: 'dev',
-        sessionsV2Schema: false,
+        sessionsV2Schema: true,
         watchRebuild: false,
         standalone: false,
       });
@@ -1644,7 +1644,6 @@ describe('WatchBridge', () => {
 
     describe('says nothing about what stayed silent for ten seconds', () => {
       beforeEach(() => {
-        mockFlags.SESSIONS_V2_SCHEMA = true;
         mockFlags.WATCH_REBUILD = true;
       });
 
@@ -1808,19 +1807,17 @@ describe('WatchBridge', () => {
     });
 
     it.each([
-      {WATCH_REBUILD: false, SESSIONS_V2_SCHEMA: false, expected: false},
-      {WATCH_REBUILD: true, SESSIONS_V2_SCHEMA: false, expected: false},
-      {WATCH_REBUILD: false, SESSIONS_V2_SCHEMA: true, expected: false},
-      {WATCH_REBUILD: true, SESSIONS_V2_SCHEMA: true, expected: true},
+      {WATCH_REBUILD: false, expected: false},
+      {WATCH_REBUILD: true, expected: true},
     ])(
-      'says $expected with WATCH_REBUILD $WATCH_REBUILD and SESSIONS_V2_SCHEMA $SESSIONS_V2_SCHEMA',
+      'says $expected with WATCH_REBUILD $WATCH_REBUILD',
       async ({expected, ...flags}) => {
         mockFlags = flags;
         await start();
 
         const payload = lastPayload();
         expect(payload.watchRebuild).toBe(expected);
-        expect(payload.sessionsV2Schema).toBe(flags.SESSIONS_V2_SCHEMA);
+        expect(payload.sessionsV2Schema).toBe(true);
         expect('profile' in payload).toBe(expected);
       },
     );
@@ -1831,7 +1828,7 @@ describe('WatchBridge', () => {
     ])(
       'sends the drinks $ids with WATCH_REBUILD $isRebuilt',
       async ({isRebuilt, ids}) => {
-        mockFlags = {SESSIONS_V2_SCHEMA: true, WATCH_REBUILD: isRebuilt};
+        mockFlags = {WATCH_REBUILD: isRebuilt};
         await start();
         answer(ONYXKEYS.ONGOING_SESSION_DATA, {
           ...V2_SESSION,
@@ -1855,11 +1852,11 @@ describe('WatchBridge', () => {
     );
 
     it('follows the flag when it is switched remotely', async () => {
-      mockFlags = {SESSIONS_V2_SCHEMA: true};
+      mockFlags = {};
       await start();
       expect(lastPayload().watchRebuild).toBe(false);
 
-      mockFlags = {SESSIONS_V2_SCHEMA: true, WATCH_REBUILD: true};
+      mockFlags = {WATCH_REBUILD: true};
       trigger(mockSubscribeToFlags, 0);
       await settle();
       expect(lastPayload().watchRebuild).toBe(true);
@@ -1871,7 +1868,7 @@ describe('WatchBridge', () => {
         JSON.parse(lastPayload().profile ?? 'null') as Record<string, unknown>;
 
       beforeEach(async () => {
-        mockFlags = {SESSIONS_V2_SCHEMA: true, WATCH_REBUILD: true};
+        mockFlags = {WATCH_REBUILD: true};
         await start();
       });
 

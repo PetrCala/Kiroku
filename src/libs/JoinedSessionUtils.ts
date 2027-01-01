@@ -61,15 +61,13 @@ type SessionForInvite = {
 
 /**
  * Whether joined sessions are on. The flag counts only together with
- * `SESSION_OPS` and `SESSIONS_V2_SCHEMA`: a round is an op, and it names
- * drinks by their id. Use it outside React; components use
+ * `SESSION_OPS`: a round is an op. Use it outside React; components use
  * `useJoinedSessionsEnabled`.
  */
 function isJoinedSessionsEnabled(): boolean {
   return (
     FeatureFlags.isEnabled('JOINED_SESSIONS') &&
-    FeatureFlags.isEnabled('SESSION_OPS') &&
-    FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')
+    FeatureFlags.isEnabled('SESSION_OPS')
   );
 }
 

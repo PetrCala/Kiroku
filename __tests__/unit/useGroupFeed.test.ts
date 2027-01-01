@@ -24,7 +24,6 @@ import {
 
 let mockAreGroupsEnabled = true;
 let mockAreSessionsEnabled = true;
-let mockIsFeedEnabled = true;
 let mockIsOffline = false;
 let mockIsFocused = true;
 let mockUserData: Record<string, unknown> = {};
@@ -49,10 +48,6 @@ jest.mock('@hooks/useGroupsEnabled', () => ({
 jest.mock('@hooks/useGroupSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockAreSessionsEnabled,
-}));
-jest.mock('@hooks/useFeatureFlag', () => ({
-  __esModule: true,
-  default: () => mockIsFeedEnabled,
 }));
 jest.mock('@hooks/useNetwork', () => ({
   __esModule: true,
@@ -133,7 +128,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockAreGroupsEnabled = true;
   mockAreSessionsEnabled = true;
-  mockIsFeedEnabled = true;
   mockIsOffline = false;
   mockIsFocused = true;
   mockUserData = {friends: {[KUBA]: true, [TERKA]: true}};
@@ -286,11 +280,8 @@ describe('useGroupFeed', () => {
     expect(mockedFetch).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ['groups', () => (mockAreGroupsEnabled = false)],
-    ['the feed', () => (mockIsFeedEnabled = false)],
-  ])('is empty and asks for nothing with %s off', async (_flag, switchOff) => {
-    switchOff();
+  it('is empty and asks for nothing with groups off', async () => {
+    mockAreGroupsEnabled = false;
     const hook = await render();
     expect(hook.result.current).toMatchObject({isEnabled: false, items: []});
     expect(mockedFetch).not.toHaveBeenCalled();

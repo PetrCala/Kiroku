@@ -60,7 +60,7 @@ jest.mock('@libs/FeatureFlags', () => ({
   isEnabled: (flag: string) =>
     flag === 'SHARED_SESSIONS'
       ? mockAreSharedSessionsOn
-      : flag === 'SESSION_OPS' || flag === 'SESSIONS_V2_SCHEMA',
+      : flag === 'SESSION_OPS',
 }));
 
 jest.mock('@libs/Firebase/FirebaseApp', () => ({

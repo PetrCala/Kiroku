@@ -31,16 +31,14 @@ const JOIN_CODE_PATTERN = new RegExp(
 
 /**
  * Whether shared sessions are on. The flag counts only together with
- * `SESSION_OPS` and `SESSIONS_V2_SCHEMA`: a shared session takes ops only
- * (whole-session writes to a shared id are refused), and ops can only name a
- * drink that has an id. Use it outside React; components use
+ * `SESSION_OPS`: a shared session takes ops only (whole-session writes to a
+ * shared id are refused). Use it outside React; components use
  * `useSharedSessionsEnabled`.
  */
 function isSharedSessionsEnabled(): boolean {
   return (
     FeatureFlags.isEnabled('SHARED_SESSIONS') &&
-    FeatureFlags.isEnabled('SESSION_OPS') &&
-    FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')
+    FeatureFlags.isEnabled('SESSION_OPS')
   );
 }
 

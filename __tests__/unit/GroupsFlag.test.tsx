@@ -44,16 +44,12 @@ jest.mock('@libs/NetworkConnection', () => ({
 }));
 
 type Flags = Partial<
-  Record<
-    'GROUPS' | 'SHARED_SESSIONS' | 'SESSION_OPS' | 'SESSIONS_V2_SCHEMA',
-    boolean
-  >
+  Record<'GROUPS' | 'SHARED_SESSIONS' | 'SESSION_OPS', boolean>
 >;
 
 const SHARED_ON: Flags = {
   SHARED_SESSIONS: true,
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
 };
 
 async function setFlags(flags: Flags): Promise<void> {

@@ -42,7 +42,7 @@ What it doesn't touch:
 
 The sheet of a logged drink (`DrinkSheet.tsx`) sets a serving with the same steppers and pad, see §8.
 
-There is no feature flag of its own. The screen is behind `SESSIONS_V2_SCHEMA`.
+There is no feature flag. It's the screen of every schema 2 session, and a legacy one keeps the older screen.
 
 ## 2. Step lists
 
