@@ -283,9 +283,9 @@ jest.mock('@components/DeletedSessionBar/FloatingDeletedSessionBar', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/WhatsNew/WhatsNewTestHost', () => ({
+jest.mock('@components/WhatsNew/WhatsNewHost', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({children}: {children: React.ReactNode}) => children,
 }));
 jest.mock('@components/PlusAds/PlusFullScreenHost', () => ({
   __esModule: true,

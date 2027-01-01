@@ -11,14 +11,13 @@ import Log from '@libs/Log';
 import {getRecapCandidate, getRecapNow} from '@libs/MorningRecap';
 import type {RecapNow} from '@libs/MorningRecap';
 import {
-  getFrontScreen,
   getFrontSessionId,
+  getMountedFrontScreen,
   subscribeToFrontRoute,
 } from '@libs/Navigation/frontRoute';
 import Navigation from '@libs/Navigation/Navigation';
 import * as RecapOpening from '@libs/RecapOpening';
 import * as Modal from '@userActions/Modal';
-import NAVIGATORS from '@src/NAVIGATORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import SCREENS from '@src/SCREENS';
@@ -29,16 +28,13 @@ const HOME = 'home';
 
 const RECAP_KEYS = [ONYXKEYS.MORNING_RECAP_DRAFT, ONYXKEYS.MORNING_RECAP_DONE];
 
-/** In front for a moment, until the navigator has mounted its first screen. */
-const NAVIGATOR_NAMES: string[] = Object.values(NAVIGATORS);
-
 /**
  * What's in front: `HOME`, the id of the session whose live screen it is, or
  * `null` for any other screen. `undefined` while that isn't known yet.
  */
 function getPlace(): DrinkingSessionId | null | undefined {
-  const name = getFrontScreen();
-  if (!name || NAVIGATOR_NAMES.includes(name)) {
+  const name = getMountedFrontScreen();
+  if (!name) {
     return undefined;
   }
   if (name === SCREENS.HOME) {

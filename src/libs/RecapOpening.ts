@@ -6,19 +6,23 @@ import Visibility from '@libs/Visibility';
 import CONST from '@src/CONST';
 
 /**
- * Whether the morning recap may still open by itself (docs/morning-recap.md, 2).
- * There's one chance each time the app comes to the front after it was put away:
+ * Whether the morning recap may still open by itself (docs/morning-recap.md, 2),
+ * or the screen of a big release, which shares its chance (docs/whats-new.md, 3).
+ * There's one each time the app comes to the front after it was put away:
  *
- * - `waiting`: it may.
- * - `opened`: it has. That stays so when it's closed again. A recap that couldn't
- *   be finished isn't done, so without this it would be back at once.
- * - `over`: something came first.
+ * - `waiting`: they may.
+ * - `opening`: the screen of a release is on its way up, and isn't there yet for
+ *   anybody. What comes first still ends the chance, and takes it away again.
+ * - `opened`: the recap has. That stays so when it's closed again. A recap that
+ *   couldn't be finished isn't done, so without this it would be back at once.
+ * - `over`: something came first, the screen of a release included.
  *
  * Only the next return makes it `waiting` again, and nothing else does: not a
  * sign-in, and not the screens mounting anew. So it's kept here and not in a
- * component. `useRecapChance` ends it, and `MorningRecapGuard` takes it.
+ * component. `useRecapChance` ends it, whether or not the recap is switched on.
+ * `MorningRecapGuard` and `WhatsNewOpener` take it.
  */
-type RecapChance = 'waiting' | 'opened' | 'over';
+type RecapChance = 'waiting' | 'opening' | 'opened' | 'over';
 
 /** What came first. Only for the log. */
 type RecapChanceEnd =
@@ -36,7 +40,8 @@ type RecapChanceEnd =
   | 'terms'
   | 'invite'
   | 'prompt'
-  | 'feedIntro';
+  | 'feedIntro'
+  | 'whatsNew';
 
 /** The ways into the app that also say what the user came for. */
 const WAYS_IN: readonly RecapChanceEnd[] = ['link', 'notification', 'touch'];
@@ -52,6 +57,15 @@ let seenCount = ForegroundSync.getReturnCount();
 
 /** How many of the returns brought a new chance. */
 let returnNo = 0;
+
+/** Whether the screen of a release took this one, also if it was taken away. */
+let isTakenByWhatsNew = false;
+
+/**
+ * Whether the user sees the app, and it's known what brought them here. Before
+ * that nothing may open. `useRecapChance` says so.
+ */
+let isInSight = false;
 
 let appState = AppState.currentState;
 
@@ -112,6 +126,7 @@ ForegroundSync.subscribe(() => {
   }
   wasPutAway = false;
   returnNo += 1;
+  isTakenByWhatsNew = false;
   countedFrom = undefined;
   const isTaken = wayInAt !== undefined && getElapsed(wayInAt) < WAY_IN_MS;
   wayInAt = undefined;
@@ -133,6 +148,30 @@ function getReturnNo(): number {
   return returnNo;
 }
 
+/**
+ * Whether the screen of a release opened on this return. Kiroku Plus's own page
+ * stays away for the rest of it.
+ */
+function hasWhatsNewOpened(): boolean {
+  return isTakenByWhatsNew;
+}
+
+function setInSight(value: boolean): void {
+  if (value === isInSight) {
+    return;
+  }
+  isInSight = value;
+  notify();
+}
+
+/**
+ * Whether the screen of a release may open now, or is on its way up. The recap
+ * has the same from `useRecapChance`.
+ */
+function isOpenToWhatsNew(): boolean {
+  return isInSight && (chance === 'waiting' || chance === 'opening');
+}
+
 /** Hear of every change of the chance, and of every new one. */
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -143,7 +182,8 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * Something came before the recap, so it waits for the next return. Changes
- * nothing once it's `opened` or `over`.
+ * nothing once it's `opened` or `over`. The time doesn't run out for a screen
+ * that's on its way up: it began in time.
  *
  * A tap on a notification or a link is what brings the app to the front, and is
  * often reported before the app counts as being there. It belongs to the return
@@ -154,7 +194,8 @@ function endChance(reason: RecapChanceEnd): void {
   if (!isInFront && WAYS_IN.includes(reason)) {
     wayInAt = Date.now();
   }
-  if (chance !== 'waiting') {
+  const isOpening = chance === 'opening' && reason !== 'time';
+  if (chance !== 'waiting' && !isOpening) {
     return;
   }
   Log.info('[RecapOpening] The recap waits for the next return', false, {
@@ -166,6 +207,20 @@ function endChance(reason: RecapChanceEnd): void {
 /** The recap is opening. Say it before it does. */
 function markOpened(): void {
   setChance('opened');
+}
+
+/**
+ * The screen of a release starts to come up, if nothing has come before it.
+ *
+ * @returns Whether it may
+ */
+function startWhatsNew(): boolean {
+  if (chance !== 'waiting' || !isInTime()) {
+    return false;
+  }
+  isTakenByWhatsNew = true;
+  setChance('opening');
+  return true;
 }
 
 /** The user can see the app from now on, so the time runs. */
@@ -186,9 +241,13 @@ export {
   getChance,
   getReturnNo,
   hasOpened,
+  hasWhatsNewOpened,
   isInTime,
+  isOpenToWhatsNew,
   markOpened,
+  setInSight,
   startCounting,
+  startWhatsNew,
   subscribe,
 };
 export type {RecapChance, RecapChanceEnd};

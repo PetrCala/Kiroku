@@ -1,8 +1,11 @@
 import React, {useRef, useState} from 'react';
+import type {Ref} from 'react';
 import type {
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  // eslint-disable-next-line no-restricted-imports -- only the type of a ref to the app's own Text
+  Text as RNText,
 } from 'react-native';
 import {View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
@@ -73,6 +76,12 @@ type WhatsNewScreenProps = {
 
   /** They're done with it */
   onClose: () => void;
+
+  /** The headline, for whoever moves a screen reader to it */
+  headlineRef?: Ref<RNText>;
+
+  /** Continue is in view and takes no tap */
+  isButtonResting?: boolean;
 };
 
 /**
@@ -83,7 +92,12 @@ type WhatsNewScreenProps = {
  * It's only the look. When it opens, how it comes and goes, and what it lies over
  * are for whoever puts it up, and it fills what it's put in.
  */
-function WhatsNewScreen({notes, onClose}: WhatsNewScreenProps) {
+function WhatsNewScreen({
+  notes,
+  onClose,
+  headlineRef,
+  isButtonResting = false,
+}: WhatsNewScreenProps) {
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const theme = useTheme();
@@ -174,8 +188,18 @@ function WhatsNewScreen({notes, onClose}: WhatsNewScreenProps) {
                 {translate('whatsNew.newIn', {version})}
               </Text>
               <Text
+                ref={headlineRef}
                 role={CONST.ROLE.HEADING}
-                style={[styles.textHeadlineH1, styles.mt1Half]}>
+                // The web can move the focus here, but Tab doesn't stop at it,
+                // and it gets neither the app's focus ring nor the browser's.
+                tabIndex={-1}
+                dataSet={{programmaticFocus: true}}
+                style={[
+                  styles.textHeadlineH1,
+                  styles.headingWithoutRing,
+                  styles.mt1Half,
+                ]}
+                testID="whats-new-headline">
                 {getLocalizedText(headline, preferredLocale)}
               </Text>
             </View>
@@ -207,6 +231,7 @@ function WhatsNewScreen({notes, onClose}: WhatsNewScreenProps) {
         style={[
           styles.ph5,
           styles.pt4,
+          isButtonResting && styles.pointerEventsNone,
           StyleUtils.getPaddingBottom(
             Math.max(insets.bottom, MIN_BOTTOM_SPACE),
           ),

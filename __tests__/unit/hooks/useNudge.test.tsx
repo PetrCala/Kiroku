@@ -1067,6 +1067,33 @@ describe('the page over Home', () => {
     expect(result.current).not.toBeNull();
   });
 
+  // It opens by itself as well, and goes first (docs/whats-new.md, 3).
+  it.each<[string, () => void]>([
+    ['opened', () => RecapOpening.endChance('whatsNew')],
+    ['was taken away by a touch', () => RecapOpening.endChance('touch')],
+  ])(
+    "leaves a return alone on which a release's screen %s, at no cost to its pace",
+    async (_name, end) => {
+      await storeMoment(NOW - DAY);
+      act(() => {
+        RecapOpening.startCounting();
+        expect(RecapOpening.startWhatsNew()).toBe(true);
+        end();
+      });
+      const {result} = await renderNudge('FULL_SCREEN');
+      await comeBack();
+      await comeBack();
+      expect(result.current).toBeNull();
+      // The session still waits, and nothing counts as shown.
+      expect(history?.momentAt).toBe(NOW - DAY);
+      expect(history?.surfaces).toBeUndefined();
+
+      act(leaveAppAndComeBack);
+      await comeBack();
+      expect(result.current).not.toBeNull();
+    },
+  );
+
   const openMenu = (willAlertModalBecomeVisible: boolean) =>
     Onyx.merge(ONYXKEYS.MODAL, {willAlertModalBecomeVisible});
   it.each<[string, number, () => Promise<void>]>([

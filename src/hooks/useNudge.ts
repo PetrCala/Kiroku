@@ -25,6 +25,7 @@ import {isSoldHere} from '@libs/Plus/ownStore';
 import {PLUS_ADS} from '@libs/Plus/plan';
 import type {PlusAdId, PlusSurface} from '@libs/Plus/plan';
 import getPlusNow from '@libs/Plus/time';
+import * as RecapOpening from '@libs/RecapOpening';
 import Visibility from '@libs/Visibility';
 import * as PlusActions from '@userActions/Plus';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -171,6 +172,12 @@ function useNudge(surface: PlusSurface): Nudge | null {
   const isFullScreenUp = useSyncExternalStore(
     PlusActions.subscribeToFullScreen,
     PlusActions.getIsFullScreenUp,
+  );
+  // One thing opens by itself on a return to the app, and the screen of a big
+  // release goes first (docs/whats-new.md, 3).
+  const isAfterWhatsNew = useSyncExternalStore(
+    RecapOpening.subscribe,
+    () => surface === 'FULL_SCREEN' && RecapOpening.hasWhatsNewOpened(),
   );
   const visitNo = useHomeLook(isPlanOn, look => look.visitNo);
   const isSessionLive = useHomeLook(isPlanOn, look => look.isSessionLive);
@@ -369,7 +376,12 @@ function useNudge(surface: PlusSurface): Nudge | null {
             history?.firstUsedAt,
           // What's known of the sessions is as old as the last look at Home. So
           // nothing new comes up until there's another one.
-          isCovered: isHomeAsking || isPageOverCard || isUnderModal || isHeld,
+          isCovered:
+            isHomeAsking ||
+            isAfterWhatsNew ||
+            isPageOverCard ||
+            isUnderModal ||
+            isHeld,
           history,
           isUp: visit.isUp,
         })

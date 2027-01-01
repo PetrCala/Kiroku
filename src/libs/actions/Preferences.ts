@@ -4,6 +4,7 @@ import * as API from '@libs/API';
 import {READ_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
 import type {OpenFriendPreferencesParams} from '@libs/API/parameters';
 import Navigation from '@libs/Navigation/Navigation';
+import {cleanSemver} from '@libs/Validation';
 import {getFieldsToRestore, getValueToRestore} from '@libs/WriteRollback';
 import CONST from '@src/CONST';
 import ERRORS from '@src/ERRORS';
@@ -11,6 +12,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {Preferences, Theme, UsualDrinks} from '@src/types/onyx';
 import type Response from '@src/types/onyx/Response';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import {isEmptyObject} from '@src/types/utils/EmptyObject';
 
 /**
  * Preference writes, cut over from direct Firebase RTDB writes to the kiroku-api
@@ -62,14 +64,32 @@ function preferencesOptimisticData(
 }
 
 /**
+ * The changed preferences once more, when the server has them: the rollback of
+ * another queued change to the same preference may have been applied in between.
+ *
+ * All but the newest release seen. The server keeps the highest version it was
+ * sent, so its answer can hold a higher one than this device has, and this would
+ * land on top of that. Nothing rolls it back either.
+ */
+function preferencesSuccessData(updates: Partial<Preferences>): OnyxUpdate[] {
+  const {whats_new_seen_version, ...changes} = updates;
+  return isEmptyObject(changes) ? [] : preferencesOptimisticData(changes);
+}
+
+/**
  * What puts the changed preferences back if the server refuses them.
  *
- * All but the marks that a one-time question was answered. Without its mark the
- * question comes up again at once, over Home or the live session, and it has no
- * way out but the same write.
+ * All but the marks that something was seen or answered that comes up by itself
+ * once. Without its mark it comes up again at once, over Home or the live
+ * session, and it has no way out but the same write.
  */
 function preferencesFailureData(updates: Partial<Preferences>): OnyxUpdate[] {
-  const {feed_intro_seen_at, location_prompt_seen, ...changes} = updates;
+  const {
+    feed_intro_seen_at,
+    location_prompt_seen,
+    whats_new_seen_version,
+    ...changes
+  } = updates;
   const failureData: OnyxUpdate[] = [
     {
       onyxMethod: Onyx.METHOD.MERGE,
@@ -113,9 +133,7 @@ function updatePreferences(
   const optimisticData = preferencesOptimisticData(updates);
   API.write(WRITE_COMMANDS.UPDATE_PREFERENCES, updates, {
     optimisticData,
-    // Again once the server has it: the rollback of another queued change to
-    // the same preference may have been applied in between.
-    successData: optimisticData,
+    successData: preferencesSuccessData(updates),
     failureData: preferencesFailureData(updates),
     ...(isUserChange
       ? {refusalError: ERRORS.USER.PREFERENCES_UPDATE_FAILED}
@@ -141,6 +159,18 @@ function saveUsualDrinks({
   return updatePreferences({
     usual_drinks: {order, order_at: orderAt, servings},
   });
+}
+
+/**
+ * Remember that this account has seen the what's new screen of a version, or that
+ * it began with that version and has nothing to catch up on (docs/whats-new.md,
+ * 4). With a build number or without.
+ */
+function markWhatsNewSeen(version: string): Promise<void> {
+  return updatePreferences(
+    {whats_new_seen_version: cleanSemver(version)},
+    {isUserChange: false},
+  );
 }
 
 /** Update the user's preferred theme, then navigate back. */
@@ -171,4 +201,10 @@ function openFriendPreferences(userID: UserID): Promise<void | Response> {
   );
 }
 
-export {updatePreferences, updateTheme, saveUsualDrinks, openFriendPreferences};
+export {
+  markWhatsNewSeen,
+  openFriendPreferences,
+  saveUsualDrinks,
+  updatePreferences,
+  updateTheme,
+};

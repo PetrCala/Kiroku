@@ -1,14 +1,16 @@
 /* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
 
 /**
- * What the morning recap has in the real `AuthScreens`: the guard that opens it
- * is there, and the first touch on any screen ends its chance without taking
- * anything from what's touched.
+ * What the morning recap and the screen of a big release have in the real
+ * `AuthScreens`: what opens them is there, and the first touch on any screen ends
+ * their chance without taking anything from what's touched.
  */
-import {fireEvent, render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import AuthScreens from '@libs/Navigation/AppNavigator/AuthScreens';
 import * as RecapOpening from '@libs/RecapOpening';
+import {RELEASE_NOTES} from '@libs/WhatsNew';
+import * as WhatsNewOpening from '@libs/WhatsNew/opening';
 import {leaveAppAndComeBack} from '../../utils/appTrips';
 
 type MockReactNative = {
@@ -83,9 +85,16 @@ jest.mock('@components/RefusedWriteAlert', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/WhatsNew/WhatsNewTestHost', () => {
-  const {Text} = jest.requireActual<MockReactNative>('react-native');
-  return {__esModule: true, default: () => <Text testID="whats-new-host" />};
+jest.mock('@components/WhatsNew/WhatsNewHost', () => {
+  const {View} = jest.requireActual<{
+    View: React.ComponentType<{children: React.ReactNode; testID: string}>;
+  }>('react-native');
+  return {
+    __esModule: true,
+    default: ({children}: {children: React.ReactNode}) => (
+      <View testID="whats-new-host">{children}</View>
+    ),
+  };
 });
 jest.mock('@libs/Navigation/guards/OnboardingGuard', () => ({
   __esModule: true,
@@ -207,12 +216,13 @@ it('has the guard', () => {
   expect(screen.getByTestId('recap-guard', {hidden: true})).toBeTruthy();
 });
 
-it("has the place for a big release's screen", () => {
-  expect(screen.getByTestId('whats-new-host', {hidden: true})).toBeTruthy();
+it("has every screen under a big release's own", () => {
+  const host = screen.getByTestId('whats-new-host', {hidden: true});
+  expect(within(host).getByText('Add a drink')).toBeTruthy();
 });
 
-it('notices a touch on any screen, which still gets it', () => {
-  expect(RecapOpening.getChance()).toBe('waiting');
+/** A finger goes down on the button. */
+function touchButton(): void {
   // React Native asks every view around the touched one, the outermost first,
   // whether it wants the touch for itself.
   type Asks = {onStartShouldSetResponderCapture?: () => boolean};
@@ -227,7 +237,26 @@ it('notices a touch on any screen, which still gets it', () => {
   }
   expect(answers.length).toBeGreaterThan(0);
   expect(answers).not.toContain(true);
+}
+
+it('notices a touch on any screen, which still gets it', () => {
+  expect(RecapOpening.getChance()).toBe('waiting');
+  touchButton();
   expect(RecapOpening.getChance()).toBe('over');
+
+  fireEvent.press(screen.getByText('Add a drink'));
+  expect(mockPress).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['by itself', WhatsNewOpening.open],
+  ['from the test tools', WhatsNewOpening.openForTest],
+])("takes a release's screen away that slides in %s", (_name, open) => {
+  RecapOpening.startCounting();
+  open(RELEASE_NOTES[0]);
+  expect(WhatsNewOpening.getShown()?.stage).toBe('coming');
+  touchButton();
+  expect(WhatsNewOpening.getShown()).toBeUndefined();
 
   fireEvent.press(screen.getByText('Add a drink'));
   expect(mockPress).toHaveBeenCalledTimes(1);

@@ -1,21 +1,13 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {BackHandler} from 'react-native';
+import BUTTONS_REST_MS from '@components/FullScreenPage/BUTTONS_REST_MS';
+import useClosePage from '@components/FullScreenPage/useClosePage';
 import {useIsHomeInFront} from '@hooks/useHomeLook';
-import useKeyboardShortcut from '@hooks/useKeyboardShortcut';
 import useNudge from '@hooks/useNudge';
-import getPlatform from '@libs/getPlatform';
 import Navigation from '@libs/Navigation/Navigation';
 import * as HomeLook from '@libs/Plus/homeLook';
 import type {PlusAdId} from '@libs/Plus/plan';
-import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import PlusFullScreenPage from './PlusFullScreenPage';
-
-/**
- * From the moment the page is all the way up, how long its buttons take no tap.
- * They come up where the plus button was, and somebody may be reaching for that.
- */
-const BUTTONS_REST_MS = 400;
 
 /**
  * Where the page is. Only `up` is it there for anybody: before that and after
@@ -140,21 +132,7 @@ function PlusFullScreenAd({onCover}: PlusFullScreenAdProps) {
     Navigation.navigate(ROUTES.SETTINGS_PLUS.getRoute('full_screen'));
   };
 
-  useKeyboardShortcut(CONST.KEYBOARD_SHORTCUTS.ESCAPE, close, {isActive: isUp});
-  useEffect(() => {
-    if (!isUp || getPlatform() !== CONST.PLATFORM.ANDROID) {
-      return;
-    }
-    // The last one to listen is the first to hear, so it goes before Home.
-    const subscription = BackHandler.addEventListener(
-      'hardwareBackPress',
-      () => {
-        close();
-        return true;
-      },
-    );
-    return () => subscription.remove();
-  }, [isUp, close]);
+  useClosePage(isUp, close);
 
   const finishComing = useCallback(
     () => setStage(current => (current === 'coming' ? 'up' : current)),
