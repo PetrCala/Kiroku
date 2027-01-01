@@ -3,7 +3,6 @@ import {View} from 'react-native';
 import type {StyleProp, ViewStyle} from 'react-native';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
-import useNoticePress from '@hooks/useNoticePress';
 import useThemeStyles from '@hooks/useThemeStyles';
 import fitCaption from '@libs/SessionFeed/fitCaption';
 import TextLines from './TextLines';
@@ -26,7 +25,6 @@ type SessionFeedCaptionProps = {
 function SessionFeedCaption({caption, style}: SessionFeedCaptionProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const noticePress = useNoticePress();
   const [isExpanded, setIsExpanded] = useState(false);
   const [width, setWidth] = useState<number>();
   const [lines, setLines] = useState<TextLine[]>();
@@ -65,11 +63,7 @@ function SessionFeedCaption({caption, style}: SessionFeedCaptionProps) {
               <Text
                 style={linkStyle}
                 suppressHighlighting
-                onPress={event => {
-                  // It isn't one of our pressables, which do that themselves.
-                  noticePress(event);
-                  setIsExpanded(true);
-                }}
+                onPress={() => setIsExpanded(true)}
                 testID="session-feed-caption-more">
                 {link}
               </Text>

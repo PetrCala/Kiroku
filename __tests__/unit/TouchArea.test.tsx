@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/naming-convention -- jest mock factory keys (__esModule) are dictated by Node module shape */
+
 /**
  * An area that hears of every touch in it, and of what a screen reader presses
  * there without one (`TouchArea`, `useNoticePress`). What that does to the
@@ -15,41 +17,63 @@ import {PressableWithoutFeedback} from '@components/Pressable';
 import TouchArea from '@components/TouchArea';
 import SCREEN_READERS from '../utils/screenReaders';
 
+// The phone's own, and a pressable asks for it.
+jest.mock('@libs/HapticFeedback', () => ({
+  __esModule: true,
+  default: {press: jest.fn(), longPress: jest.fn()},
+}));
+
 /** Who heard of it, in order. */
 const heard: string[] = [];
 const noticeInApp = () => heard.push('app');
 const noticeOnHome = () => heard.push('home');
-const onPress = jest.fn(() => heard.push('button'));
-const renderHome = jest.fn();
+const pressButton = () => {
+  heard.push('button');
+};
+/** A pressable on Home that nobody presses. */
+const renderOther = jest.fn();
 
-function Button({testID}: {testID: string}) {
-  renderHome();
-  return (
+const home = (
+  <TouchArea onTouch={noticeOnHome}>
     <PressableWithoutFeedback
-      accessibilityLabel={testID}
-      onPress={() => {
-        onPress();
-      }}
-      testID={testID}
+      accessibilityLabel="On Home"
+      onPress={pressButton}
+      testID="on-home"
     />
+    <PressableWithoutFeedback accessibilityLabel="Other" testID="other">
+      {() => {
+        renderOther();
+        return null;
+      }}
+    </PressableWithoutFeedback>
+  </TouchArea>
+);
+
+function App() {
+  return (
+    <>
+      <TouchArea onTouch={noticeInApp}>
+        {home}
+        <PressableWithoutFeedback
+          accessibilityLabel="Elsewhere"
+          onPress={pressButton}
+          testID="elsewhere"
+        />
+      </TouchArea>
+      <PressableWithoutFeedback
+        accessibilityLabel="On a page"
+        onPress={pressButton}
+        testID="on-a-page"
+      />
+    </>
   );
 }
 
 beforeEach(() => {
   heard.length = 0;
-  jest.clearAllMocks();
-  render(
-    <>
-      <TouchArea onTouch={noticeInApp}>
-        <TouchArea onTouch={noticeOnHome}>
-          <Button testID="on-home" />
-        </TouchArea>
-        <Button testID="elsewhere" />
-      </TouchArea>
-      <Button testID="on-a-page" />
-    </>,
-  );
-  renderHome.mockClear();
+  render(<App />);
+  expect(renderOther).toHaveBeenCalled();
+  renderOther.mockClear();
 });
 
 describe.each(SCREEN_READERS)('a press by %s', (_name, press) => {
@@ -68,9 +92,9 @@ describe.each(SCREEN_READERS)('a press by %s', (_name, press) => {
     expect(heard).toEqual(['button']);
   });
 
-  it('renders nothing', () => {
+  it('renders nothing else that can be pressed', () => {
     press('on-home');
-    expect(renderHome).not.toHaveBeenCalled();
+    expect(renderOther).not.toHaveBeenCalled();
   });
 });
 
@@ -84,7 +108,13 @@ it('takes no touch, and hears of each as it begins', () => {
 it('has nothing more to do when a tap ends', async () => {
   await userEvent.press(screen.getByTestId('on-home'));
   expect(heard).toEqual(['button']);
-  expect(renderHome).not.toHaveBeenCalled();
+  expect(renderOther).not.toHaveBeenCalled();
+});
+
+// Every pressable goes by the area's context, so that has to stay the same.
+it('does not render what can be pressed in it when it renders itself', () => {
+  screen.rerender(<App />);
+  expect(renderOther).not.toHaveBeenCalled();
 });
 
 describe('in a browser, where every press ends in a click', () => {
