@@ -41,6 +41,7 @@ function GenericPressable(
     accessible = true,
     fullDisabled = false,
     interactive = true,
+    shouldAllowRapidPresses = false,
     ...rest
   }: PressableProps,
   ref: PressableRef,
@@ -53,7 +54,7 @@ function GenericPressable(
   const [isHovered, setIsHovered] = useState(false);
 
   // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
-  const isDisabled = disabled || isExecuting;
+  const isDisabled = disabled || (isExecuting && !shouldAllowRapidPresses);
 
   const shouldUseDisabledCursor = useMemo(
     () => isDisabled && !isExecuting,
@@ -136,6 +137,15 @@ function GenericPressable(
     [onPressHandler],
   );
 
+  const getPressHandler = () => {
+    if (isDisabled) {
+      return undefined;
+    }
+    return shouldAllowRapidPresses
+      ? voidOnPressHandler
+      : singleExecution(onPressHandler);
+  };
+
   const onKeyboardShortcutPressHandler = useCallback(
     (event?: GestureResponderEvent | KeyboardEvent) => {
       onPressHandler(event);
@@ -165,7 +175,7 @@ function GenericPressable(
       onLayout={shouldUseAutoHitSlop ? onLayout : undefined}
       ref={ref as ForwardedRef<View>}
       disabled={fullDisabled}
-      onPress={!isDisabled ? singleExecution(onPressHandler) : undefined}
+      onPress={getPressHandler()}
       onLongPress={!isDisabled && onLongPress ? onLongPressHandler : undefined}
       onKeyDown={!isDisabled ? onKeyDown : undefined}
       onPressIn={!isDisabled ? onPressIn : undefined}

@@ -1,16 +1,11 @@
 import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
-import Icon from '@components/Icon';
-import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import {PressableWithFeedback} from '@components/Pressable';
 import ClaimDrinksDoor from '@components/SharedSession/ClaimDrinksDoor';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import type {RoundProfiles} from '@hooks/useRoundProfiles';
-import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {getSessionTimezone} from '@libs/DrinkingSessionUtils';
-import {isOwnPouredRound} from '@libs/JoinedSessionUtils';
 import {getSessionEntries} from '@libs/SessionEntries';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import {
@@ -21,18 +16,16 @@ import {
 import type {SessionListItem, SessionRound} from '@libs/SessionRounds';
 import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
-import * as DS from '@userActions/DrinkingSession';
 import * as SharedSessionOps from '@userActions/SharedSessionOps';
-import CONST from '@src/CONST';
 import type {DrinkingSession, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
+import AllDrinksDoor from './AllDrinksDoor';
 import DrinkSheet from './DrinkSheet';
 import SessionDrinksSheet from './SessionDrinksSheet';
 import SessionListRow from './SessionListRow';
+import useDrinkRemoval from './useDrinkRemoval';
 import type {UndoOffer} from './useSessionUndo';
-
-const CHEVRON_SIZE = 16;
 
 type SessionDrinkListProps = {
   /** The session whose drinks to show */
@@ -74,6 +67,12 @@ type SessionDrinkListProps = {
   /** The people behind the rounds of a joined session. Absent when joined
    *  sessions are off: a round's drink is then a drink like any other. */
   roundProfiles?: RoundProfiles;
+
+  /**
+   * Whether the strip with the last drink shows. Without it only the two sheets
+   * are here, for a screen that has its own way into them (`OneTapPanel`).
+   */
+  shouldShowLastDrink?: boolean;
 };
 
 /**
@@ -102,9 +101,9 @@ function SessionDrinkList({
   sharedSession,
   userID,
   roundProfiles,
+  shouldShowLastDrink = true,
 }: SessionDrinkListProps) {
   const styles = useThemeStyles();
-  const theme = useTheme();
   const {translate} = useLocalize();
   // The sheet keeps the drink (or round) it was opened for while it slides
   // away, so it does not empty out mid-animation.
@@ -129,6 +128,13 @@ function SessionDrinkList({
   const drinkCount = entries.reduce((sum, entry) => sum + entry.count, 0);
   const timezone = getSessionTimezone(session);
   const isLive = !!session.ongoing;
+  const {removeDrink, handOnDrink} = useDrinkRemoval({
+    session,
+    sharedSession,
+    userID,
+    roundProfiles,
+    onUndoOffer,
+  });
   const sheetItem = items.find(item => item.id === sheet.itemId);
   let sheetEntries: SessionEntryWithId[] = [];
   if (sheetItem) {
@@ -146,46 +152,6 @@ function SessionDrinkList({
 
   const closeSheet = () =>
     setSheet(current => ({...current, isVisible: false}));
-
-  const removeDrink = (entry: SessionEntryWithId) => {
-    // The same in a joined session: logged again, it would be a drink of the
-    // user's own that says nothing of the round.
-    if (
-      isLive &&
-      session.id &&
-      roundProfiles &&
-      (!!entry.poured_by || isOwnPouredRound(entry))
-    ) {
-      DrinkRemoval.holdJoinedDrinkRemoval(session.id, entry.id, 'own');
-      onUndoOffer({kind: 'drinkRemoved', id: entry.id, entry, isHeld: true});
-      return;
-    }
-    // Logging it again would put it outside its round, or make it the user's,
-    // so its removal waits.
-    const isHeld =
-      isLive &&
-      !!sharedSession &&
-      (!!entry.round_id || entry.target_uid !== userID);
-    if (isHeld && session.id) {
-      DrinkRemoval.holdDrinkRemoval(session.id, entry.id, [entry.id]);
-    } else {
-      DS.removeSessionEntry(session.id, entry.id);
-    }
-    onUndoOffer({kind: 'drinkRemoved', id: entry.id, entry, isHeld});
-  };
-
-  // The drink stays in the session, as nobody's. `kind` is what the user said
-  // about it: not mine, or meant for someone who isn't here yet.
-  const handOnDrink = (
-    entry: SessionEntryWithId,
-    kind: 'drinkDeclined' | 'drinkGiven',
-  ) => {
-    if (!session.id) {
-      return;
-    }
-    SharedSessionOps.declineEntry(session.id, entry.id);
-    onUndoOffer({kind, id: entry.id, entry});
-  };
 
   const claimDrink = (entry: SessionEntryWithId) => {
     if (!session.id) {
@@ -238,73 +204,8 @@ function SessionDrinkList({
     setPendingItemId(null);
   };
 
-  return (
-    <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
-      <View style={styles.sessionDrinkStripHeader}>
-        <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
-          {translate('liveSessionScreen.lastDrink')}
-        </Text>
-        {/* In the header's own room, so claiming takes none from logging. */}
-        {!!isLive && (
-          <ClaimDrinksDoor
-            sessionId={session.id}
-            sharedSession={sharedSession}
-            userID={userID}
-          />
-        )}
-        {!!hasMore && (
-          <PressableWithFeedback
-            accessibilityLabel={translate(
-              'liveSessionScreen.showAllDrinksLabel',
-              {count: drinkCount},
-            )}
-            accessibilityRole={CONST.ROLE.BUTTON}
-            onPress={() => onAllDrinksVisibilityChange(true)}
-            style={styles.sessionDrinkStripDoor}
-            testID="session-drinks-door">
-            <Text style={styles.sessionDrinkStripDoorText}>
-              {translate('liveSessionScreen.showAllDrinks', {
-                count: drinkCount,
-              })}
-            </Text>
-            <Icon
-              src={KirokuIcons.ArrowRight}
-              fill={theme.icon}
-              width={CHEVRON_SIZE}
-              height={CHEVRON_SIZE}
-            />
-          </PressableWithFeedback>
-        )}
-      </View>
-      {/* One row high with a drink or without, so the first one moves nothing
-          below it. */}
-      <View
-        style={styles.sessionDrinkStripRow}
-        testID="session-drink-strip-row">
-        {lastItem ? (
-          <SessionListRow
-            // Another drink is another row: a swipe or a highlight does not
-            // carry over to the drink that takes its place.
-            key={lastItem.id}
-            item={lastItem}
-            timezone={timezone}
-            onItemPress={() => setSheet({itemId: lastItem.id, isVisible: true})}
-            onItemRemove={removeItem}
-            highlightedEntryId={highlightedEntryId}
-            sharedSession={sharedSession}
-            userID={userID}
-            isLive={isLive}
-            roundProfiles={roundProfiles}
-            testIDPrefix="timeline-entry"
-          />
-        ) : (
-          <Text
-            testID="session-timeline-empty"
-            style={styles.sessionDrinkStripHint}>
-            {translate('liveSessionScreen.drinksShowUpHere')}
-          </Text>
-        )}
-      </View>
+  const sheets = (
+    <>
       <SessionDrinksSheet
         isVisible={isAllDrinksVisible}
         items={items}
@@ -353,6 +254,64 @@ function SessionDrinkList({
           removeJoinedRound(entry);
         }}
       />
+    </>
+  );
+
+  if (!shouldShowLastDrink) {
+    return sheets;
+  }
+
+  return (
+    <View style={styles.sessionDrinkStrip} testID="session-drink-strip">
+      <View style={styles.sessionDrinkStripHeader}>
+        <Text style={[styles.microCapsLabel, styles.flex1]} numberOfLines={1}>
+          {translate('liveSessionScreen.lastDrink')}
+        </Text>
+        {/* In the header's own room, so claiming takes none from logging. */}
+        {!!isLive && (
+          <ClaimDrinksDoor
+            sessionId={session.id}
+            sharedSession={sharedSession}
+            userID={userID}
+          />
+        )}
+        {!!hasMore && (
+          <AllDrinksDoor
+            count={drinkCount}
+            onPress={() => onAllDrinksVisibilityChange(true)}
+          />
+        )}
+      </View>
+      {/* One row high with a drink or without, so the first one moves nothing
+          below it. */}
+      <View
+        style={styles.sessionDrinkStripRow}
+        testID="session-drink-strip-row">
+        {lastItem ? (
+          <SessionListRow
+            // Another drink is another row: a swipe or a highlight does not
+            // carry over to the drink that takes its place.
+            key={lastItem.id}
+            item={lastItem}
+            timezone={timezone}
+            onItemPress={() => setSheet({itemId: lastItem.id, isVisible: true})}
+            onItemRemove={removeItem}
+            highlightedEntryId={highlightedEntryId}
+            sharedSession={sharedSession}
+            userID={userID}
+            isLive={isLive}
+            roundProfiles={roundProfiles}
+            testIDPrefix="timeline-entry"
+          />
+        ) : (
+          <Text
+            testID="session-timeline-empty"
+            style={styles.sessionDrinkStripHint}>
+            {translate('liveSessionScreen.drinksShowUpHere')}
+          </Text>
+        )}
+      </View>
+      {sheets}
     </View>
   );
 }

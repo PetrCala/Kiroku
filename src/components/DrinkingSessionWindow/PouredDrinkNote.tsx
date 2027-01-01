@@ -31,6 +31,9 @@ type PouredDrinkNoteProps = {
 
   /** Show the session's drinks, to look through the several it is about */
   onShow: () => void;
+
+  /** Whether its action comes first, as in `SessionUndoToast` */
+  isActionFirst?: boolean;
 };
 
 /** Whether a screen reader is on, which the web has no way to tell. */
@@ -55,6 +58,7 @@ function PouredDrinkNote({
   isVisible,
   onNotMine,
   onShow,
+  isActionFirst = false,
 }: PouredDrinkNoteProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -116,7 +120,10 @@ function PouredDrinkNote({
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={styles.sessionToast}
+      style={[
+        styles.sessionToast,
+        isActionFirst && styles.sessionToastActionFirst,
+      ]}
       testID="poured-drink-note">
       <Text style={styles.sessionToastText} numberOfLines={2}>
         {message}

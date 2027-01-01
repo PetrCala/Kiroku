@@ -141,6 +141,11 @@ function holdJoinedDrinkRemoval(
   });
 }
 
+/** Whether a drink is on its way out: off the screen, and only held for the undo. */
+function isHeldDrink(entryId: SessionEntryId): boolean {
+  return !!held?.entryIds.includes(entryId);
+}
+
 /** Send the removal that's being held, if there is one (and it's `id`). */
 function sendHeldDrinkRemoval(id?: string): void {
   const released = release(id);
@@ -259,6 +264,7 @@ export {
   forgetHeldDrinkRemoval,
   holdDrinkRemoval,
   holdJoinedDrinkRemoval,
+  isHeldDrink,
   restoreEditedDrink,
   sendHeldDrinkRemoval,
   sendLeftoverDrinkRemoval,

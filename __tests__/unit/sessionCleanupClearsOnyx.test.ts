@@ -196,6 +196,7 @@ describe('KEYS_TO_PRESERVE allowlist', () => {
         ONYXKEYS.PLUS_NUDGES,
         ONYXKEYS.PLUS_LAB,
         ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
+        ONYXKEYS.DRINK_BUTTONS_LAYOUT,
       ]),
     );
   });

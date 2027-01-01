@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useOnyx} from 'react-native-onyx';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
+import * as DSUtils from '@libs/DrinkingSessionUtils';
 import type {SessionEntryWithId} from '@libs/SessionEntries';
 import type {SessionRound} from '@libs/SessionRounds';
 import * as DrinkRemoval from '@userActions/DrinkRemoval';
@@ -22,6 +23,9 @@ type UndoOffer =
       entry: SessionEntryWithId;
       isHeld?: boolean;
     }
+  /** The user took one drink off an entry that stands for more than one.
+   *  `entry` is as it was before. */
+  | {kind: 'drinkCountReduced'; id: string; entry: SessionEntryWithId}
   /** The user said a drink someone else logged for them isn't theirs */
   | {kind: 'drinkDeclined'; id: string; entry: SessionEntryWithId}
   /** The user gave a drink of theirs to someone who isn't here yet */
@@ -124,6 +128,20 @@ function useSessionUndo(
       abv: entry.abv,
     });
 
+  // The one drink goes back onto the entry it came off. Another device can have
+  // changed the entry meanwhile, or removed it, and then it's a drink again.
+  const restoreCount = (entry: SessionEntryWithId) => {
+    const session = DSUtils.getDrinkingSessionData(sessionId);
+    const current = session ? session.entries?.[entry.id] : entry;
+    if (!current || current.deleted) {
+      return restoreDrink({...entry, count: 1})?.entryId;
+    }
+    DS.editSessionEntry(sessionId, entry.id, {
+      count: session ? current.count + 1 : entry.count,
+    });
+    return entry.id;
+  };
+
   const undo = (taken: UndoOffer) => {
     setOffer(null);
     switch (taken.kind) {
@@ -144,6 +162,13 @@ function useSessionUndo(
         const restored = restoreDrink(taken.entry);
         if (restored) {
           onRestored(restored.entryId);
+        }
+        return;
+      }
+      case 'drinkCountReduced': {
+        const restoredId = restoreCount(taken.entry);
+        if (restoredId) {
+          onRestored(restoredId);
         }
         return;
       }

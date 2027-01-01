@@ -2574,6 +2574,335 @@ const staticStyles = (theme: ThemeColors) =>
       paddingHorizontal: 14,
     },
 
+    // One-tap logging (docs/one-tap-logging.md): a line over the drink buttons,
+    // and the buttons as rows or as tiles. They share the height there is, so
+    // each says how it grows and shrinks in full: on phones `flex: 1` with one
+    // part of it changed doesn't mean what it does on the web.
+    drinkButtonsPanel: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      justifyContent: 'flex-end',
+      gap: 8,
+      paddingTop: 10,
+      paddingHorizontal: 12,
+      paddingBottom: 14,
+    },
+
+    drinkButtonsPanelTiny: {
+      gap: 6,
+      paddingTop: 8,
+      paddingBottom: 10,
+    },
+
+    drinkButtonsHeader: {
+      minHeight: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingLeft: 6,
+    },
+
+    drinkButtonsHeaderTiny: {
+      minHeight: 36,
+    },
+
+    drinkButtonsHint: {
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.drinkButtonsHintLineHeight,
+      color: theme.textSupporting,
+    },
+
+    drinkButtonsPill: {
+      height: 40,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      paddingHorizontal: 14,
+      borderRadius: 20,
+      borderWidth: 1.5,
+      borderColor: theme.border,
+    },
+
+    drinkButtonsPillTiny: {
+      height: 36,
+    },
+
+    drinkButtonsPillOn: {
+      backgroundColor: theme.appColor,
+      borderColor: theme.appColor,
+    },
+
+    drinkButtonsPillText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.fontSizeLabel,
+      color: theme.text,
+      fontVariant: ['tabular-nums'],
+    },
+
+    drinkButtonsPillTextOn: {
+      color: theme.textOnBrand,
+    },
+
+    drinkButtonRows: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      maxHeight: variables.drinkButtonRowsMaxHeight,
+      gap: 6,
+    },
+
+    drinkButtonRowsTiny: {
+      gap: 4,
+    },
+
+    drinkButtonTiles: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      maxHeight: variables.drinkButtonTilesMaxHeight,
+      gap: 8,
+    },
+
+    drinkButtonTilesTiny: {
+      gap: 6,
+    },
+
+    drinkButtonTilesLine: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      flexDirection: 'row',
+      gap: 8,
+    },
+
+    drinkButtonTilesLineTiny: {
+      gap: 6,
+    },
+
+    // An equal part of the height (a row) or of the width (a tile).
+    drinkButtonShare: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      minWidth: 0,
+    },
+
+    drinkButtonRow: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingLeft: 10,
+      paddingRight: 6,
+      borderRadius: 14,
+      backgroundColor: theme.cardBG,
+      ...userSelect.userSelectNone,
+    },
+
+    drinkButtonRowIcon: {
+      width: 36,
+      alignItems: 'center',
+    },
+
+    drinkButtonTile: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 0,
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      paddingTop: 12,
+      paddingRight: 10,
+      paddingBottom: 10,
+      paddingLeft: 14,
+      borderRadius: 16,
+      backgroundColor: theme.buttonDefaultBG,
+      ...userSelect.userSelectNone,
+    },
+
+    drinkButtonTileTiny: {
+      paddingTop: 7,
+      paddingRight: 8,
+      paddingBottom: 6,
+      paddingLeft: 10,
+      borderRadius: 14,
+    },
+
+    // "Something else", under the tiles and across both columns.
+    drinkButtonWide: {
+      height: 52,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingLeft: 14,
+      paddingRight: 8,
+      borderRadius: 16,
+      backgroundColor: theme.buttonDefaultBG,
+      ...userSelect.userSelectNone,
+    },
+
+    drinkButtonWideTiny: {
+      height: 44,
+      borderRadius: 14,
+    },
+
+    // While drinks are taken back, a type there is none of.
+    drinkButtonEmpty: {
+      opacity: 0.32,
+    },
+
+    drinkButtonTexts: {
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minWidth: 0,
+    },
+
+    drinkButtonTileTexts: {
+      maxWidth: '100%',
+    },
+
+    drinkButtonName: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.drinkButtonNameFontSize,
+      lineHeight: variables.drinkButtonNameLineHeight,
+      color: theme.text,
+    },
+
+    drinkButtonRowNameTiny: {
+      fontSize: variables.drinkButtonRowNameFontSizeTiny,
+      lineHeight: variables.drinkButtonRowNameLineHeightTiny,
+    },
+
+    drinkButtonTileNameShort: {
+      fontSize: variables.drinkButtonNameFontSizeShort,
+      lineHeight: variables.drinkButtonNameLineHeightShort,
+    },
+
+    drinkButtonTileNameTiny: {
+      fontSize: variables.drinkButtonTileNameFontSizeTiny,
+      lineHeight: variables.drinkButtonTileNameLineHeightTiny,
+    },
+
+    drinkButtonWideName: {
+      fontSize: variables.fontSizeNormal,
+      lineHeight: variables.lineHeightNormal,
+    },
+
+    drinkButtonServing: {
+      fontSize: variables.drinkButtonServingFontSize,
+      lineHeight: variables.drinkButtonServingLineHeight,
+      color: theme.textSupporting,
+      fontVariant: ['tabular-nums'],
+    },
+
+    drinkButtonServingTiny: {
+      fontSize: variables.drinkButtonServingFontSizeTiny,
+      lineHeight: variables.drinkButtonServingLineHeightTiny,
+    },
+
+    // The count and the plus beside it, in the corner of a tile.
+    drinkButtonTileCorner: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+
+    drinkButtonTileCornerTiny: {
+      top: 5,
+      right: 5,
+      gap: 4,
+    },
+
+    drinkButtonCount: {
+      height: 26,
+      minWidth: 26,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 8,
+      borderRadius: 13,
+      backgroundColor: theme.appColor,
+    },
+
+    drinkButtonCountLarge: {
+      height: 32,
+      minWidth: 32,
+      paddingHorizontal: 10,
+      borderRadius: 16,
+    },
+
+    drinkButtonCountText: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      fontSize: variables.drinkButtonCountFontSize,
+      color: theme.textOnBrand,
+      fontVariant: ['tabular-nums'],
+    },
+
+    drinkButtonCountTextLarge: {
+      fontSize: variables.drinkButtonCountFontSizeLarge,
+    },
+
+    // The plus of a row follows the row's height, 6 from its top and bottom.
+    drinkButtonRowSignSpace: {
+      alignSelf: 'stretch',
+      justifyContent: 'center',
+      paddingVertical: 6,
+    },
+
+    drinkButtonRowSign: {
+      width: 60,
+      flexGrow: 1,
+      flexShrink: 1,
+      flexBasis: 0,
+      minHeight: 32,
+      maxHeight: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 12,
+      backgroundColor: theme.buttonDefaultBG,
+    },
+
+    drinkButtonRoundSign: {
+      width: 32,
+      height: 32,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: 16,
+      backgroundColor: theme.hoverComponentBG,
+    },
+
+    drinkButtonRoundSignTiny: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+    },
+
+    // A minus in the plus's place.
+    drinkButtonSignMinus: {
+      borderWidth: 1.5,
+      borderColor: theme.danger,
+      backgroundColor: 'transparent',
+    },
+
+    // The choice between the two layouts, in Settings > Preferences.
+    drinkButtonsLayoutPill: {
+      minHeight: 40,
+      paddingHorizontal: 16,
+      borderRadius: 20,
+    },
+
     // The wheel takes all the room the rest of the screen leaves, and is never
     // lower than its middle row: that is what a 320 by 568 screen has left
     // with the steppers open.
@@ -3439,6 +3768,15 @@ const staticStyles = (theme: ThemeColors) =>
       borderRadius: 14,
       backgroundColor: theme.text,
       boxShadow: shadows.toast,
+    },
+
+    // At the right edge, with the action on the left (`SessionUndoToast`).
+    sessionToastActionFirst: {
+      alignSelf: 'flex-end',
+      right: 10,
+      flexDirection: 'row-reverse',
+      paddingLeft: 6,
+      paddingRight: 16,
     },
 
     // A line that only says something, with no action to give it its height.

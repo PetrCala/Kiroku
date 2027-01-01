@@ -1,4 +1,5 @@
 import React from 'react';
+import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
 import Text from '@components/Text';
@@ -32,6 +33,10 @@ type SessionSummaryRowProps = {
 
   /** The step of the scale at this many units (`getUnitsScaleStep`) */
   unitsStep: number;
+
+  /** What the right side holds instead of the drinks by type, for a screen that
+   *  counts them elsewhere. `null` leaves it empty. */
+  accessory?: ReactNode;
 };
 
 /** How many drinks of each type the session holds; types with none are absent. */
@@ -64,6 +69,7 @@ function SessionSummaryRow({
   totalUnits,
   unitsColor,
   unitsStep,
+  accessory,
 }: SessionSummaryRowProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -71,9 +77,12 @@ function SessionSummaryRow({
   const drinkProfile = useDrinkProfile();
 
   const counts = countDrinksByType(session);
-  const tally = rankDrinkKeys(drinkProfile, session).filter(
-    drinkKey => (counts[drinkKey] ?? 0) > 0,
-  );
+  const tally =
+    accessory === undefined
+      ? rankDrinkKeys(drinkProfile, session).filter(
+          drinkKey => (counts[drinkKey] ?? 0) > 0,
+        )
+      : [];
   const unitsEdge = getVisibleSwatchEdge(unitsColor, theme.appBG, theme.text);
 
   return (
@@ -99,6 +108,7 @@ function SessionSummaryRow({
             styles.justifyContentEnd,
             styles.gap1,
           ]}>
+          {accessory}
           {tally.map(drinkKey => {
             const icon = DrinkData.find(drink => drink.key === drinkKey)?.icon;
             const count = counts[drinkKey] ?? 0;

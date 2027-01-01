@@ -842,6 +842,11 @@ export default {
       unitsToColors: 'Jednotky na barvy',
       colorPalette: 'Barevná paleta',
     },
+    drinkButtons: {
+      label: 'Tlačítka drinků',
+      rows: 'Řádky',
+      tiles: 'Dlaždice',
+    },
     saving: 'Ukládání vašich předvoleb…',
     unsavedChanges: 'Máte neuložené změny. Opravdu se chcete vrátit zpět?',
   },
@@ -3156,6 +3161,16 @@ export default {
       liveActivity: 'Uzamčená obrazovka',
       web: 'Web',
     },
+  },
+  oneTapLogging: {
+    drinks: 'Drinky',
+    takeBack: 'Odebrat',
+    takeBackHint: 'Klepnutím na minus odeberete drink.',
+    roundHint: 'Klepnutím přidáte drink všem.',
+    addDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+      `Přidat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}${count > 0 ? `, v této relaci: ${count}` : ''}`,
+    removeDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+      `Odebrat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}, v této relaci: ${count}`,
   },
   // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
   sharedSessionLive: {

@@ -219,6 +219,11 @@ const CONST = {
     // and misbehaves reaches every tester at once. Petr turns it on, for
     // internal builds first.
     WHATS_NEW: false,
+    // One-tap logging (docs/one-tap-logging.md): the live session screen with a
+    // button for each drink type, where a tap logs the drink, in place of the
+    // wheel and its Add button. Off for store installs until it has been used
+    // on real nights; test installs have it on (`INTERNAL_BUILD_FEATURES`).
+    ONE_TAP_LOGGING: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -246,6 +251,8 @@ const CONST = {
     // It can only be judged the morning after a night out. Test installs run on
     // production, so what it saves there ends real sessions.
     MORNING_RECAP: true,
+    // Testers compare its two layouts on their own phones.
+    ONE_TAP_LOGGING: true,
   },
   // When somebody's day starts (docs/day-boundary.md).
   DAY_BOUNDARY: {
@@ -1553,6 +1560,18 @@ const CONST = {
     // Long enough to catch a slip, short enough that it cannot be mistaken for
     // a permanent control.
     UNDO_WINDOW_MS: 5000,
+    // One-tap logging (docs/one-tap-logging.md): how the drink buttons are laid
+    // out, as Settings > Preferences offers it.
+    DRINK_BUTTONS_LAYOUTS: {
+      ROWS: 'rows',
+      TILES: 'tiles',
+    },
+    // How long the buttons go on taking drinks back, or wait for the drink of a
+    // round, after the last tap.
+    DRINK_BUTTONS_MODE_MS: 8000,
+    // The second half of a double tap comes within this long. Where the first
+    // half changed what a control does, the second one is ignored.
+    DRINK_BUTTONS_DOUBLE_TAP_MS: 400,
     // The same for a deleted session while the user is at the offer, with the
     // pointer or the focus, or has a screen reader on, where finding it takes
     // longer than seeing it.
