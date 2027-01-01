@@ -13,6 +13,7 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSession,
   DrinkingSessionId,
+  DrinkingSessionList,
   FeedItemId,
   FeedPage,
   SessionFeedSeen,
@@ -29,10 +30,10 @@ Onyx.connectWithoutView({
   },
 });
 
-/** One page of somebody else's sessions, and which sessions it brought. */
+/** One page of somebody else's sessions, and the sessions it brought. */
 type FriendSessionsPage = SessionsPage & {
-  /** The sessions the page carried: the ones the viewer may see */
-  sessionIds: DrinkingSessionId[];
+  /** The sessions the page carried, as the server has them now */
+  sessions: DrinkingSessionList;
 };
 
 /** Ask for one page of `GET /v1/users/:uid/sessions`. */
@@ -49,19 +50,21 @@ function readSessionsPage(
 }
 
 /** The sessions an answer merges into a person's map. */
-function getCarriedSessionIDs(
+function getCarriedSessions(
   response: Response,
   userID: UserID,
-): DrinkingSessionId[] {
-  return (response.onyxData ?? []).flatMap(update => {
+): DrinkingSessionList {
+  const carried: DrinkingSessionList = {};
+  response.onyxData?.forEach(update => {
     if (update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS) {
-      return [];
+      return;
     }
     const sessions = (
-      update.value as Record<UserID, Record<string, unknown> | null> | null
+      update.value as Record<UserID, DrinkingSessionList | null> | null
     )?.[userID];
-    return sessions ? Object.keys(sessions) : [];
+    Object.assign(carried, sessions);
   });
+  return carried;
 }
 
 /**
@@ -102,9 +105,10 @@ async function fetchSessionsPage(
  *
  * The server leaves out what the viewer may not see, so a page can come with
  * fewer sessions than asked for, or none, and still not be the last one. The
- * answer says which sessions it brought. The map they're merged into can't:
- * it also holds what earlier reads left, and a merge never takes a session out
- * that its owner has deleted or made private since.
+ * answer hands on the sessions it brought. The map they're merged into can't
+ * stand in for them: it also holds what earlier reads left, and a merge takes
+ * nothing out, neither a session that its owner has deleted or made private
+ * since nor a caption or a photo that's gone from one.
  *
  * Not stamped with `updatesAppliedAtRead`: that marks a read of the user's own
  * sessions.
@@ -122,7 +126,7 @@ async function fetchFriendSessionsPage(
   }
   return {
     ...response.sessionsPage,
-    sessionIds: getCarriedSessionIDs(response, userID),
+    sessions: getCarriedSessions(response, userID),
   };
 }
 

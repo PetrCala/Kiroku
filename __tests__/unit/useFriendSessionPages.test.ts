@@ -54,7 +54,10 @@ const ME = 'me';
 const ANN = 'ann';
 const BIG_PAGE = CONST.OLDER_FRIEND_SESSIONS_PAGE_SIZE;
 
-type Sessions = Record<string, {start_time: number; ongoing?: boolean}>;
+type Sessions = Record<
+  string,
+  {start_time: number; ongoing?: boolean; caption?: string}
+>;
 
 type OnyxState = {
   /** Whose sessions the device holds */
@@ -92,12 +95,26 @@ function deferPage() {
   return {resolve, reject};
 }
 
+/** Ann's sessions as the server has them now. */
+const ON_SERVER: Sessions = {
+  recent: {start_time: 3000},
+  old: {start_time: 2000},
+  older: {start_time: 1000},
+};
+
 /** What the server answers a page with. */
 function pageOf(
   sessionIds: string[],
   nextCursor: number | null,
 ): FriendSessionsPage {
-  return {sessionIds, nextCursor, count: sessionIds.length};
+  const sessions = Object.fromEntries(
+    sessionIds.map(sessionId => [sessionId, ON_SERVER[sessionId]]),
+  );
+  return {
+    sessions,
+    nextCursor,
+    count: sessionIds.length,
+  };
 }
 
 const render = (userID = ANN, isEnabled = true) =>
@@ -179,6 +196,26 @@ describe('useFriendSessionPages', () => {
     expect(ids(result)).toEqual(['recent', 'old']);
     expect(result.current.isLoading).toBe(false);
     expect(result.current.hasMore).toBe(true);
+  });
+
+  // She took the caption off after the device last read the session. A merge
+  // leaves it in the map.
+  it('shows a session as the answer has it, without what is gone from it', async () => {
+    setOnyx({
+      sessions: {
+        [ANN]: {
+          recent: {start_time: 3000, caption: 'Taken back'},
+          old: {start_time: 2000},
+        },
+      },
+    });
+    const top = deferPage();
+    const {result} = render();
+    expect(result.current.items[0].session.caption).toBe('Taken back');
+
+    await act(async () => top.resolve(pageOf(['recent', 'old'], 2000)));
+    expect(ids(result)).toEqual(['recent', 'old']);
+    expect(result.current.items[0].session.caption).toBeUndefined();
   });
 
   it('shows what an answer brought once the device holds it', async () => {
@@ -393,6 +430,34 @@ describe('useFriendSessionPages', () => {
     expect(result.current.hasMore).toBe(false);
     act(() => result.current.loadMore());
     expect(mockedFriendFetch).toHaveBeenCalledTimes(2);
+  });
+
+  // She hid her sessions and showed them again while her profile was open.
+  it('starts from the top again once she can be read again', async () => {
+    setOnyx(HELD);
+    const top = deferPage();
+    const {result, rerender} = render();
+    await act(async () => top.resolve(pageOf(['recent', 'old'], null)));
+    expect(result.current.hasMore).toBe(false);
+
+    setOnyx({sessions: {}});
+    rerender({});
+    expect(ids(result)).toEqual([]);
+
+    const again = deferPage();
+    setOnyx(HELD);
+    rerender({});
+    expect(result.current.hasMore).toBe(true);
+    expect(ids(result)).toEqual(['recent', 'hidden', 'old']);
+    expect(mockedFriendFetch).toHaveBeenCalledTimes(2);
+    expect(mockedFriendFetch).toHaveBeenLastCalledWith(
+      ANN,
+      undefined,
+      undefined,
+    );
+
+    await act(async () => again.resolve(pageOf(['recent'], 3000)));
+    expect(ids(result)).toEqual(['recent']);
   });
 
   // In a shared session everybody's copy has the same id.

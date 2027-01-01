@@ -81,7 +81,7 @@ describe('fetchFriendSessionsPage', () => {
     });
   });
 
-  it('says where the next page starts and which sessions this one brought', async () => {
+  it('says where the next page starts and hands on the sessions it brought', async () => {
     mockRequest.mockResolvedValue({
       jsonCode: 200,
       onyxData: [
@@ -97,7 +97,7 @@ describe('fetchFriendSessionsPage', () => {
     expect(await fetchFriendSessionsPage(ANN, undefined)).toEqual({
       nextCursor: 2000,
       count: 2,
-      sessionIds: ['recent', 'old'],
+      sessions: {recent: {start_time: 3000}, old: {start_time: 2000}},
     });
   });
 
@@ -112,7 +112,7 @@ describe('fetchFriendSessionsPage', () => {
     expect(await fetchFriendSessionsPage(ANN, 2000)).toEqual({
       nextCursor: 1500,
       count: 0,
-      sessionIds: [],
+      sessions: {},
     });
   });
 

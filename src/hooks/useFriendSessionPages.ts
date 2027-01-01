@@ -3,7 +3,7 @@ import {getUserFeedItems} from '@libs/SessionFeed';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import {fetchFriendSessionsPage} from '@userActions/SessionFeed';
 import CONST from '@src/CONST';
-import type {DrinkingSessionId} from '@src/types/onyx';
+import type {DrinkingSessionList} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useCachedDrinkingSessions from './useCachedDrinkingSessions';
 import useNetwork from './useNetwork';
@@ -33,34 +33,38 @@ type FriendSessionPages = {
 
 /** What the pages of this visit have brought. */
 type PagesRead = {
-  /** The sessions they carried */
-  sessionIds: ReadonlySet<DrinkingSessionId>;
+  /** The sessions they carried, as the server had them */
+  sessions: DrinkingSessionList;
 
   /** What the next page is older than. `null` once there's none */
   nextCursor: number | null;
 };
 
-const NO_SESSIONS: ReadonlySet<DrinkingSessionId> = new Set();
+const NO_SESSIONS: DrinkingSessionList = {};
 
 /**
  * Somebody else's sessions, newest first, for the list on their profile
  * (docs/session-feed.md, 10), and the pagination of their history.
  *
- * The sessions are in `cachedDrinkingSessions[userID]`, the map their calendar
- * fills too. But that map only ever grows: a read merges into it, so a session
- * its owner has deleted or made private since stays there until the whole map
- * is dropped. A card would still show its caption and its photos. So, as on
- * Home, every visit reads from the top, and the list is the sessions that
- * these reads brought, looked up in the map. Until the first one answers it's
- * whatever the map holds, so the cards are there at once and offline.
+ * Their sessions are in `cachedDrinkingSessions[userID]`, the map their
+ * calendar fills too. But that map only ever grows: a read merges into it, so
+ * a session its owner has deleted or made private since stays there until the
+ * whole map is dropped, and so does a caption or a photo that's gone from one.
+ * A card would still show them. So, as on Home, every visit reads from the
+ * top, and the list is what these reads brought, as they brought it. The map
+ * only says which of those sessions the device still holds: one that's taken
+ * out of it later goes from the list as well. Until the first read answers,
+ * the list is whatever the map holds, so the cards are there at once, and
+ * offline.
  *
  * The server leaves out the sessions the viewer may not see, after it has cut
  * the page. A page can come with nothing to show and still not be the last, so
  * the reading goes on until one does bring something, with larger pages: a long
  * run of private sessions should take few requests.
  *
- * When the person can't be read any more the server drops their map, and the
- * list empties with it.
+ * When the person can't be read any more the server drops their map. The list
+ * empties with it and forgets what it has read, so that it starts from the top
+ * if they can be read again.
  *
  * @param userID - whose sessions. Empty when the profile is the user's own
  * @param isEnabled - whether the list is showing, so it may read
@@ -70,7 +74,8 @@ function useFriendSessionPages(
   isEnabled: boolean,
 ): FriendSessionPages {
   const [cachedByUser] = useCachedDrinkingSessions();
-  const sessions = userID ? cachedByUser?.[userID] : undefined;
+  const heldSessions = userID ? cachedByUser?.[userID] : undefined;
+  const isHeld = heldSessions !== undefined;
 
   const [read, setRead] = useState<PagesRead | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -84,23 +89,32 @@ function useFriendSessionPages(
     };
   }, []);
 
+  // Their map going away, or coming back, starts the list over: what was read
+  // before belongs to sessions the viewer lost sight of in between.
+  const [wasHeld, setWasHeld] = useState(isHeld);
+  if (wasHeld !== isHeld) {
+    setWasHeld(isHeld);
+    setRead(null);
+    setHasFailed(false);
+  }
+
+  const readSessions = read?.sessions;
   const items = useMemo(() => {
-    if (!sessions) {
+    if (!heldSessions) {
       return [];
     }
-    const shown = read
+    const shown = readSessions
       ? Object.fromEntries(
-          Object.entries(sessions).filter(([sessionId]) =>
-            read.sessionIds.has(sessionId),
+          Object.entries(readSessions).filter(
+            ([sessionId]) => heldSessions[sessionId] !== undefined,
           ),
         )
-      : sessions;
+      : heldSessions;
     return getUserFeedItems(shown, userID, false);
-  }, [sessions, read, userID]);
+  }, [heldSessions, readSessions, userID]);
 
   const nextCursor = read?.nextCursor;
-  const knownIDs = read?.sessionIds;
-  const hasMore = sessions !== undefined && nextCursor !== null;
+  const hasMore = isHeld && nextCursor !== null;
 
   const loadMore = useCallback(() => {
     if (!hasMore || isInFlightRef.current) {
@@ -111,7 +125,7 @@ function useFriendSessionPages(
 
     const readPage = (
       before: number | undefined,
-      known: ReadonlySet<DrinkingSessionId>,
+      known: DrinkingSessionList,
       limit?: number,
     ): Promise<void> =>
       fetchFriendSessionsPage(userID, before, limit).then(page => {
@@ -124,26 +138,26 @@ function useFriendSessionPages(
           return;
         }
         setHasFailed(false);
-        const sessionIds = new Set([...known, ...page.sessionIds]);
-        setRead({sessionIds, nextCursor: page.nextCursor});
-        if (page.sessionIds.length > 0 || page.nextCursor === null) {
+        const sessions = {...known, ...page.sessions};
+        setRead({sessions, nextCursor: page.nextCursor});
+        if (Object.keys(page.sessions).length > 0 || page.nextCursor === null) {
           return;
         }
         return readPage(
           page.nextCursor,
-          sessionIds,
+          sessions,
           CONST.OLDER_FRIEND_SESSIONS_PAGE_SIZE,
         );
       });
 
     // A visit's first page starts at the top, whatever the map holds.
-    readPage(nextCursor ?? undefined, knownIDs ?? NO_SESSIONS)
+    readPage(nextCursor ?? undefined, readSessions ?? NO_SESSIONS)
       .catch(() => setHasFailed(true))
       .finally(() => {
         isInFlightRef.current = false;
         setIsLoading(false);
       });
-  }, [userID, hasMore, nextCursor, knownIDs]);
+  }, [userID, hasMore, nextCursor, readSessions]);
 
   // The top of the list is read as soon as it shows. A page that didn't come
   // isn't asked for again here: the next scroll does, or the connection coming

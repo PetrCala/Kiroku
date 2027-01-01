@@ -418,11 +418,12 @@ What differs from Home:
 **How it pages.** Nothing changes on the server: both kinds of profile read `GET /v1/users/:uid/sessions`, 20 sessions at a time.
 
 - **Your own** cards come from `cachedDrinkingSessions`, as your side of Home's feed does, through the same hook. Your own writes keep that map right.
-- **A friend's** map can be out of date. Every read merges into it, and nothing takes a session out that its owner has deleted or made private since. So a friend's list is read from the top on every visit, as Home's feed is, and it shows only the sessions those reads brought. That costs one more request for each visit, next to the calendar's.
+- **A friend's** map can be out of date. Every read merges into it, and nothing takes a session out that its owner has deleted or made private since. Nor does a caption or a photo go that's been taken off a session. So a friend's list is read from the top on every visit, as Home's feed is, and it shows only the sessions those reads brought, as they brought them. That costs one more request for each visit, next to the calendar's.
 - **Until the first answer** a friend's list shows what the device holds, so the cards are there at once, and offline too. The answer then takes out what's no longer theirs to show.
 - **The calendar above** still reads the map as it is. A day can keep its colour for a session that the list no longer has, until the friend's sessions are dropped from the device.
 - **A page with nothing to show.** The server leaves a friend's private sessions out of a page after it has cut it, so a page can come empty and still not be the last one. The reading then goes on by itself, 100 at a time, until a page brings something or none is left.
-- **A page that didn't come** is asked for again on the next scroll to the end, or when the connection is back.
+- **A page that didn't come** is asked for again on the next scroll to the end, or when the connection is back. A list without cards has no end to scroll to, so after a server error it stays empty until the profile is opened again.
+- **Once per visit.** The list isn't read again while the profile stays open. (**Proposal**)
 
 Each photo card of a friend asks for its signed urls itself (`useFeedPhotos`).
 
