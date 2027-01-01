@@ -18,9 +18,8 @@ import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
-import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionFeedItem} from '@libs/SessionFeed';
-import {getSessionNumbers} from '@libs/SessionNumbers';
+import {getJoinedSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
 import type {Timestamp} from '@src/types/onyx/OnyxCommon';
@@ -66,6 +65,9 @@ type JoinedPageRowProps = {
  * their row on that card (`JoinedFeedRow`) with where they stand, the name they
  * gave their session and what they wrote, and "..." lying over it. The live
  * screen's "Everyone" tab has the same row without the last three.
+ *
+ * The drinks stay on one line, so every row without a caption is as high as
+ * the next, and nothing says how long anybody's session ran.
  */
 function JoinedPageRow({
   part: {person, isLive, endedAt},
@@ -91,21 +93,16 @@ function JoinedPageRow({
   // The user's own session is this device's, and always as it is now.
   const isOld = !isOwn && isLive && asOf !== undefined;
   const isAgeStated = isOld && statedAsOf !== undefined;
-  // For how long somebody has been out: until they ended it, or were last seen.
-  const isTimeUnknown = isOld && asOf === null;
-  const seenAt = (isOld ? asOf : undefined) ?? now;
-  const until = isLive ? seenAt : (endedAt ?? now);
   // Without its owner's factors a session adds up to 0, which it didn't.
   const numbers = preferences?.drinks_to_units
     ? {
-        ...getSessionNumbers(session, {
+        ...getJoinedSessionNumbers(session, {
           preferences,
           palette,
           ownerID,
-          now: until,
+          now,
         }),
         isLive,
-        ...(isTimeUnknown && {durationMs: undefined}),
       }
     : undefined;
 
@@ -122,14 +119,9 @@ function JoinedPageRow({
   // Only "Live" stands beside the name. The longer ones would push it out, so
   // they start the second line, where nothing before them cuts them off.
   const longState = isLive && !isAgeStated ? '' : state;
-  // After "as of", "so far" would only say it twice.
+  // "as of" says that they were out then, so "Live" isn't said with it.
   const said = numbers && {...numbers, isLive: isLive && !isAgeStated};
-  // Beside "..." there's room for one more after the state or the title.
-  const duration =
-    said && (isPlain || (!longState && !title))
-      ? formatKnownDuration(said, translate)
-      : undefined;
-  const details = [longState, title, duration].filter(Boolean).join(' · ');
+  const details = [longState, title].filter(Boolean).join(' · ');
   const drinkCounts = numbers?.drinkCounts ?? [];
 
   const label = said
@@ -198,10 +190,7 @@ function JoinedPageRow({
                 testID="joined-page-details">
                 {details}
               </Text>
-              <SessionNumberDrinks
-                drinkCounts={drinkCounts}
-                style={styles.joinedPageDrinks}
-              />
+              <SessionNumberDrinks drinkCounts={drinkCounts} isOneLine />
             </View>
           )}
         </View>

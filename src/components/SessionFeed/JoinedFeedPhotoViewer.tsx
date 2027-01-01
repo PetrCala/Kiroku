@@ -1,20 +1,18 @@
-import React from 'react';
+import React, {useState} from 'react';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import useResolvedPalette from '@hooks/useResolvedPalette';
-import {getSessionNumbers} from '@libs/SessionNumbers';
+import {getJoinedSessionNumbers} from '@libs/SessionNumbers';
 import {isSharedSession} from '@libs/SharedSessionUtils';
 import type {FeedPerson} from './getFeedPerson';
+import JoinedFeedPhotoOwner from './JoinedFeedPhotoOwner';
 import type {OpenPhotoViewer} from './SessionFeedPhotoPager';
 import type {JoinedFeedPhoto} from './useJoinedFeedPhotos';
 
-type JoinedFeedPhotoViewerProps = Omit<
-  OpenPhotoViewer<JoinedFeedPhoto>,
-  'index'
-> & {
-  /** Whose photo was tapped */
-  person: FeedPerson;
+type JoinedFeedPhotoViewerProps = OpenPhotoViewer<JoinedFeedPhoto> & {
+  /** Everybody on the card */
+  people: FeedPerson[];
 
-  /** Everybody's photos on the card */
+  /** Everybody's photos on the card, as its row of them has them */
   photos: JoinedFeedPhoto[];
 
   now: number;
@@ -24,27 +22,35 @@ type JoinedFeedPhotoViewerProps = Omit<
 };
 
 /**
- * The viewer over a photo of a joint card: that person's photos with their
- * number under them, as it opens from a card of their own. The number, and what
- * can be done to a photo, belong to one session.
+ * The viewer over a photo of a joint card: everybody's photos, as the card's
+ * own row has them, opened at the one that was tapped. Under each lies whose
+ * it is and that person's number, and what can be done to it is what can be on
+ * their session: the user's own is theirs to remove, a friend's to report.
  */
 function JoinedFeedPhotoViewer({
   photo: opened,
-  person,
+  index: openedIndex,
+  people,
   photos,
   placeholders,
   now,
   onLoadError,
   onClose,
 }: JoinedFeedPhotoViewerProps) {
-  const {item, preferences} = person;
-  const {ownerID, sessionId, session, isOwn} = item;
-  const palette = useResolvedPalette(preferences);
-  const ownPhotos = photos.filter(({part}) => part.sessionId === sessionId);
+  // The place of the photo on screen, which the viewer tells of.
+  const [index, setIndex] = useState(openedIndex);
+  // As the viewer does it: a photo removed while it's open may have been the
+  // last one. With none left the viewer closes, and until then it's about the
+  // one it opened at.
+  const {part} =
+    photos.at(Math.min(index, Math.max(photos.length - 1, 0))) ?? opened;
+  const {ownerID, sessionId, session, isOwn} = part;
+  const person = people.find(({item}) => item.sessionId === sessionId);
+  const palette = useResolvedPalette(person?.preferences);
 
   return (
     <SessionPhotoViewer
-      photos={ownPhotos.map(({id, photo, signed}) => ({
+      photos={photos.map(({id, photo, signed}) => ({
         id,
         path: photo.path,
         w: photo.w,
@@ -52,16 +58,24 @@ function JoinedFeedPhotoViewer({
         url: signed?.url,
         placeholder: placeholders[id],
       }))}
-      initialIndex={ownPhotos.findIndex(({id}) => id === opened.id)}
+      initialIndex={openedIndex}
+      onIndexChange={setIndex}
       sessionId={sessionId}
       ownerID={isOwn ? undefined : ownerID}
       canRemove={!isSharedSession(session)}
-      numbers={getSessionNumbers(session, {
-        preferences,
+      numbers={getJoinedSessionNumbers(session, {
+        preferences: person?.preferences,
         palette,
         ownerID,
         now,
       })}
+      owner={
+        <JoinedFeedPhotoOwner
+          profile={person?.profile}
+          isOwn={isOwn}
+          testID="session-photo-viewer-owner"
+        />
+      }
       onPhotoLoadError={photoId => {
         const failed = photos.find(({id}) => id === photoId);
         if (failed) {

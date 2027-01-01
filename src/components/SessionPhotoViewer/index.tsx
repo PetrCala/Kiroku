@@ -34,7 +34,9 @@ const MENU_POSITION = {horizontal: 0, vertical: 0};
  * A session's photos full screen (docs/session-feed.md, 8.8): black in both
  * themes, one photo at a time fitted whole, swiped sideways to the next, pinched
  * or double tapped to zoom, and dragged down to close. Under the photo lies the
- * session's number and scale, as on the card it came from.
+ * session's number and scale, as on the card it came from. A joint card's
+ * photos are everybody's, and under each lies its own session's number with
+ * whose it is.
  *
  * "..." is about the photo on screen: the owner can remove it, a friend can
  * report it. Both are what tapping a gallery tile used to do.
@@ -44,10 +46,12 @@ const MENU_POSITION = {horizontal: 0, vertical: 0};
 function SessionPhotoViewer({
   photos,
   initialIndex,
+  onIndexChange,
   sessionId,
   ownerID,
   canRemove = true,
   numbers,
+  owner,
   onPhotoLoadError,
   onClose,
 }: SessionPhotoViewerProps) {
@@ -113,6 +117,11 @@ function SessionPhotoViewer({
         },
       ];
 
+  const changeIndex = (next: number) => {
+    setIndex(next);
+    onIndexChange?.(next);
+  };
+
   const onConfirmRemoval = () => {
     if (photoPendingRemoval) {
       SessionPhotoActions.deleteSessionPhoto(sessionId, photoPendingRemoval);
@@ -124,7 +133,7 @@ function SessionPhotoViewer({
     <PhotoViewerModal
       photos={photos}
       index={currentIndex}
-      onIndexChange={setIndex}
+      onIndexChange={changeIndex}
       onPhotoLoadError={onPhotoLoadError}
       onClose={onClose}
       areKeysPaused={isMenuVisible || !!photoPendingRemoval}
@@ -192,6 +201,7 @@ function SessionPhotoViewer({
             styles.ph4,
             StyleUtils.getPaddingBottom(insets.bottom + NUMBER_BOTTOM_GAP),
           ]}>
+          {!!owner && <View style={[styles.flexRow, styles.mb2]}>{owner}</View>}
           <SessionNumberBlock
             numbers={numbers}
             isOnPhoto

@@ -35,6 +35,14 @@ type SessionNumberDrinksProps = {
    */
   onLeftEdgeLayout?: (left: number) => void;
 
+  /**
+   * Whether they stay on one line however many kinds there are, as wide as
+   * they are, so that what they're in keeps its height: a row of several
+   * people's (docs/joined-sessions.md, 8.1). The room between them gives way
+   * when the line is full. Not for a replay, which counts on the fixed gap.
+   */
+  isOneLine?: boolean;
+
   /** Whether they lie on a photo, where they're white in both themes. */
   isOnPhoto?: boolean;
 
@@ -43,12 +51,14 @@ type SessionNumberDrinksProps = {
 
 /**
  * A session's drinks by type (docs/session-feed.md, 8.5): an icon and a count
- * for each, on the right of what they're in, wrapping when they don't fit.
+ * for each, on the right of what they're in, wrapping when they don't fit
+ * unless they're to stay on one line.
  */
 function SessionNumberDrinks({
   drinkCounts,
   shownCounts,
   onLeftEdgeLayout,
+  isOneLine = false,
   isOnPhoto = false,
   style,
 }: SessionNumberDrinksProps) {
@@ -98,8 +108,13 @@ function SessionNumberDrinks({
 
   return (
     <View
-      style={[styles.sessionNumberDrinks, style]}
-      onLayout={onLeftEdgeLayout ? onOwnLayout : undefined}>
+      style={[
+        styles.sessionNumberDrinks,
+        isOneLine && styles.sessionNumberDrinksOneLine,
+        style,
+      ]}
+      onLayout={onLeftEdgeLayout ? onOwnLayout : undefined}
+      testID="session-number-drinks">
       {drinkCounts.map(({key, count}, index) => {
         const shownCount = shownCounts ? (shownCounts.at(index) ?? 0) : count;
         const icon = DrinkData.find(drink => drink.key === key)?.icon;
@@ -108,51 +123,57 @@ function SessionNumberDrinks({
             ? DRINK_ICON_SIZE_SMALL
             : DRINK_ICON_SIZE;
         return (
-          <View
-            key={key}
-            accessible
-            accessibilityLabel={`${translate(
-              findDrinkNameTranslationKey(key),
-            )} ${translate('liveSessionScreen.entryMultiplier', {count})}`}
-            style={[
-              styles.sessionNumberDrink,
-              shownCount === 0 && styles.opacity0,
-            ]}
-            onLayout={
-              onLeftEdgeLayout ? event => onCountLayout(key, event) : undefined
-            }
-            testID={`session-number-drink-${key}`}>
-            {!!icon && (
-              <Icon
-                src={icon}
-                width={iconSize}
-                height={iconSize}
-                fill={color}
-              />
-            )}
-            {shownCounts ? (
-              // The settled count holds the place, unseen, and the count on
-              // the way lies over it. A row, so that half a drink on the way
-              // to a whole one is written out whole and not cut to the place.
-              <View style={styles.flexRow}>
-                <Text
-                  style={[countStyle, styles.opacity0]}
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  aria-hidden
-                  testID={`session-number-drink-${key}-hold`}>
-                  {count}
-                </Text>
-                <Text
-                  style={[countStyle, styles.sessionNumberStepped]}
-                  testID={`session-number-drink-${key}-count`}>
-                  {shownCount}
-                </Text>
-              </View>
-            ) : (
-              <Text style={countStyle}>{count}</Text>
-            )}
-          </View>
+          <React.Fragment key={key}>
+            {isOneLine && index > 0 ? (
+              <View style={styles.sessionNumberDrinkGap} />
+            ) : null}
+            <View
+              accessible
+              accessibilityLabel={`${translate(
+                findDrinkNameTranslationKey(key),
+              )} ${translate('liveSessionScreen.entryMultiplier', {count})}`}
+              style={[
+                styles.sessionNumberDrink,
+                shownCount === 0 && styles.opacity0,
+              ]}
+              onLayout={
+                onLeftEdgeLayout
+                  ? event => onCountLayout(key, event)
+                  : undefined
+              }
+              testID={`session-number-drink-${key}`}>
+              {!!icon && (
+                <Icon
+                  src={icon}
+                  width={iconSize}
+                  height={iconSize}
+                  fill={color}
+                />
+              )}
+              {shownCounts ? (
+                // The settled count holds the place, unseen, and the count on
+                // the way lies over it. A row, so that half a drink on the way
+                // to a whole one is written out whole and not cut to the place.
+                <View style={styles.flexRow}>
+                  <Text
+                    style={[countStyle, styles.opacity0]}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                    aria-hidden
+                    testID={`session-number-drink-${key}-hold`}>
+                    {count}
+                  </Text>
+                  <Text
+                    style={[countStyle, styles.sessionNumberStepped]}
+                    testID={`session-number-drink-${key}-count`}>
+                    {shownCount}
+                  </Text>
+                </View>
+              ) : (
+                <Text style={countStyle}>{count}</Text>
+              )}
+            </View>
+          </React.Fragment>
         );
       })}
     </View>

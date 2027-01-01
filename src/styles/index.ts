@@ -913,8 +913,9 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.sessionSummaryUnitsLineHeight,
     },
 
-    // Written out instead of `flex: 1`, which `joinedPageDrinks` couldn't undo:
-    // on iOS and Android a `flex` above 0 turns `flexBasis: 'auto'` into 0.
+    // Written out instead of `flex: 1`, which `sessionNumberDrinksOneLine`
+    // couldn't undo: on iOS and Android a `flex` above 0 turns
+    // `flexBasis: 'auto'` into 0.
     sessionNumberDrinks: {
       flexGrow: 1,
       flexShrink: 1,
@@ -925,6 +926,31 @@ const staticStyles = (theme: ThemeColors) =>
       marginLeft: 12,
       columnGap: 12,
       rowGap: 4,
+    },
+
+    // The drinks on one line however many kinds there are, so that a row of
+    // several people's keeps its height (docs/joined-sessions.md, 8.1). As wide
+    // as they are, so the text before them gives way first. The room between
+    // them is `sessionNumberDrinkGap`, which gives way next, and what is still
+    // too wide is cut off on the left instead of lying over the row.
+    sessionNumberDrinksOneLine: {
+      flexGrow: 0,
+      flexShrink: 1,
+      flexBasis: 'auto',
+      flexWrap: 'nowrap',
+      columnGap: 0,
+      overflow: 'hidden',
+    },
+
+    // Between two kinds on one line: as wide as the gap between wrapped ones,
+    // down to a third of it when the line is full. A `width` and not a
+    // `flexBasis`, which a browser leaves out when it works out how wide the
+    // drinks are: the gaps would then always be at their narrowest there.
+    sessionNumberDrinkGap: {
+      flexGrow: 0,
+      flexShrink: 1,
+      width: 12,
+      minWidth: 4,
     },
 
     sessionNumberDrink: {
@@ -1400,14 +1426,6 @@ const staticStyles = (theme: ThemeColors) =>
 
     joinedPageMenuButton: {
       top: 6,
-    },
-
-    // As wide as they have to be, so the text before them gives way first.
-    joinedPageDrinks: {
-      flexGrow: 0,
-      flexShrink: 0,
-      flexBasis: 'auto',
-      maxWidth: '60%',
     },
 
     // Who was there without a session to show.

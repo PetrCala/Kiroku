@@ -352,6 +352,7 @@ Black in both themes, over everything.
 - At the safe area a bar 56 high, inset 8: `Close` (18 in a 44 target) on the left, "1 of 3" in bold 15/20 in the middle, "..." (16 in 44) on the right, all white. A single photo has no count.
 - The photo is fitted whole, never cropped, between the bar and the number.
 - At the bottom, inset 16 and 20 above the safe area: the number row in white and 8 below it the strip with its photo edge, clipped to a radius of 3. No name and no caption.
+- Opened from a joint card it holds everybody's photos ([`joined-sessions.md`](./joined-sessions.md) §8.1). The number and "..." are then those of the session the photo on screen is on, and 8 above the number is whose it is, as on the card.
 - It opens at the photo that was tapped, or the one on screen when the count was tapped.
 - Dragged down and let go of, the photo flies off at the speed it was thrown and the viewer fades with it, in 0.1 to 0.2 s. On iOS the modal then goes without a fade of its own, so the screen underneath scrolls at once.
 - "..." is about the photo here: on a friend's "Report this photo", on yours "Remove this photo" with a confirmation. A shared session has no "Remove". (**Proposal**; the drawing opens the card's menu.)

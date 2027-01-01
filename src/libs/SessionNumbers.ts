@@ -270,7 +270,27 @@ function getSessionNumbers(
   };
 }
 
-export {countDrinks, getSessionNumbers, isSessionLive, MAX_SINGLE_DRINK_BLOCKS};
+/**
+ * One person's numbers among those of a night had together
+ * (docs/joined-sessions.md, 8.1): the session's own, without how long it ran.
+ * A session entered afterwards has no length, and one that was started only
+ * to be in it and then filled in has minutes, which beside the others' hours
+ * read as a mistake. The session's own card and page still say it.
+ */
+function getJoinedSessionNumbers(
+  session: DrinkingSession,
+  options: GetSessionNumbersOptions,
+): SessionNumbers {
+  return {...getSessionNumbers(session, options), durationMs: undefined};
+}
+
+export {
+  countDrinks,
+  getJoinedSessionNumbers,
+  getSessionNumbers,
+  isSessionLive,
+  MAX_SINGLE_DRINK_BLOCKS,
+};
 export type {
   SessionNumbers,
   SessionBlockDrinks,

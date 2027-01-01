@@ -816,12 +816,13 @@ describe('what is on it', () => {
     ]);
     expect(unitsOf(TERKA)).toHaveTextContent('1');
     expect(rowOf(TERKA).getByText('Live')).toBeTruthy();
+    // Nobody's row says for how long they've been out.
     expect(rowOf(TERKA).getByTestId('joined-page-details')).toHaveTextContent(
-      '3h 0m so far',
+      '',
     );
     expect(rowOf(KUBA).queryByText('Live')).toBeNull();
     expect(rowOf(KUBA).getByTestId('joined-page-details')).toHaveTextContent(
-      /^Ended at .+ · 2h 0m$/,
+      /^Ended at [^·]+$/,
     );
     // What they called it and wrote is a tap away, and so is "...".
     expect(screen.queryByText(/Pub/)).toBeNull();
@@ -925,7 +926,7 @@ describe('what is on it', () => {
     await openTab();
     expect(rowOf(KUBA).queryByText('Live')).toBeNull();
     expect(rowOf(KUBA).getByTestId('joined-page-details')).toHaveTextContent(
-      /^as of .+ · 2h 0m$/,
+      /^as of [^·]+$/,
     );
     const colorOf = (userID: string) =>
       StyleSheet.flatten(unitsOf(userID).props.style as TextStyle).color;
@@ -936,8 +937,8 @@ describe('what is on it', () => {
     const label = String(
       screen.getByTestId(`joined-page-open-${KUBA}`).props.accessibilityLabel,
     );
-    expect(label).toMatch(/^Kuba, as of .+, 2 units, 2h 0m, /);
-    expect(label).not.toContain('so far');
+    expect(label).toMatch(/^Kuba, as of [^,]+, 2 units, Beer/);
+    expect(label).not.toContain('Live');
   });
 
   it('lists who was asked, with a way to take that back', async () => {
