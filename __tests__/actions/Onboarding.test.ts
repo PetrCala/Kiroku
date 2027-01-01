@@ -12,12 +12,14 @@ import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {markWhatsNewSeen} from '@userActions/Preferences';
 import * as UserActions from '@userActions/User';
 import * as Onboarding from '@libs/actions/Onboarding';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {User} from 'firebase/auth';
+import pkg from '../../package.json';
 
 const TEST_UID = 'user-abc';
 
@@ -39,6 +41,10 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
 
 jest.mock('@userActions/User', () => ({
   setUsername: jest.fn(() => Promise.resolve()),
+}));
+
+jest.mock('@userActions/Preferences', () => ({
+  markWhatsNewSeen: jest.fn(() => Promise.resolve()),
 }));
 
 jest.mock('@libs/Navigation/Navigation', () => ({
@@ -228,6 +234,21 @@ describe('completeOnboarding', () => {
     expect(params).toEqual({});
   });
 
+  // Or an account made while it's off would get old news on the day it's on.
+  test.each([false, true])(
+    'has nothing to catch up on in the version they begin with, with WHATS_NEW %s',
+    async isOn => {
+      const features = CONST.FEATURES as Record<string, boolean>;
+      const before = features.WHATS_NEW;
+      features.WHATS_NEW = isOn;
+      await Onboarding.completeOnboarding();
+      features.WHATS_NEW = before;
+
+      expect(markWhatsNewSeen).toHaveBeenCalledTimes(1);
+      expect(markWhatsNewSeen).toHaveBeenCalledWith(pkg.version);
+    },
+  );
+
   test('no-op when signed out', async () => {
     mockedGetFirebaseAuth.mockReturnValue({
       currentUser: null,
@@ -237,5 +258,6 @@ describe('completeOnboarding', () => {
 
     expect(mockedMerge).not.toHaveBeenCalled();
     expect(mockedWrite).not.toHaveBeenCalled();
+    expect(markWhatsNewSeen).not.toHaveBeenCalled();
   });
 });

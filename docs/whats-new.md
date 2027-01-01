@@ -2,7 +2,7 @@
 
 After a big release the app says once what changed: a whole screen over Home, with one sentence and the list of changes. Every release's notes stay on a page in Settings > About.
 
-**State:** a spec. Nothing is built. It replaces the sketch in [#92](https://github.com/PetrCala/Kiroku/issues/92); what changed since is in §11. Petr's answers are marked as his, and every other choice is a proposal that stands unless he changes it (§12).
+**State:** built, and switched off. What's left is turning it on (§10, piece 7). It replaces the sketch in [#92](https://github.com/PetrCala/Kiroku/issues/92); what changed since is in §11. Petr's answers are marked as his, and every other choice is a proposal that stands unless he changes it (§12).
 
 ---
 
@@ -71,10 +71,12 @@ The screen gets one chance each time the app starts or comes back to the front. 
 Three things the opener has to do itself, as the recap's does:
 
 - The notices beside the screens (update, maintenance, unverified email, suspended account) report only through `ONYXKEYS.MODAL`, and that record can miss one that's still up. So it also asks `Modal.areAllModalsHidden`.
-- Menus and screens that open over Home aren't in either hook. They're in `@libs/Plus/homeLook`.
+- Another screen than Home isn't in either hook. It asks `@libs/Navigation/frontRoute`, not `@libs/Plus/homeLook`, which knows of menus only while the plan is on. A menu reports itself in `ONYXKEYS.MODAL`, and it takes a touch to open one.
 - `MorningRecapGuard` ends the chance for a rival only while the recap is switched on. This screen checks its rivals for itself and doesn't lean on that guard.
 
 A missed chance costs nothing. The notes wait for the next return.
+
+The recap's chance runs whether or not the recap is switched on (`useRecapChance`). This screen takes it with a state of its own, `opening`, from its first frame until it's fully up. Until then whatever ends the chance, except the five seconds running out, takes the screen away too. From then on the chance is over, so the recap doesn't come after it either.
 
 Among the things that open by themselves the order is: the morning recap, then this screen, then Plus's own full-screen page ([`premium.md`](./premium.md), §4.2). The recap needs a live session and this screen needs none, so those two never meet. On a return where this screen opens the Plus page stays away, and that doesn't count against its pace.
 
@@ -100,7 +102,7 @@ The same rules. The screen is as wide as the app, which on a desktop browser is 
 
 ### 3.5 Screen readers
 
-The headline is a heading. The screens under it are hidden from the reader while it's up, the way the Plus page does it: `PlusFullScreenHost` hides them on Android, the page itself does on iOS, and on the web the focus stays inside. Icons and the picture are decoration and aren't read.
+The headline is a heading, and the reader starts there, not at "New in 1.0.8" above it. The screens under it are hidden from the reader while it's up: `WhatsNewHost` hides them on Android and the web, the page itself does on iOS, and on the web the focus stays inside too. Icons and the picture are decoration and aren't read.
 
 ---
 
@@ -315,8 +317,8 @@ Suggested. The builder of each piece may know better.
 | Piece                               | Where                                                              |
 | ----------------------------------- | ------------------------------------------------------------------ |
 | Notes, icons, which notes open      | `src/libs/WhatsNew/`                                               |
-| The screen, its host, the pictures  | `src/components/WhatsNew/`, the host next to `PlusFullScreenHost`  |
-| The chance and what it gives way to | A hook beside `useRecapRival` and `useNudgeCover`                  |
+| The screen, its host, the pictures  | `src/components/WhatsNew/`, the host around `PlusFullScreenHost`   |
+| The chance and what it gives way to | `WhatsNewOpener`, `@libs/WhatsNew/opening`, `@libs/RecapOpening`   |
 | The page                            | `src/screens/Settings/`, route `settings/about/whats-new`          |
 | The field                           | `src/types/onyx/Preferences.ts`, `src/libs/actions/Preferences.ts` |
 | The stamp for new accounts          | `completeOnboarding` in `src/libs/actions/Onboarding/`             |

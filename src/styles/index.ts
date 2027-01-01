@@ -1869,14 +1869,14 @@ const staticStyles = (theme: ThemeColors) =>
       minHeight: variables.touchTargetSize,
     },
 
-    // The one over Home, yellow in both themes.
-    // Over all the screens, and nothing of the page shows outside of it while it
-    // slides.
-    plusPageLayer: {
+    // A page over all the screens (`@components/FullScreenPage`). Nothing of it
+    // shows outside of this while it slides.
+    pageOverApp: {
       ...StyleSheet.absoluteFillObject,
       overflow: 'hidden',
     },
 
+    // The one over Home, yellow in both themes.
     plusPage: {
       flex: 1,
       width: '100%',
@@ -6147,11 +6147,12 @@ const staticStyles = (theme: ThemeColors) =>
       marginTop: 4,
     },
 
-    // The small text of the recap: under the title, the clock and a question.
-    // It takes the focus for screen readers when a step begins, and the browser
-    // would draw a ring around it.
-    recapHeading: addOutlineWidth(theme, {}, 0),
+    // A heading that takes the focus for a screen reader (`programmaticFocus`):
+    // the browser would draw a ring around it. The app's own is off for it in
+    // `web/index.html`.
+    headingWithoutRing: addOutlineWidth(theme, {}, 0),
 
+    // The small text of the recap: under the title, the clock and a question.
     recapNote: {
       fontSize: variables.fontSizeLabel,
       lineHeight: variables.lineHeightLarge,

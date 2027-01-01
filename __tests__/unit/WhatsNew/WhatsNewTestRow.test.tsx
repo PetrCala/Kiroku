@@ -9,14 +9,42 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import WhatsNewTestRow from '@components/TestToolsModal/WhatsNewTestRow';
-import * as TestScreen from '@components/WhatsNew/testScreen';
-import WhatsNewTestHost from '@components/WhatsNew/WhatsNewTestHost';
+import WhatsNewHost from '@components/WhatsNew/WhatsNewHost';
 import type {WhatsNewScreenProps} from '@components/WhatsNew/WhatsNewScreen';
+import * as RecapOpening from '@libs/RecapOpening';
 import {RELEASE_NOTES} from '@libs/WhatsNew';
+import * as WhatsNewOpening from '@libs/WhatsNew/opening';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
-import {updatePreferences} from '@userActions/Preferences';
+import {markWhatsNewSeen} from '@userActions/Preferences';
+import {leaveAppAndComeBack} from '../../utils/appTrips';
 
+/** How each slide ends, in the order they began. */
+const mockSlides: Array<() => void> = [];
+jest.mock('react-native-worklets', () =>
+  jest.requireActual<Record<string, unknown>>(
+    'react-native-worklets/lib/module/mock',
+  ),
+);
+// A slide ends when the test says so.
+jest.mock('react-native-reanimated', () => ({
+  ...jest.requireActual<Record<string, unknown>>(
+    'react-native-reanimated/mock',
+  ),
+  withTiming: (
+    value: number,
+    _config: unknown,
+    onEnd?: (isFinished: boolean) => void,
+  ) => {
+    mockSlides.push(() => onEnd?.(true));
+    return value;
+  },
+}));
+// The test tools are there with the screen itself switched off.
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: () => false,
+}));
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: jest.fn(),
@@ -68,7 +96,7 @@ jest.mock('@components/WhatsNew/WhatsNewScreen', () => {
 });
 jest.mock('@userActions/Preferences', () => ({
   __esModule: true,
-  updatePreferences: jest.fn(() => Promise.resolve()),
+  markWhatsNewSeen: jest.fn(() => Promise.resolve()),
 }));
 
 const {default: createStyles} = jest.requireActual<{
@@ -83,14 +111,25 @@ const renderBoth = () =>
   render(
     <>
       <WhatsNewTestRow onClose={closeTools} />
-      <WhatsNewTestHost />
+      <WhatsNewHost>{null}</WhatsNewHost>
     </>,
   );
+const findScreen = () =>
+  screen.queryByTestId('screen', {includeHiddenElements: true});
+const finishSlide = () => act(() => mockSlides.splice(0).at(-1)?.());
+/** From when it's up, its button rests for a moment. */
+const pressContinue = () => {
+  act(() => jest.advanceTimersByTime(400));
+  fireEvent.press(screen.getByTestId('screen'));
+  finishSlide();
+};
 const tap = (version: string) =>
   fireEvent.press(screen.getByTestId(`test-tools-whats-new-${version}`));
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
+  mockSlides.length = 0;
   mockAuth.currentUser = {uid: 'me'};
   jest
     .requireMock<{default: jest.Mock}>('@hooks/useThemeStyles')
@@ -98,7 +137,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => TestScreen.close());
+  act(() => WhatsNewOpening.remove());
+  jest.useRealTimers();
 });
 
 it('has every version in the build, the ones that never open by themselves too', () => {
@@ -108,7 +148,7 @@ it('has every version in the build, the ones that never open by themselves too',
   RELEASE_NOTES.forEach(({version}) =>
     expect(screen.getByText(version)).toBeOnTheScreen(),
   );
-  expect(screen.queryByTestId('screen')).toBeNull();
+  expect(findScreen()).toBeNull();
 });
 
 it('is left out while nobody is signed in, as the screen has no place then', () => {
@@ -123,17 +163,40 @@ it('closes the test tools, and shows the screen of the version tapped', () => {
   tap('1.0.5');
 
   expect(closeTools).toHaveBeenCalledTimes(1);
+  expect(findScreen()).toHaveTextContent('1.0.5');
+  finishSlide();
   expect(screen.getByTestId('screen')).toHaveTextContent('1.0.5');
 });
 
 it('goes away on Continue, and can be opened again', () => {
   renderBoth();
   tap('1.0.6');
-  fireEvent.press(screen.getByTestId('screen'));
-  expect(screen.queryByTestId('screen')).toBeNull();
+  finishSlide();
+  pressContinue();
+  expect(findScreen()).toBeNull();
 
   tap('1.0.6');
+  finishSlide();
   expect(screen.getByTestId('screen')).toHaveTextContent('1.0.6');
+});
+
+it('shows another one where one is up already, from the start', () => {
+  renderBoth();
+  tap('1.0.6');
+  finishSlide();
+  tap('1.0.5');
+  expect(findScreen()).toHaveTextContent('1.0.5');
+  expect(WhatsNewOpening.getShown()?.stage).toBe('coming');
+
+  finishSlide();
+  expect(WhatsNewOpening.getShown()?.stage).toBe('up');
+});
+
+it('goes away on a touch while it slides in, like the real one', () => {
+  renderBoth();
+  tap('1.0.6');
+  act(() => WhatsNewOpening.noticeTouch());
+  expect(findScreen()).toBeNull();
 });
 
 it('remembers nothing', () => {
@@ -142,11 +205,23 @@ it('remembers nothing', () => {
   );
   renderBoth();
   tap('1.0.6');
-  fireEvent.press(screen.getByTestId('screen'));
+  finishSlide();
+  pressContinue();
 
-  expect(updatePreferences).not.toHaveBeenCalled();
+  expect(markWhatsNewSeen).not.toHaveBeenCalled();
   writes.forEach(write => {
     expect(write).not.toHaveBeenCalled();
     write.mockRestore();
   });
+});
+
+it('leaves the chance of this return alone', () => {
+  act(leaveAppAndComeBack);
+  renderBoth();
+  tap('1.0.6');
+  finishSlide();
+  pressContinue();
+
+  expect(RecapOpening.getChance()).toBe('waiting');
+  expect(RecapOpening.hasWhatsNewOpened()).toBe(false);
 });

@@ -24,13 +24,14 @@ import PushNotificationManager from '@components/PushNotifications/PushNotificat
 import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import RecapEndedBar from '@components/RecapEndedBar';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
-import WhatsNewTestHost from '@components/WhatsNew/WhatsNewTestHost';
+import WhatsNewHost from '@components/WhatsNew/WhatsNewHost';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
 import {AUTH_DATA_INPUTS} from '@libs/BootGate';
 import * as HomeLook from '@libs/Plus/homeLook';
 import * as Pusher from '@libs/Pusher/pusher';
 import * as RecapOpening from '@libs/RecapOpening';
+import * as WhatsNewOpening from '@libs/WhatsNew/opening';
 import * as ApiUtils from '@libs/ApiUtils';
 import kirokuPusherAuthorizer from '@libs/Pusher/kirokuAuthorizer';
 import type ReactComponentModule from '@src/types/utils/ReactComponentModule';
@@ -123,9 +124,11 @@ const modalScreenListeners = {
 };
 
 // Hears of a touch on any screen before the screen does, and lets it have it.
-// Somebody who has begun to do something gets no recap over it.
+// Somebody who has begun to do something gets no recap over it, and no screen
+// of a release.
 const noticeTouch = () => {
   RecapOpening.endChance('touch');
+  WhatsNewOpening.noticeTouch();
   return false;
 };
 
@@ -376,10 +379,11 @@ function AuthScreens() {
       <HeldSessionDeleteSync />
       <HeldDrinkRemovalSync />
       <GroupListSync />
-      <PlusFullScreenHost>
-        <AuthScreensContent />
-      </PlusFullScreenHost>
-      <WhatsNewTestHost />
+      <WhatsNewHost>
+        <PlusFullScreenHost>
+          <AuthScreensContent />
+        </PlusFullScreenHost>
+      </WhatsNewHost>
       <PushNotificationManager />
       <NearbyManager />
       <NearbyBanner />

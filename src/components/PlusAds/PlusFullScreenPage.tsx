@@ -1,6 +1,6 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useMemo, useRef, useState} from 'react';
 import type {LayoutChangeEvent} from 'react-native';
-import {AccessibilityInfo, View} from 'react-native';
+import {View} from 'react-native';
 import {Gesture, GestureDetector} from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -12,6 +12,8 @@ import Animated, {
 import Button from '@components/Button';
 import CustomStatusBarAndBackground from '@components/CustomStatusBarAndBackground';
 import FocusTrapForModal from '@components/FocusTrap/FocusTrapForModal';
+import usePageSlide from '@components/FullScreenPage/usePageSlide';
+import useReaderStart from '@components/FullScreenPage/useReaderStart';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
@@ -31,7 +33,6 @@ import useStyleUtils from '@hooks/useStyleUtils';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
-import getPlatform from '@libs/getPlatform';
 import type {PlusAdId} from '@libs/Plus/plan';
 import CONST from '@src/CONST';
 import getPlusAdTexts from './getPlusAdTexts';
@@ -60,9 +61,6 @@ const DRAG_START_DISTANCE = 12;
 const DRAG_SIDEWAYS_LIMIT = 24;
 
 const SETTLE_MS = 220;
-
-/** The way up, and the way down again. With reduced motion there's neither. */
-const SLIDE_MS = 300;
 
 /** The page has one button before anything else, the X, and that's the first. */
 const focusFirst = () => undefined;
@@ -133,37 +131,11 @@ function PlusFullScreenPage({
     appWidth / PICTURE_WIDTH,
   );
 
-  const slideY = useSharedValue(windowHeight);
-  useEffect(() => {
-    const onEnd = isLeaving ? onGone : onUp;
-    slideY.set(
-      withTiming(
-        isLeaving ? windowHeight : 0,
-        {
-          duration: SLIDE_MS,
-          easing: isLeaving
-            ? Easing.in(Easing.cubic)
-            : Easing.out(Easing.cubic),
-        },
-        isFinished => {
-          'worklet';
+  const slideY = usePageSlide({isLeaving, onUp, onGone});
 
-          if (isFinished) {
-            runOnJS(onEnd)();
-          }
-        },
-      ),
-    );
-  }, [isLeaving, windowHeight, slideY, onUp, onGone]);
-
-  // A screen reader starts at the top of the page. The web's focus has a trap.
+  // A screen reader starts at the top of the page.
   const closeRef = useRef<View>(null);
-  useEffect(() => {
-    if (!isUp || !closeRef.current || getPlatform() === CONST.PLATFORM.WEB) {
-      return;
-    }
-    AccessibilityInfo.sendAccessibilityEvent(closeRef.current, 'focus');
-  }, [isUp]);
+  useReaderStart(closeRef, isUp);
 
   const dragY = useSharedValue(0);
   const isClosing = useSharedValue(false);
@@ -229,7 +201,7 @@ function PlusFullScreenPage({
         importantForAccessibility={isUp ? 'auto' : 'no-hide-descendants'}
         aria-hidden={!isUp}
         // Until it's up and once it leaves, every touch goes to what's below.
-        style={[styles.plusPageLayer, !isUp && styles.pointerEventsNone]}
+        style={[styles.pageOverApp, !isUp && styles.pointerEventsNone]}
         testID="plus-full-screen">
         {/* The clock and the battery are dark on the yellow. */}
         {isUp ? (

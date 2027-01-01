@@ -56,7 +56,10 @@ function useRecapChance(): boolean {
     RecapOpening.subscribe,
     RecapOpening.getReturnNo,
   );
-  const isRunning = isSplashGone && chance === 'waiting';
+  // Somebody can still come before a screen that's on its way up.
+  const isRunning =
+    isSplashGone && (chance === 'waiting' || chance === 'opening');
+  const isInSight = isSplashGone && isWayInKnown;
 
   useEffect(() => {
     if (isLate) {
@@ -107,7 +110,14 @@ function useRecapChance(): boolean {
     return addInputListener(() => RecapOpening.endChance('button'));
   }, [isRunning, returnNo]);
 
-  return isRunning && isWayInKnown;
+  // For the screen of a big release, which takes the same chance and is put up
+  // from elsewhere.
+  useEffect(() => {
+    RecapOpening.setInSight(isInSight);
+    return () => RecapOpening.setInSight(false);
+  }, [isInSight]);
+
+  return isInSight && chance === 'waiting';
 }
 
 export default useRecapChance;

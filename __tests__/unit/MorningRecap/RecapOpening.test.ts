@@ -248,3 +248,59 @@ describe('the five seconds', () => {
     expect(RecapOpening.isInTime()).toBe(false);
   });
 });
+
+describe("the screen of a big release, which shares the recap's chance", () => {
+  beforeEach(() => {
+    comeToFront();
+    RecapOpening.startCounting();
+    RecapOpening.setInSight(true);
+  });
+  afterEach(() => RecapOpening.setInSight(false));
+
+  it('takes it, and the recap has none after it', () => {
+    expect(RecapOpening.isOpenToWhatsNew()).toBe(true);
+    expect(RecapOpening.startWhatsNew()).toBe(true);
+    expect(RecapOpening.getChance()).toBe('opening');
+    expect(RecapOpening.isOpenToWhatsNew()).toBe(true);
+    RecapOpening.endChance('whatsNew');
+    expect(RecapOpening.getChance()).toBe('over');
+    expect(RecapOpening.isOpenToWhatsNew()).toBe(false);
+    // That's about the recap.
+    expect(RecapOpening.hasOpened()).toBe(false);
+  });
+
+  it('is not to open before the app is in sight', () => {
+    RecapOpening.setInSight(false);
+    expect(RecapOpening.isOpenToWhatsNew()).toBe(false);
+  });
+
+  it('cannot take what is gone, or come too late', () => {
+    RecapOpening.endChance('touch');
+    expect(RecapOpening.startWhatsNew()).toBe(false);
+    expect(RecapOpening.hasWhatsNewOpened()).toBe(false);
+
+    comeToFront();
+    expect(RecapOpening.startWhatsNew()).toBe(false);
+    RecapOpening.startCounting();
+    now += SYNC_WAIT;
+    expect(RecapOpening.startWhatsNew()).toBe(false);
+    expect(RecapOpening.getChance()).toBe('waiting');
+  });
+
+  it('loses it on its way up to anything but the time', () => {
+    RecapOpening.startWhatsNew();
+    RecapOpening.endChance('time');
+    expect(RecapOpening.getChance()).toBe('opening');
+    RecapOpening.endChance('touch');
+    expect(RecapOpening.getChance()).toBe('over');
+  });
+
+  it('has had this return, also when it was taken away', () => {
+    RecapOpening.startWhatsNew();
+    RecapOpening.endChance('touch');
+    expect(RecapOpening.hasWhatsNewOpened()).toBe(true);
+    comeToFront();
+    expect(RecapOpening.hasWhatsNewOpened()).toBe(false);
+    expect(RecapOpening.getChance()).toBe('waiting');
+  });
+});

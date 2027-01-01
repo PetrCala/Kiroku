@@ -6,10 +6,12 @@ import {WRITE_COMMANDS} from '@libs/API/types';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import * as Localize from '@libs/Localize';
 import Navigation from '@libs/Navigation/Navigation';
+import {markWhatsNewSeen} from '@userActions/Preferences';
 import {setUsername} from '@userActions/User';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
+import pkg from '../../../../package.json';
 
 /**
  * Onboarding writes, cut over from direct Firebase RTDB writes to kiroku-api
@@ -150,6 +152,11 @@ async function completeOnboarding(): Promise<void> {
   });
 
   API.write(WRITE_COMMANDS.COMPLETE_ONBOARDING, {});
+
+  // What's new in the version they begin with isn't news to them. Written with
+  // the screen switched off too, or they'd get old news on the day it's turned
+  // on (docs/whats-new.md, 4).
+  markWhatsNewSeen(pkg.version);
 }
 
 /**

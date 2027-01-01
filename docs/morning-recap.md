@@ -53,6 +53,8 @@ If one of these doesn't hold, the chance is gone and the recap waits for the nex
 
 **It opens at most once per chance.** A recap that couldn't be finished isn't done (§7), and would otherwise come back the moment it's closed.
 
+**The what's new screen of a big release takes the same chance** ([whats-new.md](whats-new.md), §3), but only while no session is live, so the two never want the same one.
+
 **A cold start** with a session running opens that session's screen. When the session looks like last night's on what the device holds, the app stays on Home instead, and the recap follows once the server has answered. If it doesn't come, Home has the live card, one tap from the session. This is for phones: a browser opens on whatever page it was on.
 
 **Worked through** (times on the clock where the session took place, the device in the same place):

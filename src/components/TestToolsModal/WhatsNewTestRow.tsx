@@ -2,11 +2,11 @@ import React from 'react';
 import {View} from 'react-native';
 import Button from '@components/Button';
 import Text from '@components/Text';
-import * as TestScreen from '@components/WhatsNew/testScreen';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {RELEASE_NOTES} from '@libs/WhatsNew';
 import type {ReleaseNotes} from '@libs/WhatsNew';
+import * as WhatsNewOpening from '@libs/WhatsNew/opening';
 import {useFirebase} from '@context/global/FirebaseContext';
 
 type WhatsNewTestRowProps = {
@@ -26,7 +26,7 @@ function WhatsNewTestRow({onClose}: WhatsNewTestRowProps) {
   const {auth} = useFirebase();
   const open = (notes: ReleaseNotes) => {
     onClose();
-    TestScreen.open(notes);
+    WhatsNewOpening.openForTest(notes);
   };
 
   if (!auth.currentUser) {

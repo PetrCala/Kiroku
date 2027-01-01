@@ -165,16 +165,16 @@ describe('getNotesToOpen', () => {
 
   it("goes by the app's own notes when none are given", () => {
     const appVersion = CONST.WHATS_NEW.FIRST_VERSION;
-    expect(
-      getNotesToOpen({seenVersion: undefined, appVersion, isFlagOn: allOn}),
-    ).toBe(
-      getNotesToOpen({
-        seenVersion: undefined,
-        appVersion,
-        isFlagOn: allOn,
-        notes: RELEASE_NOTES,
-      }),
-    );
+    const own = big(appVersion);
+    const appNotes = RELEASE_NOTES as ReleaseNotes[];
+    appNotes.unshift(own);
+    const notes = getNotesToOpen({
+      seenVersion: undefined,
+      appVersion,
+      isFlagOn: allOn,
+    });
+    appNotes.shift();
+    expect(notes).toBe(own);
   });
 });
 

@@ -181,6 +181,12 @@ type Preferences = {
    *  per person and not once per device. Absent means not seen yet. */
   feed_intro_seen_at?: number;
 
+  /** The newest version whose what's new screen this account has seen, as
+   *  "1.0.8" (docs/whats-new.md). An account starts with the version it was
+   *  made on. Absent means it's from before that screen. The server keeps the
+   *  highest it was ever sent. */
+  whats_new_seen_version?: string;
+
   /** The hour this person's day starts at (docs/day-boundary.md). Absent means
    *  they haven't chosen yet, which counts as midnight. Somebody who chose
    *  midnight has a 0. Friends receive it with the drawing preferences, because

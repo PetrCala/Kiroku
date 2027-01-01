@@ -25,6 +25,14 @@ import useSharedSessionsEnabled from './useSharedSessionsEnabled';
 const RECAP_BAR_KEYS = [ONYXKEYS.MORNING_RECAP_ENDED];
 const NO_KEYS: typeof RECAP_BAR_KEYS = [];
 
+/** All it reads, for whoever has to know that by `useHasReadOnyx`. */
+const NUDGE_COVER_KEYS = [
+  ...RECAP_BAR_KEYS,
+  ONYXKEYS.SESSION_OP_REJECTIONS,
+  ONYXKEYS.PREFERENCES,
+  ONYXKEYS.USER_DATA_LIST,
+];
+
 const hasLateDrinksSelector = (rejections: OnyxEntry<SessionOpRejectionList>) =>
   !!getLateDrinkOffer(rejections);
 
@@ -127,4 +135,5 @@ function useNudgeCover(): NudgeCover {
 }
 
 export default useNudgeCover;
+export {NUDGE_COVER_KEYS};
 export type {NudgeCover};

@@ -1,4 +1,8 @@
 import type {Route} from '@react-navigation/native';
+import NAVIGATORS from '@src/NAVIGATORS';
+
+/** In front for a moment, until the navigator has mounted its first screen. */
+const NAVIGATOR_NAMES: string[] = Object.values(NAVIGATORS);
 
 /** A route as React Navigation has it, as far as it's needed here. */
 type FrontRoute = Pick<Route<string>, 'key' | 'name' | 'params'>;
@@ -44,6 +48,12 @@ function getFrontScreen(): string | undefined {
   return getFront().name;
 }
 
+/** The same, but `undefined` too while its navigator is still mounting. */
+function getMountedFrontScreen(): string | undefined {
+  const name = getFrontScreen();
+  return name && NAVIGATOR_NAMES.includes(name) ? undefined : name;
+}
+
 /** The session the screen in front was opened for, when there is one. */
 function getFrontSessionId(): string | undefined {
   const sessionId = getFront().params?.sessionId;
@@ -66,6 +76,7 @@ export {
   getFrontRouteKey,
   getFrontScreen,
   getFrontSessionId,
+  getMountedFrontScreen,
   setFrontRoute,
   subscribeToFrontRoute,
 };

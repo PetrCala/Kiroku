@@ -292,6 +292,66 @@ describe('what the app records on its own', () => {
   });
 });
 
+describe('the newest release seen', () => {
+  const unseen = {first_day_of_week: 'Monday'} as const;
+  beforeEach(() => Onyx.merge(ONYXKEYS.PREFERENCES, unseen));
+
+  it('is sent without the build number, and stored at once', async () => {
+    answer(accepted);
+    await setOffline(true);
+    Preferences.markWhatsNewSeen('1.0.8-11');
+    await settle();
+    expect(await preferences()).toEqual({
+      ...unseen,
+      whats_new_seen_version: '1.0.8',
+    });
+
+    await setOffline(false);
+    expect(mockXhr).toHaveBeenCalledTimes(1);
+    expect(mockXhr).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({whats_new_seen_version: '1.0.8'}),
+    );
+    expect(await preferences()).toEqual({
+      ...unseen,
+      whats_new_seen_version: '1.0.8',
+    });
+  });
+
+  it('stays when the server refuses it, and nobody is told', async () => {
+    answer(refused);
+    Preferences.markWhatsNewSeen('1.0.8');
+    await settle();
+
+    expect(mockXhr).toHaveBeenCalledTimes(1);
+    expect(await preferences()).toEqual({
+      ...unseen,
+      whats_new_seen_version: '1.0.8',
+    });
+    expect(await told()).toEqual([]);
+  });
+
+  it("is the server's own where that is higher", async () => {
+    // Another device had a newer version, and this one hadn't heard.
+    answer(() =>
+      Promise.resolve({
+        jsonCode: 200,
+        onyxData: [
+          {
+            onyxMethod: Onyx.METHOD.MERGE,
+            key: ONYXKEYS.PREFERENCES,
+            value: {whats_new_seen_version: '1.0.9'},
+          },
+        ],
+      }),
+    );
+    Preferences.markWhatsNewSeen('1.0.8');
+    await settle();
+
+    expect((await preferences())?.whats_new_seen_version).toBe('1.0.9');
+  });
+});
+
 describe('a name', () => {
   it('goes back to the old legal name', async () => {
     answer(refused);

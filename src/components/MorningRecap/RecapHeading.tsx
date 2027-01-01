@@ -86,7 +86,7 @@ function RecapHeading({
       // neither the app's focus ring nor the browser's.
       tabIndex={-1}
       dataSet={{programmaticFocus: true}}
-      style={[styles.recapHeading, style]}
+      style={[styles.headingWithoutRing, style]}
       testID={testID}>
       {children}
     </Text>
