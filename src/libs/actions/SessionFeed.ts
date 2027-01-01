@@ -107,8 +107,10 @@ async function fetchSessionsPage(
  * fewer sessions than asked for, or none, and still not be the last one. The
  * answer hands on the sessions it brought. The map they're merged into can't
  * stand in for them: it also holds what earlier reads left, and a merge takes
- * nothing out, neither a session that its owner has deleted or made private
- * since nor a caption or a photo that's gone from one.
+ * nothing out, neither a caption or a photo that's gone from a session nor a
+ * session that its owner has deleted or made private since. Such a session
+ * goes with the read of their calendar's window (`GoneSessions`), or when the
+ * user opens it and the server refuses it (`fetchFriendSession`).
  *
  * Not stamped with `updatesAppliedAtRead`: that marks a read of the user's own
  * sessions.
