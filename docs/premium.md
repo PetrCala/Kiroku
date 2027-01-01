@@ -165,7 +165,7 @@ None of the three shows:
 
 **None of them gets in the way of logging**, and none makes it slower:
 
-- The full-screen page comes in the first moment after the return to Home or not at all, and not once somebody has touched anything there.
+- The full-screen page comes in the first moment after the return to Home or not at all, and not once somebody has touched anything there. What a screen reader presses on Home counts as a touch, though none comes with it (`TouchArea`).
 - While it slides in, Home still takes every touch. A tap then does what it always does, the page is gone, and it doesn't count as seen. It isn't a native modal, because iOS holds all touches while one of those opens.
 - Once it's up, its two buttons take no tap for a moment. The X, a drag down and Android's back button work from the start.
 - From the tap that starts a session until Home is in front again, nothing of the ads renders or changes. They're gone when Home comes back (`src/libs/Plus/homeLook.ts` holds what they know of it).

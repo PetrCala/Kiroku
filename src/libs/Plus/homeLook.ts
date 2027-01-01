@@ -213,7 +213,7 @@ function reopenHome(): void {
   isHomeTouched = false;
 }
 
-/** A finger went down on Home, wherever on it that was. */
+/** A finger went down on Home, or a screen reader pressed something there. */
 function touchHome(): void {
   if (place !== 'front' || isHomeTouched) {
     return;
