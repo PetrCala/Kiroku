@@ -397,13 +397,19 @@ describe('SessionFeedCard', () => {
   });
 
   it('says the day itself in a list that goes back years', () => {
-    const {rerender} = render(cardWithoutMenu(makeItem(), {isDated: true}));
-    expect(screen.getByText('Advent market · Dec 13')).toBeTruthy();
-    expect(label()).toContain('Marek, Advent market, Dec 13');
+    // A day of this year has no year, so the year is held where the card's is.
+    jest.useFakeTimers({now: new Date(NOW)});
+    try {
+      const {rerender} = render(cardWithoutMenu(makeItem(), {isDated: true}));
+      expect(screen.getByText('Advent market · Dec 13')).toBeTruthy();
+      expect(label()).toContain('Marek, Advent market, Dec 13');
 
-    const older = makeItem({start_time: Date.UTC(2024, 11, 2, 18)});
-    rerender(cardWithoutMenu(older, {isDated: true}));
-    expect(screen.getByText('Advent market · Dec 2, 2024')).toBeTruthy();
+      const older = makeItem({start_time: Date.UTC(2024, 11, 2, 18)});
+      rerender(cardWithoutMenu(older, {isDated: true}));
+      expect(screen.getByText('Advent market · Dec 2, 2024')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('badges a running session and counts its time so far', () => {
