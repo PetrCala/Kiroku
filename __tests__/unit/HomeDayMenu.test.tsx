@@ -161,6 +161,8 @@ type Setup = {
   live?: DrinkingSession;
   isOn?: boolean;
   dayStartHour?: 6;
+  /** The session that was just deleted, while that can be undone */
+  deleted?: string;
 };
 
 async function show({
@@ -169,6 +171,7 @@ async function show({
   live,
   isOn = true,
   dayStartHour,
+  deleted,
 }: Setup = {}): Promise<void> {
   DSUtils.setLocalSessionCache(ONYXKEYS.ONGOING_SESSION_DATA, live);
   await Onyx.multiSet({
@@ -182,6 +185,14 @@ async function show({
       },
     }),
     ...(live && {[ONYXKEYS.ONGOING_SESSION_DATA]: live}),
+    ...(deleted && {
+      [ONYXKEYS.HELD_SESSION_DELETE]: {
+        userID: 'me',
+        sessionId: deleted,
+        sessionName: 'Sunday',
+        runID: 'now',
+      },
+    }),
   });
   // Only now: Onyx writes on real timers.
   jest.useFakeTimers({
@@ -343,6 +354,20 @@ describe('yesterday with sessions', () => {
     expect(DS.getNewSessionToEdit).not.toHaveBeenCalled();
   });
 
+  it('has nothing of one deleted a moment ago', async () => {
+    await show({sessions: {late}, deleted: 'late'});
+    expect(line('Yesterday')).toBe('Sunday, Dec 27. Add what you had');
+    await pick('Yesterday');
+    expect(DS.getNewSessionToEdit).toHaveBeenCalledTimes(1);
+    expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith('new');
+  });
+
+  it('counts the one the user is leaving', async () => {
+    mockIsLeaving = true;
+    await show({live: running('2026-12-27T19:00', '2026-12-27T23:40')});
+    expect(line('Yesterday')).toBe('Sunday, Dec 27. Add to what you logged');
+  });
+
   it('doesn’t count a session of another day', async () => {
     await show({sessions: {old: session('old', '2026-12-26T21:00')}});
     expect(line('Yesterday')).toBe('Sunday, Dec 27. Add what you had');
@@ -376,7 +401,20 @@ describe('a session running', () => {
     jest.setSystemTime(at('2026-12-28T09:00'));
     act(() => mockButton.onPress());
     expect(mockMenu.isVisible).toBe(true);
+    expect(line('Today')).toBe('First end the session from Dec 27');
     expect(DS.navigateToOngoingSessionScreen).not.toHaveBeenCalled();
+  });
+
+  it('is offered by Today when it turns up in the open menu', async () => {
+    await show();
+    await press();
+    const live = running('2026-12-28T18:50', '2026-12-28T18:55');
+    act(() => {
+      // Not awaited: the write ends on a timer, and those are faked.
+      Onyx.set(ONYXKEYS.ONGOING_SESSION_DATA, live).catch(() => {});
+    });
+    await settle();
+    expect(line('Today')).toBe('Open the running session');
   });
 
   it('doesn’t count while the user is leaving it', async () => {

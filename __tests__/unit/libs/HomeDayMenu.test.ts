@@ -57,6 +57,16 @@ describe('isLeftOver', () => {
     expect(looksLeftOver(long, '2026-12-28T08:30')).toBe(true);
   });
 
+  it('goes by the last drink, not the first', () => {
+    const long = running(
+      '2026-12-27T19:00',
+      '2026-12-27T19:00',
+      '2026-12-28T05:00',
+    );
+    expect(looksLeftOver(long, '2026-12-28T07:00')).toBe(false);
+    expect(looksLeftOver(long, '2026-12-28T09:00')).toBe(true);
+  });
+
   it('goes by the start without a drink', () => {
     const empty = running('2026-12-28T03:00');
     expect(looksLeftOver(empty, '2026-12-28T06:59')).toBe(false);

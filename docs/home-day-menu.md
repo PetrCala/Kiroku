@@ -58,6 +58,8 @@ With a left-over session the menu has the same three rows:
 | Yesterday   | Opens the left-over session when it's yesterday's. Otherwise as in 1.1 and 1.2 | Still running, last drink: 23:40 / Ještě běží, poslední drink: 23:40. Without a drink: Still running, no drinks yet / Ještě běží, zatím bez drinků |
 | Another day | As in 1.1                                                                      | As in 1.1                                                                                                                                          |
 
+If a session that isn't left over turns up while the menu is open (started on the watch or another phone), Today says "Open the running session" and opens it.
+
 **Today doesn't end the old session by itself.** The drawing had that ("Start a new session. Sunday's ends at 23:40"). Whether the app may end a session without being told to is a decision of its own, which waits for how the morning recap does. Until then Today says what has to happen first and takes you there. Before this menu, the same tap put you into the old session without saying so.
 
 ### 1.4 Which day is "today"
@@ -158,6 +160,7 @@ Two things the policy text has to say, because they differ from the events:
 
 - `start` in `POST /v1/sessions/ops`, the session a join makes, and `POST /v1/sessions/update` take `opened_from`.
 - **It never costs anybody a session.** A word the server doesn't know is dropped and the session is stored. So a newer app works with an older server, and the other way round.
+- **The server still goes first.** Its own check of the setting and its rule for friends come with that change, so `PRODUCT_EVENTS` is switched on in an environment only after its server has it.
 - The server checks the person's setting too, and drops the field without a yes. A phone that was offline while the setting was switched off elsewhere sends nothing that's kept.
 - **Friends never get it.** It's left out of every session another person is served, like the link between joined sessions.
 

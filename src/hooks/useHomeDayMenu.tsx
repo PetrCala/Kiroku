@@ -85,6 +85,7 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
   const runningSession =
     liveSession?.ongoing && !isLeavingLiveSession ? liveSession : undefined;
   const now = useNow(isEnabled && !!runningSession);
+  const [pressedAt, setPressedAt] = useState(0);
   const {startLiveDrinkingSession, createEditDrinkingSession} =
     useStartSession();
 
@@ -103,10 +104,13 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
     );
 
   const openRunningSession = () => {
+    // By the clock at the press: the last render can be hours old. Kept for the
+    // rows, which would otherwise wait for the next minute.
+    const pressTime = Date.now();
+    setPressedAt(pressTime);
     if (
       !runningSession ||
-      // By the clock at the press: the last render can be hours old.
-      isLeftOver(runningSession, Date.now(), getDeviceTimezone())
+      isLeftOver(runningSession, pressTime, getDeviceTimezone())
     ) {
       return false;
     }
@@ -126,12 +130,24 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
     dayStartHour,
   );
 
-  // The menu only opens over a running session when that one looks left over.
-  const leftOverDay = runningSession && liveDay;
-  const isLeftOverFromYesterday = leftOverDay === yesterday;
+  const userID = auth.currentUser?.uid;
+
+  if (!isEnabled) {
+    return {
+      menuItems: [],
+      isOpeningRunningSession: false,
+      openRunningSession: () => false,
+      dayList: null,
+    };
+  }
+
+  const isRunningLeftOver =
+    !!runningSession &&
+    isLeftOver(runningSession, Math.max(now, pressedAt), getDeviceTimezone());
+  const isRunningFromYesterday = !!runningSession && liveDay === yesterday;
 
   const openYesterday = () => {
-    if (isLeftOverFromYesterday) {
+    if (isRunningFromYesterday) {
       startLiveDrinkingSession(PLUS_YESTERDAY).catch(() => {});
       return;
     }
@@ -143,7 +159,7 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
   };
 
   const describeYesterday = () => {
-    if (runningSession && isLeftOverFromYesterday) {
+    if (runningSession && isRunningFromYesterday) {
       const lastDrink = getSessionEntries(runningSession).at(-1);
       return lastDrink
         ? translate('startSession.dayMenu.stillRunning', {
@@ -159,21 +175,26 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
     );
   };
 
+  const describeToday = () => {
+    if (isRunningLeftOver && liveDay) {
+      return translate('startSession.dayMenu.endFirst', {
+        day: sayDay(liveDay, translate('startSession.dayMenu.shortDayFormat')),
+      });
+    }
+    // One that came from another device while the menu was open.
+    return runningSession
+      ? translate('startSession.openRunningSession')
+      : translate('startSession.dayMenu.todayDescription', {
+          day: sayDay(today, translate('startSession.dayMenu.dayFormat')),
+        });
+  };
+
   const menuItems: PopoverMenuItem[] = [
     {
       label: translate('startSession.dayMenu.title'),
       icon: KirokuIcons.Stopwatch,
       text: translate('startSession.dayMenu.today'),
-      description: leftOverDay
-        ? translate('startSession.dayMenu.endFirst', {
-            day: sayDay(
-              leftOverDay,
-              translate('startSession.dayMenu.shortDayFormat'),
-            ),
-          })
-        : translate('startSession.dayMenu.todayDescription', {
-            day: sayDay(today, translate('startSession.dayMenu.dayFormat')),
-          }),
+      description: describeToday(),
       onSelected: () => {
         startLiveDrinkingSession(PLUS_TODAY).catch(() => {});
       },
@@ -198,17 +219,14 @@ function useHomeDayMenu(isEnabled: boolean): HomeDayMenu {
     numberOfLinesDescription: 2,
   }));
 
-  const userID = auth.currentUser?.uid;
-
   return {
     menuItems,
-    isOpeningRunningSession:
-      !!runningSession && !isLeftOver(runningSession, now, getDeviceTimezone()),
+    isOpeningRunningSession: !!runningSession && !isRunningLeftOver,
     openRunningSession,
     // Mounted from the first time it's needed, and then kept, so that it can
     // close with its animation and come back after one of its sessions.
     dayList:
-      isEnabled && listDay && userID && preferences ? (
+      listDay && userID && preferences ? (
         <DayDrillDownSheet
           userID={userID}
           isVisible={isListVisible}

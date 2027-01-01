@@ -380,4 +380,24 @@ describe('holding the day of the running session', () => {
       RUNNING,
     );
   });
+
+  it('knows only the stored sessions with the flag off, as before', async () => {
+    await open({isOn: false, live: RUNNING});
+    hold(TODAY);
+    expectNewEntry(TODAY, 'calendar_hold');
+  });
+});
+
+it('never puts another session in the place of the running one', async () => {
+  // Flagged as running on the server, but nobody is logging into it.
+  const orphan = session('orphan', '2026-12-10T20:00', {ongoing: true});
+  await open({sessions: {orphan, live: RUNNING}, live: RUNNING});
+  hold('2026-12-10');
+  await settle();
+  expect(DS.navigateToEditSessionScreen).toHaveBeenCalledWith('orphan', {
+    ...orphan,
+    ongoing: false,
+  });
+  expect(DS.updateLocalData).not.toHaveBeenCalled();
+  expect(DS.navigateToOngoingSessionScreen).not.toHaveBeenCalled();
 });
