@@ -99,6 +99,10 @@ type UseDrinkingSessionsFetchReturn = {
  * `data` becomes `undefined` the instant a viewer loses access: the UI can no
  * longer show sessions it cached while previously allowed.
  *
+ * A single session that somebody else has deleted or made private goes with
+ * the next answer: it takes out of their map what it no longer carries from the
+ * window (`GoneSessions`).
+ *
  * When the calendar widens (via `loadUpTo` of `useLazyMarkedDates`) the Onyx
  * depth bumps and this hook re-issues the read with an earlier `from`. A request
  * token guards the loading flags so a stale in-flight widen does not clear them

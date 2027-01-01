@@ -13,6 +13,13 @@ type OpenFriendDrinkingSessionsParams = {
    * applied when the read was made (`SessionHistory.getAppliedUpdateCount`).
    */
   updatesAppliedAtRead?: number;
+  /**
+   * A friend's window only, and never sent: how many answers with somebody
+   * else's sessions this run had applied when the read was made
+   * (`GoneSessions.getAnswersApplied`). Without it the answer takes nothing
+   * out of their map.
+   */
+  sessionAnswersAtRead?: number;
 };
 
 export default OpenFriendDrinkingSessionsParams;

@@ -62,6 +62,7 @@ import {
   isSharedSession,
   isSharedSessionsEnabled,
 } from '@libs/SharedSessionUtils';
+import * as GoneSessions from '@libs/GoneSessions';
 import * as SessionHistory from '@libs/SessionHistory';
 import {withPhotosOf} from '@libs/SessionRebase';
 import * as SessionWindow from '@libs/SessionWindow';
@@ -3453,12 +3454,21 @@ async function navigateToEditSessionScreen(
  * sessions they cached while previously allowed (Kiroku #786). Both flow through
  * the standard `SaveResponseInOnyx` pipeline; this returns the promise so the
  * fetch hook can clear its own loading state once the round-trip settles.
+ *
+ * The answer holds every session from `from` on that the user may see. So it
+ * also takes out of the friend's map what it no longer carries from that range:
+ * a session they have deleted or made private since (`GoneSessions`). The read
+ * says when it was made for that (`sessionAnswersAtRead`, never sent).
  */
 function openFriendDrinkingSessions(
   userID: UserID,
   from: number,
 ): Promise<void | Response> {
-  const parameters: OpenFriendDrinkingSessionsParams = {userID, from};
+  const parameters: OpenFriendDrinkingSessionsParams = {
+    userID,
+    from,
+    sessionAnswersAtRead: GoneSessions.getAnswersApplied(),
+  };
   // eslint-disable-next-line rulesdir/no-api-side-effects-method
   return API.makeRequestWithSideEffects(
     READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,

@@ -1,5 +1,6 @@
 import type {OnyxUpdate} from 'react-native-onyx';
 import Onyx from 'react-native-onyx';
+import * as GoneSessions from '@libs/GoneSessions';
 import * as SessionHistory from '@libs/SessionHistory';
 import type {Merge} from 'type-fest';
 import {SIDE_EFFECT_REQUEST_COMMANDS, WRITE_COMMANDS} from '@libs/API/types';
@@ -252,6 +253,14 @@ function withSessionsBookkeeping(
   };
 }
 
+/** The writes still pending: the one in flight, then the queue in send order. */
+function getPendingWrites(): Request[] {
+  const inFlight = PersistedRequests.getOngoingRequest();
+  return inFlight
+    ? [inFlight, ...PersistedRequests.getAll()]
+    : PersistedRequests.getAll();
+}
+
 /**
  * A read's onyxData with the rebase data (`Request.rebaseData`) of every write
  * that is still pending on top of it, the one in flight first and then the
@@ -278,10 +287,7 @@ function withPendingWrites(onyxData: OnyxUpdate[]): OnyxUpdate[] {
   if (onyxData.length === 0) {
     return onyxData;
   }
-  const inFlight = PersistedRequests.getOngoingRequest();
-  const pending = inFlight
-    ? [inFlight, ...PersistedRequests.getAll()]
-    : PersistedRequests.getAll();
+  const pending = getPendingWrites();
   const touchedKeys = new Set<string>(onyxData.map(update => update.key));
   const rebaseData = pending
     .map(request =>
@@ -354,6 +360,38 @@ function withoutUnheldSessionPieces(updates: OnyxUpdate[]): OnyxUpdate[] {
       QueuedOnyxUpdates.hasQueuedUpdate(update =>
         bringsSession([update], userID, sessionId),
       ),
+  );
+}
+
+/**
+ * A read's onyxData without the sessions of somebody else that its answer
+ * shows are gone (`GoneSessions`). A session stays when something that still
+ * waits says anything about it: a pending write, or an answer in the queue.
+ */
+function withoutGoneSessions(
+  request: Request,
+  response: Response,
+  onyxData: OnyxUpdate[],
+): OnyxUpdate[] {
+  const pending = getPendingWrites();
+  return GoneSessions.withoutGoneSessions(
+    request,
+    response,
+    onyxData,
+    (userID, sessionId) => {
+      const names = (update: OnyxUpdate) =>
+        GoneSessions.namesSession(update, userID, sessionId);
+      return (
+        pending.some(write =>
+          [
+            write.rebaseData,
+            write.successData,
+            write.failureData,
+            write.finallyData,
+          ].some(updates => updates?.some(names)),
+        ) || QueuedOnyxUpdates.hasQueuedUpdate(names)
+      );
+    },
   );
 }
 
@@ -434,7 +472,11 @@ function applyHTTPSOnyxUpdates(
     if (isWrite) {
       return bookkeptOnyxData;
     }
-    return withPendingWrites(withoutUnheldSessionPieces(bookkeptOnyxData));
+    return withPendingWrites(
+      withoutUnheldSessionPieces(
+        withoutGoneSessions(request, response, bookkeptOnyxData),
+      ),
+    );
   };
   const successData = request.successData
     ? resolveResponseTemplates(request.successData, response)

@@ -47,9 +47,10 @@ const NO_SESSIONS: DrinkingSessionList = {};
  * (docs/session-feed.md, 10), and the pagination of their history.
  *
  * Their sessions are in `cachedDrinkingSessions[userID]`, the map their
- * calendar fills too. But that map only ever grows: a read merges into it, so
- * a session its owner has deleted or made private since stays there until the
- * whole map is dropped, and so does a caption or a photo that's gone from one.
+ * calendar fills too. But a read merges into that map, and a merge takes
+ * nothing out. A session its owner has deleted or made private since stays
+ * there until the calendar's window read covers it (`GoneSessions`) or the
+ * user opens it, and a caption or a photo that's gone from one stays too.
  * A card would still show them. So, as on Home, every visit reads from the
  * top, and the list is what these reads brought, as they brought it. The map
  * only says which of those sessions the device still holds: one that's taken
