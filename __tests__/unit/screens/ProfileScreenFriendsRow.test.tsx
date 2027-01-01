@@ -130,6 +130,15 @@ jest.mock('@components/ManageFriendPopover', () => ({
   __esModule: true,
   default: () => null,
 }));
+// The row is above the person's sessions, which have a test of their own.
+jest.mock('@components/SessionFeed/ProfileSessionFeed', () => ({
+  __esModule: true,
+  default: ({header}: {header: React.ReactNode}) => header,
+}));
+jest.mock('@components/Pressable', () => ({
+  __esModule: true,
+  PressableWithoutFeedback: () => null,
+}));
 jest.mock('@components/Social/FriendPrivacyStatus', () => ({
   __esModule: true,
   default: () => null,

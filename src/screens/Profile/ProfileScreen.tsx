@@ -51,6 +51,10 @@ import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
 import useToday from '@hooks/useToday';
+import useFeatureFlag from '@hooks/useFeatureFlag';
+import useTheme from '@hooks/useTheme';
+import {PressableWithoutFeedback} from '@components/Pressable';
+import ProfileSessionFeed from '@components/SessionFeed/ProfileSessionFeed';
 import CONST from '@src/CONST';
 
 type ProfileScreenProps = StackScreenProps<
@@ -69,8 +73,12 @@ function ProfileScreen({route}: ProfileScreenProps) {
   // `useDrinkingSessionsFetch`.
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const theme = useTheme();
   const StyleUtils = useStyleUtils();
   const {isOffline} = useNetwork();
+  // With the feed on, the person's sessions follow the calendar as its cards
+  // (docs/session-feed.md, 10). Switched off remotely, the profile is as it was.
+  const isFeedOn = useFeatureFlag('SESSION_FEED');
   const {userData, isLoading: isProfileFetchLoading} = useFriendProfile(userID);
   const {
     preferences,
@@ -301,11 +309,12 @@ function ProfileScreen({route}: ProfileScreenProps) {
     Profile.openFriendList(user.uid);
   }, [user, userID]);
 
+  const headerTitle = translate(
+    isFriend ? 'profileScreen.titleNotSelf' : 'profileScreen.title',
+  );
   const header = (
     <HeaderWithBackButton
-      title={translate(
-        isFriend ? 'profileScreen.titleNotSelf' : 'profileScreen.title',
-      )}
+      title={headerTitle}
       onBackButtonPress={Navigation.goBack}
     />
   );
@@ -385,141 +394,183 @@ function ProfileScreen({route}: ProfileScreenProps) {
     );
   }
 
+  // The person's calendar is showing, and so may their sessions. The cards wait
+  // for the navigation slide, as the calendar does.
+  const hasCalendar = !!preferences && !hasNoSessions;
+  const canShowSessions = hasCalendar && didScreenTransitionEnd;
+
+  const content = (
+    <>
+      {user?.uid === userID && (
+        <Button
+          icon={KirokuIcons.Gear}
+          iconFill={StyleUtils.getIconFillColor()}
+          style={[styles.editProfileIndicator, styles.bgTransparent]}
+          onPress={() => Navigation.navigate(ROUTES.SETTINGS_ACCOUNT)}
+        />
+      )}
+      <ProfileOverview
+        userID={userID}
+        profileData={profileData} // For live propagation of current user
+      />
+      {!!shouldShowFriendsRow && (
+        <View style={[styles.profileFriendsInfoContainer, styles.borderBottom]}>
+          <View style={[styles.flexGrow1, styles.flexRow]}>
+            <Text>{friendCountLabel}</Text>
+            <Text style={styles.ml2}>{friendCountText}</Text>
+          </View>
+          <Button
+            text={translate(
+              isSelf || isFriend
+                ? 'profileScreen.seeAllFriends'
+                : 'profileScreen.seeCommonFriends',
+            )}
+            style={[styles.bgTransparent, styles.p0]}
+            textStyles={styles.link}
+            onPress={onSeeAllFriendsButtonPress}
+          />
+        </View>
+      )}
+      <View style={styles.ph2}>
+        {/* What moves up under the finger once it's answered is the private
+              notice, and that can't be pressed. "Add friend" could be, and would
+              ask somebody who was only just declined. So where a request was
+              waiting it stays away for the rest of the visit. */}
+        {!isSelf && <FriendRequestAnswer userID={userID} />}
+        {!isSelf && askedDuringVisit !== userID && !!profileData && (
+          <AddFriendButton userID={userID} name={profileData.display_name} />
+        )}
+        {!!(isReadingPreferences || isReadingSessions) && (
+          <>
+            <MonthlyOverviewCardSkeleton />
+            <SessionsCalendarCompactSkeleton />
+          </>
+        )}
+        {!!haveSessionsFailed && (
+          <View style={[styles.alignItemsCenter, styles.ph5, styles.mt5]}>
+            <Text style={[styles.textHeadlineH1, styles.textAlignCenter]}>
+              {translate('profileScreen.sessionsUnavailableTitle')}
+            </Text>
+            {tryAgainButton}
+          </View>
+        )}
+        {!!hasCalendar && (
+          <>
+            {didScreenTransitionEnd ? (
+              <MonthlyOverviewCard
+                stats={profileStats}
+                showWeeklyUnits={false}
+                showMonthComparison
+                interactive={isSelf}
+                showArrow={isSelf}
+              />
+            ) : (
+              <MonthlyOverviewCardSkeleton />
+            )}
+            {didScreenTransitionEnd ? (
+              <SessionsCalendar
+                userID={userID}
+                visibleDate={calendarVisibleDate}
+                onDateChange={onDateChange}
+                drinkingSessionData={drinkingSessionData}
+                preferences={preferences}
+                isFetchingOlderMonths={isFetchingOlderMonths}
+              />
+            ) : (
+              <SessionsCalendarCompactSkeleton />
+            )}
+          </>
+        )}
+        {!!isPrivateProfile && (
+          <View
+            style={[
+              styles.alignItemsCenter,
+              styles.justifyContentCenter,
+              styles.ph5,
+              styles.mt5,
+            ]}>
+            <Icon
+              src={KirokuIcons.Lock}
+              fill={StyleUtils.getIconFillColor()}
+              medium
+            />
+            <Text
+              style={[
+                styles.textHeadlineH1,
+                styles.textAlignCenter,
+                styles.mt2,
+              ]}>
+              {translate('profileScreen.privateTitle')}
+            </Text>
+            <Text
+              style={[
+                styles.textNormal,
+                styles.textSupporting,
+                styles.textAlignCenter,
+                styles.mt2,
+              ]}>
+              {translate('profileScreen.privateMessage')}
+            </Text>
+          </View>
+        )}
+      </View>
+      {!isSelf && <FriendPrivacyStatus friendId={userID} isFriend={isFriend} />}
+    </>
+  );
+
   return (
     <ScreenWrapper
       testID={ProfileScreen.displayName}
       onEntryTransitionEnd={onEntryTransitionEnd}>
-      {header}
-      <ScrollView
-        style={[styles.flexGrow1, styles.mnw100]}
-        showsVerticalScrollIndicator={false}>
-        {user?.uid === userID && (
-          <Button
-            icon={KirokuIcons.Gear}
-            iconFill={StyleUtils.getIconFillColor()}
-            style={[styles.editProfileIndicator, styles.bgTransparent]}
-            onPress={() => Navigation.navigate(ROUTES.SETTINGS_ACCOUNT)}
+      {isFeedOn ? (
+        <>
+          {/* Under a list that pages nobody gets to its end, so "Manage"
+              is up here. */}
+          <HeaderWithBackButton
+            title={headerTitle}
+            onBackButtonPress={Navigation.goBack}
+            customRightButton={
+              !isSelf && (
+                <PressableWithoutFeedback
+                  accessibilityLabel={translate('common.manage')}
+                  accessibilityRole={CONST.ROLE.BUTTON}
+                  onPress={() => setManageFriendModalVisible(true)}
+                  style={styles.iconTouchTarget}
+                  testID="profile-manage">
+                  <Icon src={KirokuIcons.ThreeDots} fill={theme.heading} />
+                </PressableWithoutFeedback>
+              )
+            }
           />
-        )}
-        <ProfileOverview
-          userID={userID}
-          profileData={profileData} // For live propagation of current user
-        />
-        {!!shouldShowFriendsRow && (
-          <View
-            style={[styles.profileFriendsInfoContainer, styles.borderBottom]}>
-            <View style={[styles.flexGrow1, styles.flexRow]}>
-              <Text>{friendCountLabel}</Text>
-              <Text style={styles.ml2}>{friendCountText}</Text>
-            </View>
-            <Button
-              text={translate(
-                isSelf || isFriend
-                  ? 'profileScreen.seeAllFriends'
-                  : 'profileScreen.seeCommonFriends',
-              )}
-              style={[styles.bgTransparent, styles.p0]}
-              textStyles={styles.link}
-              onPress={onSeeAllFriendsButtonPress}
-            />
-          </View>
-        )}
-        <View style={styles.ph2}>
-          {/* What moves up under the finger once it's answered is the private
-              notice, and that can't be pressed. "Add friend" could be, and would
-              ask somebody who was only just declined. So where a request was
-              waiting it stays away for the rest of the visit. */}
-          {!isSelf && <FriendRequestAnswer userID={userID} />}
-          {!isSelf && askedDuringVisit !== userID && !!profileData && (
-            <AddFriendButton userID={userID} name={profileData.display_name} />
-          )}
-          {!!(isReadingPreferences || isReadingSessions) && (
-            <>
-              <MonthlyOverviewCardSkeleton />
-              <SessionsCalendarCompactSkeleton />
-            </>
-          )}
-          {!!haveSessionsFailed && (
-            <View style={[styles.alignItemsCenter, styles.ph5, styles.mt5]}>
-              <Text style={[styles.textHeadlineH1, styles.textAlignCenter]}>
-                {translate('profileScreen.sessionsUnavailableTitle')}
-              </Text>
-              {tryAgainButton}
-            </View>
-          )}
-          {!!preferences && !hasNoSessions && (
-            <>
-              {didScreenTransitionEnd ? (
-                <MonthlyOverviewCard
-                  stats={profileStats}
-                  showWeeklyUnits={false}
-                  showMonthComparison
-                  interactive={isSelf}
-                  showArrow={isSelf}
+          <ProfileSessionFeed
+            key={userID}
+            userID={userID}
+            isOwn={isSelf}
+            header={content}
+            isReady={canShowSessions}
+            profile={profileData}
+            preferences={preferences}
+          />
+        </>
+      ) : (
+        <>
+          {header}
+          <ScrollView
+            style={[styles.flexGrow1, styles.mnw100]}
+            showsVerticalScrollIndicator={false}>
+            {content}
+            <View style={[styles.flexRow, styles.justifyContentEnd]}>
+              {user?.uid !== userID && (
+                <Button
+                  text={translate('common.manage')}
+                  style={styles.m2}
+                  onPress={() => setManageFriendModalVisible(true)}
                 />
-              ) : (
-                <MonthlyOverviewCardSkeleton />
               )}
-              {didScreenTransitionEnd ? (
-                <SessionsCalendar
-                  userID={userID}
-                  visibleDate={calendarVisibleDate}
-                  onDateChange={onDateChange}
-                  drinkingSessionData={drinkingSessionData}
-                  preferences={preferences}
-                  isFetchingOlderMonths={isFetchingOlderMonths}
-                />
-              ) : (
-                <SessionsCalendarCompactSkeleton />
-              )}
-            </>
-          )}
-          {!!isPrivateProfile && (
-            <View
-              style={[
-                styles.alignItemsCenter,
-                styles.justifyContentCenter,
-                styles.ph5,
-                styles.mt5,
-              ]}>
-              <Icon
-                src={KirokuIcons.Lock}
-                fill={StyleUtils.getIconFillColor()}
-                medium
-              />
-              <Text
-                style={[
-                  styles.textHeadlineH1,
-                  styles.textAlignCenter,
-                  styles.mt2,
-                ]}>
-                {translate('profileScreen.privateTitle')}
-              </Text>
-              <Text
-                style={[
-                  styles.textNormal,
-                  styles.textSupporting,
-                  styles.textAlignCenter,
-                  styles.mt2,
-                ]}>
-                {translate('profileScreen.privateMessage')}
-              </Text>
             </View>
-          )}
-        </View>
-        {!isSelf && (
-          <FriendPrivacyStatus friendId={userID} isFriend={isFriend} />
-        )}
-        <View style={[styles.flexRow, styles.justifyContentEnd]}>
-          {user?.uid !== userID && (
-            <Button
-              text={translate('common.manage')}
-              style={styles.m2}
-              onPress={() => setManageFriendModalVisible(true)}
-            />
-          )}
-        </View>
-      </ScrollView>
+          </ScrollView>
+        </>
+      )}
       <ManageFriendPopover
         isVisible={manageFriendModalVisible}
         onClose={() => setManageFriendModalVisible(false)}

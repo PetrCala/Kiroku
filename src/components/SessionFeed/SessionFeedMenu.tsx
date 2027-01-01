@@ -34,6 +34,9 @@ type SessionFeedMenuProps = {
   /** Whether it opens from a joint card, where the user can also leave */
   isOnJoinedCard?: boolean;
 
+  /** Whether it opens on the owner's profile, which it then doesn't offer */
+  isOnProfile?: boolean;
+
   onClose: () => void;
 };
 
@@ -49,6 +52,7 @@ function SessionFeedMenu({
   preferences,
   isVisible,
   isOnJoinedCard = false,
+  isOnProfile = false,
   onClose,
 }: SessionFeedMenuProps) {
   const styles = useThemeStyles();
@@ -69,14 +73,19 @@ function SessionFeedMenu({
   );
 
   const getFriendMenuItems = (): PopoverMenuItem[] => [
-    {
-      text: translate('homeScreen.feed.menu.openProfile', {
-        displayName: ownerName,
-      }),
-      icon: KirokuIcons.Person,
-      iconFill: theme.icon,
-      onSelected: () => Navigation.navigate(ROUTES.PROFILE.getRoute(ownerID)),
-    },
+    ...(isOnProfile
+      ? []
+      : [
+          {
+            text: translate('homeScreen.feed.menu.openProfile', {
+              displayName: ownerName,
+            }),
+            icon: KirokuIcons.Person,
+            iconFill: theme.icon,
+            onSelected: () =>
+              Navigation.navigate(ROUTES.PROFILE.getRoute(ownerID)),
+          },
+        ]),
     {
       text: translate('homeScreen.feed.menu.report'),
       icon: KirokuIcons.Info,

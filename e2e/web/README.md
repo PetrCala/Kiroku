@@ -26,6 +26,12 @@ flows the web surface can exercise:
 - **Your own sessions** (`own-sessions.spec.ts`): with `SESSION_FEED` on, a day
   on the Home calendar opens all of the user's sessions as feed cards. Covers
   landing on the day, the search, and deleting from a card with the undo.
+- **Sessions on a profile** (`profile-sessions.spec.ts`): with `SESSION_FEED`
+  on, a friend's sessions follow their calendar as feed cards. Covers the pages
+  it reads, a photo card, the end of the list, a session the device still holds
+  and the server no longer sends, the card's menu, "Manage" in the header bar,
+  and the profile as it was with the flag off. The friend is made up in the
+  page, and every write is answered there.
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.

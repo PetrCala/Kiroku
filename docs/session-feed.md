@@ -398,3 +398,33 @@ What differs from Home:
 - **The search** stays above the list. It looks in the name, the caption, the note, the drinks and the date, in the language of the app, without case and diacritics. Every word has to match: "dec wine" is every December session with wine. It runs on the device, which holds the whole history soon after launch. Until then it reads the rest first, and says so when that fails. Clearing it goes back to the day the user was at.
 - **A swipe to the right goes back**, from anywhere on the list. On photos that swipe sideways it turns them back instead. On iOS a card's first photo lets it through, since there's nothing before it.
 - **No totals or counts**, not even over the results (F8).
+
+## 10. The sessions on a profile
+
+A profile shows that person's sessions under their calendar, as the cards of Home's feed: your own profile and a friend's alike (Petr, 2026-12-15 and 2027-01-01: "pretty much filtered feed to them only"; [Kiroku#2017](https://github.com/PetrCala/Kiroku/issues/2017)). It comes with the `SESSION_FEED` flag. Switched off remotely, the profile is as it was before. The code is `ProfileSessionFeed` and `useProfileSessions`, with `useOwnSessionPages` (Home's) and `useFriendSessionPages` behind them.
+
+The profile's own parts (the overview, the friends row, the month card, the calendar) are the header of one list, and the cards are its rows, as on Home.
+
+What differs from Home:
+
+- **One person's sessions.** No cards of several people, no people you may know, and nothing about what's new. A card seen here still counts as new on Home. (**Proposal**)
+- **Only where the calendar is.** A private profile, a blocked one and one that couldn't be loaded have no cards. When the server stops giving somebody's sessions (unfriended, blocked, hidden), the cards go with the calendar, also in the middle of a scroll. Without any sessions there's nothing under the calendar (§8.2).
+- **The running session.** A friend's is there, as live. Your own isn't until it's over, as on Home. (**Proposal**)
+- **"..." on a friend's card** has "Report this session" only: "Open Marek's profile" would open the page you're on. Your own cards keep their menu (§8.9).
+- **"Manage"** is a "..." in the header bar. It used to be the last thing on the profile, and a list that loads more as you scroll has no end to put it at. (**Proposal**)
+- **The end of the list** says "That's every session you've logged." on your own profile and "No older sessions." on a friend's. Never "every session" there: the ones they keep private aren't in it, and the line mustn't say so either way.
+- **The day** is how long ago, as on Home, not the date as in the list of your own sessions (§9). (**Proposal**)
+
+**How it pages.** Nothing changes on the server: both kinds of profile read `GET /v1/users/:uid/sessions`, 20 sessions at a time.
+
+- **Your own** cards come from `cachedDrinkingSessions`, as your side of Home's feed does, through the same hook. Your own writes keep that map right.
+- **A friend's** map can be out of date. Every read merges into it, and nothing takes a session out that its owner has deleted or made private since. Nor does a caption or a photo go that's been taken off a session. So a friend's list is read from the top on every visit, as Home's feed is, and it shows only the sessions those reads brought, as they brought them. That costs one more request for each visit, next to the calendar's.
+- **Until the first answer** a friend's list shows what the device holds, so the cards are there at once, and offline too. The answer then takes out what's no longer theirs to show.
+- **The calendar above** still reads the map as it is. A day can keep its colour for a session that the list no longer has, until the friend's sessions are dropped from the device.
+- **A page with nothing to show.** The server leaves a friend's private sessions out of a page after it has cut it, so a page can come empty and still not be the last one. The reading then goes on by itself, 100 at a time, until a page brings something or none is left.
+- **A page that didn't come** is asked for again on the next scroll to the end, or when the connection is back. A list without cards has no end to scroll to, so after a server error it stays empty until the profile is opened again.
+- **Once per visit.** The list isn't read again while the profile stays open. (**Proposal**)
+
+Each photo card of a friend asks for its signed urls itself (`useFeedPhotos`).
+
+Not part of this: opening a session from a friend's day overview, whose rows still can't be tapped.

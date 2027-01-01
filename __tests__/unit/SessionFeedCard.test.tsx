@@ -935,13 +935,14 @@ describe('the photos of a card', () => {
 });
 
 describe('SessionFeedMenu', () => {
-  const renderMenu = (item: SessionFeedItem) =>
+  const renderMenu = (item: SessionFeedItem, isOnProfile = false) =>
     render(
       <SessionFeedMenu
         item={item}
         profile={profile}
         preferences={undefined}
         isVisible
+        isOnProfile={isOnProfile}
         onClose={jest.fn()}
       />,
     );
@@ -1020,6 +1021,21 @@ describe('SessionFeedMenu', () => {
     expect(Navigation.navigate).toHaveBeenLastCalledWith(
       'profile/ann/report?sessionId=s1',
     );
+  });
+
+  it("doesn't offer a friend's profile on that profile", () => {
+    renderMenu(makeItem(), true);
+    expect(rows()).toEqual(['homeScreen.feed.menu.report']);
+  });
+
+  it('is the same for your own session on your profile', () => {
+    renderMenu(makeItem({}, true), true);
+    expect(rows()).toEqual([
+      'sessionMenu.edit',
+      'sessionMenu.addPhotos',
+      'sessionMenu.makePrivate',
+      'sessionMenu.delete',
+    ]);
   });
 });
 

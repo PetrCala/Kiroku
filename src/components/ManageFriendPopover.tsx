@@ -1,5 +1,4 @@
 import React, {useCallback, useRef} from 'react';
-import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import type {OnyxEntry} from 'react-native-onyx';
 import * as Block from '@userActions/Block';
@@ -177,8 +176,10 @@ function ManageFriendPopover({
     })();
   };
 
+  // Only modals, so nothing here takes part in the screen's layout. A view that
+  // grows would take half the height from a list beside it.
   return (
-    <View style={styles.flexGrow1}>
+    <>
       <PopoverMenu
         headerText={translate(
           isFriend ? 'profileScreen.manageFriend' : 'common.manage',
@@ -212,7 +213,7 @@ function ManageFriendPopover({
         onConfirm={handleBlock}
         danger
       />
-    </View>
+    </>
   );
 }
 
