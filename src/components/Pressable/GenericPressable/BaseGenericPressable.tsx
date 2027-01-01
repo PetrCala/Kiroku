@@ -9,6 +9,7 @@ import React, {
 import type {GestureResponderEvent, View} from 'react-native';
 // eslint-disable-next-line no-restricted-imports
 import {Pressable} from 'react-native';
+import useNoticePress from '@hooks/useNoticePress';
 import useSingleExecution from '@hooks/useSingleExecution';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -48,6 +49,7 @@ function GenericPressable(
   const styles = useThemeStyles();
   const StyleUtils = useStyleUtils();
   const {isExecuting, singleExecution} = useSingleExecution();
+  const noticePress = useNoticePress();
   const isScreenReaderActive = Accessibility.useScreenReaderStatus();
   const [hitSlop, onLayout] = Accessibility.useAutoHitSlop();
   const [isHovered, setIsHovered] = useState(false);
@@ -104,6 +106,8 @@ function GenericPressable(
 
   const onPressHandler = useCallback(
     (event?: GestureResponderEvent | KeyboardEvent) => {
+      // Before it does anything. A screen reader gets here without a touch.
+      noticePress(event);
       if (isDisabled || !interactive) {
         return;
       }
@@ -126,6 +130,7 @@ function GenericPressable(
       ref,
       isDisabled,
       interactive,
+      noticePress,
     ],
   );
 

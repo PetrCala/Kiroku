@@ -1,6 +1,5 @@
 import {createStackNavigator} from '@react-navigation/stack';
 import React, {memo, useEffect, useMemo, useRef} from 'react';
-import {View} from 'react-native';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useThemeStyles from '@hooks/useThemeStyles';
 import * as App from '@userActions/App';
@@ -24,6 +23,7 @@ import PushNotificationManager from '@components/PushNotifications/PushNotificat
 import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import RecapEndedBar from '@components/RecapEndedBar';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
+import TouchArea from '@components/TouchArea';
 import WhatsNewHost from '@components/WhatsNew/WhatsNewHost';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
@@ -123,13 +123,12 @@ const modalScreenListeners = {
   },
 };
 
-// Hears of a touch on any screen before the screen does, and lets it have it.
-// Somebody who has begun to do something gets no recap over it, and no screen
-// of a release.
+// A touch on any screen, or a press by a screen reader (`TouchArea`). Somebody
+// who has begun to do something gets no recap over it, and no screen of a
+// release.
 const noticeTouch = () => {
   RecapOpening.endChance('touch');
   WhatsNewOpening.noticeTouch();
-  return false;
 };
 
 function AuthScreensContent() {
@@ -251,9 +250,9 @@ function AuthScreensContent() {
   }, []);
 
   return (
-    <View
+    <TouchArea
       style={styles.rootNavigatorContainerStyles(shouldUseNarrowLayout)}
-      onStartShouldSetResponderCapture={noticeTouch}>
+      onTouch={noticeTouch}>
       <RootStack.Navigator screenOptions={screenOptions.centralPaneNavigator}>
         <RootStack.Screen
           name={NAVIGATORS.BOTTOM_TAB_NAVIGATOR}
@@ -365,7 +364,7 @@ function AuthScreensContent() {
       <PendingFriendInviteGuard />
       <TermsReConsentGuard />
       <MorningRecapGuard />
-    </View>
+    </TouchArea>
   );
 }
 
