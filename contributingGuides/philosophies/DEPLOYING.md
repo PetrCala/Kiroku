@@ -38,7 +38,7 @@ Every staging release candidate is one open issue labeled [`StagingDeployCash`](
 
 ### Lock staging while validating a candidate
 
-Add the `🔐 LockCashDeploys 🔐` label to the open checklist to freeze the candidate. The lock workflow waits for running staging deploys to finish, then comments that QA can begin. While locked, PRs still merge to `master` but don't deploy. They go out with the next cycle.
+Add the `🔐 LockCashDeploys 🔐` label to the open checklist to freeze the candidate. The lock workflow waits for running staging deploys to finish, then comments that QA can begin. While locked, PRs still merge to `master` but don't deploy. They go out with the next cycle. So merge the [release notes](#the-release-notes-have-to-be-in-the-last-staging-build) first, and lock once `staging` has them.
 
 ### Deploy blockers prevent production promotion
 
@@ -46,14 +46,38 @@ If staging has a severe issue that production doesn't, create or find the GitHub
 
 ### Production is triggered by closing StagingDeployCash
 
-1. Verify the iOS and Android builds.
-2. Check all PRs, blockers and verification boxes.
-3. Add a final comment starting with `:shipit:`.
-4. Close the issue.
+1. Check that [this version's release notes are in its last staging build](#the-release-notes-have-to-be-in-the-last-staging-build), and that the build has finished.
+2. Verify the iOS and Android builds.
+3. Check all PRs, blockers and verification boxes.
+4. Add a final comment starting with `:shipit:`.
+5. Close the issue.
 
 `finishReleaseCycle` reopens the issue if the person closing it lacks write access, a box is unchecked or the last comment isn't `:shipit:`. Otherwise it promotes `staging -> production`, bumps `PATCH` on `master` and starts the next staging cycle.
 
 iOS is submitted with automatic release off and phased release on. An approved version waits as Pending Developer Release until you release it in App Store Connect, and then ramps over Apple's 7 days.
+
+#### The release notes have to be in the last staging build
+
+The app carries its own release notes, one file per version in `src/libs/WhatsNew/notes/` ([`docs/whats-new.md`](../../docs/whats-new.md), section 5). **The production deploy ships what staging built.** Notes merged after that build, even minutes before the checklist is closed, aren't in the app people get, and there's no adding them later. So the order is:
+
+1. **Merge the notes**, the stores' and the app's in one PR, while staging isn't locked. The [`release-notes` skill](../../.claude/skills/release-notes/SKILL.md) writes both. If staging is locked already, [cherry-pick the PR to staging](#i-need-a-hotfix-or-cherry-pick); otherwise it goes out with the next version, too late for this one.
+2. **Wait until the staging build that has them is finished**, on iOS and on Android. Don't go by the checklist: its version changes when a deploy starts, and its ticks stay from earlier builds.
+3. **Let testers see it.** The notes as they look in that build are the only review the text gets on a phone. Nothing shows until the `WHATS_NEW` flag is on for test builds.
+4. **Close the checklist**, and only now. If `staging` has moved on since step 2, wait for its newest build first. Closing ships the commit `staging` points at, and while that one has no finished build, both store deploys fail.
+
+To check step 2:
+
+```bash
+git fetch origin
+# the version that closing the checklist would ship
+git show origin/staging:package.json | grep '"version"'
+# its notes are there (the version without the build number)
+git show origin/staging:src/libs/WhatsNew/notes/1.0.8.ts
+# its build: "completed" and "success"
+gh run list --workflow deploy.yml --branch staging --commit "$(git rev-parse origin/staging)"
+```
+
+Any change to the app's notes after that needs a new staging build, like any other fix. The web app is built again when the checklist is closed, but from the same commit, so the order holds there too.
 
 ### Versioning follows Expensify's model
 
@@ -150,7 +174,7 @@ To ship only Android, leave the checklist open and use the steps below.
 #### Steps
 
 1. **See what's on internal.** `node scripts/play.mjs status` prints every track with its version codes decoded (`1001000008 = 1.0.0-8`). Pick the code on internal that you want to ship. A later staging deploy replaces the internal release, so either ship before the next one or add `🔐 LockCashDeploys 🔐` to hold staging while you do.
-2. **Write the release notes.** Put one file per Play language in `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs-CZ.txt`), each 500 characters at most. The `release-notes` skill drafts them against the last Play production (or open-testing) release. `promote` picks this folder up by version; `--notes-dir <dir>` overrides it.
+2. **Write the release notes.** They're there already if they were merged [before the staging build](#the-release-notes-have-to-be-in-the-last-staging-build). Google Play's text can still be written or changed now; the app's own notes can't, because they're in the build. Put one file per Play language in `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs-CZ.txt`), each 500 characters at most. The `release-notes` skill drafts them against the last Play production (or open-testing) release. `promote` picks this folder up by version; `--notes-dir <dir>` overrides it.
 3. **Dry run.** `node scripts/play.mjs promote --version-code <code>` (the code, `1001000008`, or the version it decodes to, `1.0.0-8`) opens an edit, sets the production release, has Play validate it, prints what the track would hold, and throws the edit away. It checks that the code is on internal and fails on notes over the limit.
 4. **Ship.** Run the same command with `--yes` to commit the edit. For a staged rollout, add `--rollout 0.01` (1% of users, where `:shipit:` starts); the nightly bumper takes it from there, or run it again with a higher fraction, or without `--rollout` for everyone.
 
@@ -221,7 +245,7 @@ node scripts/play.mjs ramp --yes
 node scripts/play.mjs ramp --complete --yes
 ```
 
-A `:shipit:` release carries no release notes, because the lane skips changelogs. `promote` accepts a code that's already rolling out on the target track, even after a staging deploy has replaced internal, so notes can be attached at any fraction:
+A `:shipit:` release carries no release notes on Google Play, because the lane skips changelogs. `promote` accepts a code that's already rolling out on the target track, even after a staging deploy has replaced internal, so notes can be attached at any fraction:
 
 ```bash
 # attach notes from fastlane/play-release-notes/<version>/ and stay at 1%

@@ -1,13 +1,13 @@
 ---
 name: release-notes
-description: Generate store-facing "What's New" release notes for Kiroku by comparing the last publicly shipped version on each store (App Store / Google Play) against current master. Use whenever the user wants release notes, what's-new text, a store changelog, copy for promoting a build to public release, or a user-facing summary of what changed since some version, for either or both platforms. Trigger even on loose phrasing like "we're pushing to the Play Store, write the notes" or "what's new since 0.3.13?". Not for the automated CI TestFlight changelog (scripts/generateReleaseNotes.sh owns that).
+description: Generate store-facing "What's New" release notes for Kiroku by comparing the last publicly shipped version on each store (App Store / Google Play) against current master. Use whenever the user wants release notes, what's-new text, a store changelog, copy for promoting a build to public release, or a user-facing summary of what changed since some version, for either or both platforms. For a release that goes to the App Store it also writes the notes the app itself shows (src/libs/WhatsNew/notes) and drafts the line for the notification bell. Trigger even on loose phrasing like "we're pushing to the Play Store, write the notes" or "what's new since 0.3.13?". Not for the automated CI TestFlight changelog (scripts/generateReleaseNotes.sh owns that).
 ---
 
 # Release Notes
 
-Produce paste-ready store release notes ("What's New") per platform and locale by summarizing every user-visible change between the last publicly shipped version and the release being shipped (usually current master).
+Produce paste-ready store release notes ("What's New") per platform and locale by summarizing every user-visible change between the last publicly shipped version and the release being shipped (usually current master). When the notes are for a version that's going to the App Store, the same pass writes the app's own notes from them (Steps 3 to 5).
 
-The two stores almost always have **different baselines**: Google Play production lags the App Store, sometimes by several minor versions. Treat each platform as its own comparison with its own notes. The notes are pasted manually into the consoles, so the deliverable is text in the final response, formatted per the template below.
+The two stores almost always have **different baselines**: Google Play production lags the App Store, sometimes by several minor versions. Treat each platform as its own comparison with its own notes. The notes are pasted manually into the consoles, so the deliverable is text in the final response, formatted per the template below. For a version that's being released there is a second one: a PR with the files, [merged before the version's last staging build](#the-pr-and-when-it-has-to-be-merged).
 
 ## Inputs
 
@@ -45,9 +45,98 @@ Work from the subject list, but write for a store visitor, not a developer:
   - **The opener is a sentence with a verb,** in second person, naming what the reader does or sees. Not a noun phrase, not two phrases balanced on a comma, and never a claim that the release is good. "Photos on your sessions, and a session page worth opening" is the failure mode; "Take a photo on the night out, and it stays with the session" is the fix.
   - **No UI vocabulary.** Write "when you add a round", not "the quick-add row". The guide has the full table.
   - **No em-dashes** anywhere, in any locale (repo copy rule). Bullets start with a dash and a capital letter.
-- **Don't leak unreleased plans.** Only describe what is actually in the target ref.
+- **Don't leak unreleased plans.** Only describe what is actually in the target ref, and [on in production](#features-that-are-off-in-production).
+- **Keep the App Store text within the app's limits,** in both languages, because the app shows the same words (Step 3): at most 110 characters a bullet with no full stop at the end, and at most 140 for the opener, or 100 if you think the release is a big one (Step 4).
 
 Produce every set of notes in **both locales: `en-US` and `cs`**. Write the Czech yourself following the voice and glossary in `src/languages/context/cs_cz.md`. These are marketing copy, not UI strings, so the `translate` skill machinery (en.ts keys) does not apply.
+
+### Features that are off in production
+
+Merged code can still be off for everybody but the testers. Look a feature up before you write about it:
+
+```bash
+DB=https://alcohol-tracker-db-default-rtdb.europe-west1.firebasedatabase.app
+# the remote overrides, which beat everything else
+curl -fsS "$DB/config/feature_flags.json"
+# flags that only a share of accounts has ("null" means none)
+curl -fsS "$DB/config/experiments.json"
+# what the build does where there's no override
+git show origin/master:src/CONST.ts | sed -n '/^  FEATURES: {/,/^  },/p'
+```
+
+- An override wins in every build, whether it says `true` or `false`. A flag without one has its value from `FEATURES`. The comment above a flag says which others it needs.
+- `INTERNAL_BUILD_FEATURES` counts for TestFlight and Play internal installs only. Seeing a feature there doesn't mean the stores have it.
+- A flag in a running experiment isn't on for everyone, so treat it as off.
+- What counts is the day of the release. Ask Petr about anything he means to switch on or off with it.
+
+The store text never mentions a feature that's off. The app's notes leave it out too, or give its line a `flag` (Step 3).
+
+## Step 3: Write the app's notes
+
+The app shows every version's notes on a page in Settings > About, and a big release's once on a screen of its own ([`docs/whats-new.md`](../../../docs/whats-new.md), sections 5 and 6). None of it shows until the `WHATS_NEW` flag is on. Write the file for every version all the same, because the page lists past versions too.
+
+Do this for a version that goes to the App Store. One that goes only to Google Play gets no App Store files and no notes file: the test wants both or neither, and the next App Store notes cover its changes.
+
+1. **Find the version:** `git show origin/master:package.json | grep '"version"'`, without the build number. Closing a version's checklist moves master on to the next one, and from then on it's too late for the closed one. If you were asked for another version than master's, say so before you write anything.
+2. **Save the store texts:** the App Store's to `fastlane/appstore-release-notes/<version>/en-US.txt` and `cs.txt`, Google Play's to `fastlane/play-release-notes/<version>/en-US.txt` and `cs-CZ.txt`.
+3. **Write `src/libs/WhatsNew/notes/<version>.ts`** from the App Store text, word for word, in both languages. The newest file in that folder is the pattern.
+
+   | Field      | What goes in                                                                                                                                                                                                 |
+   | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+   | `date`     | The day the release is meant for. Today, unless Petr named another.                                                                                                                                          |
+   | `opens`    | `false`, until Petr has said the release is big (Step 4).                                                                                                                                                    |
+   | `headline` | Everything above the first bullet.                                                                                                                                                                           |
+   | `items`    | The bullets, in order, without the dash. English and Czech bullets have to be about the same thing, line by line.                                                                                            |
+   | `icon`     | A name from [`icons.ts`](../../../src/libs/WhatsNew/icons.ts) for what the line is about, each at most once in a release. Where none fits, take the nearest or `star`. Don't add icons as part of the notes. |
+   | `flag`     | On a line, the `CONST.FEATURES` key of a feature that isn't on for everyone, or is on only through an override. The line shows while the flag is on.                                                         |
+
+4. **List it** in `notes/index.ts`: import it and put it first in `RELEASE_NOTES`.
+5. **Run the tests** that hold the limits:
+
+   ```bash
+   bun test __tests__/unit/WhatsNew/notes.test.ts
+   bun test __tests__/unit/CopyVoice.test.ts
+   ```
+
+The limits: a headline of at most 140 characters, or 100 where the notes open. 1 to 8 lines, the ones with a `flag` included, each at most 110 characters with no full stop at the end. Both languages, no em or en dashes, an icon from the list, a flag that exists. From 1.0.8 on, App Store notes without a notes file fail the test, and so does a notes file without App Store notes. So the two always arrive in one PR.
+
+Three kinds of bullet don't go over as they are:
+
+- **Over 110 characters in either language.** Shorten the store's bullet and use the new words in both places.
+- **True on one platform only,** such as the Apple Watch or an Android fix. Leave it out, and say so in a comment above `const notes`, as `1.0.7.ts` does. One file serves iPhone, Android and the web. Where the text doesn't tell, look at the commits behind it. If the opener is about one platform, take Google Play's for the headline when that one is true everywhere. If that leaves no headline or no line at all, ask Petr.
+- **About a feature that's off.** It isn't in the store text. Leave it out here too, or add it as a line with a `flag` when it's due to come on soon.
+
+## Step 4: Say whether it's a big release
+
+A big release opens its notes over Home by itself, once per account. Expect a few a year. Say whether you think this one is, and why in a sentence. Something new to do on a night out with friends can be big. Fixes and polish aren't.
+
+**Petr decides.** Never set `opens: true` on your own judgement: the file says `false` until he has said yes for this version. Ask before the PR is merged, because changing it later takes another staging build. Without an answer it ships as `false`.
+
+When he has:
+
+- Set `opens: true`, and get the headline down to 100 characters in both languages. Change the store's opener with it, so that the two stay the same.
+- If the feature the release is about isn't on for everyone, put its `flag` on the notes themselves, next to `opens`. The screen then waits until it's on. The page shows the headline either way, so tell Petr if the headline promises something that isn't there yet.
+- `picture` is optional, and the screen works without one. A picture is a component that somebody builds ([`docs/whats-new.md`](../../../docs/whats-new.md), 8.2), not something to make up here. Use a name only if `WhatsNewPicture` in `types.ts` has it and it shows this release's feature. If a new one would help, tell Petr: it's a PR of its own, and has to be in the same staging build.
+
+## Step 5: Draft the line for the bell
+
+One release, one place. A big release has its screen and gets no line, and a release with fixes only gets none either. For one in between with something worth telling, draft one line in both languages, at most 300 characters each. Draft it too when you think the release is big but Petr hasn't decided, and drop it if he says yes. It names the version and the one thing worth knowing:
+
+> New in 1.0.7: your sessions list has a search. Tap to see everything that's new.
+>
+> Novinky ve verzi 1.0.7: ve svých relacích teď můžete hledat. Klepněte a uvidíte všechno, co je nového.
+
+Give it as the body for `POST /v1/admin/announcements` ([`docs/notifications.md`](../../../docs/notifications.md), 4.4). `minVersion` is the release's own version, and keeps the line from people whose app doesn't have the notes yet. The route spells it that way; the stored field in that document is `min_version`:
+
+```json
+{
+  "text": {"en": "...", "cs": "..."},
+  "path": "settings/about/whats-new",
+  "minVersion": "1.0.7"
+}
+```
+
+Petr publishes it himself, once the release is out. Don't publish it, and don't draft one while `NOTIFICATION_BELL` or `WHATS_NEW` is off in production: there's no bell to show it in, or no page to open.
 
 ## Store constraints
 
@@ -83,14 +172,26 @@ ALWAYS use this template in the final response:
 ### cs
 
 - ...
+
+## In the app (What's new): 1.0.8
+
+- **Big release:** I think it is / isn't, because ... Petr decides; the file says `opens: false`.
+- **Left out or behind a flag:** ...
+- **Line for the bell:** the JSON, or why there is none
+- **PR:** the link, and whether the tests pass
 ```
 
-State any baseline assumption (for example a bare minor resolved to its last build) directly under the platform heading.
+Drop the last block when Step 3 doesn't apply. State any baseline assumption (for example a bare minor resolved to its last build) directly under the platform heading.
 
 ## Where the text goes (and does not go)
 
+- **The app**: `src/libs/WhatsNew/notes/<version>.ts` (Step 3). It reaches people inside the build and nowhere else.
 - **Google Play**: CI never uploads changelogs (`skip_upload_changelogs: true` in the Fastfile). For a production release shipped with `node scripts/play.mjs promote`, save each locale to `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/<play-language>.txt` (`en-US.txt`, `cs-CZ.txt`) and the command sends them with the release. Otherwise paste them into the Play Console.
-- **App Store**: pasted into App Store Connect for the release being prepared. Do not edit `fastlane/metadata/*/release_notes.txt` as a delivery mechanism: the deploy's `deliver` call overrides release notes with the auto-generated `TESTFLIGHT_CHANGELOG` env var, so file edits do not stick as a source of truth.
+- **App Store**: pasted into App Store Connect for the release being prepared. The copy in `fastlane/appstore-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs.txt`) is the record that the app's notes are checked against; nothing uploads it. Do not edit `fastlane/metadata/*/release_notes.txt` as a delivery mechanism: the deploy's `deliver` call overrides release notes with the auto-generated `TESTFLIGHT_CHANGELOG` env var, so file edits do not stick as a source of truth.
+
+### The PR, and when it has to be merged
+
+The store files and the app's notes go in one PR, merged **before the version's last staging build**. Just before the checklist is closed is too late: the production deploy ships the builds staging uploaded, so text merged after them isn't in the app. Changing the app's notes later takes another staging build. The store texts can still be edited in the consoles, but then the two differ. [`DEPLOYING.md`](../../../contributingGuides/philosophies/DEPLOYING.md#the-release-notes-have-to-be-in-the-last-staging-build) has the whole order and how to check it.
 
 ## Relationship to the CI script
 
