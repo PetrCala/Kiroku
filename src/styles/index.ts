@@ -1697,6 +1697,11 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
+    // A release's notes, line by line (docs/whats-new.md, 8.1).
+    releaseNotesItems: {
+      gap: 14,
+    },
+
     // Our own ads for Kiroku Plus (docs/premium.md, 9.4). The one on Home, in
     // the tip jar card's place.
     plusHomeCard: {

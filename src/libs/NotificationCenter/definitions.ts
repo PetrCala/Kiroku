@@ -1,3 +1,4 @@
+import getLocalizedText from '@libs/getLocalizedText';
 import {getDefaultSessionName} from '@libs/SessionName';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
@@ -180,7 +181,7 @@ const NOTIFICATION_DEFINITIONS: Record<
   [TYPE.ANNOUNCEMENT]: {
     sender: 'kiroku',
     getText: ({text}, {preferredLocale}) =>
-      text?.[preferredLocale === CONST.LOCALES.CS_CZ ? 'cs' : 'en'] ?? text?.en,
+      getLocalizedText(text, preferredLocale),
   },
 };
 

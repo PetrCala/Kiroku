@@ -212,6 +212,13 @@ const CONST = {
     // only with a remote override, not through `INTERNAL_BUILD_FEATURES`: the
     // app reads `false` until it knows its build type, and that unlinks a watch.
     WATCH_STANDALONE: false,
+    // What's new (docs/whats-new.md): the screen that opens once after a big
+    // release, and the page with every version's notes in Settings > About. Off
+    // in every build, internal ones included, until the screen has been checked
+    // on an iPhone, an Android phone and the web (§10): one that opens by itself
+    // and misbehaves reaches every tester at once. Petr turns it on, for
+    // internal builds first.
+    WHATS_NEW: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -342,6 +349,14 @@ const CONST = {
     ENDED_BAR_TIME: 8 * 1000,
     ENDED_BAR_TIME_EXTENDED: 30 * 1000,
     ENDED_BAR_MAX_AGE: 60 * 1000,
+  },
+  // The release notes inside the app (docs/whats-new.md).
+  WHATS_NEW: {
+    // The first version that can open its notes by itself. Older ones are only
+    // on the page.
+    FIRST_VERSION: '1.0.8',
+    // How many versions the page shows, the newest ones.
+    PAGE_LIMIT: 12,
   },
   // The notification center (docs/notifications.md).
   NOTIFICATIONS: {

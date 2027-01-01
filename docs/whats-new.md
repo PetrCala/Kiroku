@@ -117,7 +117,7 @@ whats_new_seen_version?: string;
 - The end of onboarding writes the app's own version. That happens whatever the flag says, so an account made while the flag is off doesn't get old news on the day it's turned on.
 - The server takes only `MAJOR.MINOR.PATCH`, and keeps the higher of what's stored and what came. An older phone can't lower it.
 - It isn't put back when the write fails, like the other one-time marks in `preferencesFailureData`. Otherwise the screen would be back at once.
-- No value means an account from before this feature. It counts as having seen everything older than `CONST.WHATS_NEW.FIRST_VERSION`, which is set to the version this ships in.
+- No value means an account from before this feature. It counts as having seen everything older than `CONST.WHATS_NEW.FIRST_VERSION`, which is 1.0.8: 1.0.7 had its store notes before any of this was built.
 - kiroku-api has to accept the field before an app that writes it reaches the stores. It needs no new route.
 
 ---
@@ -227,7 +227,7 @@ Settings > About gets a first row, "What's new". It opens `settings/about/whats-
 - Versions newest first, the 12 newest. Each has its number, its date, the headline and every line whose feature is on.
 - It's in the build, so it works offline.
 - No pictures.
-- It starts with 1.0.5 and 1.0.6, taken from their store notes, so it isn't one entry long on its first day. Neither opens a screen: both are older than `FIRST_VERSION`.
+- It starts with 1.0.5, 1.0.6 and 1.0.7, taken from their store notes, so it isn't one entry long on its first day. None of them opens a screen: they're older than `FIRST_VERSION`. 1.0.7 goes without the App Store's line about the Apple Watch, which is over the limit and isn't for Android or the web.
 - Reading the page doesn't change what's remembered.
 
 ---
@@ -333,7 +333,7 @@ Seven small pieces. 2 comes first in the app. 3, 4 and 6 need only 2 and can go 
 | #   | Piece                | What's in it                                                                                                                                                                                                                                                                                                |
 | --- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | The field in the API | kiroku-api accepts `whats_new_seen_version`, keeps the higher one, and returns it with the preferences. Deployed before piece 5 reaches a store.                                                                                                                                                            |
-| 2   | Notes and rules      | The type, the icon list, the files for 1.0.5 and 1.0.6, the function that says which notes open for a version seen, an app version and the flags. The flag, off. Tests for the rules in §2 and the limits in §5.2.                                                                                          |
+| 2   | Notes and rules      | The type, the icon list, the files for 1.0.5 to 1.0.7, the function that says which notes open for a version seen, an app version and the flags. The flag, off. Tests for the rules in §2 and the limits in §5.2.                                                                                           |
 | 3   | The page             | The route, the page and the row in About, behind the flag.                                                                                                                                                                                                                                                  |
 | 4   | The screen           | The screen as §8.1 has it, the picture's frame and the 1.0.6 picture, the short-screen rule, the heading for screen readers, the row in the test tools. It doesn't open by itself yet.                                                                                                                      |
 | 5   | Opening it           | The host, the chance (§3), what it gives way to, the 300 and 400 ms rules, closing by the back button and Escape, hiding the screens under it from screen readers, the field in the app, the stamp at the end of onboarding, the Plus page staying away. Tests for every row of the table in §2 and for §3. |
@@ -387,7 +387,7 @@ Made while writing this, where his answers were silent. Each stands unless he ch
 | A short screen drops the picture.                                                    | The sentence matters more. The feed's one-time screen does the same.                                                       |
 | Without a picture, short notes sit in the middle of the screen.                      | Three lines at the top of an empty screen look unfinished.                                                                 |
 | Sample nights in pictures are modest.                                                | A picture that shows off a heavy night is an ad for drinking.                                                              |
-| The page starts with 1.0.5 and 1.0.6 and holds 12 versions.                          | The text exists. Older notes than that are about an app nobody has.                                                        |
+| The page starts with 1.0.5 to 1.0.7 and holds 12 versions.                           | The text exists. Older notes than that are about an app nobody has.                                                        |
 | "New in 1.0.6", "What's new", and the button says Continue.                          | Continue is the feed's screen's word and is already translated.                                                            |
 
 **Behind it**
