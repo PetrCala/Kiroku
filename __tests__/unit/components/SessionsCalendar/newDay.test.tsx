@@ -355,7 +355,9 @@ describe('a long press on your own calendar', () => {
   it('adds a session on the very day that was pressed', async () => {
     await open(ME, new Date(2026, 11, 24, 15));
     fireEvent(cell('2026-12-23'), 'longPress');
-    expect(mockStartEditSessionForDate.mock.calls).toEqual([['2026-12-23']]);
+    expect(mockStartEditSessionForDate.mock.calls).toEqual([
+      ['2026-12-23', 'calendar_hold'],
+    ]);
   });
 
   it('opens the one session of a day that has it', async () => {
