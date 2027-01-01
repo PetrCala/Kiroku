@@ -169,6 +169,9 @@ const ROUTES = {
   SETTINGS: 'settings',
 
   SETTINGS_ABOUT: 'settings/about',
+  // The notes of every version. Announcements in the bell's list point here
+  // (docs/whats-new.md, 6), so the path can't change.
+  SETTINGS_WHATS_NEW: 'settings/about/whats-new',
   SETTINGS_ACCOUNT: 'settings/account',
   SETTINGS_USER_NAME: 'settings/user-name',
   SETTINGS_DISPLAY_NAME: 'settings/display-name',

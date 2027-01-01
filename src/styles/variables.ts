@@ -131,8 +131,10 @@ export default {
   sessionSummaryUnitsLineHeight: 48,
   joinedFeedUnitsFontSize: 24,
   joinedFeedUnitsLineHeight: 28,
-  // The title is 17 and grows with the phone's text size, so its line does too.
+  // These titles are 17 and grow with the phone's text size, so their lines do
+  // too.
   notificationsEmptyTitleLineHeight: getValueUsingPixelRatio(22, 25),
+  releaseNotesCardHeadlineLineHeight: getValueUsingPixelRatio(22, 25),
   // A figure inside a card of the Statistics screen.
   statsFigureFontSize: 24,
   statsFigureLineHeight: 28,

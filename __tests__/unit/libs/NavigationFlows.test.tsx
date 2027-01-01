@@ -680,6 +680,40 @@ describe('goBack', () => {
     ]);
   });
 
+  // docs/whats-new.md, 7. The notes of every version, which a line in the
+  // notification list can open too.
+  it.each([
+    [
+      'the address bar',
+      async () => open('settings/about/whats-new'),
+      modal(inSettings(SCREENS.SETTINGS.ABOUT)),
+    ],
+    [
+      'About',
+      async () => {
+        await open('settings/about');
+        await navigate(ROUTES.SETTINGS_WHATS_NEW);
+      },
+      modal(inSettings(SCREENS.SETTINGS.ABOUT)),
+    ],
+    [
+      'the notification list',
+      async () => {
+        await open('notifications');
+        await navigate(ROUTES.SETTINGS_WHATS_NEW);
+      },
+      modal(NOTIFICATIONS),
+    ],
+  ])(
+    "returns from What's new, opened from %s, to where it belongs",
+    async (_, arrive, below) => {
+      await arrive();
+      expect(Navigation.getActiveRoute()).toContain(ROUTES.SETTINGS_WHATS_NEW);
+      await go(() => Navigation.goBack(ROUTES.SETTINGS_ABOUT));
+      expect(shown()).toEqual([HOME, below]);
+    },
+  );
+
   it('goes Home from the first screen of a modal', async () => {
     await open('settings/account');
     await go(() => Navigation.goBack(ROUTES.HOME));

@@ -10,6 +10,7 @@ import ScreenWrapper from '@components/ScreenWrapper';
 import ScrollView from '@components/ScrollView';
 import Section from '@components/Section';
 import Text from '@components/Text';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useIsPlusPlanOn from '@hooks/useIsPlusPlanOn';
 import useLocalize from '@hooks/useLocalize';
 import useResponsiveLayout from '@hooks/useResponsiveLayout';
@@ -47,6 +48,7 @@ type MenuItem = {
 function AboutScreen() {
   const {translate} = useLocalize();
   const styles = useThemeStyles();
+  const isWhatsNewEnabled = useFeatureFlag('WHATS_NEW');
   const popoverAnchor = useRef<View | RNText | null>(null);
   const {shouldUseNarrowLayout} = useResponsiveLayout();
 
@@ -68,6 +70,15 @@ function AboutScreen() {
       //       Navigation.navigate(ROUTES.SETTINGS_APP_DOWNLOAD_LINKS),
       //     ),
       //   },
+      ...(isWhatsNewEnabled
+        ? [
+            {
+              translationKey: 'whatsNew.title',
+              icon: KirokuIcons.Star,
+              onPress: () => Navigation.navigate(ROUTES.SETTINGS_WHATS_NEW),
+            } as MenuItem,
+          ]
+        : []),
       {
         translationKey: 'settingsScreen.aboutScreen.viewTheCode',
         icon: KirokuIcons.Eye,
@@ -123,7 +134,7 @@ function AboutScreen() {
         wrapperStyle: [styles.sectionMenuItemTopDescription],
       }),
     );
-  }, [shouldShowSubscriptionTerms, styles, translate]);
+  }, [isWhatsNewEnabled, shouldShowSubscriptionTerms, styles, translate]);
 
   const versionInfoContainer = useCallback(
     () => (
