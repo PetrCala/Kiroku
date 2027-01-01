@@ -23,7 +23,7 @@ The order of the buttons is the same for everybody and never changes: beer, wine
 
 **Count.** The yellow pill beside the plus counts drinks, not entries: one logged as "How many: 3" is 3.
 
-**Limit.** A button whose next drink wouldn't fit under the session's units limit is dimmed and ignores taps. A removed drink takes up its room until its undo is gone, if its removal is held back for that, as the add counts it too. Undo is held to the same limit: with no room left for the drink, it says so and brings nothing back.
+**Limit.** A button whose next drink wouldn't fit under the session's units limit is dimmed and ignores taps. A removed drink takes up its room until its undo is gone, if its removal is held back for that, as the add counts it too. Undo is held to the same limit: with no room left for the drink, it says so and brings nothing back. Two older undos don't check it, as before this screen: a round's drink removed from a past session, and "not mine" in a shared session.
 
 **Quick taps.** Three quick taps log three drinks. Pressables ignore a press on phones until the one before has been dealt with, so the buttons use `shouldAllowRapidPresses`.
 
