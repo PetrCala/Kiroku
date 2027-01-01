@@ -9,6 +9,7 @@ import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import getJoinedNightSamples from '@components/WhatsNew/pictures/getJoinedNightSamples';
+import JoinedNightPicture from '@components/WhatsNew/pictures/JoinedNightPicture';
 import WhatsNewPictureFrame from '@components/WhatsNew/WhatsNewPictureFrame';
 import type {ThemeStyles} from '@styles/index';
 import type {ThemeColors} from '@styles/theme/types';
@@ -163,15 +164,27 @@ it('has nothing for a screen reader', () => {
   expect(screen.queryAllByRole('button')).toHaveLength(0);
 });
 
-it('can not be tapped anywhere', () => {
+// Each of these is checked by itself, as together they'd hide that one is gone.
+it.each([
+  ['aria-hidden', true],
+  ['accessibilityElementsHidden', true],
+  ['importantForAccessibility', 'no-hide-descendants'],
+  ['pointerEvents', 'none'],
+])('has %s on its frame', (prop, value) => {
   renderPicture();
 
-  const buttons = screen.getAllByRole('button', HIDDEN);
-  expect(buttons.length).toBeGreaterThan(0);
   expect(screen.getByTestId('whats-new-picture', HIDDEN)).toHaveProp(
-    'pointerEvents',
-    'none',
+    prop,
+    value,
   );
+});
+
+// Without the frame, which already stops every tap.
+it('has cards that lead nowhere', () => {
+  render(<JoinedNightPicture />);
+
+  const buttons = screen.getAllByRole('button');
+  expect(buttons.length).toBeGreaterThan(0);
   buttons.forEach(button => fireEvent.press(button));
   expect(
     jest.requireMock<{default: {navigate: jest.Mock}}>(

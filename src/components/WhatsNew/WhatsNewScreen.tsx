@@ -27,7 +27,7 @@ const MIN_BOTTOM_SPACE = 20;
 /** A scroll event for every frame, as the fade goes by where the list is. */
 const SCROLL_EVENT_THROTTLE = 16;
 
-/** What has been laid out, each with how high it is. */
+/** How high each part has come out. */
 type Heights = {
   /** The room above the button, which everything scrolls in */
   room?: number;
@@ -105,8 +105,13 @@ function WhatsNewScreen({notes, onClose}: WhatsNewScreenProps) {
     styles.whatsNewPicture.height,
     styles.whatsNewFade.height,
   );
-  // None of these heights depends on the picture. So it's there from the start,
-  // and everything stays unseen until it's known whether the picture stays.
+  // None of these heights may depend on the picture, or dropping it could bring it
+  // back, and so on without end. What could do that is a scrollbar that takes up
+  // room in a browser: it comes with the picture and wraps the text anew. So the
+  // text is as wide as the whole room, whatever is in the room with it.
+  const [roomWidth, setRoomWidth] = useState<number>();
+  // That's also why the picture can be there from the start, with everything
+  // unseen until it's known whether it stays.
   const isPictureShown = !!picture && hasRoom !== false;
   const isSettled = !picture || hasRoom !== undefined;
 
@@ -138,11 +143,15 @@ function WhatsNewScreen({notes, onClose}: WhatsNewScreenProps) {
           style={[styles.flex1, !isSettled && styles.opacity0]}
           contentContainerStyle={[
             styles.flexGrow1,
+            roomWidth !== undefined && StyleUtils.getWidthStyle(roomWidth),
             !isPictureShown && styles.justifyContentCenter,
           ]}
+          // The fade already says that there's more.
+          showsVerticalScrollIndicator={false}
           scrollEventThrottle={SCROLL_EVENT_THROTTLE}
           onLayout={(event: LayoutChangeEvent) => {
             keepHeight('room', event);
+            setRoomWidth(event.nativeEvent.layout.width);
             updateFade({room: event.nativeEvent.layout.height});
           }}
           onContentSizeChange={(_width: number, height: number) =>

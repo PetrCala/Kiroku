@@ -25,6 +25,11 @@ jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
 }));
+const mockAuth: {currentUser: {uid: string} | null} = {currentUser: null};
+jest.mock('@context/global/FirebaseContext', () => ({
+  __esModule: true,
+  useFirebase: () => ({auth: mockAuth}),
+}));
 jest.mock('@components/Button', () => {
   const {Pressable, Text} = jest.requireActual<{
     Pressable: React.ComponentType<Record<string, unknown>>;
@@ -86,6 +91,7 @@ const tap = (version: string) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockAuth.currentUser = {uid: 'me'};
   jest
     .requireMock<{default: jest.Mock}>('@hooks/useThemeStyles')
     .default.mockReturnValue(createStyles(theme));
@@ -103,6 +109,13 @@ it('has every version in the build, the ones that never open by themselves too',
     expect(screen.getByText(version)).toBeOnTheScreen(),
   );
   expect(screen.queryByTestId('screen')).toBeNull();
+});
+
+it('is left out while nobody is signed in, as the screen has no place then', () => {
+  mockAuth.currentUser = null;
+  renderBoth();
+
+  expect(screen.queryAllByText(/./)).toHaveLength(0);
 });
 
 it('closes the test tools, and shows the screen of the version tapped', () => {

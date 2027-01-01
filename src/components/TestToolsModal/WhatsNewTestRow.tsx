@@ -7,6 +7,7 @@ import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {RELEASE_NOTES} from '@libs/WhatsNew';
 import type {ReleaseNotes} from '@libs/WhatsNew';
+import {useFirebase} from '@context/global/FirebaseContext';
 
 type WhatsNewTestRowProps = {
   /** Close the test tools, which lie over the screen */
@@ -16,16 +17,21 @@ type WhatsNewTestRowProps = {
 /**
  * Opens the screen of a big release for any version whose notes are in the build,
  * whether it would open by itself or not (docs/whats-new.md, 5.6). What the
- * account has seen stays as it is.
+ * account has seen stays as it is. Nobody signed in, no row: the screen has a
+ * place only over the signed-in app.
  */
 function WhatsNewTestRow({onClose}: WhatsNewTestRowProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
+  const {auth} = useFirebase();
   const open = (notes: ReleaseNotes) => {
     onClose();
     TestScreen.open(notes);
   };
 
+  if (!auth.currentUser) {
+    return null;
+  }
   return (
     <View style={styles.gap2}>
       <Text style={[styles.textNormal, styles.textStrong]}>

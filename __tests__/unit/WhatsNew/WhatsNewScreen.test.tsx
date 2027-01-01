@@ -150,9 +150,9 @@ const SMALL_PHONE: Sizes = {
 /** As much room as the picture, the heading, three lines and the fade need. */
 const ENOUGH = 238 + 148 + 148 + 40;
 
-const layOutPart = (testID: string, height: number) =>
+const layOutPart = (testID: string, height: number, width = 375) =>
   fireEvent(screen.getByTestId(testID), 'layout', {
-    nativeEvent: {layout: {x: 0, y: 0, width: 375, height}},
+    nativeEvent: {layout: {x: 0, y: 0, width, height}},
   });
 
 function layOut({room, heading, firstLines, text}: Sizes) {
@@ -252,6 +252,32 @@ describe('the picture', () => {
     layOutPart('whats-new-scroll', ENOUGH);
 
     expect(picture()).toBeOnTheScreen();
+  });
+
+  it('stays as it is where a scrollbar takes up room', () => {
+    renderScreen(withPicture);
+    // A browser window 650 high with 1.0.6 in English. The scrollbar is there
+    // when the picture is, and a headline beside it takes a line more.
+    const room = {width: 480, height: 562};
+    const scrollbar = 15;
+    const seen: boolean[] = [];
+    for (let pass = 0; pass < 8; pass++) {
+      const isShown = !!picture();
+      seen.push(isShown);
+      const {width = room.width - (isShown ? scrollbar : 0)} =
+        StyleSheet.flatten(
+          scrollView().props.contentContainerStyle as StyleProp<ViewStyle>,
+        ) as {width?: number};
+      const isNarrow = width < room.width;
+      layOutPart('whats-new-scroll', room.height, room.width);
+      layOutPart('whats-new-heading', isNarrow ? 148 : 120, width);
+      layOutPart('release-notes-first-lines', isNarrow ? 148 : 128, width);
+      layOutPart('whats-new-text', isNarrow ? 554 : 506, width);
+    }
+
+    // The first passes find out how wide the room is.
+    expect(seen.slice(2)).toEqual([true, true, true, true, true, true]);
+    expect(scrollView()).toHaveProp('showsVerticalScrollIndicator', false);
   });
 
   it('is hidden from a screen reader', () => {
