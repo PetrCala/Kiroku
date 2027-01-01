@@ -1,0 +1,5 @@
+Tap a photo from a night out together, and swipe through everyone's.
+
+- Each photo says whose it is
+- Fill in your session the next day, and it no longer shows 0 minutes beside the others
+- A drink you remove right before closing Kiroku disappears for the others too
