@@ -218,7 +218,7 @@ const CONST = {
     // on an iPhone, an Android phone and the web (§10): one that opens by itself
     // and misbehaves reaches every tester at once. Petr turns it on, for
     // internal builds first.
-    WHATS_NEW: false,
+    WHATS_NEW: true,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -354,7 +354,7 @@ const CONST = {
   WHATS_NEW: {
     // The first version that can open its notes by itself. Older ones are only
     // on the page.
-    FIRST_VERSION: '1.0.8',
+    FIRST_VERSION: '0.0.0',
     // How many versions the page shows, the newest ones.
     PAGE_LIMIT: 12,
   },
