@@ -7,9 +7,19 @@
  * sessions while there's nothing to decide, that one ad stays put for a visit
  * and is counted once, and that the page and the card don't meet.
  */
-import {act, cleanup, renderHook} from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
+import React from 'react';
+import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
 import OnyxProvider from '@components/OnyxProvider';
+import HomeTouchArea from '@components/PlusAds/HomeTouchArea';
+import {PressableWithoutFeedback} from '@components/Pressable';
 import useHomePlace from '@hooks/useHomePlace';
 import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNudge from '@hooks/useNudge';
@@ -30,6 +40,7 @@ import type {
 } from '@src/types/onyx';
 import type SessionOpRejection from '@src/types/onyx/SessionOpRejection';
 import {leaveAppAndComeBack} from '../../utils/appTrips';
+import SCREEN_READERS from '../../utils/screenReaders';
 
 const ME = 'account-a';
 const MINUTE = 60 * 1000;
@@ -81,6 +92,11 @@ jest.mock('@libs/Visibility', () => ({
       return () => mockVisibilityListeners.delete(listener);
     },
   },
+}));
+// The phone's own, and a pressable asks for it.
+jest.mock('@libs/HapticFeedback', () => ({
+  __esModule: true,
+  default: {press: jest.fn(), longPress: jest.fn()},
 }));
 const mockNetwork = {isOffline: false};
 jest.mock('@hooks/useNetwork', () => ({
@@ -1141,8 +1157,8 @@ describe('the page over Home', () => {
     ['the plus menu opens', () => openMenu(true)],
     ['another screen opens', () => HomeLook.leaveHome()],
   ];
-  // The button on Home says so before there is a session. From the keyboard or
-  // by a screen reader there was no touch before that.
+  // The button on Home says so before there is a session. That's enough, with no
+  // touch before it.
   const startSession = () =>
     Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Starting session...');
 
@@ -1169,6 +1185,72 @@ describe('the page over Home', () => {
       expect(result.current).not.toBeNull();
     },
   );
+
+  // No touch comes before that, and a month that changes opens nothing.
+  describe.each(SCREEN_READERS)('with %s', (_name, press) => {
+    function Page() {
+      return useNudge('FULL_SCREEN') ? <View testID="page" /> : null;
+    }
+    const findPage = () => screen.queryByTestId('page');
+    const comeHome = async () => {
+      await storeMoment(NOW - DAY);
+      // The page is drawn beside the screens, and not on Home.
+      render(
+        <>
+          <HomeTouchArea>
+            <PressableWithoutFeedback
+              accessibilityLabel="Next month"
+              testID="next-month"
+            />
+          </HomeTouchArea>
+          <Page />
+          <PressableWithoutFeedback accessibilityLabel="Close" testID="close" />
+        </>,
+      );
+      await pass(0);
+      setFocus(false);
+      await pass(1000);
+      setFocus(true);
+    };
+    const expectOnlyNextTime = async () => {
+      await pass(5000);
+      expect(findPage()).toBeNull();
+      expect(history?.surfaces?.FULL_SCREEN).toBeUndefined();
+      expect(history?.momentAt).toBe(NOW - DAY);
+      await comeBack();
+      expect(findPage()).not.toBeNull();
+    };
+
+    it('leaves this return alone when they change the month before it', async () => {
+      await comeHome();
+      await pass(100);
+      press('next-month');
+      await pass(500);
+      expect(findPage()).toBeNull();
+      await expectOnlyNextTime();
+    });
+
+    it('is taken back when they change the month before it is all the way up', async () => {
+      await comeHome();
+      await pass(500);
+      expect(findPage()).not.toBeNull();
+      press('next-month');
+      expect(findPage()).toBeNull();
+      await expectOnlyNextTime();
+    });
+
+    it('does not take its own buttons for Home', async () => {
+      await comeHome();
+      await pass(500);
+      const listener = jest.fn();
+      const stopListening = HomeLook.subscribeToHomeTouch(listener);
+      press('close');
+      expect(listener).not.toHaveBeenCalled();
+      press('next-month');
+      expect(listener).toHaveBeenCalledTimes(1);
+      stopListening();
+    });
+  });
 
   // By then the touches on Home are over, so that one can't be.
   it.each(goAwayBy.slice(1))(

@@ -46,7 +46,7 @@ Flag: `MORNING_RECAP`, on for internal test installs (TestFlight and the Play in
 
 - **The device has heard from the server** since the app came to the front (`ForegroundSync`). Only then is it known that the session wasn't ended on another device.
 - **Home is in front, or the session's own live screen**, which is what a phone locked the night before comes back to. After the cross the user is back where they were, after saving on Home.
-- **Within five seconds**, and before the user has touched anything. At a start the five seconds run from the moment the splash is gone. Later than that they're doing something, and a full screen would get in the way of it.
+- **Within five seconds**, and before the user has touched anything, or pressed anything with a screen reader (`TouchArea`). At a start the five seconds run from the moment the splash is gone. Later than that they're doing something, and a full screen would get in the way of it.
 - **Nothing else wants the screen.** Onboarding, the terms, an update or account notice, a link, a tapped notification, a friend's invite that waits for the sign-in, the question about notifications, the feed's one-time screen, any menu or dialog.
 
 If one of these doesn't hold, the chance is gone and the recap waits for the next time the app comes to the front. A link or a tapped notification uses it up wherever it leads, to Home as well. So does signing in: what the user did before isn't known then.

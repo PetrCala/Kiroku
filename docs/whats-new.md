@@ -71,7 +71,7 @@ The screen gets one chance each time the app starts or comes back to the front. 
 Three things the opener has to do itself, as the recap's does:
 
 - The notices beside the screens (update, maintenance, unverified email, suspended account) report only through `ONYXKEYS.MODAL`, and that record can miss one that's still up. So it also asks `Modal.areAllModalsHidden`.
-- Another screen than Home isn't in either hook. It asks `@libs/Navigation/frontRoute`, not `@libs/Plus/homeLook`, which knows of menus only while the plan is on. A menu reports itself in `ONYXKEYS.MODAL`, and it takes a touch to open one.
+- Another screen than Home isn't in either hook. It asks `@libs/Navigation/frontRoute`, not `@libs/Plus/homeLook`, which knows of menus only while the plan is on. A menu reports itself in `ONYXKEYS.MODAL`, and it takes a touch or a press by a screen reader to open one (§3.1).
 - `MorningRecapGuard` ends the chance for a rival only while the recap is switched on. This screen checks its rivals for itself and doesn't lean on that guard.
 
 A missed chance costs nothing. The notes wait for the next return.
@@ -85,6 +85,7 @@ Among the things that open by themselves the order is: the morning recap, then t
 The rules are the ones the Plus page follows:
 
 - It slides in over 300 ms. While it does, Home takes every touch. A tap then does what it always does, the screen is gone, and it doesn't count as seen. So it can't be a native modal: iOS holds all touches while one of those opens.
+- What a screen reader presses counts as a touch, here and in §3, though none comes with it: TalkBack and VoiceOver go straight to the control. Our pressables report it themselves (`useNoticePress`), and `TouchArea` hears both.
 - Once it's up, Continue takes no tap for 400 ms, so a tap meant for Home's plus button doesn't close it unread.
 - From the tap that starts a session until Home is in front again, it doesn't render.
 
