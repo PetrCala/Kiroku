@@ -22,6 +22,7 @@ function JoinedNightPicture() {
         people={people}
         now={now}
         onOpen={noop}
+        onOpenProfile={noop}
         onOpenJoined={noop}
         onOpenMenu={noop}
       />
