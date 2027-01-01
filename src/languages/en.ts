@@ -1570,6 +1570,9 @@ export default {
     offlineUnavailableMessage:
       "We couldn't load this profile while offline. Reconnect to view it.",
     sessionsUnavailableTitle: "Couldn't load the sessions",
+    // Under the last of somebody else's sessions on their profile. It doesn't
+    // say "every session": the ones they keep private aren't here.
+    sessionsEnd: 'No older sessions.',
     privateTitle: 'Private profile',
     privateMessage: 'This person keeps their drinking sessions private.',
   },

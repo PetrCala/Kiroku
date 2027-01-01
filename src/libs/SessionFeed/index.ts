@@ -108,13 +108,15 @@ function compareDescending(a: string, b: string): number {
 }
 
 /**
- * A user's own session map as feed items, newest first.
+ * One person's session map as feed items, newest first.
  *
+ * @param isOwn - whether they're the signed-in user
  * @param areJoinedShown - whether the items say which sessions were had together
  */
-function getOwnFeedItems(
+function getUserFeedItems(
   sessions: DrinkingSessionList | null | undefined,
   userID: UserID,
+  isOwn: boolean,
   areJoinedShown = false,
 ): SessionFeedItem[] {
   return Object.entries(sessions ?? {})
@@ -123,10 +125,23 @@ function getOwnFeedItems(
       ownerID: userID,
       sessionId,
       session,
-      isOwn: true,
+      isOwn,
       ...(areJoinedShown && session.joined_id && {joinedID: session.joined_id}),
     }))
     .sort(compareFeedItems);
+}
+
+/**
+ * The signed-in user's own session map as feed items, newest first.
+ *
+ * @param areJoinedShown - whether the items say which sessions were had together
+ */
+function getOwnFeedItems(
+  sessions: DrinkingSessionList | null | undefined,
+  userID: UserID,
+  areJoinedShown = false,
+): SessionFeedItem[] {
+  return getUserFeedItems(sessions, userID, true, areJoinedShown);
 }
 
 // Onyx hands out a new object when an item changes, so identity is a safe key,
@@ -413,6 +428,7 @@ export {
   getNewFeedItems,
   getNextFeedSource,
   getOwnFeedItems,
+  getUserFeedItems,
   isJoinedFeedItem,
   mergeFeedEntries,
   mergeSessionFeed,

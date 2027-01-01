@@ -1701,6 +1701,7 @@ export default {
     offlineUnavailableMessage:
       'Tento profil se nepodařilo načíst v režimu offline. Pro zobrazení se znovu připojte.',
     sessionsUnavailableTitle: 'Relace se nepodařilo načíst',
+    sessionsEnd: 'Žádné starší relace.',
     privateTitle: 'Soukromý profil',
     privateMessage: 'Relace tohoto uživatele jsou soukromé.',
   },

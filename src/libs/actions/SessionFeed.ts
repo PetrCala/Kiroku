@@ -19,6 +19,7 @@ import type {
   SessionsPage,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import type Response from '@src/types/onyx/Response';
 
 let seenByUser: SessionFeedSeen | undefined;
 Onyx.connectWithoutView({
@@ -27,6 +28,41 @@ Onyx.connectWithoutView({
     seenByUser = value;
   },
 });
+
+/** One page of somebody else's sessions, and which sessions it brought. */
+type FriendSessionsPage = SessionsPage & {
+  /** The sessions the page carried: the ones the viewer may see */
+  sessionIds: DrinkingSessionId[];
+};
+
+/** Ask for one page of `GET /v1/users/:uid/sessions`. */
+function readSessionsPage(
+  parameters: OpenSessionsPageParams,
+): Promise<void | Response> {
+  // eslint-disable-next-line rulesdir/no-api-side-effects-method
+  return API.makeRequestWithSideEffects(
+    READ_COMMANDS.OPEN_SESSIONS_PAGE,
+    parameters,
+    {},
+    CONST.API_REQUEST_TYPE.READ,
+  );
+}
+
+/** The sessions an answer merges into a person's map. */
+function getCarriedSessionIDs(
+  response: Response,
+  userID: UserID,
+): DrinkingSessionId[] {
+  return (response.onyxData ?? []).flatMap(update => {
+    if (update.key !== ONYXKEYS.CACHED_DRINKING_SESSIONS) {
+      return [];
+    }
+    const sessions = (
+      update.value as Record<UserID, Record<string, unknown> | null> | null
+    )?.[userID];
+    return sessions ? Object.keys(sessions) : [];
+  });
+}
 
 /**
  * One page of a user's session history for the Home feed (RFC §10): the
@@ -47,20 +83,47 @@ async function fetchSessionsPage(
 ): Promise<SessionsPage | undefined> {
   // Stamped like every read of the user's own sessions, so an answer an update
   // overtook is not taken for current (`DrinkingSession.ownSessionsReadParams`).
-  const parameters: OpenSessionsPageParams = {
+  const response = await readSessionsPage({
     userID,
     limit,
     before,
     updatesAppliedAtRead: SessionHistory.getAppliedUpdateCount(),
-  };
-  // eslint-disable-next-line rulesdir/no-api-side-effects-method
-  const response = await API.makeRequestWithSideEffects(
-    READ_COMMANDS.OPEN_SESSIONS_PAGE,
-    parameters,
-    {},
-    CONST.API_REQUEST_TYPE.READ,
-  );
+  });
   return response?.sessionsPage;
+}
+
+/**
+ * One page of somebody else's session history, for the list on their profile
+ * (docs/session-feed.md, 10): the `limit` newest sessions started strictly
+ * before `before`, or their newest ones when `before` is omitted. Read and
+ * merged like `fetchSessionsPage`, and `undefined` means the same: no answer,
+ * or they can't be read any more, which also takes their sessions off this
+ * device.
+ *
+ * The server leaves out what the viewer may not see, so a page can come with
+ * fewer sessions than asked for, or none, and still not be the last one. The
+ * answer says which sessions it brought. The map they're merged into can't:
+ * it also holds what earlier reads left, and a merge never takes a session out
+ * that its owner has deleted or made private since.
+ *
+ * Not stamped with `updatesAppliedAtRead`: that marks a read of the user's own
+ * sessions.
+ */
+async function fetchFriendSessionsPage(
+  userID: UserID,
+  before: number | undefined,
+  limit: number = CONST.SESSION_FEED_PAGE_SIZE,
+): Promise<FriendSessionsPage | undefined> {
+  const response = await readSessionsPage({userID, limit, before});
+  // Without its data the answer was never applied, and its sessions aren't
+  // there to show.
+  if (!response?.sessionsPage || !response.onyxData) {
+    return undefined;
+  }
+  return {
+    ...response.sessionsPage,
+    sessionIds: getCarriedSessionIDs(response, userID),
+  };
 }
 
 /**
@@ -163,9 +226,11 @@ function markFeedItemsSeen(
   Onyx.merge(ONYXKEYS.SESSION_FEED_SEEN, {[userID]: changes});
 }
 
+export type {FriendSessionsPage};
 export {
   fetchFeedPage,
   fetchFriendSession,
+  fetchFriendSessionsPage,
   fetchSessionsPage,
   markFeedItemsSeen,
 };

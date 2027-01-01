@@ -227,6 +227,11 @@ jest.mock('@components/Pressable', () => ({
   __esModule: true,
   PressableWithFeedback: () => null,
 }));
+// The feed is off here (`useFeatureFlag` above), so the profile never shows it.
+jest.mock('@components/SessionFeed/ProfileSessionFeed', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@components/Skeleton', () => ({
   __esModule: true,
   default: () => null,
