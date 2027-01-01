@@ -233,6 +233,8 @@ jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
 );
 jest.mock('@components/Social/AddFriendButton', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
+// The profile's list of sessions, which the feed flag is off for here.
+jest.mock('@components/SessionFeed/ProfileSessionFeed', () => mockNothing());
 jest.mock('@components/FlexibleLoadingIndicator', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());
 jest.mock('@components/HeaderWithBackButton', () => mockNothing());
