@@ -240,11 +240,12 @@ Three finished looks of the card in the feed were built from the app's own parts
 `cardBG`, radius 12, everything clipped to it. From the top:
 
 1. **Who and when**, 44 high, with 10 above and 12 to the left, like every card. Instead of one avatar up to three, 32 across, each over the one before by 10, inside a 2 pt `cardBG` ring. After 12 the names on one line, "You, Kuba and Jana"; from the fourth person on "You, Kuba and 3 others", counting only people you can see. When they don't fit, fewer are named and the rest counted; a screen reader still gets all of them. Below them the session name and day of the first row, by the hour that person's day starts at ([`day-boundary.md`](./day-boundary.md) §5), so they're the ones on that person's own card. "..." is there when you're one of them: your own session's menu, plus "Leave".
-2. **Photos**, everybody's in one row to swipe through, oldest first, sized as on every card. Whose it is stands at the bottom left: face 20, name in white 13/18 bold, on `photoScrim` at 72%, 24 high, radius 12, 12 from both edges. The count stays as it is, and the dots get a dark ground like it, because this card has no shade over the photo. A tap on a photo opens the viewer with that person's photos.
-3. **A row per person**, inset 12, at least 48 high (many kinds of drink wrap), with 10 above:
+2. **Photos**, everybody's in one row to swipe through, oldest first, sized as on every card. Whose it is stands at the bottom left: face 20, name in white 13/18 bold, on `photoScrim` at 72%, 24 high, radius 12, 12 from both edges. The count stays as it is, and the dots get a dark ground like it, because this card has no shade over the photo. A tap on a photo opens the viewer at that photo, with everybody's to swipe through in the same order. Under each is whose it is, as on the card, over that person's number and strip, and "..." is about that person's session: your own photo is yours to remove, a friend's to report.
+3. **A row per person**, inset 12, at least 48 high, with 10 above. Every row is as high as the next:
    - avatar 32, then 12
-   - the name (15/20 bold, "You" for you) with "Live" or "Only you" beside it, and under it the duration (13/18, `textSupporting`)
-   - on the right the units (24/28 bold, figures of equal width) with "units" beside them, and under them the drinks by type, as on every card
+   - the name (15/20 bold, "You" for you) with "Live" or "Only you" beside it
+   - on the right the units (24/28 bold, figures of equal width) with "units" beside them, and under them the drinks by type on one line, however many kinds there are: the 12 between two kinds gives way down to 4 before a count is cut off
+   - nothing says how long the session ran. One entered afterwards has no length, and one started only to be in the link has minutes, which beside the others' hours read as a mistake (Petr, 2027-01-01). The session's own card and page still say it
 4. **The strip** under each row, 8 below it, edge to edge, in that person's colours and on the same scale as everywhere. It's what separates the rows, so there are no lines. The last one is the card's bottom edge and follows its corners.
 
 At most four rows. With more, three and then "4 more" (13/18 bold, 44 high), which opens the page.
@@ -258,7 +259,7 @@ Captions aren't on the card: with several people it isn't clear whose words they
 The standard header with the back button, titled with a day: your own session's if you were in it, otherwise that of whoever started first, each by its owner's hour. The card names the same one, except while your own is still running, which the card leaves out. Under it one card, the feed's own opened up:
 
 1. **Photos**, everybody's in one row, as in §8.1.
-2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and their caption between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session.
+2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and gives way to the drinks beside it. Their caption stands between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session.
 3. **"Also there"**, for people whose entry you can't see, if you were in it: a face, a name, and "Live" or "Ended". No number, and nothing that says why.
 
 Under the card, while somebody else is in it, "Leave" as a plain button. Leaving asks once.

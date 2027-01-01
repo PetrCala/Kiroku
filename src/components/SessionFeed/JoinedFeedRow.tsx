@@ -8,9 +8,8 @@ import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useResolvedPalette from '@hooks/useResolvedPalette';
 import useThemeStyles from '@hooks/useThemeStyles';
-import formatKnownDuration from '@libs/formatKnownDuration';
 import type {SessionFeedItem} from '@libs/SessionFeed';
-import {getSessionNumbers} from '@libs/SessionNumbers';
+import {getJoinedSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
 import getFeedCardLabel from './getFeedCardLabel';
@@ -30,9 +29,10 @@ type JoinedFeedRowProps = {
 };
 
 /**
- * One person on a joint card (docs/joined-sessions.md, 8.1): who, for how long,
- * how much and what, and under it their night drink by drink, from edge to edge.
- * The strips are what separates the rows.
+ * One person on a joint card (docs/joined-sessions.md, 8.1): who, how much and
+ * what, and under it their night drink by drink, from edge to edge. The strips
+ * are what separates the rows. The drinks stay on one line, so every row is as
+ * high as the next.
  */
 function JoinedFeedRow({
   person: {item, profile, preferences},
@@ -48,15 +48,13 @@ function JoinedFeedRow({
     ? translate('common.you')
     : (profile?.display_name ?? '');
   const isPrivate = isOwn && isSessionPrivate(session);
-  const numbers = getSessionNumbers(session, {
+  const numbers = getJoinedSessionNumbers(session, {
     preferences,
     palette,
     ownerID,
     now,
   });
   const {units, isLive, drinkCounts} = numbers;
-  const duration = formatKnownDuration(numbers, translate);
-  const hasDetails = duration !== undefined || drinkCounts.length > 0;
 
   return (
     <PressableWithFeedback
@@ -96,15 +94,9 @@ function JoinedFeedRow({
               </Text>
             </View>
           </View>
-          {!!hasDetails && (
-            <View style={styles.flexRow}>
-              <Text
-                style={[styles.mutedTextLabel, styles.flexShrink0]}
-                numberOfLines={1}
-                testID="session-number-duration">
-                {duration}
-              </Text>
-              <SessionNumberDrinks drinkCounts={drinkCounts} />
+          {drinkCounts.length > 0 && (
+            <View style={[styles.flexRow, styles.justifyContentEnd]}>
+              <SessionNumberDrinks drinkCounts={drinkCounts} isOneLine />
             </View>
           )}
         </View>

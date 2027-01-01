@@ -9,7 +9,7 @@
  */
 import React from 'react';
 import {StyleSheet} from 'react-native';
-import type {StyleProp, TextStyle} from 'react-native';
+import type {StyleProp, TextStyle, ViewStyle} from 'react-native';
 import Onyx from 'react-native-onyx';
 import {
   act,
@@ -516,15 +516,29 @@ describe('everybody there', () => {
 });
 
 describe("somebody's row", () => {
-  it('has how much, for how long and what of an evening that is over', async () => {
+  it('has how much and what of an evening that is over, and not for how long', async () => {
     setEntries({
       ...TOGETHER,
       parts: [part('me', {entries: beers(4)}), part('kuba')],
     });
     await open();
-    expect(row('me')).toHaveTextContent('You4units3h 0m4');
+    expect(row('me')).toHaveTextContent('You4units4');
     // Nobody is out, so nobody's end matters.
-    expect(row('kuba')).toHaveTextContent('Kuba0units3h 0m');
+    expect(row('kuba')).toHaveTextContent('Kuba0units');
+    expect(labelOf('me')).toBe('You, 4 units, Beer x4');
+  });
+
+  it('keeps the drinks on one line, so every row is as high as the next', async () => {
+    setEntries({
+      ...TOGETHER,
+      parts: [part('me', {entries: beers(4)}), part('kuba')],
+    });
+    await open();
+    const {style} = within(row('me')).getByTestId('session-number-drinks')
+      .props as {style: StyleProp<ViewStyle>};
+    expect(StyleSheet.flatten(style)).toEqual(
+      expect.objectContaining({flexWrap: 'nowrap', flexShrink: 1}),
+    );
   });
 
   it('has the name they gave it and what they wrote', async () => {
@@ -542,7 +556,7 @@ describe("somebody's row", () => {
     await open();
     expect(row('kuba')).toHaveTextContent('Kuba2unitsKaraoke2Never again');
     expect(labelOf('kuba')).toBe(
-      'Kuba, Karaoke, 2 units, 3h 0m, Beer x2, Never again',
+      'Kuba, Karaoke, 2 units, Beer x2, Never again',
     );
   });
 
@@ -593,11 +607,9 @@ describe('while somebody is still out', () => {
     });
     await open();
     expect(getRows()).toEqual(['me', 'jana', 'kuba']);
-    expect(row('jana')).toHaveTextContent('JanaLive3units2h 0m so far3');
+    expect(row('jana')).toHaveTextContent('JanaLive3units3');
     expect(row('kuba')).toHaveTextContent(`Kuba0unitsEnded at ${at(ENDED_AT)}`);
-    expect(labelOf('kuba')).toBe(
-      `Kuba, Ended at ${at(ENDED_AT)}, 0 units, 2h 0m`,
-    );
+    expect(labelOf('kuba')).toBe(`Kuba, Ended at ${at(ENDED_AT)}, 0 units`);
   });
 
   it("takes an end from the link before it's in the session", async () => {
@@ -605,7 +617,7 @@ describe('while somebody is still out', () => {
     setEntries({...TOGETHER, parts: [running('me'), running('kuba')]});
     await open();
     expect(row('kuba')).toHaveTextContent(`Kuba0unitsEnded at ${at(ENDED_AT)}`);
-    expect(labelOf('kuba')).toContain(', 1h 0m');
+    expect(labelOf('kuba')).toBe(`Kuba, Ended at ${at(ENDED_AT)}, 0 units`);
   });
 
   it('never says "Live" of old numbers, and keeps yours as they are', async () => {
@@ -618,7 +630,7 @@ describe('while somebody is still out', () => {
     });
     setLink(linkOf(['me', 'kuba', 'u1']));
     await open();
-    expect(row('me')).toHaveTextContent('YouLive0units2h 0m so far');
+    expect(row('me')).toHaveTextContent('YouLive0units');
     expect(row('kuba')).toHaveTextContent(`Kuba3unitsas of ${at(seenAt)}3`);
     expect(screen.getByTestId('joined-page-others')).toHaveTextContent(
       `Also thereTerkaas of ${at(seenAt)}`,
@@ -682,7 +694,7 @@ describe('while somebody is still out', () => {
       expect(styleOf('kuba', 'session-number-units').color).toBe(theme.icon);
       expect(styleOf('kuba', 'session-number-scale').opacity).toBeLessThan(1);
       // Yours is known, and an end stays one.
-      expect(row('me')).toHaveTextContent('YouLive4units2h 0m so far4');
+      expect(row('me')).toHaveTextContent('YouLive4units4');
       expect(row('jana')).toHaveTextContent(
         `Jana2unitsEnded at ${at(ENDED_AT)}2`,
       );

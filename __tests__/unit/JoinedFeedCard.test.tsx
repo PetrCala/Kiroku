@@ -507,7 +507,7 @@ describe('who and when', () => {
 });
 
 describe('the rows', () => {
-  it('has one for each, with their own number, drinks, time and strip', () => {
+  it('has one for each, with their own number, drinks and strip', () => {
     render(card([person('me', 3), person('kuba', 7)]));
     expect(
       screen
@@ -519,9 +519,33 @@ describe('the rows', () => {
     );
     expect(within(row('me')).getByTestId('session-feed-owner')).toBeTruthy();
     expect(labelOf(row('me'))).toMatch(
-      /^You, 3 sessionNumbers\.units.*, 3h 0m, .*beer.*3/,
+      /^You, 3 sessionNumbers\.units.*, .*beer.*3/,
     );
     expect(labelOf(row('kuba'))).toMatch(/^Kuba, 7 sessionNumbers\.units/);
+  });
+
+  it('says of nobody how long their session ran', () => {
+    render(
+      card([
+        person('me', 3),
+        person('kuba', 2, {
+          ongoing: true,
+          start_time: NOW - HOUR,
+          end_time: NOW - HOUR,
+        }),
+      ]),
+    );
+    expect(screen.queryByTestId('session-number-duration')).toBeNull();
+    expect(labelOf(row('me'))).not.toMatch(/\d+h \d+m/);
+    expect(labelOf(row('kuba'))).not.toContain('sessionNumbers.soFar');
+  });
+
+  it('keeps the drinks on one line, so every row is as high as the next', () => {
+    render(card([person('me', 3), person('kuba', 7)]));
+    const drinks = within(row('me')).getByTestId('session-number-drinks');
+    expect(styleOf(drinks)).toEqual(
+      expect.objectContaining({flexWrap: 'nowrap', flexShrink: 1}),
+    );
   });
 
   it('says who is still out, and that only you see yours', () => {
@@ -545,7 +569,6 @@ describe('the rows', () => {
     ).toBeNull();
     expect(labelOf(row('me'))).toContain('homeScreen.feed.onlyYou');
     expect(labelOf(row('kuba'))).toContain('homeScreen.feed.live');
-    expect(labelOf(row('kuba'))).toContain('sessionNumbers.soFar');
   });
 
   it("draws each strip in its owner's colours, and yours for all if you say so", () => {
@@ -709,7 +732,7 @@ describe('the photos', () => {
     expect(screen.queryByTestId('session-feed-photos-joined-1')).toBeNull();
   });
 
-  it("opens that person's photos and number in the viewer", () => {
+  const openLastPhoto = () => {
     render(card(people));
     layOutPhotos();
     const pages = within(photoBlock()).UNSAFE_getAllByProps({
@@ -717,14 +740,45 @@ describe('the photos', () => {
     });
     // The last one, Kuba's second.
     fireEvent.press(pages[pages.length - 1]);
-    const [viewer] = mockViewer.mock.lastCall ?? [];
-    expect(viewer?.photos.map(({id}) => id)).toEqual(['kuba-1', 'kuba-5']);
-    expect(viewer?.initialIndex).toBe(1);
-    expect(viewer?.ownerID).toBe('kuba');
-    expect(viewer?.sessionId).toBe('kuba-session');
-    expect(viewer?.numbers.units).toBe(2);
+  };
+  const viewer = () => mockViewer.mock.lastCall?.[0];
+
+  it("opens everybody's photos in the viewer, at the one that was tapped", () => {
+    openLastPhoto();
+    expect(viewer()?.photos.map(({id}) => id)).toEqual([
+      'kuba-1',
+      'jana-3',
+      'kuba-5',
+    ]);
+    expect(viewer()?.initialIndex).toBe(2);
+    expect(viewer()?.ownerID).toBe('kuba');
+    expect(viewer()?.sessionId).toBe('kuba-session');
+    expect(viewer()?.numbers.units).toBe(2);
     expect(onOpenJoined).not.toHaveBeenCalled();
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('is about whoever the photo on screen in the viewer belongs to', () => {
+    openLastPhoto();
+    act(() => viewer()?.onIndexChange?.(1));
+    expect(viewer()?.ownerID).toBe('jana');
+    expect(viewer()?.sessionId).toBe('jana-session');
+    expect(viewer()?.numbers.units).toBe(3);
+    // The photos stay where they are.
+    expect(viewer()?.photos).toHaveLength(3);
+    act(() => viewer()?.onIndexChange?.(0));
+    expect(viewer()?.ownerID).toBe('kuba');
+    expect(viewer()?.numbers.units).toBe(2);
+  });
+
+  it('says in the viewer whose photo it is, and not how long they were out', () => {
+    openLastPhoto();
+    expect(viewer()?.numbers.durationMs).toBeUndefined();
+    // The viewer is drawn elsewhere; here it's what it was handed to draw.
+    render(viewer()?.owner as React.ReactElement);
+    expect(screen.getByTestId('session-photo-viewer-owner')).toHaveTextContent(
+      'Kuba',
+    );
   });
 
   it('asks only for the urls it was not sent, once for each session', () => {

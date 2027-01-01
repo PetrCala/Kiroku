@@ -13,6 +13,7 @@ import type {TextStyle, ViewStyle} from 'react-native';
 import {render, screen} from '@testing-library/react-native';
 import SessionNumberBlock from '@components/SessionNumberBlock';
 import type {SessionNumberBlockProps} from '@components/SessionNumberBlock';
+import SessionNumberDrinks from '@components/SessionNumberBlock/SessionNumberDrinks';
 import {getContrastRatio} from '@libs/Color';
 import {roundToTwoDecimalPlaces} from '@libs/NumberUtils';
 import {PALETTES} from '@libs/SessionColorPalettes';
@@ -500,21 +501,66 @@ describe('the number row', () => {
     expect(styles.sessionNumberRow).not.toHaveProperty('height');
   });
 
-  it('lets a joined row make the drinks as wide as they are', () => {
+  it('keeps the drinks of a joined row on one line, as wide as they are', () => {
     const styles = createStyles(lightTheme);
 
     // Yoga turns `flexBasis: 'auto'` into 0 next to a `flex` above 0, and the
     // drinks then have no width: the icon leaves the card, the count is gone.
     expect(
-      StyleSheet.flatten([styles.sessionNumberDrinks, styles.joinedPageDrinks]),
+      StyleSheet.flatten([
+        styles.sessionNumberDrinks,
+        styles.sessionNumberDrinksOneLine,
+      ]),
     ).toEqual(
       expect.objectContaining({
         flexGrow: 0,
-        flexShrink: 0,
+        flexShrink: 1,
         flexBasis: 'auto',
+        flexWrap: 'nowrap',
+        columnGap: 0,
+        overflow: 'hidden',
       }),
     );
     expect(styles.sessionNumberDrinks).not.toHaveProperty('flex');
+  });
+
+  it('puts room that gives way between the drinks on one line, and none before the first', () => {
+    const styles = createStyles(lightTheme);
+    const drinkCounts: SessionNumbers['drinkCounts'] = [
+      {key: 'small_beer', count: 1},
+      {key: 'beer', count: 12},
+      {key: 'wine', count: 2},
+    ];
+    render(<SessionNumberDrinks drinkCounts={drinkCounts} isOneLine />);
+
+    const {children} = screen.getByTestId('session-number-drinks');
+    expect(
+      children.map(child =>
+        typeof child === 'string' ? child : (child.props.testID as string),
+      ),
+    ).toEqual([
+      'session-number-drink-small_beer',
+      undefined,
+      'session-number-drink-beer',
+      undefined,
+      'session-number-drink-wine',
+    ]);
+    // The counts don't give way, so a gap is the first thing to. Its size is a
+    // width: a browser sizes the drinks without looking at a `flexBasis`.
+    expect(styles.sessionNumberDrinkGap).toEqual(
+      expect.objectContaining({flexShrink: 1, width: 12, minWidth: 4}),
+    );
+    expect(styles.sessionNumberDrinkGap).not.toHaveProperty('flexBasis');
+    expect(styles.sessionNumberDrink).not.toHaveProperty('flexShrink');
+  });
+
+  it('has no room of that kind between drinks that wrap', () => {
+    renderBlock();
+
+    const {children} = screen.getByTestId('session-number-drinks');
+    expect(children).toHaveLength(
+      screen.getAllByTestId(/^session-number-drink-/).length,
+    );
   });
 
   it('keeps the bar from screen readers', () => {

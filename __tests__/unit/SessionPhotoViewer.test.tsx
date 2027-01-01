@@ -9,9 +9,12 @@
  * number it was handed on the photo, never one of its own; a photo that can't
  * load says so and gets another try with a fresh url; and a photo dragged down
  * and let go of closes the viewer, which on iOS then goes without the modal's
- * own fade, so the screen underneath takes touches at once.
+ * own fade, so the screen underneath takes touches at once; and for photos of
+ * several people's sessions it tells which one is on screen, draws whose it is,
+ * and removes from the session it's handed for that one.
  */
 import React from 'react';
+import {View as NativeView} from 'react-native';
 import {
   act,
   fireEvent,
@@ -353,6 +356,79 @@ describe('the menu on your own photo', () => {
     );
 
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("photos of several people's sessions", () => {
+  const turnToNext = () =>
+    fireEvent(
+      screen.getByTestId('session-photo-viewer-stage'),
+      'accessibilityAction',
+      {nativeEvent: {actionName: 'increment'}},
+    );
+
+  it('tells which photo is on screen once it has turned to another', async () => {
+    const onIndexChange = jest.fn();
+    renderViewer({onIndexChange});
+    expect(onIndexChange).not.toHaveBeenCalled();
+
+    turnToNext();
+
+    await waitFor(() => expect(onIndexChange).toHaveBeenCalledWith(1));
+    expect(onIndexChange).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByTestId('session-photo-viewer-count').props.children,
+    ).toBe('sessionPhotos.viewer.count:{"index":2,"count":3}');
+  });
+
+  it('draws whose the photo is when it is handed that, and nothing otherwise', () => {
+    const {rerender, onClose} = renderViewer();
+    expect(screen.queryByTestId('viewer-owner')).toBeNull();
+
+    rerender(
+      <SessionPhotoViewer
+        photos={THREE_PHOTOS}
+        initialIndex={0}
+        sessionId="s1"
+        numbers={NUMBERS}
+        owner={<NativeView testID="viewer-owner" />}
+        onClose={onClose}
+      />,
+    );
+
+    expect(screen.getByTestId('viewer-owner')).toBeTruthy();
+  });
+
+  it('removes from the session it is handed for the photo on screen', async () => {
+    const {rerender, onClose} = renderViewer();
+    turnToNext();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('session-photo-viewer-count').props.children,
+      ).toBe('sessionPhotos.viewer.count:{"index":2,"count":3}'),
+    );
+    // Whoever opened it follows the photo with that photo's session.
+    rerender(
+      <SessionPhotoViewer
+        photos={THREE_PHOTOS}
+        initialIndex={0}
+        sessionId="s2"
+        numbers={{...NUMBERS, units: 9}}
+        onClose={onClose}
+      />,
+    );
+
+    fireEvent.press(screen.getByTestId('session-photo-viewer-more'));
+    fireEvent.press(screen.getByText('sessionPhotos.remove'));
+    fireEvent.press(screen.getByTestId('confirm-removal'));
+
+    expect(mockedPhotoActions.deleteSessionPhoto).toHaveBeenCalledWith(
+      's2',
+      'p2',
+    );
+    expect(mockNumberBlock).toHaveBeenLastCalledWith(
+      expect.objectContaining({numbers: expect.objectContaining({units: 9})}),
+    );
   });
 });
 
