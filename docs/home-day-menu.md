@@ -87,15 +87,17 @@ Any row that would make a new session shows the same message as before ("Session
 
 ### 1.8 The look
 
-As drawn and picked. Sizes at a phone 393 wide, colours from the app's own themes.
+The menu is the app's shared one (`PopoverMenu`), so its rows and spacing are those of every other menu. Text, icons, colours and sizes are as in the picked drawing. The drawing had a little more air (under the heading and at the bottom), and that wasn't worth a menu of its own. Measured at a phone 393 wide:
 
-| What                 | Size                                         | Light / dark          |
-| -------------------- | -------------------------------------------- | --------------------- |
-| Heading              | 13, line 18, regular                         | `#2F3339` / `#E1E7ED` |
-| Row                  | 64 high, no line between rows                |                       |
-| Icon                 | 20 by 20, 22 to the text, centred on the row | `#F5C400` in both     |
-| Title                | 15, line 20, bold                            | `#1F2329` / `#F0F6FC` |
-| Line under the title | 13, line 18, regular, one line at 393 wide   | `#2F3339` / `#E1E7ED` |
+| What                 | Size                                                 | Light / dark          |
+| -------------------- | ---------------------------------------------------- | --------------------- |
+| Heading              | 13, line 20, regular                                 | `#2F3339` / `#E1E7ED` |
+| Row                  | 64 high, no line between rows                        |                       |
+| Icon                 | 20 by 20, 22 to the text, centred on the row         | `#F5C400` in both     |
+| Title                | 15, line 20, bold                                    | `#1F2329` / `#F0F6FC` |
+| Line under the title | 13, regular, 4 under the title, one line at 393 wide | `#2F3339` / `#E1E7ED` |
+
+At 320 wide the line under Yesterday takes two lines when that day has a session.
 
 ---
 
