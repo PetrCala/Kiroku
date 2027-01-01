@@ -45,6 +45,18 @@ function mockWriteEntries(entries: Record<string, SessionEntry>) {
   mockStore.onChange?.();
 }
 
+const mockPreferences = {
+  drinks_to_units: {
+    small_beer: 0.5,
+    beer: 1,
+    wine: 1,
+    weak_shot: 0.5,
+    strong_shot: 1,
+    cocktail: 1.5,
+    other: 1,
+  },
+};
+
 jest.mock('@userActions/DrinkingSession', () => ({
   addSessionEntry: jest.fn(
     (_id: string, {drinkKey, amount, ts, volume_ml, abv}: AddParams) => {
@@ -86,12 +98,44 @@ jest.mock('@userActions/DrinkingSession', () => ({
       ),
     ),
   ),
-  hasRoomForDrink: () => true,
+  // The real rule, on the session as the cache has it.
+  hasRoomForDrink: (_session: unknown, drinkKey: DrinkKey, amount: number) => {
+    const units: Partial<Record<DrinkKey, number>> =
+      mockPreferences.drinks_to_units;
+    const taken = Object.values(mockStore.session.entries ?? {}).reduce(
+      (sum, entry) => sum + (units[entry.key] ?? 0) * entry.count,
+      0,
+    );
+    return taken + (units[drinkKey] ?? 0) * amount <= 99;
+  },
 }));
 jest.mock('@libs/DrinkingSessionUtils', () => ({
   ...jest.requireActual<Record<string, unknown>>('@libs/DrinkingSessionUtils'),
   getDrinkingSessionData: () => mockStore.session,
 }));
+
+// Drinks whose removal waits for its undo: in the session, not on the screen.
+let mockHeldIDs: string[] = [];
+jest.mock('@hooks/useWithoutHeldDrinks', () => {
+  const {useMemo} = require('react') as typeof React;
+  type Copies = {session: DrinkingSession};
+  function useMockWithoutHeldDrinks(_id: string, {session}: Copies) {
+    return useMemo(
+      () => ({
+        session: {
+          ...session,
+          entries: Object.fromEntries(
+            Object.entries(session.entries ?? {}).filter(
+              ([id]) => !mockHeldIDs.includes(id),
+            ),
+          ),
+        },
+      }),
+      [session],
+    );
+  }
+  return {__esModule: true, default: useMockWithoutHeldDrinks};
+});
 
 let mockFlags: Record<string, boolean> = {};
 jest.mock('@hooks/useFeatureFlag', () => ({
@@ -159,17 +203,6 @@ jest.mock('@hooks/useShouldShowCaptureUI', () => ({
   __esModule: true,
   default: () => true,
 }));
-const mockPreferences = {
-  drinks_to_units: {
-    small_beer: 0.5,
-    beer: 1,
-    wine: 1,
-    weak_shot: 0.5,
-    strong_shot: 1,
-    cocktail: 1.5,
-    other: 1,
-  },
-};
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => mockPreferences,
@@ -478,6 +511,8 @@ describe('one-tap logging', () => {
     jest.useFakeTimers();
     jest.clearAllMocks();
     mockFlags = {ONE_TAP_LOGGING: true};
+    mockHeldIDs = [];
+    mockPreferences.drinks_to_units.weak_shot = 0.5;
     mockLayout = CONST.SESSION.DRINK_BUTTONS_LAYOUTS.ROWS;
     mockStore.added = 0;
     mockStore.onChange = undefined;
@@ -540,7 +575,7 @@ describe('one-tap logging', () => {
 
       expect(screen.queryByTestId('session-one-tap-rows')).toBeNull();
       const tiles = screen.getByTestId('session-one-tap-tiles');
-      expect(within(tiles).getAllByRole('button')).toHaveLength(7);
+      expect(within(tiles).getAllByRole('button')).toHaveLength(6);
       expect(
         within(button('other')).getByText(
           'morningRecap.question.somethingElse',
@@ -647,6 +682,79 @@ describe('one-tap logging', () => {
     });
   });
 
+  describe('what takes up room', () => {
+    it('is also a drink whose removal can still be undone', () => {
+      mockHeldIDs = ['held'];
+      renderScreen({
+        many: drinkEntry({count: CONST.MAX_ALLOWED_UNITS - 1}),
+        held: drinkEntry({key: 'wine'}),
+      });
+
+      expect(countOn('wine')).toBeUndefined();
+      expect(isDisabled('beer')).toBe(true);
+    });
+
+    it('is also a drink that is only in the stored copy so far', () => {
+      mockFlags = {
+        ONE_TAP_LOGGING: true,
+        JOINED_SESSIONS: true,
+        SESSION_OPS: true,
+        SESSIONS_V2_SCHEMA: true,
+      };
+      const entries = {
+        many: drinkEntry({count: CONST.MAX_ALLOWED_UNITS - 1}),
+      };
+      mockSessions = {
+        [SESSION_ID]: {
+          id: SESSION_ID,
+          schema_version: CONST.SESSION.SCHEMA_VERSION,
+          start_time: START,
+          end_time: START,
+          entries: {...entries, poured: drinkEntry({poured_by: 'uid-B'})},
+        } as unknown as DrinkingSession,
+      };
+      renderScreen(entries);
+
+      expect(isDisabled('beer')).toBe(true);
+    });
+
+    it('is not asked of a type the user counts as nothing: it cannot be added', () => {
+      mockPreferences.drinks_to_units.weak_shot = 0;
+      renderScreen();
+
+      expect(isDisabled('weak_shot')).toBe(true);
+      expect(isDisabled('beer')).toBe(false);
+    });
+  });
+
+  describe('the way to every drink', () => {
+    it('gives way to the note about a drink from somebody else', () => {
+      mockFlags = {
+        ONE_TAP_LOGGING: true,
+        JOINED_SESSIONS: true,
+        SESSION_OPS: true,
+        SESSIONS_V2_SCHEMA: true,
+      };
+      mockSessions = {};
+      const entries = {own: drinkEntry()};
+      renderScreen(entries);
+      expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
+
+      act(() =>
+        mockWriteEntries({
+          ...entries,
+          poured: drinkEntry({poured_by: 'uid-B'}),
+        }),
+      );
+      expect(screen.getByTestId('poured-drink-note')).toBeTruthy();
+      expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+
+      wait(CONST.JOINED_SESSION.POURED_NOTE_MS);
+      expect(screen.queryByTestId('poured-drink-note')).toBeNull();
+      expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
+    });
+  });
+
   describe('taking back', () => {
     const EVENING = {
       late: drinkEntry({ts: START + 2 * MINUTE}),
@@ -688,6 +796,43 @@ describe('one-tap logging', () => {
 
       expect(entryIds()).toEqual(['wine']);
       expect(DS.removeSessionEntry).toHaveBeenCalledTimes(2);
+    });
+
+    it('does the same on the tiles', () => {
+      mockLayout = CONST.SESSION.DRINK_BUTTONS_LAYOUTS.TILES;
+      renderScreen({...EVENING, other: drinkEntry({key: 'other'})});
+      pressPill();
+
+      tapDrink('beer');
+      tapDrink('other');
+
+      expect(entryIds().sort()).toEqual(['early', 'wine']);
+      expect(isDisabled('other')).toBe(true);
+      expect(isDisabled('cocktail')).toBe(true);
+      expect(DS.addSessionEntry).not.toHaveBeenCalled();
+    });
+
+    it('does not undo past the limit, and says so', () => {
+      renderScreen({many: drinkEntry({count: CONST.MAX_ALLOWED_UNITS})});
+      pressPill();
+      tapDrink('beer');
+      pressPill();
+      tapDrink('wine');
+
+      fireEvent.press(screen.getByTestId('session-undo'));
+
+      expect(countOn('beer')).toBe(CONST.MAX_ALLOWED_UNITS - 1);
+      expect(screen.getByTestId('session-total-units').props.children).toBe(
+        CONST.MAX_ALLOWED_UNITS,
+      );
+      expect(
+        screen.getByText(
+          `morningRecap.question.full:{"maxUnits":${CONST.MAX_ALLOWED_UNITS}}`,
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('session-drinks-door')).toBeNull();
+      wait(CONST.SESSION.UNDO_WINDOW_MS);
+      expect(screen.getByTestId('session-drinks-door')).toBeTruthy();
     });
 
     it('has nothing to tap where there is no drink', () => {
@@ -827,6 +972,49 @@ describe('one-tap logging', () => {
       wait(DRINK_BUTTONS_DOUBLE_TAP_MS);
       tapDrink('beer');
       expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
+    });
+
+    it('is over once the others have left, also when they come back', () => {
+      renderScreen({}, {joined_id: 'joined-1'});
+      pressPill('session-one-tap-round');
+
+      mockJoinedSession = undefined;
+      act(() => mockWriteEntries({}));
+      expect(hint()).toBeUndefined();
+
+      mockJoinedSession = JOINED;
+      act(() => mockWriteEntries({}));
+      expect(screen.getByTestId('session-one-tap-round')).toBeTruthy();
+      expect(hint()).toBeUndefined();
+
+      tapDrink('beer');
+      expect(mockAddJoinedRound).not.toHaveBeenCalled();
+      expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
+    });
+
+    it('is a drink for the user alone when the others have just left', () => {
+      mockAddJoinedRound.mockReturnValue(undefined);
+      renderScreen({}, {joined_id: 'joined-1'});
+      pressPill('session-one-tap-round');
+
+      tapDrink('beer');
+
+      expect(mockAddJoinedRound).toHaveBeenCalledTimes(1);
+      expect(DS.addSessionEntry).toHaveBeenCalledTimes(1);
+      expect(countOn('beer')).toBe(1);
+      expect(screen.queryByTestId('session-undo-toast')).toBeNull();
+    });
+
+    it('is read out with how many of the drink there are', () => {
+      renderScreen({a: drinkEntry({count: 2})}, {joined_id: 'joined-1'});
+      pressPill('session-one-tap-round');
+
+      expect(button('beer').props.accessibilityLabel).toBe(
+        'sharedSessionTable.roundButtonLabel:{"drink":"drinks.beer","count":2}, oneTapLogging.inSession:{"count":2}',
+      );
+      expect(button('wine').props.accessibilityLabel).toBe(
+        'sharedSessionTable.roundButtonLabel:{"drink":"drinks.wine","count":2}',
+      );
     });
 
     it('can be called off, and is after 8 quiet seconds', () => {

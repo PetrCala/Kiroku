@@ -1,18 +1,12 @@
-import {useFirebase} from '@context/global/FirebaseContext';
 import useAddDrinks from '@hooks/useAddDrinks';
 import useAddJoinedRound from '@hooks/useAddJoinedRound';
 import useAddRound from '@hooks/useAddRound';
-import useJoinedSession from '@hooks/useJoinedSession';
-import {getJoinedRoundTargets} from '@libs/JoinedSessionUtils';
 import {getServingOverrides} from '@libs/SessionCapture';
 import type {DrinkServing} from '@libs/SessionEntries';
-import {getRoundTargets} from '@libs/SharedSessionRights';
 import {hasRoomForDrink} from '@userActions/DrinkingSession';
 import type {DrinkingSession, DrinkKey, SharedSession} from '@src/types/onyx';
 import type {SessionEntryId} from '@src/types/onyx/SessionEntries';
-
-/** A round needs someone besides the user: alone, it would only be Add again. */
-const MIN_ROUND_PEOPLE = 2;
+import useRoundTargets from './useRoundTargets';
 
 /** What the session screen is told of what was logged. */
 type DrinkLoggingCallbacks = {
@@ -69,15 +63,10 @@ function useDrinkLogging({
   const logDrinks = useAddDrinks(session);
   const logRound = useAddRound(session);
   const logJoinedRound = useAddJoinedRound(session);
-  const joinedSession = useJoinedSession(session.joined_id);
-  const {auth} = useFirebase();
-
-  const isJoined = !sharedSession && !!joinedSession;
-  const getTargets = () =>
-    isJoined
-      ? getJoinedRoundTargets(joinedSession, auth.currentUser?.uid ?? '')
-      : getRoundTargets(sharedSession);
-  const roundCount = session.ongoing ? getTargets().length : 0;
+  const {isJoined, roundCount, canLogRounds} = useRoundTargets(
+    session,
+    sharedSession,
+  );
 
   const addDrink: LogDrink = (drinkKey, serving) => {
     const added = logDrinks(
@@ -151,7 +140,7 @@ function useDrinkLogging({
 
   return {
     roundCount,
-    canLogRounds: roundCount >= MIN_ROUND_PEOPLE,
+    canLogRounds,
     addDrink,
     addRound,
   };

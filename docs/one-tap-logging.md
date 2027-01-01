@@ -12,7 +12,7 @@ It changes the Add tab of the capture screen (`src/components/DrinkingSessionWin
 
 From the top:
 
-1. The units, and at the right "All 5", the way into the sheet of every drink. It has the place of the drinks by type, which are on the buttons now. It's away while the session has no drinks, and while the offer to undo is up, because that comes up in the same place.
+1. The units, and at the right "All 5", the way into the sheet of every drink. It has the place of the drinks by type, which are on the buttons now. It's away while the session has no drinks. It also gives way to the messages that come up in the same spot: the offer to undo, the line after a round, a refusal at the units limit, and the note about a drink somebody else logged. While one of them is there the door isn't, and it's back once they're gone.
 2. The units scale.
 3. The Drinks line: a label, and the "Take back" pill.
 4. The drink buttons (`OneTapPanel`).
@@ -23,7 +23,7 @@ The order of the buttons is the same for everybody and never changes: beer, wine
 
 **Count.** The yellow pill beside the plus counts drinks, not entries: one logged as "How many: 3" is 3.
 
-**Limit.** A button whose next drink wouldn't fit under the session's units limit is dimmed and ignores taps.
+**Limit.** A button whose next drink wouldn't fit under the session's units limit is dimmed and ignores taps. A removed drink takes up its room until its undo is gone, if its removal is held back for that, as the add counts it too. Undo is held to the same limit: with no room left for the drink, it says so and brings nothing back.
 
 **Quick taps.** Three quick taps log three drinks. Pressables ignore a press on phones until the one before has been dealt with, so the buttons use `shouldAllowRapidPresses`.
 
@@ -37,7 +37,7 @@ The second half of a double tap never does the opposite of the first. A pill ign
 
 ## Rounds
 
-When a round can be logged (the same rule as the wheel's Round button), a "Round" pill is left of "Take back". It makes the next tap on a drink a round for everyone, and then it's over. It can be called off, and it ends after 8 quiet seconds. While one of the two pills is on, the other is away.
+When a round can be logged (the same rule as the wheel's Round button), a "Round" pill is left of "Take back". It makes the next tap on a drink a round for everyone, and then it's over. It can be called off, it ends after 8 quiet seconds, and it ends when there's nobody left to log one for. While one of the two pills is on, the other is away.
 
 ## Rows and tiles
 

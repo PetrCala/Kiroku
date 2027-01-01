@@ -8,7 +8,6 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import useUsualDrinks from '@hooks/useUsualDrinks';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import {findDrinkNameTranslationKey} from '@libs/DataHandling';
-import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {
   getQuickAddServing,
   getServingLabelParams,
@@ -36,6 +35,10 @@ const TILE_LINES: ReadonlyArray<readonly DrinkKey[]> = [
 const DRINK_KEYS: readonly DrinkKey[] = [...TILE_LINES.flat(), KEYS.OTHER];
 
 type OneTapPanelProps = DrinkLoggingParams & {
+  /** How many more units the session has room for (`useAvailableUnits`). A drink
+   *  that isn't on the screen can take some up. */
+  availableUnits: number;
+
   /** What a tap does besides adding a drink, which the screen keeps: a press of
    *  Undo counts as a tap too */
   modeControls: DrinkButtonsModeControls;
@@ -58,6 +61,7 @@ type OneTapPanelProps = DrinkLoggingParams & {
  */
 function OneTapPanel({
   session,
+  availableUnits,
   sharedSession,
   modeControls,
   onRemoveDrink,
@@ -82,14 +86,9 @@ function OneTapPanel({
 
   const density = getDrinkButtonDensity(windowHeight);
   const {isTiny} = density;
-  // The others can leave while a round waits for its drink.
-  const mode =
-    modeControls.mode === 'round' && !canLogRounds ? null : modeControls.mode;
+  const {mode} = modeControls;
   const isMinus = mode === 'takeBack';
   const counts = countDrinksByType(session);
-  const availableUnits = drinksToUnits
-    ? DSUtils.calculateAvailableUnits(session, drinksToUnits)
-    : 0;
 
   const getAccessibilityLabel = (
     drinkKey: DrinkKey,
@@ -100,14 +99,17 @@ function OneTapPanel({
     if (isMinus) {
       return translate('oneTapLogging.removeDrink', {drinkKey, count});
     }
-    const label =
+    const labels =
       mode === 'round'
-        ? translate('sharedSessionTable.roundButtonLabel', {
-            drink: name,
-            count: roundCount,
-          })
-        : translate('oneTapLogging.addDrink', {drinkKey, count});
-    return servingLabel ? `${label}, ${servingLabel}` : label;
+        ? [
+            translate('sharedSessionTable.roundButtonLabel', {
+              drink: name,
+              count: roundCount,
+            }),
+            count > 0 && translate('oneTapLogging.inSession', {count}),
+          ]
+        : [translate('oneTapLogging.addDrink', {drinkKey, count})];
+    return [...labels, servingLabel].filter(Boolean).join(', ');
   };
 
   const renderButton = (drinkKey: DrinkKey, shape: DrinkButtonShape) => {
@@ -178,24 +180,26 @@ function OneTapPanel({
         onModeChange={modeControls.changeMode}
       />
       {layout === CONST.SESSION.DRINK_BUTTONS_LAYOUTS.TILES ? (
-        <View
-          style={[
-            styles.drinkButtonTiles,
-            isTiny && styles.drinkButtonTilesTiny,
-          ]}
-          testID="session-one-tap-tiles">
-          {TILE_LINES.map(line => (
-            <View
-              key={line.join()}
-              style={[
-                styles.drinkButtonTilesLine,
-                isTiny && styles.drinkButtonTilesLineTiny,
-              ]}>
-              {line.map(drinkKey => renderButton(drinkKey, 'tile'))}
-            </View>
-          ))}
+        <>
+          <View
+            style={[
+              styles.drinkButtonTiles,
+              isTiny && styles.drinkButtonTilesTiny,
+            ]}
+            testID="session-one-tap-tiles">
+            {TILE_LINES.map(line => (
+              <View
+                key={line.join()}
+                style={[
+                  styles.drinkButtonTilesLine,
+                  isTiny && styles.drinkButtonTilesLineTiny,
+                ]}>
+                {line.map(drinkKey => renderButton(drinkKey, 'tile'))}
+              </View>
+            ))}
+          </View>
           {renderButton(KEYS.OTHER, 'wide')}
-        </View>
+        </>
       ) : (
         <View
           style={[styles.drinkButtonRows, isTiny && styles.drinkButtonRowsTiny]}

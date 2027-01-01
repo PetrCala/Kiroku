@@ -3169,6 +3169,7 @@ export default {
     roundHint: 'Klepnutím přidáte drink všem.',
     addDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
       `Přidat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}${count > 0 ? `, v této relaci: ${count}` : ''}`,
+    inSession: ({count}: EntryCountParams) => `v této relaci: ${count}`,
     removeDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
       `Odebrat: ${drinkKey === 'other' ? 'jiný ' : ''}${RECAP_DRINKS[drinkKey].one}, v této relaci: ${count}`,
   },

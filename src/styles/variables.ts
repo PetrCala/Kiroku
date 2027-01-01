@@ -284,8 +284,9 @@ export default {
   // these high they get smaller type, and at the lower one less space as well.
   drinkButtonShortHeightBreakpoint: 700,
   drinkButtonTinyHeightBreakpoint: 600,
+  // Seven rows of 66 with 6 between them, and three lines of tiles without the
+  // button under them.
   drinkButtonRowsMaxHeight: 498,
-  drinkButtonRowMaxHeight: 66,
   drinkButtonTilesMaxHeight: 420,
   // The names and servings grow less than other text: they share one screen.
   drinkButtonNameFontSize: getValueUsingPixelRatio(17, 20),

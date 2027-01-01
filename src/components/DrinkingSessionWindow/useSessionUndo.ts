@@ -48,7 +48,9 @@ type UndoOffer =
    *  is nothing to take back: the line only says why. */
   | {kind: 'roundRefused'; id: string}
   /** The same for a drink the user wanted to claim */
-  | {kind: 'claimRefused'; id: string};
+  | {kind: 'claimRefused'; id: string}
+  /** The same for a drink that undo had no room to bring back */
+  | {kind: 'undoRefused'; id: string};
 
 type SessionUndo = {
   /** The offer that is up, or `null` when there is nothing to undo */
@@ -83,10 +85,13 @@ function isHeldRemoval(offer: UndoOffer): boolean {
  *
  * @param sessionId The session on screen
  * @param onRestored Called with a drink that undo brought back
+ * @param shouldExplainRefusal Whether to say so when the session has no room for
+ *   the drink any more (one-tap logging)
  */
 function useSessionUndo(
   sessionId: DrinkingSessionId,
   onRestored: (entryId: SessionEntryId) => void,
+  shouldExplainRefusal = false,
 ): SessionUndo {
   const preferences = useCurrentUserPreferences();
   const [offer, setOffer] = useState<UndoOffer | null>(null);
@@ -128,6 +133,19 @@ function useSessionUndo(
       abv: entry.abv,
     });
 
+  // Drinks can have taken the room since. A type the user counts as nothing
+  // always fits.
+  const hasRoomFor = ({key}: SessionEntryWithId, amount: number) =>
+    !preferences?.drinks_to_units?.[key] ||
+    DS.hasRoomForDrink(DSUtils.getDrinkingSessionData(sessionId), key, amount);
+
+  const refuse = (entry: SessionEntryWithId, amount: number) => {
+    if (!shouldExplainRefusal || hasRoomFor(entry, amount)) {
+      return;
+    }
+    setOffer({kind: 'undoRefused', id: String(Date.now())});
+  };
+
   // The one drink goes back onto the entry it came off. Another device can have
   // changed the entry meanwhile, or removed it, and then it's a drink again.
   const restoreCount = (entry: SessionEntryWithId) => {
@@ -135,6 +153,10 @@ function useSessionUndo(
     const current = session ? session.entries?.[entry.id] : entry;
     if (!current || current.deleted) {
       return restoreDrink({...entry, count: 1})?.entryId;
+    }
+    // An edit isn't held to the limit by itself.
+    if (!hasRoomFor(entry, 1)) {
+      return undefined;
     }
     DS.editSessionEntry(sessionId, entry.id, {
       count: session ? current.count + 1 : entry.count,
@@ -162,6 +184,8 @@ function useSessionUndo(
         const restored = restoreDrink(taken.entry);
         if (restored) {
           onRestored(restored.entryId);
+        } else {
+          refuse(taken.entry, taken.entry.count);
         }
         return;
       }
@@ -169,6 +193,8 @@ function useSessionUndo(
         const restoredId = restoreCount(taken.entry);
         if (restoredId) {
           onRestored(restoredId);
+        } else {
+          refuse(taken.entry, 1);
         }
         return;
       }
@@ -195,6 +221,7 @@ function useSessionUndo(
         break;
       case 'roundRefused':
       case 'claimRefused':
+      case 'undoRefused':
       default:
         break;
     }

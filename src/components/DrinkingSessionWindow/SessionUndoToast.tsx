@@ -58,6 +58,10 @@ function getMessage(
       return translate('sharedSessionClaims.overLimit', {
         count: CONST.MAX_ALLOWED_UNITS,
       });
+    case 'undoRefused':
+      return translate('morningRecap.question.full', {
+        maxUnits: CONST.MAX_ALLOWED_UNITS,
+      });
     case 'drinkRemoved':
     case 'drinkCountReduced':
     default:
@@ -89,8 +93,12 @@ function SessionUndoToast({
     return null;
   }
 
-  // Nothing was logged or claimed, so there is nothing to undo.
-  if (offer.kind === 'roundRefused' || offer.kind === 'claimRefused') {
+  // Nothing was logged, claimed or brought back, so there is nothing to undo.
+  if (
+    offer.kind === 'roundRefused' ||
+    offer.kind === 'claimRefused' ||
+    offer.kind === 'undoRefused'
+  ) {
     return (
       <View
         accessibilityLiveRegion="polite"

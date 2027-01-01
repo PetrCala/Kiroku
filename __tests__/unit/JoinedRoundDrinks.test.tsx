@@ -9,6 +9,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import {AccessibilityInfo} from 'react-native';
 import DrinkSheet from '@components/DrinkingSessionWindow/DrinkSheet';
+import useShownPouredDrinks from '@components/DrinkingSessionWindow/useShownPouredDrinks';
 import PouredDrinkNote from '@components/DrinkingSessionWindow/PouredDrinkNote';
 import SessionListRow from '@components/DrinkingSessionWindow/SessionListRow';
 import getPlatform from '@libs/getPlatform';
@@ -365,14 +366,30 @@ describe('the sheet of a drink', () => {
 describe('the note about a drink from somebody else', () => {
   const onNotMine = jest.fn();
   const onShow = jest.fn();
+  // The screen asks which drinks there are to tell of, as the session's does.
+  function Note({
+    entries,
+    isVisible,
+  }: {
+    entries: SessionEntries;
+    isVisible: boolean;
+  }) {
+    const {drinks, markSeen} = useShownPouredDrinks(
+      session(entries),
+      isVisible,
+    );
+    return (
+      <PouredDrinkNote
+        drinks={drinks}
+        markSeen={markSeen}
+        profiles={PROFILES}
+        onNotMine={onNotMine}
+        onShow={onShow}
+      />
+    );
+  }
   const note = (entries: SessionEntries, isVisible = true) => (
-    <PouredDrinkNote
-      session={session(entries)}
-      profiles={PROFILES}
-      isVisible={isVisible}
-      onNotMine={onNotMine}
-      onShow={onShow}
-    />
+    <Note entries={entries} isVisible={isVisible} />
   );
   const shown = () => screen.queryByTestId('poured-drink-note');
 

@@ -33,15 +33,21 @@ type DrinkButtonsModeControls = {
  * it's turned off, until a while without a tap, and until the buttons are left.
  *
  * @param isActive Whether the buttons are in front of the user
+ * @param canLogRounds Whether there's anybody to log a round for. Once there
+ *   isn't, a round that waits for its drink is off, and stays off when they
+ *   come back.
  */
-function useDrinkButtonsMode(isActive: boolean): DrinkButtonsModeControls {
+function useDrinkButtonsMode(
+  isActive: boolean,
+  canLogRounds: boolean,
+): DrinkButtonsModeControls {
   const [mode, setMode] = useState<DrinkButtonsMode | null>(null);
   // Grows with everything done in the mode, and so starts its time over.
   const [activity, setActivity] = useState(0);
   const changedAt = useRef(0);
   const finishedAt = useRef(0);
 
-  if (mode && !isActive) {
+  if (mode && (!isActive || (mode === 'round' && !canLogRounds))) {
     setMode(null);
   }
 

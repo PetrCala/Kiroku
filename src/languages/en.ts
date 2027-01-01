@@ -3170,6 +3170,8 @@ export default {
     // What a screen reader says for a button.
     addDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
       `Add ${drinkKey === 'other' ? 'another kind of drink' : RECAP_DRINKS[drinkKey].one}${count > 0 ? `, ${count} in this session` : ''}`,
+    // After what a round would log: how many of the drink are there already.
+    inSession: ({count}: EntryCountParams) => `${count} in this session`,
     removeDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
       `Remove one ${drinkKey === 'other' ? 'other ' : ''}${RECAP_DRINKS[drinkKey].one}, ${count} in this session`,
   },

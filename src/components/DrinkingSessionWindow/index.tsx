@@ -20,6 +20,7 @@ import FillerView from '@components/FillerView';
 import OfflineIndicator from '@components/OfflineIndicator';
 import CONST from '@src/CONST';
 import useAndroidBackButtonHandler from '@hooks/useAndroidBackButtonHandler';
+import useAvailableUnits from '@hooks/useAvailableUnits';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
@@ -76,6 +77,8 @@ import PouredDrinkNote from './PouredDrinkNote';
 import SessionUndoToast from './SessionUndoToast';
 import useDrinkButtonsMode from './useDrinkButtonsMode';
 import useDrinkRemoval from './useDrinkRemoval';
+import useRoundTargets from './useRoundTargets';
+import useShownPouredDrinks from './useShownPouredDrinks';
 import useSessionUndo from './useSessionUndo';
 import type {UndoOffer} from './useSessionUndo';
 import type {SessionTab} from './SessionTabs';
@@ -126,6 +129,8 @@ function DrinkingSessionWindow({
     useState<boolean>(false);
   const [shouldShowLeaveConfirmation, setShouldShowLeaveConfirmation] =
     useState(false);
+  // A button for each drink in the wheel's place (docs/one-tap-logging.md).
+  const isOneTapLoggingOn = useFeatureFlag('ONE_TAP_LOGGING');
   // The drink just added, which the list marks as its row appears, and what
   // was just removed or handed on, while the offer to take that back is up.
   const [highlightedEntryId, setHighlightedEntryId] =
@@ -134,7 +139,7 @@ function DrinkingSessionWindow({
     offer: undoOffer,
     setOffer: setUndoOffer,
     undo,
-  } = useSessionUndo(sessionId, setHighlightedEntryId);
+  } = useSessionUndo(sessionId, setHighlightedEntryId, isOneTapLoggingOn);
   // While the sheet of every drink is up, the offer to undo shows in there and
   // not on the screen under it: one removal, one offer.
   const [isAllDrinksVisible, setIsAllDrinksVisible] = useState(false);
@@ -196,10 +201,15 @@ function DrinkingSessionWindow({
     shownTab === CONST.SESSION.SCREEN_TABS.ADD &&
     !isAllDrinksVisible &&
     !isDrinkSheetVisible;
-  // A button for each drink in the wheel's place (docs/one-tap-logging.md).
-  const isOneTapLoggingOn = useFeatureFlag('ONE_TAP_LOGGING');
+  // With a removed drink that can still be brought back: an add counts it too.
+  const availableUnits = useAvailableUnits(storedSession, isShared);
+  const {canLogRounds} = useRoundTargets(
+    session,
+    hasSharedDocument ? sharedSession : undefined,
+  );
   const drinkButtonsMode = useDrinkButtonsMode(
     isOneTapLoggingOn && isAddTabInUse,
+    canLogRounds,
   );
   const {removeLatestDrink} = useDrinkRemoval({
     session,
@@ -213,7 +223,12 @@ function DrinkingSessionWindow({
     drinkButtonsMode.keepMode();
   };
   // The note about a drink from somebody else has the place of the offer to undo.
-  const canShowPouredNote = isLiveScreen && isAddTabInUse && !undoOffer;
+  const pouredNote = useShownPouredDrinks(
+    session,
+    isLiveScreen && !isShared && isAddTabInUse && !undoOffer,
+  );
+  // Whether one of the two is there, in the one spot they have.
+  const isMessageShown = !!undoOffer || pouredNote.drinks.length > 0;
   // Set once this window is on its way out: by its own save or discard, which
   // empty the buffer and then navigate themselves, or by the leave below.
   const isLeavingRef = useRef(false);
@@ -469,9 +484,10 @@ function DrinkingSessionWindow({
     };
     const onRoundRefused = () =>
       setUndoOffer({kind: 'roundRefused', id: String(Date.now())});
-    // The way to every drink, in the place the offer to undo comes up in. It's
-    // away meanwhile, so that a tap meant for one never lands on the other.
-    const drinkDoors = undoOffer ? null : (
+    // The way to every drink, in the spot the offer to undo and the note come up
+    // in. It's away while either is there, so that a tap meant for one never
+    // lands on the other.
+    const drinkDoors = isMessageShown ? null : (
       <>
         {!!sessionIsLive && (
           <ClaimDrinksDoor
@@ -571,9 +587,9 @@ function DrinkingSessionWindow({
                 />
                 {!isShared && (
                   <PouredDrinkNote
-                    session={session}
+                    drinks={pouredNote.drinks}
+                    markSeen={pouredNote.markSeen}
                     profiles={roundProfiles}
-                    isVisible={canShowPouredNote}
                     onNotMine={({entryId, entry}) => {
                       DrinkRemoval.holdJoinedDrinkRemoval(
                         sessionId,
@@ -613,6 +629,7 @@ function DrinkingSessionWindow({
               {isOneTapLoggingOn ? (
                 <OneTapPanel
                   session={session}
+                  availableUnits={availableUnits}
                   sharedSession={loadedSharedSession}
                   onDrinkAdded={onDrinkAdded}
                   onRoundAdded={onRoundAdded}
