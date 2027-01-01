@@ -239,6 +239,16 @@ type SessionStartTimeParams = {
   startTime: string;
 };
 
+/** A day in words, e.g. "Sunday, Dec 27" */
+type DayInWordsParams = {
+  day: string;
+};
+
+/** When the last drink of a running session was, e.g. "23:40" */
+type LastDrinkTimeParams = {
+  time: string;
+};
+
 /** A live session's start time and how many units it holds so far. */
 type SessionStartUnitsParams = {
   startTime: string;
@@ -649,6 +659,8 @@ export type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
+  DayInWordsParams,
+  LastDrinkTimeParams,
   SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,

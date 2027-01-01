@@ -13,18 +13,29 @@ export class SessionPage {
 
   // The floating action button on Home that opens the start-session popover
   // (`StartSessionButtonAndPopover`). Its accessibility label is the
-  // `startSession.newSessionExplained` string.
+  // `startSession.newSessionExplained` string, or `openRunningSession` with
+  // `HOME_DAY_MENU` on while a session is running.
   fab(): Locator {
     return this.page.getByRole('button', {
-      name: 'Start a session (Floating action)',
+      name: /^(Start a session \(Floating action\)|Open the running session)$/,
     });
   }
 
-  // Popover items render as `MenuItem`s whose accessible name is the session
-  // type title (`drinkingSession.live.title` / `.edit.title`). "Live" starts a
-  // live session immediately; "Edit" creates a back-dated (past) session.
+  // Popover items render as `MenuItem`s whose accessible name is their title.
+  // Which ones there are depends on `HOME_DAY_MENU`, which the dev backend can
+  // override. This one starts a live session immediately.
   liveSessionMenuItem(): Locator {
-    return this.page.getByRole('menuitem', {name: 'Live', exact: true});
+    return this.page.getByRole('menuitem', {name: /^(Live|Today)$/});
+  }
+
+  // A past session, on its date screen first.
+  pastSessionMenuItem(): Locator {
+    return this.page.getByRole('menuitem', {name: /^(Edit|Another day)$/});
+  }
+
+  // Yesterday's drinks with nothing asked in between, with `HOME_DAY_MENU` on.
+  yesterdayMenuItem(): Locator {
+    return this.page.getByRole('menuitem', {name: 'Yesterday', exact: true});
   }
 
   // The live drinking-session screen (`LiveSessionScreen.displayName`).
@@ -498,10 +509,18 @@ export class SessionPage {
     return this.page.getByTestId('summary-edit-session');
   }
 
-  /** Open the FAB popover and start a live session; resolve on the live screen. */
+  /**
+   * Open the FAB popover and start a live session; resolve on the live screen.
+   * One that is already running opens instead, with `HOME_DAY_MENU` on without
+   * the popover.
+   */
   async startLiveSession(): Promise<void> {
     await this.fab().click();
-    await this.liveSessionMenuItem().click();
+    const menuItem = this.liveSessionMenuItem();
+    await menuItem.or(this.liveScreen()).first().waitFor({state: 'visible'});
+    if (await menuItem.isVisible()) {
+      await menuItem.click();
+    }
     await this.liveScreen().waitFor({state: 'visible'});
   }
 
@@ -587,6 +606,18 @@ export class SessionPage {
     }
     await this.summaryScreen().waitFor({state: 'visible'});
     await saved;
+  }
+
+  /**
+   * Save a session that was made on the edit screen; resolve once the save
+   * reached the server. It has no summary under it, so the app goes back to
+   * where it was made.
+   */
+  async saveNewPastSession(): Promise<void> {
+    const saved = this.waitForSessionSave(true);
+    await this.saveButton().click();
+    await saved;
+    await this.editScreen().waitFor({state: 'hidden'});
   }
 
   // The detail page's header back arrow (`HeaderWithBackButton`, labelled

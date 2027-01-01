@@ -21,4 +21,14 @@ function handleNavigation(state: NavigationState | undefined) {
   LoggingFlow.handleNavigation(state);
 }
 
-export {handleNavigation, init, log};
+/**
+ * Whether how the app is used may be kept somewhere else than in the events: on
+ * a session, for what it was opened from (docs/home-day-menu.md, 3.1). The same
+ * yes as for the events, and only one that is known for sure. Events can wait in
+ * memory for the answer, and what goes into a session can't be taken back.
+ */
+function mayRecordUsage(): boolean {
+  return EventBuffer.isOn();
+}
+
+export {handleNavigation, init, log, mayRecordUsage};

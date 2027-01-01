@@ -1,5 +1,6 @@
 import {useRef} from 'react';
 import useSharedStartSession from '@hooks/useStartSession';
+import CONST from '@src/CONST';
 
 /**
  * Starts a live session and opens it, the way the button on Home does
@@ -16,7 +17,7 @@ function useStartSession(): () => Promise<void> {
     }
     isStartingRef.current = true;
     // Never rejects: the user has been told when it didn't open.
-    await startLiveDrinkingSession();
+    await startLiveDrinkingSession(CONST.SESSION.OPENED_FROM.STATISTICS);
     isStartingRef.current = false;
   };
 }

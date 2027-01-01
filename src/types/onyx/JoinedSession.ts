@@ -4,6 +4,7 @@ import type {
   DrinkingSessionId,
   DrinkingSessionType,
   SessionMemberProfile,
+  SessionOpenedFrom,
 } from './DrinkingSession';
 import type {Timestamp, UserID} from './OnyxCommon';
 import type {FeedItem, FeedItemId} from './SessionFeed';
@@ -135,6 +136,9 @@ type JoinedSessionStart = {
    * that everybody has ended takes. Live otherwise.
    */
   type?: DrinkingSessionType;
+
+  /** That a join made it, as on any session (`DrinkingSession.opened_from`) */
+  opened_from?: SessionOpenedFrom;
 };
 
 /**

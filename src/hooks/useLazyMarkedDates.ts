@@ -438,6 +438,8 @@ function useLazyMarkedDates(
     // (self). The orchestrator uses this to pick which load-older guard applies:
     // a hard month floor for self, or the window-exhaustion signal for friends.
     hasPersistedFloor,
+    // That `earliest_session_at` itself.
+    earliestSessionAt: persistedEarliest,
     // For friends (no canonical floor): `true` when nothing that's loaded sits at
     // the window's far end, so scrolling back would only add empty months. It
     // doesn't say that the history ends there. Always `false` for self.

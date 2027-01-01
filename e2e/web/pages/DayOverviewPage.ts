@@ -111,7 +111,34 @@ export class DayOverviewPage {
     return this.page.getByText('No drinking sessions', {exact: true});
   }
 
-  /** Tap a Home calendar day cell; resolve on the Day Overview screen. */
+  /**
+   * Turn the Home calendar to the month of a day, this one or the one before. A
+   * day of the month before can be in the first row already, but there it can't
+   * be tapped.
+   */
+  async showDay(dateString: string): Promise<void> {
+    const home = this.page.getByTestId('Home Screen');
+    await home
+      .getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/)
+      .first()
+      .waitFor();
+    const month = new Date(`${dateString}T12:00`).toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+    });
+    const header = home.getByText(month, {exact: true});
+    if (!(await header.isVisible())) {
+      await home.getByRole('button', {name: 'Previous'}).first().click();
+    }
+    await header.waitFor();
+    await this.dayCell(dateString).waitFor();
+  }
+
+  /**
+   * Tap a Home calendar day cell; resolve on the Day Overview screen. With
+   * `HOME_DAY_MENU` on, an empty day of the user's own opens a new session
+   * instead, so a spec has to know that the day has one, or pin the flag off.
+   */
   async openDay(dateString: string): Promise<void> {
     await this.dayCell(dateString).click();
     await this.screen().waitFor({state: 'visible'});

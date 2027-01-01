@@ -594,7 +594,11 @@ describe('changing the live session (ops)', () => {
       ONYXKEYS.ONGOING_SESSION_DATA,
       true,
     );
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     const next = await liveBuffer();
     await setNetwork(false);
     await waitForAnswers();
@@ -928,7 +932,11 @@ describe.each(BOTH_PATHS)('deleting a session ($path)', ({flags}) => {
 
     await setNetwork(true);
     await discardLive();
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     const next = (await liveBuffer())?.id;
     await setNetwork(false);
     await waitForAnswers();
@@ -990,7 +998,11 @@ describe('starting a live session', () => {
     isRefused = command => command === WRITE_COMMANDS.SESSION_OP;
 
     await setNetwork(true);
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     const id = (await liveBuffer())?.id ?? '';
     await setNetwork(false);
     await waitForAnswers();
@@ -1024,7 +1036,11 @@ describe('starting a live session', () => {
     mockFlags = OPS;
     isRefused = (_command, params) => params.type === OP.ADD_ENTRY;
 
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     await waitForAnswers();
     const id = (await liveBuffer())?.id ?? '';
     DS.updateDrinks(id, 'beer', 1, CONST.DRINKS.ACTIONS.ADD, DRINKS_TO_UNITS);
@@ -1041,7 +1057,11 @@ describe('starting a live session', () => {
       return refusals === 1;
     };
 
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     await waitForAnswers();
 
     expect(await toldErrors()).toEqual([]);

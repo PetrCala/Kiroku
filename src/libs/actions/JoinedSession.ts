@@ -18,6 +18,7 @@ import * as LiveSessionCache from '@libs/LiveSessionCache';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import omitHeldSession from '@libs/omitHeldSession';
+import withOpenedFrom from '@libs/withOpenedFrom';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -30,6 +31,7 @@ import type {
   JoinedSessionStart,
   Response,
   SessionInviteOutcome,
+  SessionOpenedFrom,
   SharedSessionPreview,
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
@@ -436,7 +438,12 @@ function isStartedAlready(error: unknown): boolean {
 /** What a join puts in the link. */
 type OwnPart =
   | {sessionId: DrinkingSessionId}
-  | {start: Omit<JoinedSessionStart, 'sessionId'>};
+  | {
+      start: Omit<JoinedSessionStart, 'sessionId' | 'opened_from'>;
+
+      /** What the started session was made by (`withOpenedFrom`) */
+      openedFrom: SessionOpenedFrom;
+    };
 
 /** Join with one of the user's sessions, or with one the server starts. */
 async function join(
@@ -457,7 +464,7 @@ async function join(
     );
   }
 
-  const {start} = ownPart;
+  const {start, openedFrom} = ownPart;
   const startKey = [
     getFirebaseAuth().currentUser?.uid,
     target,
@@ -475,7 +482,10 @@ async function join(
   unansweredStarts.set(startKey, sessionId);
   let response: Response | void;
   try {
-    response = await send({start: {sessionId, ...start}, ...consent});
+    response = await send({
+      start: withOpenedFrom({sessionId, ...start}, openedFrom),
+      ...consent,
+    });
   } catch (error) {
     if (!isUnanswered(error)) {
       unansweredStarts.delete(startKey);
@@ -538,6 +548,7 @@ function getLivePart(): OwnPart {
           timezone: DateUtils.getCurrentTimezone(),
           type: CONST.SESSION.TYPES.LIVE,
         },
+        openedFrom: CONST.SESSION.OPENED_FROM.JOIN,
       };
 }
 
@@ -584,6 +595,7 @@ function acceptJoinedInvite(
         timezone,
         type: CONST.SESSION.TYPES.EDIT,
       },
+      openedFrom: CONST.SESSION.OPENED_FROM.JOIN,
     };
   };
   return run('acceptJoinedInvite', () =>

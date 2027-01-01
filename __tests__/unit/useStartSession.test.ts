@@ -85,8 +85,10 @@ async function run<TResult>(
   return answer;
 }
 
-const startLive = () => run(hook => hook.startLiveDrinkingSession(onStarted));
-const createEdit = () => run(hook => hook.createEditDrinkingSession());
+const startLive = () =>
+  run(hook => hook.startLiveDrinkingSession('first_drinks', onStarted));
+const createEdit = () =>
+  run(hook => hook.createEditDrinkingSession('plus_other_day'));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -105,7 +107,11 @@ describe('startLiveDrinkingSession', () => {
 
     expect(await startLive()).toBe(true);
 
-    expect(mockedStart).toHaveBeenCalledWith({uid: 'uid-A'}, 'Europe/Prague');
+    expect(mockedStart).toHaveBeenCalledWith(
+      {uid: 'uid-A'},
+      'Europe/Prague',
+      'first_drinks',
+    );
     expect(onStarted).toHaveBeenCalledWith(NEW_SESSION);
     expect(DS.navigateToOngoingSessionScreen).toHaveBeenCalledTimes(1);
   });
@@ -166,6 +172,7 @@ describe('createEditDrinkingSession', () => {
       {uid: 'uid-A'},
       new Date('2026-12-10T00:00:00+01:00'),
       'Europe/Prague',
+      'plus_other_day',
     );
     expect(Navigation.navigate).toHaveBeenCalledWith(
       expect.stringContaining('past'),

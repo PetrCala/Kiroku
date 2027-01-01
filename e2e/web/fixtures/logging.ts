@@ -181,7 +181,7 @@ export async function startLive(
   return {start, ...(await goLive(page, 0, reach))};
 }
 
-/** From the open menu on: "Live", and the session with its first drink. */
+/** From the open menu on: "Live" or "Today", and the session with its first drink. */
 export async function goLive(
   page: Page,
   pauseInMenu = 0,
@@ -191,7 +191,12 @@ export async function goLive(
   if (pauseInMenu > 0) {
     await page.waitForTimeout(pauseInMenu);
   }
-  const live = await tap(page, session.liveSessionMenuItem(), '"Live"', reach);
+  const live = await tap(
+    page,
+    session.liveSessionMenuItem(),
+    '"Live" or "Today"',
+    reach,
+  );
   const drink = (await reach(session.firstAddDrinkButton(), 'The first drink'))
     .ms;
   return {live, drink};

@@ -7,9 +7,10 @@ appId: ${MAESTRO_APP_ID}
 - evalScript: ${output.todayOnCard = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[Number(output.today.slice(5, 7)) - 1] + ' ' + Number(output.today.slice(8))}
 - tapOn:
     id: ${'calendar-day-' + output.today}
+# With HOME_DAY_MENU on, a today with no session opens an entry for it: nothing to remove then.
 - extendedWaitUntil:
     visible:
-      id: 'Day Overview Screen'
+      id: 'Day Overview Screen|Edit Session Screen'
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000

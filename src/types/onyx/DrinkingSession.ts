@@ -42,6 +42,9 @@ type SessionSchemaVersion = typeof CONST.SESSION.SCHEMA_VERSION;
 /** Who may see a session (RFC §4.2) */
 type SessionVisibility = DeepValueOf<typeof CONST.SESSION.VISIBILITY>;
 
+/** What a session was made by (docs/home-day-menu.md, 3) */
+type SessionOpenedFrom = DeepValueOf<typeof CONST.SESSION.OPENED_FROM>;
+
 /** A session photo identifier */
 type SessionPhotoId = string;
 
@@ -360,6 +363,13 @@ type DrinkingSession = {
 
   /** The type of this session */
   type?: DrinkingSessionType;
+
+  /**
+   * What the session was made by. Set when it's made and never changed, and
+   * only for somebody who lets the app collect how it's used (`withOpenedFrom`).
+   * The user's own copy has it, and nothing in the app reads it.
+   */
+  opened_from?: SessionOpenedFrom;
 };
 
 /**
@@ -412,6 +422,7 @@ export type {
   SessionMembers,
   SessionMemberStatus,
   SessionMeta,
+  SessionOpenedFrom,
   SessionPhoto,
   SessionPhotoCard,
   SessionPhotoId,

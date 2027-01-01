@@ -13,9 +13,11 @@ import {
   dateToDateData,
   getPreviousMonth,
   getNextMonth,
+  timestampToDateString,
 } from '@libs/DataHandling';
-import * as DSUtils from '@libs/DrinkingSessionUtils';
-import * as DS from '@userActions/DrinkingSession';
+import {isKnownToBeEmpty} from '@libs/HomeDayMenu';
+import * as LiveSessionCache from '@libs/LiveSessionCache';
+import * as SessionWindow from '@libs/SessionWindow';
 import * as App from '@userActions/App';
 import {
   computeLoadTarget,
@@ -27,9 +29,10 @@ import ROUTES from '@src/ROUTES';
 import type {DateString} from '@src/types/onyx/OnyxCommon';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useDayStartHour from '@hooks/useDayStartHour';
+import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLazyMarkedDates from '@hooks/useLazyMarkedDates';
 import useOlderFriendSessions from '@hooks/useOlderFriendSessions';
-import useStartEditSessionForDate from '@hooks/useStartEditSessionForDate';
+import useOpenDay from '@hooks/useOpenDay';
 import useToday from '@hooks/useToday';
 import {useOnyx} from 'react-native-onyx';
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -111,6 +114,7 @@ function SessionsCalendar({
     loadedFromDate,
     loadUpTo,
     hasPersistedFloor,
+    earliestSessionAt,
     isWindowExhausted,
     fetchedMonths,
     isWidenPending,
@@ -146,7 +150,6 @@ function SessionsCalendar({
     !!drinkingSessionData &&
     !hasReachedStart &&
     (isWidenPending || !!isFetchingOlderMonths);
-  const startEditSessionForDate = useStartEditSessionForDate();
   const minDate = trackingStartDay ?? CONST.DATE.MIN_DATE;
 
   const handleLeftArrowPress = (subtractMonth: () => void) => {
@@ -416,9 +419,39 @@ function SessionsCalendar({
     );
   }, [mode, visibleTimestamp, loadUpTo]);
 
+  // The day whose list of sessions is open, or null when closed. Only used for
+  // days with more than one session (see `useOpenDay`).
+  const [longPressDrillDownDate, setLongPressDrillDownDate] =
+    useState<DateString | null>(null);
+  const openDay = useOpenDay({
+    sessions: drinkingSessionData,
+    dayStartHour,
+    onOpenList: setLongPressDrillDownDate,
+  });
+  const isDayMenuEnabled = useFeatureFlag('HOME_DAY_MENU');
+
   const onDayPress = useCallback(
     (dateData: DateData) => {
       const date = dateData.dateString as DateString;
+      // A tap on an empty day of the user's own adds to it. The live session and
+      // how far back the device holds sessions are read here and not rendered
+      // with: every cell gets this function, and the first changes with each
+      // drink.
+      if (
+        isDayMenuEnabled &&
+        isSelf &&
+        isKnownToBeEmpty(date, {
+          sessions: drinkingSessionData,
+          liveSession: LiveSessionCache.get(),
+          today: timestampToDateString(today),
+          dayStartHour,
+          loadedFrom: SessionWindow.getLoadedFrom(userID),
+          earliestSessionAt,
+        })
+      ) {
+        openDay(date, CONST.SESSION.OPENED_FROM.CALENDAR_TAP);
+        return;
+      }
       // The infinite (fullscreen) calendar opens a drill-down sheet on the host
       // screen; the compact calendar navigates to the day-overview scroll. The
       // scroll route carries `userID`, so it works for self and friends alike.
@@ -428,46 +461,31 @@ function SessionsCalendar({
       }
       Navigation.navigate(ROUTES.DAY_OVERVIEW.getRoute(userID, date));
     },
-    [mode, userID, onDayDrillDown],
+    [
+      mode,
+      userID,
+      onDayDrillDown,
+      isDayMenuEnabled,
+      isSelf,
+      drinkingSessionData,
+      today,
+      dayStartHour,
+      earliestSessionAt,
+      openDay,
+    ],
   );
 
-  // The day whose long-press drill-down sheet is open, or null when closed.
-  // Only used for days with more than one session (see `onDayLongPress`).
-  const [longPressDrillDownDate, setLongPressDrillDownDate] =
-    useState<DateString | null>(null);
-
-  // Long-press a day → the fastest path to editing that day:
-  //  - no session yet  → create a new edit session dated to that day,
-  //  - exactly one     → jump straight into editing it,
-  //  - more than one   → open a drill-down sheet listing the day's sessions so
-  //                      the user can pick which one to edit (each tile carries
-  //                      an edit affordance, like the day-overview screen).
+  // Long-press a day: the fastest path to editing that day (`useOpenDay`).
   // Gated to self at the call site below, so the heavy-impact haptic (fired by
   // GenericPressable when an onLongPress is present) never triggers on a
   // friend's calendar.
   const onDayLongPress = useCallback(
-    (dateData: DateData) => {
-      const day = dateData.dateString as DateString;
-      const entries = Object.entries(
-        DSUtils.getSingleDayDrinkingSessions(
-          day,
-          drinkingSessionData ?? undefined,
-          dayStartHour,
-        ),
-      );
-
-      if (entries.length === 0) {
-        startEditSessionForDate(day);
-        return;
-      }
-      if (entries.length === 1) {
-        const [sessionId, session] = entries[0];
-        DS.navigateToEditSessionScreen(sessionId, session).catch(() => {});
-        return;
-      }
-      setLongPressDrillDownDate(day);
-    },
-    [drinkingSessionData, dayStartHour, startEditSessionForDate],
+    (dateData: DateData) =>
+      openDay(
+        dateData.dateString as DateString,
+        CONST.SESSION.OPENED_FROM.CALENDAR_HOLD,
+      ),
+    [openDay],
   );
   const dayLongPressHandler = isSelf ? onDayLongPress : undefined;
 

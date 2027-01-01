@@ -219,6 +219,13 @@ const CONST = {
     // and misbehaves reaches every tester at once. Petr turns it on, for
     // internal builds first.
     WHATS_NEW: false,
+    // The start button on Home asks which day it was instead of "Live or Edit?",
+    // opens a running session straight away, and a tap on an empty day of the
+    // user's own calendar adds to that day (docs/home-day-menu.md). Off for
+    // store installs until testers have used it; test installs have it on
+    // (`INTERNAL_BUILD_FEATURES`). Where a session was opened from is recorded
+    // with `PRODUCT_EVENTS`, whatever this says.
+    HOME_DAY_MENU: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -246,6 +253,9 @@ const CONST = {
     // It can only be judged the morning after a night out. Test installs run on
     // production, so what it saves there ends real sessions.
     MORNING_RECAP: true,
+    // It's about the first tap of an evening and of the morning after, so it
+    // takes real ones to judge.
+    HOME_DAY_MENU: true,
   },
   // When somebody's day starts (docs/day-boundary.md).
   DAY_BOUNDARY: {
@@ -1529,6 +1539,30 @@ const CONST = {
     },
     // `target_uid` of an entry logged for nobody in particular (RFC §4.3).
     ENTRY_TARGET_UNCLAIMED: 'unclaimed',
+    // What made a session, in one word (docs/home-day-menu.md, 3). Mirrors
+    // kiroku-api, which drops a word it doesn't know. Only stored with the
+    // user's yes (`withOpenedFrom`), and nothing in the app shows it.
+    OPENED_FROM: {
+      // The start button on Home, without `HOME_DAY_MENU`.
+      PLUS_LIVE: 'plus_live',
+      PLUS_EDIT: 'plus_edit',
+      // The same button, with it.
+      PLUS_TODAY: 'plus_today',
+      PLUS_YESTERDAY: 'plus_yesterday',
+      PLUS_OTHER_DAY: 'plus_other_day',
+      CALENDAR_TAP: 'calendar_tap',
+      CALENDAR_HOLD: 'calendar_hold',
+      // The button on the list of the user's sessions.
+      DAY_LIST: 'day_list',
+      // Home before the first session: a drink, or a button under the drinks.
+      FIRST_DRINKS: 'first_drinks',
+      STATISTICS: 'statistics',
+      GROUP: 'group',
+      // Joining somebody, when the join made a session.
+      JOIN: 'join',
+      // Drinks a shared session no longer took, kept as a session.
+      LATE_DRINKS: 'late_drinks',
+    },
     // The opt-out kiroku-api persists for `auto_close_sessions_after_hours`
     // (see its src/lib/sessions/constants.ts). Stored as this string rather
     // than removed, so an explicit "never" is distinguishable from "unset",

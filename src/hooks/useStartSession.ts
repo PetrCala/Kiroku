@@ -12,7 +12,7 @@ import * as DS from '@userActions/DrinkingSession';
 import ERRORS from '@src/ERRORS';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
-import type {DrinkingSession} from '@src/types/onyx';
+import type {DrinkingSession, SessionOpenedFrom} from '@src/types/onyx';
 import useCurrentUserDrinkingSessions from './useCurrentUserDrinkingSessions';
 import {useIsLeavingLiveSession} from './useIsLeavingSession';
 import useLocalize from './useLocalize';
@@ -31,19 +31,24 @@ type StartContext = {
 type StartSession = {
   /**
    * Opens the live session, starting one first when there is none.
-   * `onStarted` gets the started session before it opens; it isn't called when
-   * a session was already live. Resolves to whether a session opened. When it
-   * didn't, the user has been told.
+   * `openedFrom` is what a started one is made by. `onStarted` gets the started
+   * session before it opens; it isn't called when a session was already live.
+   * Resolves to whether a session opened. When it didn't, the user has been
+   * told.
    */
   startLiveDrinkingSession: (
+    openedFrom: SessionOpenedFrom,
     onStarted?: (session: DrinkingSession) => void,
   ) => Promise<boolean>;
 
   /** Starts a session entered after the fact, on its date screen. */
-  createEditDrinkingSession: () => Promise<void>;
+  createEditDrinkingSession: (openedFrom: SessionOpenedFrom) => Promise<void>;
 };
 
-function showSessionsUnavailableAlert({translate}: StartContext): void {
+/** Why no session can be made before the device has the user's sessions. */
+function showSessionsUnavailableAlert(
+  translate: LocaleContextProps['translate'],
+): void {
   showAlert(
     translate('startSession.unavailableTitle'),
     translate('startSession.unavailableMessage'),
@@ -52,6 +57,7 @@ function showSessionsUnavailableAlert({translate}: StartContext): void {
 
 async function startLive(
   context: StartContext,
+  openedFrom: SessionOpenedFrom,
   onStarted?: (session: DrinkingSession) => void,
 ): Promise<boolean> {
   const {user, translate, isStartingNewSession, isSessionDataLoaded} = context;
@@ -59,7 +65,7 @@ async function startLive(
     // Resuming an already-ongoing session is always allowed; only starting a
     // brand-new one requires the snapshot to have loaded.
     if (isStartingNewSession && !isSessionDataLoaded) {
-      showSessionsUnavailableAlert(context);
+      showSessionsUnavailableAlert(translate);
       return false;
     }
     await App.setLoadingText(translate('liveSessionScreen.loading'));
@@ -67,6 +73,7 @@ async function startLive(
       const sessionId = await DS.startLiveDrinkingSession(
         user,
         DateUtils.getCurrentTimezone(),
+        openedFrom,
       );
       const session = onStarted && DSUtils.getDrinkingSessionData(sessionId);
       if (session) {
@@ -83,10 +90,13 @@ async function startLive(
   }
 }
 
-async function createEdit(context: StartContext): Promise<void> {
+async function createEdit(
+  context: StartContext,
+  openedFrom: SessionOpenedFrom,
+): Promise<void> {
   const {user, translate, isSessionDataLoaded} = context;
   if (!isSessionDataLoaded) {
-    showSessionsUnavailableAlert(context);
+    showSessionsUnavailableAlert(translate);
     return;
   }
   try {
@@ -99,6 +109,7 @@ async function createEdit(context: StartContext): Promise<void> {
       user,
       new Date(startTime),
       timezone,
+      openedFrom,
     );
     if (!newSession?.id) {
       throw new Error('Failed to create a new session: no session ID');
@@ -143,10 +154,12 @@ function useStartSession(): StartSession {
   };
 
   return {
-    startLiveDrinkingSession: onStarted => startLive(context, onStarted),
-    createEditDrinkingSession: () => createEdit(context),
+    startLiveDrinkingSession: (openedFrom, onStarted) =>
+      startLive(context, openedFrom, onStarted),
+    createEditDrinkingSession: openedFrom => createEdit(context, openedFrom),
   };
 }
 
 export default useStartSession;
+export {showSessionsUnavailableAlert};
 export type {StartSession};

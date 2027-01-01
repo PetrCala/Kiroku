@@ -3,7 +3,7 @@ appId: ${MAESTRO_APP_ID}
 # Logs a session that is already over, finds it in the calendar and in the feed, and removes it.
 - runFlow: shared/start.yaml
 - tapOn: 'Start a session \(Floating action\)'
-- tapOn: 'Edit'
+- tapOn: 'Edit|Another day'
 - extendedWaitUntil:
     visible: 'Session date'
     timeout: 20000

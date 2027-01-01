@@ -132,6 +132,15 @@ jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => ({}),
 }));
+// What the start button does with its flag on has tests of its own.
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: () => false,
+}));
+jest.mock('@hooks/useHomeDayMenu', () => ({
+  __esModule: true,
+  default: () => ({menuItems: [], dayList: null}),
+}));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),
@@ -808,7 +817,11 @@ describe('starting a session while the leave is still on its way', () => {
   });
 
   it('gives back the id of the session kept separate when it goes on with that', async () => {
-    const id = await DS.startLiveDrinkingSession(USER, 'Europe/Prague');
+    const id = await DS.startLiveDrinkingSession(
+      USER,
+      'Europe/Prague',
+      'plus_live',
+    );
     await settle();
     expect(id).toBe(OWN);
     expect((await readLive())?.id).toBe(OWN);
@@ -816,7 +829,11 @@ describe('starting a session while the leave is still on its way', () => {
 
   it('gives back the id of the new one when there is none to go on with', async () => {
     await receive([mergeSessions({[OWN]: null})]);
-    const id = await DS.startLiveDrinkingSession(USER, 'Europe/Prague');
+    const id = await DS.startLiveDrinkingSession(
+      USER,
+      'Europe/Prague',
+      'plus_live',
+    );
     await settle();
     expect([OWN, SHARED]).not.toContain(id);
     expect((await readLive())?.id).toBe(id);

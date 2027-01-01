@@ -108,7 +108,10 @@ function DayOverviewScreen({route}: DayOverviewScreenProps) {
   const onPickDate = useCallback(
     (selectedDate: Date) => {
       setIsDatePickerVisible(false);
-      startEditSessionForDate(formatDate(selectedDate));
+      startEditSessionForDate(
+        formatDate(selectedDate),
+        CONST.SESSION.OPENED_FROM.DAY_LIST,
+      );
     },
     [startEditSessionForDate],
   );

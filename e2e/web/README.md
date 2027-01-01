@@ -35,6 +35,10 @@ flows the web surface can exercise:
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
+- **Which day** (`home-day-menu.spec.ts`): with `HOME_DAY_MENU` on, the start
+  button asks which day it was and "Yesterday" goes straight to the drinks, a tap
+  on an empty calendar day does too, and a session that's running opens without a
+  menu. The other specs work with the flag on and off.
 - **Day boundary** (`day-boundary.spec.ts`): choosing the hour the day starts at
   moves the sessions of the Home calendar and "today", a refused choice is taken
   back, a friend's profile goes by the friend's hour, and nothing changes with

@@ -132,21 +132,24 @@ function FirstDrinkList() {
   };
 
   const startLive = async (drinkKey?: DrinkKey) => {
-    const isOpened = await startLiveDrinkingSession(session => {
-      if (!drinkKey) {
-        return;
-      }
-      addDrinksToSession(
-        session,
-        preferences,
-        drinkKey,
-        1,
-        getServingOverrides(
+    const isOpened = await startLiveDrinkingSession(
+      CONST.SESSION.OPENED_FROM.FIRST_DRINKS,
+      session => {
+        if (!drinkKey) {
+          return;
+        }
+        addDrinksToSession(
+          session,
+          preferences,
           drinkKey,
-          getQuickAddServing(undefined, drinkKey, undefined, usualDrinks),
-        ),
-      );
-    });
+          1,
+          getServingOverrides(
+            drinkKey,
+            getQuickAddServing(undefined, drinkKey, undefined, usualDrinks),
+          ),
+        );
+      },
+    );
     if (!isOpened) {
       // The session screen takes the loading text away, and it isn't coming.
       await App.setLoadingText(null);
@@ -192,7 +195,11 @@ function FirstDrinkList() {
         />
         <OtherStartButton
           text={translate('homeScreen.firstDrink.addPastNight')}
-          onPress={() => startOnce(createEditDrinkingSession)}
+          onPress={() =>
+            startOnce(() =>
+              createEditDrinkingSession(CONST.SESSION.OPENED_FROM.FIRST_DRINKS),
+            )
+          }
           testID="first-drink-past-night"
         />
       </View>

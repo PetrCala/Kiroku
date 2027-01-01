@@ -17,18 +17,24 @@ appId: ${MAESTRO_APP_ID}
 - takeScreenshot: 03-current-month-again
 - tapOn:
     id: 'calendar-day-.*-01'
+# With HOME_DAY_MENU on, a day with no session opens an entry for it and not the list.
 - extendedWaitUntil:
     visible:
-      id: 'Day Overview Screen'
+      id: 'Day Overview Screen|Edit Session Screen'
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 04-day
-- swipe:
-    direction: UP
-- waitForAnimationToEnd:
-    timeout: 5000
-- takeScreenshot: 05-day-scrolled
+- runFlow:
+    when:
+      visible:
+        id: 'Day Overview Screen'
+    commands:
+      - swipe:
+          direction: UP
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: 05-day-scrolled
 - tapOn: 'Back'
 - extendedWaitUntil:
     visible:

@@ -224,6 +224,11 @@ function buildStartOp(session: DrinkingSession): PendingSessionOp {
   if (session.blackout !== undefined) {
     payload.blackout = session.blackout;
   }
+  // Only ever sent here. It says how the session was made, so no later change to
+  // the session touches it, and there's no op to change it with.
+  if (session.opened_from !== undefined) {
+    payload.opened_from = session.opened_from;
+  }
   return {
     type: START,
     payload,

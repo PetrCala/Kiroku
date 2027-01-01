@@ -1020,11 +1020,7 @@ test.describe('logging with every ad due', () => {
     // A past session, from the same menu.
     await forgetSightings(page);
     await tap(page, session.fab(), 'The start button');
-    await tap(
-      page,
-      page.getByRole('menuitem', {name: 'Edit', exact: true}),
-      '"Edit"',
-    );
+    await tap(page, session.pastSessionMenuItem(), '"Edit" or "Another day"');
     await expect(page).toHaveURL(/session-date-screen/);
     expect((await readSightings(page)).ads).toEqual([]);
 

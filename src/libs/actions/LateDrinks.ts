@@ -2,6 +2,7 @@ import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
 import generatePushID from '@libs/generatePushID';
 import type {LateDrinkOffer} from '@libs/LateDrinks';
 import Log from '@libs/Log';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSessionId} from '@src/types/onyx';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
@@ -65,6 +66,7 @@ async function saveLateDrinks(
       user,
       new Date(first.ts),
       copies?.shared?.timezone ?? copies?.stored?.timezone,
+      CONST.SESSION.OPENED_FROM.LATE_DRINKS,
       false,
     );
     if (id) {
