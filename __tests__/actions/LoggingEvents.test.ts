@@ -41,6 +41,7 @@ jest.mock('@libs/FeatureFlags', () => ({
 const mockLog = jest.fn<void, [string, Record<string, unknown>]>();
 jest.mock('@libs/ProductEvents/EventBuffer', () => ({
   isOff: () => false,
+  isOn: () => false,
   getPeriod: () => 0,
   log: (name: string, props: Record<string, unknown>) => mockLog(name, props),
 }));
@@ -141,7 +142,7 @@ function withID(session: DrinkingSession | undefined): OpenSession {
 }
 
 async function startLive(): Promise<OpenSession> {
-  await DS.startLiveDrinkingSession(USER, 'Europe/Prague');
+  await DS.startLiveDrinkingSession(USER, 'Europe/Prague', 'plus_live');
   await settle();
   const session = await new Promise<DrinkingSession | undefined>(resolve => {
     const connection = Onyx.connectWithoutView({
@@ -160,6 +161,7 @@ async function openPast(): Promise<OpenSession> {
     USER,
     new Date(),
     'Europe/Prague',
+    'plus_edit',
   );
   await settle();
   return withID(session);
@@ -260,7 +262,13 @@ describe.each([
   });
 
   it('counts nothing for a draft made without opening the editor', async () => {
-    await DS.getNewSessionToEdit(USER, new Date(), 'Europe/Prague', false);
+    await DS.getNewSessionToEdit(
+      USER,
+      new Date(),
+      'Europe/Prague',
+      'late_drinks',
+      false,
+    );
     expect(counted()).toEqual([]);
   });
 

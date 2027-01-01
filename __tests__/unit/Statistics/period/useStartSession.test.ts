@@ -69,7 +69,11 @@ it('starts one session for two quick presses', async () => {
     await Promise.all([result.current(), result.current()]);
   });
   expect(mockStart).toHaveBeenCalledTimes(1);
-  expect(mockStart).toHaveBeenCalledWith({uid: 'me'}, 'Asia/Tokyo');
+  expect(mockStart).toHaveBeenCalledWith(
+    {uid: 'me'},
+    'Asia/Tokyo',
+    'statistics',
+  );
   expect(mockOpen).toHaveBeenCalledTimes(1);
 });
 

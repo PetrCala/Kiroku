@@ -155,7 +155,7 @@ it('says that a session for a past day couldn’t be started', async () => {
   const {result} = renderHook(() => useStartEditSessionForDate());
 
   await act(async () => {
-    result.current('2026-12-10' as DateString);
+    result.current('2026-12-10' as DateString, 'day_list');
     await Promise.resolve();
   });
 
@@ -173,7 +173,7 @@ it('starts a session for a day at the start of that day', async () => {
   const {result} = renderHook(() => useStartEditSessionForDate());
 
   await act(async () => {
-    result.current('2026-12-10' as DateString);
+    result.current('2026-12-10' as DateString, 'day_list');
     await Promise.resolve();
   });
 
@@ -181,7 +181,28 @@ it('starts a session for a day at the start of that day', async () => {
     {uid: 'me'},
     new Date('2026-12-10T00:00:00+09:00'),
     'Asia/Tokyo',
+    'day_list',
   );
+});
+
+it('starts one session for a day that is clicked twice', async () => {
+  jest.mocked(DS.getNewSessionToEdit).mockResolvedValue({
+    id: 's1',
+  } as DrinkingSession);
+  const {result} = renderHook(() => useStartEditSessionForDate());
+
+  await act(async () => {
+    result.current('2026-12-10' as DateString, 'calendar_tap');
+    result.current('2026-12-10' as DateString, 'calendar_tap');
+    await Promise.resolve();
+  });
+  expect(DS.getNewSessionToEdit).toHaveBeenCalledTimes(1);
+
+  await act(async () => {
+    result.current('2026-12-10' as DateString, 'calendar_tap');
+    await Promise.resolve();
+  });
+  expect(DS.getNewSessionToEdit).toHaveBeenCalledTimes(2);
 });
 
 // At this instant it's the 15th by `Date` wherever these tests run.
@@ -210,6 +231,7 @@ it.each<[SelectedTimezone, string]>([
       {uid: 'me'},
       new Date(`${today}T00:00:00+09:00`),
       'Asia/Tokyo',
+      'plus_edit',
     );
   } finally {
     spy.mockRestore();

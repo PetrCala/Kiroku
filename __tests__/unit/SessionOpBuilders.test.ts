@@ -196,6 +196,16 @@ describe('buildSessionDiffOps on a session the server has never seen', () => {
     expect(empty[0].payload).not.toHaveProperty('caption');
   });
 
+  it('carries what the session was opened from, and nothing without it', () => {
+    const [start] = buildSessionDiffOps(
+      undefined,
+      session({opened_from: 'calendar_tap'}),
+    );
+    expect(start.payload).toHaveProperty('opened_from', 'calendar_tap');
+    const [plain] = buildSessionDiffOps(undefined, session());
+    expect(plain.payload).not.toHaveProperty('opened_from');
+  });
+
   it('does not add a drink that was logged and removed before the save', () => {
     const edited = session({
       entries: {e1: entry({deleted: true}), e2: entry()},
@@ -215,6 +225,18 @@ describe('buildSessionDiffOps meta diff', () => {
     expect(types(ops)).toEqual([SET_NOTE]);
     expect(ops[0].payload).toEqual({note: 'fun'});
     expect(ops[0].undo).toEqual({note: ''});
+  });
+
+  it('sends nothing for what the session was opened from', () => {
+    const stored = session({opened_from: 'plus_today'});
+    [session(), session({opened_from: 'group'}), stored].forEach(edited => {
+      expect(buildSessionDiffOps(stored, edited)).toEqual(
+        buildSessionDiffOps(session(), session()),
+      );
+      expect(buildSessionDiffOps(session(), edited)).toEqual(
+        buildSessionDiffOps(session(), session()),
+      );
+    });
   });
 
   it('sends a new caption as set_caption, undone to the one before', () => {

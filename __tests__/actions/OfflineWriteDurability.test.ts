@@ -1082,7 +1082,11 @@ describe('a full snapshot queued ahead of an offline live session', () => {
     await setNetwork(true);
     // Launched offline: the open is queued before the session exists.
     API.write(WRITE_COMMANDS.OPEN_APP, {enablePriorityModeFilter: true});
-    await DS.startLiveDrinkingSession({uid: ME} as User, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: ME} as User,
+      'Europe/Prague',
+      'plus_live',
+    );
     DS.updateDrinks(
       SESSION_ID,
       CONST.DRINKS.KEYS.BEER,

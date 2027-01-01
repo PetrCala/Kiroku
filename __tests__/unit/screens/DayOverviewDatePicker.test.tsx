@@ -145,6 +145,9 @@ describe("the day overview's date picker", () => {
   it('hands over the day that was picked', () => {
     openOn('2026-12-10');
     act(() => picker().onApply(new Date(2026, 11, 9)));
-    expect(mockStartEditSessionForDate).toHaveBeenCalledWith('2026-12-09');
+    expect(mockStartEditSessionForDate).toHaveBeenCalledWith(
+      '2026-12-09',
+      'day_list',
+    );
   });
 });

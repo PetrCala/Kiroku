@@ -1053,7 +1053,7 @@ describe('Sessions v2 schema flag', () => {
   });
 
   it('starts a legacy session while the flag is off', async () => {
-    await DS.startLiveDrinkingSession(user, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(user, 'Europe/Prague', 'plus_live');
     const started = sessionOf(liveUpdateCalls()[0]);
     expect(started?.schema_version).toBeUndefined();
     expect(started?.name).toBeUndefined();
@@ -1062,7 +1062,7 @@ describe('Sessions v2 schema flag', () => {
 
   it('starts a schema 2 session with friends visibility and no stored name when on', async () => {
     mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
-    await DS.startLiveDrinkingSession(user, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(user, 'Europe/Prague', 'plus_live');
     const started = sessionOf(liveUpdateCalls()[0]);
     expect(started).toMatchObject({
       id: 'generated-id',
@@ -1082,7 +1082,7 @@ describe('Sessions v2 schema flag', () => {
       default_session_visibility: CONST.SESSION.VISIBILITY.PRIVATE,
     });
     try {
-      await DS.startLiveDrinkingSession(user, 'Europe/Prague');
+      await DS.startLiveDrinkingSession(user, 'Europe/Prague', 'plus_live');
       expect(sessionOf(liveUpdateCalls()[0])?.visibility).toBe(
         CONST.SESSION.VISIBILITY.PRIVATE,
       );
@@ -1091,6 +1091,7 @@ describe('Sessions v2 schema flag', () => {
         user,
         new Date(1_700_000_000_000),
         'Europe/Prague',
+        'plus_edit',
         false,
       );
       expect(edited.visibility).toBe(CONST.SESSION.VISIBILITY.PRIVATE);
@@ -1105,6 +1106,7 @@ describe('Sessions v2 schema flag', () => {
       user,
       new Date(1_700_000_000_000),
       'Europe/Prague',
+      'plus_edit',
       false,
     );
     expect(session).toMatchObject({

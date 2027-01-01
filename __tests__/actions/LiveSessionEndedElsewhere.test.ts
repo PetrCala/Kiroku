@@ -355,6 +355,7 @@ async function startSession(): Promise<string> {
   const id = await DS.startLiveDrinkingSession(
     {uid: UID} as User,
     'Europe/Prague',
+    'plus_live',
   );
   await settle();
   return id;

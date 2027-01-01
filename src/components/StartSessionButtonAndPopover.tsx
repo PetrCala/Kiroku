@@ -99,10 +99,14 @@ function StartSessionButtonAndPopover(
 
       switch (sessionType) {
         case CONST.SESSION.TYPES.LIVE:
-          await selectOption(() => startLiveDrinkingSession());
+          await selectOption(() =>
+            startLiveDrinkingSession(CONST.SESSION.OPENED_FROM.PLUS_LIVE),
+          );
           break;
         case CONST.SESSION.TYPES.EDIT:
-          await selectOption(() => createEditDrinkingSession());
+          await selectOption(() =>
+            createEditDrinkingSession(CONST.SESSION.OPENED_FROM.PLUS_EDIT),
+          );
           break;
         default:
           Log.warn(`Unsupported session type: ${startSession?.sessionType}`);

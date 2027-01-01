@@ -17,6 +17,7 @@ import {
   settleOwnSessionWrites,
   settleSessionToLeave,
 } from '@userActions/SharedSessionJoin';
+import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';
 import type {
   DrinkingSessionId,
@@ -159,6 +160,7 @@ async function startSessionWithGroup(
   const sessionId = await DrinkingSession.startLiveDrinkingSession(
     user,
     timezone,
+    CONST.SESSION.OPENED_FROM.GROUP,
   );
   if (isStillInFront()) {
     navigateToJoinedSession(sessionId, true);

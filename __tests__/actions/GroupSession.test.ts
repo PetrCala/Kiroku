@@ -188,6 +188,7 @@ describe('startSessionWithGroup', () => {
   it('has the session on screen before anything about the group', async () => {
     await start();
     expect(mockSteps.slice(0, 2)).toEqual(['start', 'show']);
+    expect(mockedStart).toHaveBeenCalledWith(USER, 'Europe/Prague', 'group');
     await flush();
     expect(mockSteps).toEqual([
       'start',

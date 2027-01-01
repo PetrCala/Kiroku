@@ -267,7 +267,11 @@ beforeEach(async () => {
 
 describe('starting a live session', () => {
   it('sends one start op carrying the new session meta', async () => {
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     await waitFor(() => sentOps().length === 1);
 
     expect(sentSessionUpserts()).toHaveLength(0);
@@ -286,7 +290,11 @@ describe('starting a live session', () => {
 
   it('still writes the whole session when SESSION_OPS is off', async () => {
     mockFlags = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: true};
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     await waitFor(() => sentSessionUpserts().length === 1);
     expect(sentOps()).toHaveLength(0);
   });
@@ -295,7 +303,11 @@ describe('starting a live session', () => {
     // Without schema 2 the session has no `entries`, so there is nothing an op
     // could name and the server would refuse one.
     mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: false};
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as never,
+      'Europe/Prague',
+      'plus_live',
+    );
     await waitFor(() => sentSessionUpserts().length === 1);
     expect(sentOps()).toHaveLength(0);
   });
@@ -1324,7 +1336,11 @@ describe('a full snapshot queued ahead of the session', () => {
   it('cannot clear the live buffer once the ops it lacks are acknowledged', async () => {
     await setNetwork(true);
     API.write(WRITE_COMMANDS.OPEN_APP, {enablePriorityModeFilter: true});
-    await DS.startLiveDrinkingSession({uid: UID} as User, 'Europe/Prague');
+    await DS.startLiveDrinkingSession(
+      {uid: UID} as User,
+      'Europe/Prague',
+      'plus_live',
+    );
     const started = DSUtils.getDrinkingSessionData('-Nid1');
     if (!started?.id) {
       throw new Error('the session should be in the live buffer');

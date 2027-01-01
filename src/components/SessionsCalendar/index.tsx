@@ -457,7 +457,7 @@ function SessionsCalendar({
       );
 
       if (entries.length === 0) {
-        startEditSessionForDate(day);
+        startEditSessionForDate(day, CONST.SESSION.OPENED_FROM.CALENDAR_HOLD);
         return;
       }
       if (entries.length === 1) {

@@ -35,6 +35,15 @@ import type {
   UserDrinkingSessionsList,
 } from '@src/types/onyx';
 
+/** Whether the person lets the app collect how it's used. */
+let mockHasYes = false;
+jest.mock('@libs/ProductEvents/EventBuffer', () => ({
+  isOn: () => mockHasYes,
+  isOff: () => !mockHasYes,
+  getPeriod: () => 0,
+  log: jest.fn(),
+}));
+
 // Onyx batches updates through react-dom's unstable_batchedUpdates, which is
 // undefined in this RN test environment; run the callback synchronously.
 jest.mock('react-native-onyx/dist/batch', () => ({
@@ -481,6 +490,47 @@ describe('joining with a code', () => {
     expect(await JoinedSessionActions.joinWithCode(CODE)).toEqual({kind});
     await settle();
     expect(await readLive()).toEqual(ownSession(LIVE));
+  });
+});
+
+describe('what a session that a join makes was opened from', () => {
+  beforeEach(() => seed({}));
+  afterEach(() => {
+    mockHasYes = false;
+  });
+
+  const evening = {
+    start_time: START - 5000,
+    end_time: START,
+    timezone: 'Europe/Prague' as const,
+  };
+  const starts = () =>
+    [...sentData(JOIN_JOINED_SESSION), ...sentData(RESPOND_JOINED_INVITE)].map(
+      ({start}) => start,
+    );
+
+  it('says so with the person’s yes', async () => {
+    mockHasYes = true;
+    await JoinedSessionActions.joinWithCode(CODE);
+    await JoinedSessionActions.acceptJoinedInvite(LINK_ID, {evening});
+    expect(starts()).toEqual([
+      expect.objectContaining({type: 'live', opened_from: 'join'}),
+      expect.objectContaining({type: 'edit', opened_from: 'join'}),
+    ]);
+  });
+
+  it('leaves the key out without it', async () => {
+    await JoinedSessionActions.joinWithCode(CODE);
+    await JoinedSessionActions.acceptJoinedInvite(LINK_ID, {evening});
+    expect(starts()).toHaveLength(2);
+    starts().forEach(start => expect(start).not.toHaveProperty('opened_from'));
+  });
+
+  it('says nothing about a session that was there before', async () => {
+    mockHasYes = true;
+    await seed({live: ownSession(LIVE)});
+    await JoinedSessionActions.joinWithCode(CODE);
+    expect(starts()).toEqual([undefined]);
   });
 });
 

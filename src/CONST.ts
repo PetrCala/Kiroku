@@ -1529,6 +1529,30 @@ const CONST = {
     },
     // `target_uid` of an entry logged for nobody in particular (RFC §4.3).
     ENTRY_TARGET_UNCLAIMED: 'unclaimed',
+    // What made a session, in one word (docs/home-day-menu.md, 3). Mirrors
+    // kiroku-api, which drops a word it doesn't know. Only stored with the
+    // user's yes (`withOpenedFrom`), and nothing in the app shows it.
+    OPENED_FROM: {
+      // The start button on Home, without `HOME_DAY_MENU`.
+      PLUS_LIVE: 'plus_live',
+      PLUS_EDIT: 'plus_edit',
+      // The same button, with it.
+      PLUS_TODAY: 'plus_today',
+      PLUS_YESTERDAY: 'plus_yesterday',
+      PLUS_OTHER_DAY: 'plus_other_day',
+      CALENDAR_TAP: 'calendar_tap',
+      CALENDAR_HOLD: 'calendar_hold',
+      // The button on the list of the user's sessions.
+      DAY_LIST: 'day_list',
+      // Home before the first session: a drink, or a button under the drinks.
+      FIRST_DRINKS: 'first_drinks',
+      STATISTICS: 'statistics',
+      GROUP: 'group',
+      // Joining somebody, when the join made a session.
+      JOIN: 'join',
+      // Drinks a shared session no longer took, kept as a session.
+      LATE_DRINKS: 'late_drinks',
+    },
     // The opt-out kiroku-api persists for `auto_close_sessions_after_hours`
     // (see its src/lib/sessions/constants.ts). Stored as this string rather
     // than removed, so an explicit "never" is distinguishable from "unset",

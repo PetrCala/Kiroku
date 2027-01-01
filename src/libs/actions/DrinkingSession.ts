@@ -9,6 +9,7 @@ import type {
   OngoingSessionSync,
   Preferences,
   SessionEntrySource,
+  SessionOpenedFrom,
   SessionsPage,
   SessionVisibility,
   SessionWriteAckList,
@@ -65,6 +66,7 @@ import {
 import * as SessionHistory from '@libs/SessionHistory';
 import {withPhotosOf} from '@libs/SessionRebase';
 import * as SessionWindow from '@libs/SessionWindow';
+import withOpenedFrom from '@libs/withOpenedFrom';
 import type {DateString, UserID} from '@src/types/onyx/OnyxCommon';
 import type {
   SessionEntry,
@@ -2059,12 +2061,14 @@ function resyncSessionAfterPhotoUpload(sessionId: DrinkingSessionId): void {
  * Assume that if a session is ongoing, it is a live session and its data is stored in the local database.
  *
  * @param user User object
+ * @param openedFrom What the user started it with (`withOpenedFrom`)
  * @returns Id of the session that is live now: the new one, or the one kept
  * separate when that goes on instead.
  *  */
 async function startLiveDrinkingSession(
   user: User | null,
   timezone: SelectedTimezone | undefined,
+  openedFrom: SessionOpenedFrom,
 ): Promise<DrinkingSessionId> {
   if (!user) {
     throw new Error('Failed to start a live session: User is null');
@@ -2088,13 +2092,16 @@ async function startLiveDrinkingSession(
   const newSessionId = generatePushID();
 
   // The user is not in an active session
-  const newSessionData: DrinkingSession = withSchemaV2Meta(
-    DSUtils.getEmptySession({
-      id: newSessionId,
-      type: CONST.SESSION.TYPES.LIVE,
-      timezone,
-      ongoing: true,
-    }),
+  const newSessionData: DrinkingSession = withOpenedFrom(
+    withSchemaV2Meta(
+      DSUtils.getEmptySession({
+        id: newSessionId,
+        type: CONST.SESSION.TYPES.LIVE,
+        timezone,
+        ongoing: true,
+      }),
+    ),
+    openedFrom,
   );
 
   // Fresh session, fresh sync stamps: any leftover marker from a previous
@@ -3347,10 +3354,17 @@ function generateDrinkingSessionId(user: User | null): DrinkingSessionId {
   return generatePushID();
 }
 
+/**
+ * Make a session entered after the fact, and put it in the edit buffer unless
+ * told not to. Nothing is stored until it's saved.
+ *
+ * @param openedFrom What the user made it with (`withOpenedFrom`)
+ */
 async function getNewSessionToEdit(
   user: User | null,
   currentDate: Date,
   timezone: SelectedTimezone | undefined,
+  openedFrom: SessionOpenedFrom,
   shouldUpdateLocalData = true,
 ): Promise<DrinkingSession> {
   if (!user) {
@@ -3358,14 +3372,17 @@ async function getNewSessionToEdit(
   }
   const newSessionId = generateDrinkingSessionId(user);
   const timestamp = currentDate.getTime();
-  const newSession: DrinkingSession = withSchemaV2Meta(
-    DSUtils.getEmptySession({
-      id: newSessionId,
-      start_time: timestamp,
-      end_time: timestamp,
-      type: CONST.SESSION.TYPES.EDIT,
-      timezone,
-    }),
+  const newSession: DrinkingSession = withOpenedFrom(
+    withSchemaV2Meta(
+      DSUtils.getEmptySession({
+        id: newSessionId,
+        start_time: timestamp,
+        end_time: timestamp,
+        type: CONST.SESSION.TYPES.EDIT,
+        timezone,
+      }),
+    ),
+    openedFrom,
   );
 
   if (shouldUpdateLocalData) {

@@ -308,6 +308,7 @@ describe('a tap on a drink', () => {
     await tap('wine');
 
     expect(calls).toEqual(['start', 'add', 'open']);
+    expect(mockedStart.mock.lastCall?.[2]).toBe('first_drinks');
     expect(mockedAddEntry).toHaveBeenCalledWith('new', {
       drinkKey: 'wine',
       amount: 1,
@@ -407,6 +408,7 @@ describe('the other two ways to begin', () => {
     await settle();
 
     expect(mockedStart).toHaveBeenCalledTimes(1);
+    expect(mockedStart.mock.lastCall?.[2]).toBe('first_drinks');
     expect(mockedAddEntry).not.toHaveBeenCalled();
     expect(mockedUpdateDrinks).not.toHaveBeenCalled();
     expect(mockedOpen).toHaveBeenCalledTimes(1);
@@ -422,6 +424,9 @@ describe('the other two ways to begin', () => {
     await settle();
 
     expect(mockedStart).not.toHaveBeenCalled();
+    expect(jest.mocked(DS.getNewSessionToEdit).mock.lastCall?.[3]).toBe(
+      'first_drinks',
+    );
     expect(Navigation.navigate).toHaveBeenCalledTimes(1);
     expect(Navigation.navigate).toHaveBeenCalledWith(
       expect.stringContaining('past'),

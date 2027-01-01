@@ -208,6 +208,12 @@ Each event is one structured line in Cloud Logging, `product_event`, with the sh
 - **Not an analytics SDK**: a native dependency on both platforms, a third party that learns how somebody uses a drinking log, and nothing here needs it.
 - A closed account's lines can't be picked out and erased, they expire. Once the account is gone nothing is left that links the hash to a person, except in backups until those expire.
 
+### 3.5 What a session was opened from
+
+One fact isn't an event: a session carries the word for what made it, `opened_from` ([home-day-menu.md](home-day-menu.md), section 3). It follows the same switch as the events. The app writes it only while `PRODUCT_EVENTS` is on and the person's yes is known for sure (`mayRecordUsage`), and without that the session doesn't have the field at all.
+
+It's **stored on the session**, in the Realtime Database, so what §3.4 says doesn't hold for it: it's tied to the account, it stays as long as the session does, and switching the setting off later doesn't take it away. The privacy policy has to say so before `PRODUCT_EVENTS` goes on (§4).
+
 ---
 
 ## 4. Privacy

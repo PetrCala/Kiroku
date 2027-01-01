@@ -474,6 +474,34 @@ describe('without a yes to everything', () => {
   });
 });
 
+describe('whether usage may be recorded elsewhere', () => {
+  it('only is with a yes to everything', () => {
+    launchReady();
+    expect(ProductEvents.mayRecordUsage()).toBe(true);
+  });
+
+  it.each([
+    ['the flag is off', ONYXKEYS.CONFIG, {}],
+    ['the person said no', ONYXKEYS.PREFERENCES, {usage_data_enabled: false}],
+    ['the person was never asked', ONYXKEYS.PREFERENCES, {}],
+  ])('is not when %s', (_case, key, value) => {
+    mockStorage[key] = value;
+    launchReady();
+    expect(ProductEvents.mayRecordUsage()).toBe(false);
+  });
+
+  // Events wait in memory for the answer. A session couldn't take it back.
+  it('is not while any of the answers is missing', () => {
+    launch();
+    expect(ProductEvents.mayRecordUsage()).toBe(false);
+    hydrate(ONYXKEYS.PREFERENCES);
+    signInAs(USER);
+    expect(ProductEvents.mayRecordUsage()).toBe(false);
+    hydrate(ONYXKEYS.CONFIG);
+    expect(ProductEvents.mayRecordUsage()).toBe(true);
+  });
+});
+
 describe('the first moment of a run', () => {
   const steps: Record<string, () => void> = {
     account: () => signInAs(USER),
