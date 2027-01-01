@@ -1,0 +1,5 @@
+Klepněte na fotografii ze společného večera a projděte si i ty od ostatních.
+
+- U každé fotografie vidíte, čí je
+- Relace doplněná až druhý den už vedle ostatních neukazuje 0 minut
+- Drink, který odeberete těsně před zavřením Kiroku, zmizí i ostatním

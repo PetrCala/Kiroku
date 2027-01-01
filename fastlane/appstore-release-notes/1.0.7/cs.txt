@@ -1,0 +1,6 @@
+Klepněte na fotografii ze společného večera a projděte si i ty od ostatních.
+
+- U každé fotografie vidíte, čí je
+- Drinky, které během relace přidáte na Apple Watch, zůstanou uložené, i když iPhone nemáte u sebe. Odešlou se, jakmile na něm Kiroku zase otevřete
+- Relace doplněná až druhý den už vedle ostatních neukazuje 0 minut
+- Drink, který odeberete těsně před zavřením Kiroku, zmizí i ostatním
