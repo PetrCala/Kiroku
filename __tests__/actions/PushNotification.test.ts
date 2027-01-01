@@ -332,6 +332,15 @@ describe('opening a notification', () => {
     },
   );
 
+  it("opens the notes of every version, where a release's line leads", async () => {
+    // Written by hand into the announcement (docs/whats-new.md, 6).
+    PushNotificationActions.openNotification({
+      path: 'settings/about/whats-new',
+    });
+    await flushPromises();
+    expect(mockedNavigate).toHaveBeenCalledWith(ROUTES.SETTINGS_WHATS_NEW);
+  });
+
   it('navigates to any other deep link as-is', async () => {
     PushNotificationActions.openNotification({path: 'profile/user-2'});
     await flushPromises();

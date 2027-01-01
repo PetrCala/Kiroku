@@ -170,6 +170,7 @@ type SettingsNavigatorParamList = {
   [SCREENS.SETTINGS.REPORT_BUG]: undefined;
   [SCREENS.SETTINGS.FEEDBACK]: undefined;
   [SCREENS.SETTINGS.ABOUT]: undefined;
+  [SCREENS.SETTINGS.WHATS_NEW]: undefined;
   [SCREENS.SETTINGS.MANAGE_ACCOUNT]: undefined;
   [SCREENS.SETTINGS.DELETE]: undefined;
 };

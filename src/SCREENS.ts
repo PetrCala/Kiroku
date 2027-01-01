@@ -114,6 +114,7 @@ const SCREENS = {
     },
 
     ABOUT: 'Settings_About',
+    WHATS_NEW: 'Settings_WhatsNew',
     SUPPORT: 'Settings_Support',
     PLUS: 'Settings_Plus',
     PLUS_LAB: 'Settings_PlusLab',

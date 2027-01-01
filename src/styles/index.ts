@@ -1702,6 +1702,22 @@ const staticStyles = (theme: ThemeColors) =>
       gap: 14,
     },
 
+    // One version on the page with all of them (8.3).
+    releaseNotesCard: {
+      padding: 16,
+      borderRadius: 16,
+      backgroundColor: theme.cardBG,
+    },
+
+    releaseNotesCardHeadline: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      marginTop: 6,
+      marginBottom: 16,
+      color: theme.heading,
+      fontSize: variables.fontSizeLarge,
+      lineHeight: variables.releaseNotesCardHeadlineLineHeight,
+    },
+
     // Our own ads for Kiroku Plus (docs/premium.md, 9.4). The one on Home, in
     // the tip jar card's place.
     plusHomeCard: {

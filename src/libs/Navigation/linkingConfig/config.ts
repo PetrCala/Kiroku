@@ -252,6 +252,10 @@ const config: LinkingOptions<RootStackParamList>['config'] = {
             [SCREENS.SETTINGS.REPORT_BUG]: ROUTES.SETTINGS_REPORT_BUG,
             [SCREENS.SETTINGS.FEEDBACK]: ROUTES.SETTINGS_FEEDBACK,
             [SCREENS.SETTINGS.ABOUT]: ROUTES.SETTINGS_ABOUT,
+            [SCREENS.SETTINGS.WHATS_NEW]: {
+              path: ROUTES.SETTINGS_WHATS_NEW,
+              exact: true,
+            },
             [SCREENS.SETTINGS.MANAGE_ACCOUNT]: {
               path: ROUTES.SETTINGS_MANAGE_ACCOUNT,
               exact: true,
