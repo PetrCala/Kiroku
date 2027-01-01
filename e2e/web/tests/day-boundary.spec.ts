@@ -265,7 +265,7 @@ async function serveApi(page: Page, preferenceStatus: number) {
 async function openHome(page: Page, world: World, preferenceStatus = 200) {
   await overrideRemoteFeatureFlags(
     page,
-    {DAY_BOUNDARY: world.isOn, SESSION_FEED: true},
+    {DAY_BOUNDARY: world.isOn},
     {transformOnyxData: updates => withWorld(updates, world)},
   );
   const api = await serveApi(page, preferenceStatus);

@@ -183,9 +183,9 @@ beforeEach(async () => {
 });
 
 describe.each([
-  ['schema 2', {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true}],
-  ['legacy', {}],
-])('a %s session', (_, flags) => {
+  ['with ops', {SESSION_OPS: true}],
+  ['without ops', {}],
+])('a session %s', (_, flags) => {
   beforeEach(() => {
     mockFlags = flags;
   });
@@ -287,7 +287,7 @@ describe.each([
 
 describe('a schema 2 entry', () => {
   it('is no first drink when it is edited, removed or put back', async () => {
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: true};
     const session = await startLive();
     change(session, 'ADD');
     await settle();

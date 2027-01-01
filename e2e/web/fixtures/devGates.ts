@@ -89,7 +89,7 @@ export async function isAccountEmailVerified(page: Page): Promise<boolean> {
  *     clear it too (not just sign-in).
  *   - the **updated terms-of-service** consent sheet (checkbox + "Confirm").
  *   - the Home feed's **one-time screen** (docs/session-feed.md, 8.10), shown
- *     over Home while `SESSION_FEED` is on and the account hasn't been past it.
+ *     over Home while the account hasn't been past it.
  *     Continue keeps "Friends", what a session gets anyway, and the server
  *     stores that the account saw it, so later runs don't meet it again.
  *

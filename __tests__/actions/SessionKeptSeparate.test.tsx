@@ -59,7 +59,7 @@ jest.mock('@libs/HttpUtils', () => ({
 
 jest.mock('@libs/FeatureFlags', () => ({
   isEnabled: (flag: string) =>
-    ['SHARED_SESSIONS', 'SESSION_OPS', 'SESSIONS_V2_SCHEMA'].includes(flag),
+    ['SHARED_SESSIONS', 'SESSION_OPS'].includes(flag),
 }));
 
 const mockAuth = {currentUser: {uid: 'me'}};

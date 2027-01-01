@@ -32,11 +32,6 @@ type SessionsCalendarProps = {
    *  navigate to the day-overview scroll instead. */
   onDayDrillDown?: (date: DateString) => void;
 
-  /** dayList-only. Render the session tiles non-interactively (viewing another
-   *  user's history). Also suppresses the "last viewed day" persistence so it
-   *  doesn't repoint the current user's own compact calendar. */
-  isReadOnly?: boolean;
-
   /**
    * Rendering mode:
    * - `compact` (default): fixed-size single-month `Calendar` with arrow

@@ -176,20 +176,16 @@ function GroupPage({groupID, state}: GroupPageProps) {
             testID="group-non-friends"
           />
         )}
-        {feed.isEnabled ? (
-          <View style={styles.pt2} testID="group-feed-heading">
-            <FriendListSectionHeader
-              title={translate('groups.page.sessions')}
+        <View style={styles.pt2} testID="group-feed-heading">
+          <FriendListSectionHeader title={translate('groups.page.sessions')} />
+          {!hasCards && (
+            <GroupFeedStatus
+              feed={feed}
+              isReady={isFeedReady}
+              isOffline={isOffline}
             />
-            {!hasCards && (
-              <GroupFeedStatus
-                feed={feed}
-                isReady={isFeedReady}
-                isOffline={isOffline}
-              />
-            )}
-          </View>
-        ) : null}
+          )}
+        </View>
       </>
     );
   };

@@ -178,24 +178,16 @@ function startWith(session: DrinkingSession) {
 
 type Account = {
   usualDrinks?: UsualDrinks;
-  hasServings?: boolean;
   hasSessionsLoaded?: boolean;
 };
 
-async function show({
-  usualDrinks,
-  hasServings = true,
-  hasSessionsLoaded = true,
-}: Account = {}) {
+async function show({usualDrinks, hasSessionsLoaded = true}: Account = {}) {
   await act(async () => {
     await Onyx.multiSet({
       [ONYXKEYS.CONFIG]: {
         app_settings: {},
         maintenance: {maintenance_mode: false},
-        feature_flags: {
-          FIRST_RUN_SETUP: true,
-          SESSIONS_V2_SCHEMA: hasServings,
-        },
+        feature_flags: {FIRST_RUN_SETUP: true},
       },
       [ONYXKEYS.PREFERENCES]: {
         usual_drinks: usualDrinks,
@@ -280,12 +272,6 @@ describe('what it offers', () => {
     await show({usualDrinks});
     expect(offered()).toEqual(['beer', 'strong_shot', 'wine']);
   });
-
-  it('names no serving where sessions have none', async () => {
-    await show({usualDrinks: USUAL, hasServings: false});
-    expect(offered()).toEqual(['wine', 'beer']);
-    expect(screen.queryByText(/usualDrinks\.serving/)).toBeNull();
-  });
 });
 
 describe('a tap on a drink', () => {
@@ -334,7 +320,7 @@ describe('a tap on a drink', () => {
 
   it('writes no serving into a session of the old kind', async () => {
     startWith(LEGACY_SESSION);
-    await show({usualDrinks: USUAL, hasServings: false});
+    await show({usualDrinks: USUAL});
 
     await tap('wine');
 

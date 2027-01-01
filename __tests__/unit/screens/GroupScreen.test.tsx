@@ -412,19 +412,6 @@ describe("a group's page", () => {
       'card-old',
     ]);
   });
-
-  it('has no feed and no heading for one with the feed off', () => {
-    holdFeed({isEnabled: false, items: []});
-    open();
-    expect(partsInOrder()).toEqual([
-      'group-people',
-      'group-start-session',
-      'group-invite',
-      'group-month',
-      'group-non-friends',
-    ]);
-    expect(screen.queryByTestId('group-feed-empty')).toBeNull();
-  });
 });
 
 describe('a session that is on', () => {

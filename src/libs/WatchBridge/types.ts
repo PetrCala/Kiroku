@@ -82,15 +82,12 @@ type WatchCredentialPayload = {
   ongoingSession?: string;
 
   /**
-   * Whether new sessions are written as Sessions v2 (`SESSIONS_V2_SCHEMA`), so
-   * a session the watch starts on its own takes the same shape
+   * That new sessions are written as Sessions v2, so a session the watch starts
+   * on its own takes the same shape. The watch app reads an absent field as no
    */
-  sessionsV2Schema: boolean;
+  sessionsV2Schema: true;
 
-  /**
-   * Whether the watch shows its rebuilt screens (`WATCH_REBUILD`, which counts
-   * only while `SESSIONS_V2_SCHEMA` is on)
-   */
+  /** Whether the watch shows its rebuilt screens (`WATCH_REBUILD`) */
   watchRebuild: boolean;
 
   /**

@@ -46,12 +46,10 @@ import ManageFriendPopover from '@components/ManageFriendPopover';
 import AddFriendButton from '@components/Social/AddFriendButton';
 import FriendRequestAnswer from '@components/Social/FriendRequestAnswer';
 import FriendPrivacyStatus from '@components/Social/FriendPrivacyStatus';
-import ScrollView from '@components/ScrollView';
 import Text from '@components/Text';
 import useStyleUtils from '@hooks/useStyleUtils';
 import useNetwork from '@hooks/useNetwork';
 import useToday from '@hooks/useToday';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useTheme from '@hooks/useTheme';
 import {PressableWithoutFeedback} from '@components/Pressable';
 import ProfileSessionFeed from '@components/SessionFeed/ProfileSessionFeed';
@@ -76,9 +74,6 @@ function ProfileScreen({route}: ProfileScreenProps) {
   const theme = useTheme();
   const StyleUtils = useStyleUtils();
   const {isOffline} = useNetwork();
-  // With the feed on, the person's sessions follow the calendar as its cards
-  // (docs/session-feed.md, 10). Switched off remotely, the profile is as it was.
-  const isFeedOn = useFeatureFlag('SESSION_FEED');
   const {userData, isLoading: isProfileFetchLoading} = useFriendProfile(userID);
   const {
     preferences,
@@ -522,55 +517,35 @@ function ProfileScreen({route}: ProfileScreenProps) {
     <ScreenWrapper
       testID={ProfileScreen.displayName}
       onEntryTransitionEnd={onEntryTransitionEnd}>
-      {isFeedOn ? (
-        <>
-          {/* Under a list that pages nobody gets to its end, so "Manage"
-              is up here. */}
-          <HeaderWithBackButton
-            title={headerTitle}
-            onBackButtonPress={Navigation.goBack}
-            customRightButton={
-              !isSelf && (
-                <PressableWithoutFeedback
-                  accessibilityLabel={translate('common.manage')}
-                  accessibilityRole={CONST.ROLE.BUTTON}
-                  onPress={() => setManageFriendModalVisible(true)}
-                  style={styles.iconTouchTarget}
-                  testID="profile-manage">
-                  <Icon src={KirokuIcons.ThreeDots} fill={theme.heading} />
-                </PressableWithoutFeedback>
-              )
-            }
-          />
-          <ProfileSessionFeed
-            key={userID}
-            userID={userID}
-            isOwn={isSelf}
-            header={content}
-            isReady={canShowSessions}
-            profile={profileData}
-            preferences={preferences}
-          />
-        </>
-      ) : (
-        <>
-          {header}
-          <ScrollView
-            style={[styles.flexGrow1, styles.mnw100]}
-            showsVerticalScrollIndicator={false}>
-            {content}
-            <View style={[styles.flexRow, styles.justifyContentEnd]}>
-              {user?.uid !== userID && (
-                <Button
-                  text={translate('common.manage')}
-                  style={styles.m2}
-                  onPress={() => setManageFriendModalVisible(true)}
-                />
-              )}
-            </View>
-          </ScrollView>
-        </>
-      )}
+      {/* Under a list that pages nobody gets to its end, so "Manage" is up
+          here. */}
+      <HeaderWithBackButton
+        title={headerTitle}
+        onBackButtonPress={Navigation.goBack}
+        customRightButton={
+          !isSelf && (
+            <PressableWithoutFeedback
+              accessibilityLabel={translate('common.manage')}
+              accessibilityRole={CONST.ROLE.BUTTON}
+              onPress={() => setManageFriendModalVisible(true)}
+              style={styles.iconTouchTarget}
+              testID="profile-manage">
+              <Icon src={KirokuIcons.ThreeDots} fill={theme.heading} />
+            </PressableWithoutFeedback>
+          )
+        }
+      />
+      {/* The person's sessions follow the calendar as the cards of Home's feed
+          (docs/session-feed.md, 10). */}
+      <ProfileSessionFeed
+        key={userID}
+        userID={userID}
+        isOwn={isSelf}
+        header={content}
+        isReady={canShowSessions}
+        profile={profileData}
+        preferences={preferences}
+      />
       <ManageFriendPopover
         isVisible={manageFriendModalVisible}
         onClose={() => setManageFriendModalVisible(false)}

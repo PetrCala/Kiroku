@@ -3,8 +3,8 @@
 /**
  * The sessions on a profile (docs/session-feed.md, 10): the person's own, as
  * the cards of Home's feed, under their calendar. Whose profile has them and
- * when, what a card does there, where "Manage" went, and the profile as it was
- * with the feed switched off. How the list pages is `useProfileSessions.test`'s.
+ * when, what a card does there, and where "Manage" is. How the list pages is
+ * `useProfileSessions.test`'s.
  */
 import {fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
@@ -28,7 +28,6 @@ type Elements = Record<
 >;
 
 let mockOnyx: Record<string, unknown> = {};
-let mockIsFeedOn = true;
 let mockIsTransitionDone = true;
 let mockPreferences: Record<string, unknown> | undefined = {};
 let mockFriendSessions: Record<string, unknown> | undefined = {};
@@ -61,7 +60,7 @@ jest.mock('@userActions/App', () => ({clearLastViewedCalendarDate: jest.fn()}));
 jest.mock('@userActions/Profile', () => ({openFriendList: jest.fn()}));
 jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
-  default: (flag: string) => flag === 'SESSION_FEED' && mockIsFeedOn,
+  default: () => false,
 }));
 jest.mock('@hooks/useProfileSessions', () => ({
   __esModule: true,
@@ -142,15 +141,6 @@ jest.mock('@components/ScreenWrapper', () => ({
   __esModule: true,
   default: ({children}: {children: ReactNode}) => children,
 }));
-jest.mock('@components/ScrollView', () => {
-  const {View} = jest.requireActual<Elements>('react-native');
-  return {
-    __esModule: true,
-    default: ({children}: {children: ReactNode}) => (
-      <View testID="profile-scroll">{children}</View>
-    ),
-  };
-});
 jest.mock('@components/HeaderWithBackButton', () => ({
   __esModule: true,
   default: ({customRightButton}: {customRightButton?: ReactNode}) =>
@@ -367,7 +357,6 @@ const cards = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockIsFeedOn = true;
   mockIsTransitionDone = true;
   mockPreferences = {};
   mockFriendSessions = {};
@@ -498,25 +487,5 @@ describe('"Manage" on a profile', () => {
   it("isn't on your own profile", () => {
     render(profileOf(ME));
     expect(screen.queryByTestId('profile-manage')).toBeNull();
-  });
-});
-
-describe('a profile with the feed switched off', () => {
-  beforeEach(() => {
-    mockIsFeedOn = false;
-  });
-
-  it('is as it was: no cards, and "Manage" at its end', () => {
-    render(profileOf(ANN));
-
-    expect(screen.getByTestId('profile-scroll')).toBeTruthy();
-    expect(screen.getByTestId('calendar')).toBeTruthy();
-    expect(screen.queryByTestId('profile-sessions')).toBeNull();
-    expect(mockUseProfileSessions).not.toHaveBeenCalled();
-    expect(cards()).toEqual([]);
-    expect(screen.queryByTestId('profile-manage')).toBeNull();
-
-    fireEvent.press(screen.getByText('Manage'));
-    expect(screen.getByTestId('manage-menu')).toBeTruthy();
   });
 });

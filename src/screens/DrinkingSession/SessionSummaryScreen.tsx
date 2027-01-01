@@ -102,20 +102,18 @@ type SessionSummaryScreenProps = StackScreenProps<
 
 /**
  * A session's page. A friend's session (`ownerID` in the route) gets its own
- * read-only page while the feed is on; everything else is the user's own.
+ * read-only page; everything else is the user's own.
  */
 function SessionSummaryScreen({route}: SessionSummaryScreenProps) {
   const {sessionId, ownerID} = route.params;
   const {auth} = useFirebase();
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   // Whether the replay was on when this screen opened. A flag that arrives
   // later mustn't make another page of the one that is open: it has drawn its
   // night at rest, and a new page would empty it and play. Your own page keeps
   // the top it opened with for the same reason.
   const isReplayEnabled = useFeatureFlag('SESSION_REPLAY');
   const [wasReplayOnAtOpen] = useState(isReplayEnabled);
-  const isFriendSession =
-    isFeedEnabled && !!ownerID && ownerID !== auth.currentUser?.uid;
+  const isFriendSession = !!ownerID && ownerID !== auth.currentUser?.uid;
 
   if (isFriendSession) {
     return (
@@ -180,7 +178,6 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   const [isMenuVisible, setIsMenuVisible] = useState(false);
   const isFocused = useIsFocused();
   const {auth} = useFirebase();
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const palette = useResolvedPalette(preferences);
   const dayStartHour = useOwnDayStartHour();
   const [now] = useState(() => Date.now());
@@ -188,19 +185,14 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
   // The session's number and scale, as the feed card draws them.
   const numbers = useMemo(
     () =>
-      isFeedEnabled || hasReplayTop
-        ? getSessionNumbers(session, {
-            preferences,
-            palette,
-            ownerID: userID,
-            now,
-          })
-        : undefined,
-    [isFeedEnabled, hasReplayTop, session, preferences, palette, userID, now],
+      getSessionNumbers(session, {
+        preferences,
+        palette,
+        ownerID: userID,
+        now,
+      }),
+    [session, preferences, palette, userID, now],
   );
-  // With the feed on, a tap on a photo opens it in the viewer, which shows the
-  // session's number over it, as the feed card does.
-  const viewerNumbers = isFeedEnabled ? numbers : undefined;
   // With the replay on, they are the top of the page.
   const topNumbers = hasReplayTop ? numbers : undefined;
   const {
@@ -654,7 +646,7 @@ function OwnSessionSummary({sessionId, hasReplayTop}: OwnSessionSummaryProps) {
                 sessionId={sessionId}
                 photos={session.photos}
                 canChangePhotos={!isShared}
-                viewerNumbers={viewerNumbers}
+                viewerNumbers={numbers}
                 photoUrls={photoUrls}
               />
             </Section>

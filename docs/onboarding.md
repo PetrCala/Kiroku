@@ -74,7 +74,6 @@ The counter reads "Step 1 of 3". With the flag off it reads "of 2". Two things h
 - Seven rows, one per drink type: beer, small beer, wine, strong shot, weak shot, cocktail, other. It's a reading order, so like sits with like and "Other" ends the list. Each row is the full width and at least 56 pt high: icon, name, and a check on the right when picked. The rows don't move when picked.
 - Tapping a row picks it, tapping again unpicks it. Unpicking and picking again moves a drink to the end.
 - Under a picked row, its serving: "500 ml · 5%". Tapping it opens two steppers in place, size and strength. They have the session screen's steps, and holding a button keeps stepping. There's no number pad here, so the value between the buttons is only text. Each row opens and closes on its own, so nothing above the finger moves.
-- The serving shows only where the session screen has servings (`SESSIONS_V2_SCHEMA` on). On the older session screen it would change nothing, so it isn't there, and no serving is saved that wasn't shown.
 - One footer button: "Skip" while nothing is picked, "Continue" once something is. Under it: "You can change this in Settings."
 - Both finish onboarding. Neither waits for the network.
 - Back returns to the username, also when the app was reopened on this step. The picks made so far are dropped. The arrow and Android's back button never lead out of onboarding; the browser's Back still can (§9).

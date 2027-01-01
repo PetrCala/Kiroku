@@ -61,10 +61,6 @@ jest.mock('@libs/getPlatform', () => ({
   default: () => 'web',
 }));
 
-jest.mock('@hooks/useShouldShowCaptureUI', () => ({
-  __esModule: true,
-  default: () => true,
-}));
 jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => undefined,

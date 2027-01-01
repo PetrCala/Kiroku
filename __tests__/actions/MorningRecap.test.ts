@@ -325,7 +325,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+  mockFlags = {SESSION_OPS: true};
   mockUser = {uid: UID};
   mockXhr.mockReset();
   mockXhr.mockImplementation(() =>
@@ -1106,9 +1106,9 @@ describe('a refused drink', () => {
     mockUser = null;
     expect(await finish()).toEqual(refused);
     mockUser = {uid: UID};
-    mockFlags = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: false};
     expect(await finish()).toEqual(refused);
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: true};
     await Onyx.set(ONYXKEYS.PREFERENCES, null);
     await settle();
     expect(await finish()).toEqual(refused);

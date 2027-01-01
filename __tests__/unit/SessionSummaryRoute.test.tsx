@@ -3,9 +3,9 @@
 /**
  * The session page's route with and without `ownerID` (docs/session-feed.md,
  * 3). What this pins down: every link without it is the user's own page, as
- * before; a friend's id opens the friend's read-only page, but only while the
- * feed is on; the user's own id in it is still their own page; and the own
- * page's photos open in the viewer only while the feed is on.
+ * before; a friend's id opens the friend's read-only page; the user's own id in
+ * it is still their own page; and the own page's photos open in the viewer with
+ * the session's number on them.
  */
 import React from 'react';
 import {render, screen} from '@testing-library/react-native';
@@ -213,7 +213,7 @@ type Props = StackScreenProps<
 const mockedFlag = jest.mocked(useFeatureFlag);
 
 /**
- * Every flag the page read before the session replay: the feed, Kiroku Plus.
+ * Every flag the page read before the session replay: Kiroku Plus.
  * With the replay on, the own page has another top, which has its own suite
  * (OwnSessionReplay.test.tsx). This one is about the page as it is without.
  */
@@ -323,23 +323,13 @@ describe('which page opens', () => {
     expect(screen.queryByTestId('friend-page')).toBeNull();
   });
 
-  it("opens a friend's page for their id while the feed is on", () => {
+  it("opens a friend's page for their id", () => {
     turnOnAllButReplay();
 
     renderRoute({sessionId: 's1', ownerID: 'friend-1'});
 
     expect(screen.getByTestId('friend-page').props.children).toBe('friend-1');
     expect(screen.queryByTestId('Session Summary Screen')).toBeNull();
-    expect(mockedFlag).toHaveBeenCalledWith(
-      'SESSION_FEED' satisfies keyof typeof CONST.FEATURES,
-    );
-  });
-
-  it("keeps the user's own page while the feed is off", () => {
-    renderRoute({sessionId: 's1', ownerID: 'friend-1'});
-
-    expect(screen.getByTestId('Session Summary Screen')).toBeTruthy();
-    expect(screen.queryByTestId('friend-page')).toBeNull();
   });
 
   it("opens the user's own page for their own id", () => {
@@ -357,7 +347,7 @@ describe("a friend's page handed another session in place", () => {
     mockedFlag.mockImplementation(flag => flags.includes(flag));
 
   it('is the same page updated while the replay is off, as it always was', () => {
-    turnOn('SESSION_FEED');
+    turnOn();
     const showSession = renderRouteInPlace({
       sessionId: 's1',
       ownerID: 'friend-1',
@@ -371,7 +361,7 @@ describe("a friend's page handed another session in place", () => {
   });
 
   it('is a new page while the replay is on, so its replay starts from nothing', () => {
-    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    turnOn('SESSION_REPLAY');
     const showSession = renderRouteInPlace({
       sessionId: 's1',
       ownerID: 'friend-1',
@@ -390,26 +380,26 @@ describe("a friend's page handed another session in place", () => {
 
   it('stays the page it is when the replay is turned on while it is open', () => {
     // The page has drawn its night at rest. A new page would empty it and play.
-    turnOn('SESSION_FEED');
+    turnOn();
     const showSession = renderRouteInPlace({
       sessionId: 's1',
       ownerID: 'friend-1',
     });
 
-    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    turnOn('SESSION_REPLAY');
     showSession({sessionId: 's1', ownerID: 'friend-1'});
 
     expect(mockFriendPages).toBe(1);
   });
 
   it('stays a page for each session when the replay is turned off while it is open', () => {
-    turnOn('SESSION_FEED', 'SESSION_REPLAY');
+    turnOn('SESSION_REPLAY');
     const showSession = renderRouteInPlace({
       sessionId: 's1',
       ownerID: 'friend-1',
     });
 
-    turnOn('SESSION_FEED');
+    turnOn();
     showSession({sessionId: 's1', ownerID: 'friend-1'});
 
     expect(mockFriendPages).toBe(1);
@@ -515,16 +505,10 @@ describe('closing the own page', () => {
 describe("the own page's photos", () => {
   const viewerNumbers = () => mockGallery.mock.lastCall?.[0].viewerNumbers;
 
-  it('open in the viewer, with the number on them, while the feed is on', () => {
+  it('open in the viewer, with the number on them', () => {
     turnOnAllButReplay();
     renderRoute({sessionId: 's1'});
     expect(viewerNumbers()).toEqual(expect.objectContaining({units: 0}));
-  });
-
-  it('are removed on a tap as today while the feed is off', () => {
-    renderRoute({sessionId: 's1'});
-    expect(mockGallery).toHaveBeenCalled();
-    expect(viewerNumbers()).toBeUndefined();
   });
 });
 

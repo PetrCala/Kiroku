@@ -11,8 +11,8 @@ import {HomePage} from '../pages/HomePage';
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
 
 /**
- * The sessions on a profile (docs/session-feed.md, 10): with `SESSION_FEED` on,
- * that person's sessions follow the calendar as the cards of Home's feed. The
+ * The sessions on a profile (docs/session-feed.md, 10): that person's sessions
+ * follow the calendar as the cards of Home's feed. The
  * friend here exists in this page only, and every write is answered in the
  * browser, so nothing reaches the shared account.
  */
@@ -92,7 +92,6 @@ type FriendOptions = {
 /** Put the friend in the signed-in user's list, and answer all about them. */
 async function serveFriend(
   page: Page,
-  isFeedOn: boolean,
   {hasGoneSession = false, holdPages}: FriendOptions = {},
 ) {
   const reads: SessionsRead[] = [];
@@ -100,7 +99,7 @@ async function serveFriend(
 
   await overrideRemoteFeatureFlags(
     page,
-    {SESSION_FEED: isFeedOn},
+    {},
     {
       transformOnyxData: updates => {
         preferences =
@@ -251,15 +250,13 @@ async function serveFriend(
   return {reads};
 }
 
-async function openFriendProfile(page: Page, isFeedOn = true) {
+async function openFriendProfile(page: Page) {
   const homePage = new HomePage(page);
   await homePage.goto();
   await expect(homePage.screen()).toBeVisible();
-  // The profile is a load of its own. Until the flag is stored, it would start
-  // out with the build's default.
-  await expect
-    .poll(() => readPersistedFeatureFlags(page))
-    .toEqual({SESSION_FEED: isFeedOn});
+  // The profile is a load of its own. Until the served flags are stored, it
+  // would start out with the ones from the sign-in.
+  await expect.poll(() => readPersistedFeatureFlags(page)).toEqual({});
   await page.goto(`/profile/${FRIEND}`);
   const screen = page.getByTestId('Profile Screen');
   await expect(screen).toContainText(FRIEND_NAME);
@@ -295,7 +292,7 @@ test.describe('sessions on a profile', () => {
     authedPage: page,
   }, testInfo) => {
     const errors = trackErrors(page);
-    const {reads} = await serveFriend(page, true);
+    const {reads} = await serveFriend(page);
     const screen = await openFriendProfile(page);
     const cards = screen.getByTestId(/^session-feed-card-/);
     const card = (id: string) => screen.getByTestId(`session-feed-card-${id}`);
@@ -365,7 +362,7 @@ test.describe('sessions on a profile', () => {
     const holdPages = new Promise<void>(resolve => {
       answerPages = resolve;
     });
-    await serveFriend(page, true, {hasGoneSession: true, holdPages});
+    await serveFriend(page, {hasGoneSession: true, holdPages});
     const screen = await openFriendProfile(page);
     const gone = screen.getByTestId(`session-feed-card-${GONE.id}`);
 
@@ -383,7 +380,7 @@ test.describe('sessions on a profile', () => {
   test('gives the list all of the screen below the header', async ({
     authedPage: page,
   }) => {
-    await serveFriend(page, true);
+    await serveFriend(page);
     const screen = await openFriendProfile(page);
 
     const list = await screen.getByTestId('profile-sessions').boundingBox();
@@ -395,7 +392,7 @@ test.describe('sessions on a profile', () => {
   test('offers only reporting on a friend’s card, and "Manage" in the header', async ({
     authedPage: page,
   }) => {
-    await serveFriend(page, true);
+    await serveFriend(page);
     const screen = await openFriendProfile(page);
 
     await screen.getByTestId(`session-feed-menu-${IDS[0]}`).click();
@@ -424,7 +421,7 @@ test.describe('sessions on a profile', () => {
   });
 
   test('has no "Manage" on your own profile', async ({authedPage: page}) => {
-    await serveFriend(page, true);
+    await serveFriend(page);
     const homePage = new HomePage(page);
     await homePage.goto();
     await homePage.openOwnProfile();
@@ -433,24 +430,5 @@ test.describe('sessions on a profile', () => {
     await expect(screen.getByTestId('profile-sessions')).toBeVisible();
     await expect(screen.getByTestId('profile-manage')).toHaveCount(0);
     await expect(screen.getByRole('button', {name: 'Manage'})).toHaveCount(0);
-  });
-
-  test('has no cards, and "Manage" at the bottom, with the feed off', async ({
-    authedPage: page,
-  }) => {
-    const {reads} = await serveFriend(page, false);
-    const screen = await openFriendProfile(page, false);
-    const days = screen.getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/);
-    await expect(days.first()).toBeVisible();
-
-    await expect(screen.getByTestId('profile-sessions')).toHaveCount(0);
-    await expect(screen.getByTestId(/^session-feed-card-/)).toHaveCount(0);
-    await expect(screen.getByTestId('profile-manage')).toHaveCount(0);
-    const manage = screen.getByRole('button', {name: 'Manage'});
-    await manage.scrollIntoViewIfNeeded();
-    const button = await manage.boundingBox();
-    const lastDay = await days.last().boundingBox();
-    expect(button?.y).toBeGreaterThan(lastDay?.y ?? Infinity);
-    expect(reads.filter(read => read.limit !== null)).toEqual([]);
   });
 });

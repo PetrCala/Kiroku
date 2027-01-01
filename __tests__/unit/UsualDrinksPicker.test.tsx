@@ -12,12 +12,6 @@ import {getOnboardingPick} from '@libs/UsualDrinks';
 import type {UsualDrinksPick} from '@libs/UsualDrinks';
 import type {DrinkKey} from '@src/types/onyx';
 
-let mockFlags: Record<string, boolean> = {};
-jest.mock('@hooks/useFeatureFlag', () => ({
-  __esModule: true,
-  default: (flag: string) => mockFlags[flag] ?? false,
-}));
-
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () =>
@@ -152,8 +146,7 @@ function currentPick(): UsualDrinksPick {
   return call[0];
 }
 
-function show(flags: Record<string, boolean> = {SESSIONS_V2_SCHEMA: true}) {
-  mockFlags = flags;
+function show() {
   render(<Parent />);
 }
 
@@ -219,15 +212,6 @@ describe('the serving of a picked drink', () => {
       'usualDrinks.serving:{"ml":500,"abv":5}',
     );
     expect(servingOf('wine')).toBeNull();
-  });
-
-  it('never shows where the session screen has no servings', () => {
-    show({FIRST_RUN_SETUP: true});
-
-    tapRow('beer');
-
-    expect(row('beer')).toBeChecked();
-    expect(servingOf('beer')).toBeNull();
   });
 
   it('opens and closes each row on its own', () => {

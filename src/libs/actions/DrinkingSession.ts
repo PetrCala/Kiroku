@@ -1379,7 +1379,8 @@ function getSessionToTakeUp(
  *
  * The buffer never switches to a different session while its own is running. A
  * second session the server still flags ongoing stays in the snapshot for the
- * calendar to show and is finished from there (`DrinkingSessionOverview`).
+ * calendar to show, and is taken up once the buffered one is over
+ * (`getSessionToTakeUp`).
  * Before this rule the first ongoing key in the snapshot, the older session,
  * was adopted over whatever the buffer held, and a stale copy of a live
  * session could replace the buffer's drinks or clear it while the server
@@ -1616,29 +1617,15 @@ function restoreLiveSession(
 }
 
 /**
- * Whether new sessions are written as Sessions v2 (`schema_version: 2`,
- * `visibility`, drinks as `entries`). Behind a flag until the backfill has run
- * and the server accepts schema 2 (Kiroku#1664).
- */
-function shouldWriteSchemaV2(): boolean {
-  return FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA');
-}
-
-/**
  * The Sessions v2 meta a new session starts with (RFC §4.2): the schema
  * marker and the user's default visibility, `friends` unless they chose
- * otherwise (feed spec 4.4). Applied only when the flag is on. Without it the
- * session goes out with no visibility, and the server applies the same
- * default.
+ * otherwise (feed spec 4.4).
  *
  * It starts without a `name`. The default name is worked out wherever the
  * session is shown (`getSessionDisplayName`, RFC §9), and `name` holds only
  * what the user typed.
  */
 function withSchemaV2Meta(session: DrinkingSession): DrinkingSession {
-  if (!shouldWriteSchemaV2()) {
-    return session;
-  }
   return {
     ...session,
     schema_version: CONST.SESSION.SCHEMA_VERSION,

@@ -130,10 +130,6 @@ jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
   __esModule: true,
   default: () => mockAreJoinedOn,
 }));
-jest.mock('@hooks/useShouldShowCaptureUI', () => ({
-  __esModule: true,
-  default: () => true,
-}));
 jest.mock('@hooks/useOpenSharedSession', () => ({
   __esModule: true,
   default: jest.fn(),

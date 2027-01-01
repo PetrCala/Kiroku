@@ -2,9 +2,9 @@
 /* eslint-disable rulesdir/no-api-in-views, rulesdir/prefer-actions-set-data -- the test stands in for the server and for storage, it is not a view */
 
 /**
- * "People you may know" as Home has it without the feed: what a card says and
- * does, and the menu (docs/friend-suggestions.md, 5 and 6). On the real store
- * and with the real actions, with only the server made up.
+ * The row of "People you may know": what a card says and does, and the menu
+ * (docs/friend-suggestions.md, 5 and 6). On the real store and with the real
+ * actions, with only the server made up.
  */
 import {
   act,
@@ -17,7 +17,8 @@ import React from 'react';
 import type {ReactNode} from 'react';
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
-import FriendSuggestionsSection from '@components/FriendSuggestions/FriendSuggestionsSection';
+import FriendSuggestionsRow from '@components/FriendSuggestions/FriendSuggestionsRow';
+import useFriendSuggestions from '@hooks/useFriendSuggestions';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import Navigation from '@libs/Navigation/Navigation';
@@ -241,6 +242,26 @@ const ITEMS = {
   eve: item(2, ['bob', 'ann']),
 };
 
+/** The row on what the feed hands it, never counted as seen. */
+function Suggestions({isAllowed}: {isAllowed: boolean}) {
+  const {people, getOffset, onScrolled, onUse} = useFriendSuggestions(
+    ME,
+    isAllowed,
+    false,
+  );
+  if (people.length === 0) {
+    return null;
+  }
+  return (
+    <FriendSuggestionsRow
+      people={people}
+      getOffset={getOffset}
+      onScrolled={onScrolled}
+      onUse={onUse}
+    />
+  );
+}
+
 async function open(
   suggestions: Partial<FriendSuggestions> = {},
   isAllowed = true,
@@ -266,15 +287,13 @@ async function open(
       ...suggestions,
     },
   });
-  const view = render(
-    <FriendSuggestionsSection userID={ME} isAllowed={isAllowed} />,
-  );
+  const view = render(<Suggestions isAllowed={isAllowed} />);
   await settleTurns();
   waitForSteadyCards();
   return {
-    /** Home has a place for the row, or none, from now on. */
+    /** There's a place for the row, or none, from now on. */
     setIsAllowed: async (next: boolean) => {
-      view.rerender(<FriendSuggestionsSection userID={ME} isAllowed={next} />);
+      view.rerender(<Suggestions isAllowed={next} />);
       await settleTurns();
     },
   };
@@ -503,7 +522,7 @@ describe('the end of the row and its menu', () => {
 describe('a use, which keeps the row from resting', () => {
   const PACING = ONYXKEYS.FRIEND_SUGGESTIONS_PACING;
 
-  // Here nobody knows what's in view, so no day counts and the row never rests.
+  // Nothing is counted as seen here, so no day counts and the row never rests.
   it('is none of it to be drawn, and that isn’t counted either', async () => {
     await open();
     expect(getCards()).toHaveLength(3);
@@ -622,7 +641,7 @@ it('is where it was scrolled to when it comes back', async () => {
   expect(mockScrollTo.mock.calls).toEqual([[{x: 160, animated: false}]]);
 });
 
-it('draws and asks nothing where Home has no place for it', async () => {
+it('draws and asks nothing where there is no place for it', async () => {
   await open({fetched_at: 0}, false);
   expect(screen.toJSON()).toBeNull();
   expect(mockedRead).not.toHaveBeenCalled();

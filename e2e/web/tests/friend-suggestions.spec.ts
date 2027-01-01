@@ -20,7 +20,7 @@ type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
  * is answered here, and one that isn't fails the case, so nothing reaches the
  * shared account.
  */
-const FLAGS = {SESSION_FEED: true, FRIEND_SUGGESTIONS: true};
+const FLAGS = {FRIEND_SUGGESTIONS: true};
 
 const PREFIX = 'suggestions-spec-';
 const id = (name: string) => `${PREFIX}${name.toLowerCase()}`;
@@ -553,24 +553,6 @@ test.describe('friend suggestions', () => {
     );
   });
 
-  test('sit under the calendar without the feed', async ({authedPage}) => {
-    const {row, homePage, readDays} = await openHome(authedPage, {
-      suggestions: makeSuggestions(),
-      flags: {SESSION_FEED: false, FRIEND_SUGGESTIONS: true},
-    });
-    await row.bringIntoView();
-    expect(await row.strip().boundingBox()).toMatchObject({x: 0, width: 393});
-    const days = await homePage
-      .calendarDays()
-      .evaluateAll(elements =>
-        elements.map(element => element.getBoundingClientRect().bottom),
-      );
-    expect(days.length).toBeGreaterThanOrEqual(28);
-    expect(await topOf(row.row())).toBeGreaterThanOrEqual(Math.max(...days));
-    await expect(homePage.feedCards()).toHaveCount(0);
-    expectOneReadADay(readDays);
-  });
-
   test('are neither there nor asked for with their own flag off', async ({
     authedPage,
   }) => {
@@ -578,7 +560,7 @@ test.describe('friend suggestions', () => {
       authedPage,
       {
         suggestions: makeSuggestions(),
-        flags: {SESSION_FEED: true, FRIEND_SUGGESTIONS: false},
+        flags: {FRIEND_SUGGESTIONS: false},
       },
     );
     await expect(homePage.feedCard(sessionId(3))).toBeAttached();

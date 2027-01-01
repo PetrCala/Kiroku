@@ -72,7 +72,6 @@ function SessionsCalendar({
   preferences,
   isFetchingOlderMonths,
   onDayDrillDown,
-  isReadOnly,
   mode = 'compact',
   initialMonthYear,
   initialDay,
@@ -504,7 +503,6 @@ function SessionsCalendar({
         onInitialScrollReady={onInitialScrollReady}
         onVisibleDayChange={onVisibleDayChange}
         onRecordLastViewedDay={recordLastViewedDay}
-        isReadOnly={isReadOnly}
         onSwipeBack={Navigation.goBack}
       />
     );

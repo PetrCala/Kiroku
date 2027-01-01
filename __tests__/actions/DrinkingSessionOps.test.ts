@@ -250,7 +250,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+  mockFlags = {SESSION_OPS: true};
   mockPushIdCounter = 0;
   mockXhr.mockReset();
   mockXhr.mockImplementation(() => okResponse());
@@ -285,16 +285,7 @@ describe('starting a live session', () => {
   });
 
   it('still writes the whole session when SESSION_OPS is off', async () => {
-    mockFlags = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: true};
-    await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
-    await waitFor(() => sentSessionUpserts().length === 1);
-    expect(sentOps()).toHaveLength(0);
-  });
-
-  it('still writes the whole session when the schema flag is off', async () => {
-    // Without schema 2 the session has no `entries`, so there is nothing an op
-    // could name and the server would refuse one.
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: false};
+    mockFlags = {SESSION_OPS: false};
     await DS.startLiveDrinkingSession({uid: UID} as never, 'Europe/Prague');
     await waitFor(() => sentSessionUpserts().length === 1);
     expect(sentOps()).toHaveLength(0);
@@ -968,7 +959,7 @@ describe('renaming and visibility (the W3 call sites)', () => {
   });
 
   it('keeps a stored session on the whole-session write when SESSION_OPS is off', async () => {
-    mockFlags = {SESSION_OPS: false, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: false};
     await seedStoredSession();
     DS.updateSessionVisibility(
       SESSION_ID,

@@ -19,19 +19,16 @@ flows the web surface can exercise:
   confirm the drink persisted across the save round-trip, then delete it; plus a
   start → log → discard path. Both self-clean, so the test account never
   accumulates sessions.
-- **Deleting a saved session** (`session-delete.spec.ts`): from a row's menu and
-  from under the swipe on the day overview, from the session's own page and from
-  its edit screen. Covers the undo, that no request leaves before the time to
-  undo is up, and that a long swipe deletes nothing by itself.
-- **Your own sessions** (`own-sessions.spec.ts`): with `SESSION_FEED` on, a day
-  on the Home calendar opens all of the user's sessions as feed cards. Covers
-  landing on the day, the search, and deleting from a card with the undo.
-- **Sessions on a profile** (`profile-sessions.spec.ts`): with `SESSION_FEED`
-  on, a friend's sessions follow their calendar as feed cards. Covers the pages
-  it reads, a photo card, the end of the list, a session the device still holds
-  and the server no longer sends, the card's menu, "Manage" in the header bar,
-  and the profile as it was with the flag off. The friend is made up in the
-  page, and every write is answered there.
+- **Deleting a saved session** (`session-delete.spec.ts`): from the session's
+  own page, undone from Home, and then from its edit screen.
+- **Your own sessions** (`own-sessions.spec.ts`): a day on the Home calendar
+  opens all of the user's sessions as feed cards. Covers landing on the day, the
+  search, and deleting from a card with the undo.
+- **Sessions on a profile** (`profile-sessions.spec.ts`): a friend's sessions
+  follow their calendar as feed cards. Covers the pages it reads, a photo card,
+  the end of the list, a session the device still holds and the server no longer
+  sends, the card's menu and "Manage" in the header bar. The friend is made up in
+  the page, and every write is answered there.
 - **Calendar navigation** (`calendar.spec.ts`): tapping a day on the Home
   calendar opens that day's overview (a known nav-freeze transition) and backs
   out to Home.
@@ -60,17 +57,16 @@ flows the web surface can exercise:
   broadcast (never written to the dev RTDB) is stored, survives a
   relaunch and clears again. How a flag resolves is left to the unit test.
 - **Experiments and product events** (`experiments.spec.ts`): an experiment
-  injected into the app-open response shows the feed in treatment and not in
-  control, and a remote `false` beats it. Both groups are counted as having
+  injected into the app-open response shows Kiroku Plus in Settings in treatment
+  and not in control, and a remote `false` beats it. Both groups are counted as having
   reached Home, once per launch. With counting allowed, the batches for
   `POST /v1/events` have exactly the shape of `docs/experiments.md`, and an
   endpoint that fails or never answers doesn't hold up a drink. The endpoint is
   answered by the spec, so no server sees the events.
-- **Home session feed** (`session-feed.spec.ts`): with the `SESSION_FEED`
-  override on (injected into the app-open response), Home lists the user's
+- **Home session feed** (`session-feed.spec.ts`): Home lists the user's
   sessions below the calendar, asks the server for a page of older ones
-  (`GET /v1/users/:uid/sessions?limit=20`), leads with a freshly started live
-  session badged live, and opens it from its card. Absent with the flag off.
+  (`GET /v1/users/:uid/sessions?limit=20`), adds a session once it ends and opens
+  it from its card, and badges a friend's running one as live.
 - **Nearby friends** (`nearby-friends.spec.ts`): turning it on in Privacy, the one
   request that carries a map square and nothing else, a friend turning up in the
   banner, on Home and on their own screen, inviting them, and turning it off from
@@ -150,12 +146,12 @@ flows the web surface can exercise:
   of a lost answer, a rejected op leaving the queue, op coalescing, and a whole
   session written through ops. The spec drives them
   through dev-only page hooks (`window.kirokuE2E`, installed by `src/libs/E2EHooks` when
-  `__DEV__`) and sets the session flags itself, for the page load only. It skips on
+  `__DEV__`) and switches session ops on itself, for the page load only. It skips on
   builds without the hooks and on a kiroku-api without the ops endpoint.
 
 > **`@dev-build` tag.** Tests that need the dev-only `window.kirokuE2E` hooks
-> (`session-ops`, `session-capture`, `sessions-v2-schema` and most of
-> `onboarding`) are tagged `@dev-build`. A production-grade build, such as
+> (`session-ops`, `sessions-v2-schema` and most of `onboarding`) are tagged
+> `@dev-build`, and so is `session-capture`. A production-grade build, such as
 > app-dev.kiroku.cz (staging), has no hooks, so they would boot the app and then
 > skip. When you point the suite at one, pass `--grep-invert @dev-build` to leave
 > them out, as the web canary does. Local dev servers and PR preview channels are

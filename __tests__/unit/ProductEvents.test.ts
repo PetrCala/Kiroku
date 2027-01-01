@@ -374,7 +374,7 @@ describe('what may be logged', () => {
   it.each([
     [
       'experiment_exposed',
-      {flag: 'SESSION_FEED', experiment: 'feed_1', group: 'control'},
+      {flag: 'KIROKU_PLUS', experiment: 'feed_1', group: 'control'},
     ],
     ['app_opened', {start: 'resume'}],
     ['tab_viewed', {tab: 'friends'}],
@@ -928,7 +928,7 @@ describe('offline', () => {
   // An experiment can't be read without them, and there's one in a run.
   it('lets go of everything else before an exposure', async () => {
     logNumbered(0);
-    reportExposure(USER, 'SESSION_FEED', 'feed_1', 'control');
+    reportExposure(USER, 'KIROKU_PLUS', 'feed_1', 'control');
     for (let i = 1; i < 230; i++) {
       logNumbered(i);
     }
@@ -1473,7 +1473,7 @@ describe('tab_viewed', () => {
 
 describe('experiment_exposed', () => {
   const report = (uid = USER, experiment = 'feed_1') =>
-    reportExposure(uid, 'SESSION_FEED', experiment, 'treatment');
+    reportExposure(uid, 'KIROKU_PLUS', experiment, 'treatment');
   const exposures = () =>
     sentEvents().filter(({name}) => name === 'experiment_exposed');
 
@@ -1487,8 +1487,8 @@ describe('experiment_exposed', () => {
     await jest.advanceTimersByTimeAsync(10 * SECOND);
 
     expect(exposures().map(({props}) => props)).toEqual([
-      {flag: 'SESSION_FEED', experiment: 'feed_1', group: 'treatment'},
-      {flag: 'SESSION_FEED', experiment: 'feed_2', group: 'treatment'},
+      {flag: 'KIROKU_PLUS', experiment: 'feed_1', group: 'treatment'},
+      {flag: 'KIROKU_PLUS', experiment: 'feed_2', group: 'treatment'},
     ]);
   });
 

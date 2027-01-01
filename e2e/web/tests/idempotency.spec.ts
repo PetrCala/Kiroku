@@ -43,7 +43,7 @@ import {SessionPage} from '../pages/SessionPage';
 /** Open Home, then return the app's API access, or skip on an older server. */
 async function openHome(page: Page): Promise<ApiAccess> {
   const apiAccess = captureApiAccess(page);
-  // `expectSavedOnce` compares `drinks`, which a schema 2 session leaves empty.
+  // The save these specs lose is the whole-session one, which ops replace.
   await openHomeOnLegacySessionWrites(page);
   const api = await apiAccess;
   test.skip(
@@ -137,8 +137,10 @@ async function expectSavedOnce(
   );
   expect(Object.keys(sessions)).toEqual([sessionId]);
   // Guard the comparison below against passing on two absent maps.
-  expect(Object.keys(payload.session.drinks ?? {})).not.toEqual([]);
-  expect(sessions[sessionId].drinks).toEqual(payload.session.drinks);
+  expect(Object.keys(payload.session.entries ?? {})).not.toEqual([]);
+  expect(sessions[sessionId].entries).toMatchObject(
+    payload.session.entries ?? {},
+  );
 }
 
 test.describe('idempotency keys', () => {
@@ -195,6 +197,7 @@ test.describe('idempotency keys', () => {
     });
 
     await session.saveButton().click();
+    await session.endConfirmButton().click();
     await session.summaryScreen().waitFor({state: 'visible'});
     // The queue retries the save until an answer reaches the app.
     await expect.poll(() => answers.length).toBeGreaterThan(0);
@@ -234,6 +237,7 @@ test.describe('idempotency keys', () => {
     });
 
     await session.saveButton().click();
+    await session.endConfirmButton().click();
     await session.summaryScreen().waitFor({state: 'visible'});
     // Wait for a retry to prove the save sits in the persisted queue, then
     // restart the app before any retry reaches the server.
@@ -284,6 +288,7 @@ test.describe('idempotency keys', () => {
     });
 
     await session.saveButton().click();
+    await session.endConfirmButton().click();
     await session.summaryScreen().waitFor({state: 'visible'});
     await expect
       .poll(() => answers.some(answer => answer.status === 200))

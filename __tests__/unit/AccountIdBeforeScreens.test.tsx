@@ -45,7 +45,7 @@ const mockAuth = {
 let mockPlatformSetup: () => void = () => {};
 
 /** What the signed-in screens saw, render by render. */
-const mockReads: Array<{accountID: unknown; isFeedOn: boolean}> = [];
+const mockReads: Array<{accountID: unknown; isPlusOn: boolean}> = [];
 
 jest.mock('react-native-onyx/dist/batch', () => ({
   __esModule: true,
@@ -63,8 +63,8 @@ jest.mock('@context/global/FirebaseContext', () => ({
 // The navigator shows the signed-in screens as soon as it's told to.
 jest.mock('@libs/Navigation/NavigationRoot', () => {
   function MockScreen() {
-    const isFeedOn = useFeatureFlag('SESSION_FEED');
-    mockReads.push({accountID: FeatureFlags.getAccountID(), isFeedOn});
+    const isPlusOn = useFeatureFlag('KIROKU_PLUS');
+    mockReads.push({accountID: FeatureFlags.getAccountID(), isPlusOn});
     return null;
   }
   return {
@@ -201,7 +201,7 @@ async function configure() {
     maintenance: {maintenance_mode: false},
     feature_flags: {EXPERIMENTS: true},
     experiments: {
-      SESSION_FEED: {
+      KIROKU_PLUS: {
         id: 'aa_check_1',
         status: 'running',
         treatment: 50,
@@ -257,7 +257,7 @@ it.each([
     await announce({uid: IN_TREATMENT});
     expect(mockReads.length).toBeGreaterThan(0);
     expect(new Set(mockReads.map(read => JSON.stringify(read)))).toEqual(
-      new Set([JSON.stringify({accountID: IN_TREATMENT, isFeedOn: true})]),
+      new Set([JSON.stringify({accountID: IN_TREATMENT, isPlusOn: true})]),
     );
 
     // Signed out, and the next account is on the other side of the split.
@@ -267,7 +267,7 @@ it.each([
     await announce({uid: IN_CONTROL});
     expect(mockReads.length).toBeGreaterThan(0);
     expect(new Set(mockReads.map(read => JSON.stringify(read)))).toEqual(
-      new Set([JSON.stringify({accountID: IN_CONTROL, isFeedOn: false})]),
+      new Set([JSON.stringify({accountID: IN_CONTROL, isPlusOn: false})]),
     );
   },
 );

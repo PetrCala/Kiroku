@@ -344,7 +344,7 @@ describe('a session write made while a read is out survives its answer', () => {
   });
 
   it('SESSION_OPS: a finalize sent as ops is not undone by a read', async () => {
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: true};
     await seedLiveSession(liveSessionV2());
     const held = holdRequests(
       READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS,
@@ -383,7 +383,7 @@ describe('a session write made while a read is out survives its answer', () => {
   });
 
   it('SESSION_OPS: a refused op stays rolled back when a read lands while a later op of the save is out', async () => {
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: true};
     await seedLiveSession(liveSessionV2());
     const heldReads: Answer[] = [];
     const heldOps: Array<{
@@ -667,7 +667,7 @@ describe('a session write that is pending when a full snapshot lands', () => {
 
   describe('SESSION_OPS', () => {
     beforeEach(() => {
-      mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+      mockFlags = {SESSION_OPS: true};
     });
 
     it('ops are kept in storage too', async () => {
@@ -742,7 +742,7 @@ describe('a session write that is pending when a full snapshot lands', () => {
           mockFlags = {};
           await save({note: 'saved whole'});
           await settle();
-          mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+          mockFlags = {SESSION_OPS: true};
           await save({note: 'saved whole', blackout: true});
         }, getOnyxData(session));
 
@@ -1124,7 +1124,7 @@ describe('photos that change while a save of their session is pending', () => {
     });
     const {finalizes} = holdRequestsAroundPhotos();
     await setNetwork(true);
-    mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+    mockFlags = {SESSION_OPS: true};
     const save = (note: string) =>
       DS.saveDrinkingSessionData(
         ME,

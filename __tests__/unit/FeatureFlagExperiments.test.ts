@@ -101,7 +101,6 @@ describe('the new flags', () => {
 
   it('are ready for an experiment only where the spec says so', () => {
     expect(CONST.EXPERIMENT_READY_FLAGS).toEqual([
-      'SESSION_FEED',
       'AA_CHECK',
       'KIROKU_PLUS',
       'KIROKU_PLUS_B',
@@ -148,24 +147,24 @@ describe('a running experiment', () => {
     act(() => FeatureFlags.setIsInternalBuild(true));
     await setConfig({
       feature_flags: ON,
-      experiments: {
-        [FLAG]: experiment({treatment: 100}),
-        SESSION_FEED: experiment({treatment: 0}),
-      },
+      experiments: {[FLAG]: experiment({treatment: 100})},
     });
     expect(readFlag()).toBe(false);
-    expect(readFlag('SESSION_FEED')).toBe(true);
   });
 
   it('takes a flag that is on by default away from control', async () => {
-    await setConfig({
-      feature_flags: ON,
-      experiments: {SESSION_FEED: experiment()},
-    });
-    expect(readFlag('SESSION_FEED')).toBe(true);
+    // No ready flag is on by default, so one is made so for this test.
+    const defaults = CONST.FEATURES as Record<string, boolean>;
+    defaults[FLAG] = true;
+    try {
+      await setConfig({feature_flags: ON, experiments: {[FLAG]: experiment()}});
+      expect(readFlag()).toBe(true);
 
-    setAccount(IN_CONTROL);
-    expect(readFlag('SESSION_FEED')).toBe(false);
+      setAccount(IN_CONTROL);
+      expect(readFlag()).toBe(false);
+    } finally {
+      defaults[FLAG] = false;
+    }
   });
 
   it('decides nothing while nobody is signed in', async () => {
@@ -177,19 +176,17 @@ describe('a running experiment', () => {
     expect(readFlag()).toBe(false);
   });
 
-  it.each([
-    'EXPERIMENTS',
-    'PRODUCT_EVENTS',
-    'SESSION_OPS',
-    'SESSIONS_V2_SCHEMA',
-  ] as const)('cannot split %s', async flag => {
-    const byDefault = CONST.FEATURES[flag];
-    await setConfig({
-      feature_flags: flag === 'EXPERIMENTS' ? {} : ON,
-      experiments: {[flag]: experiment({treatment: byDefault ? 0 : 100})},
-    });
-    expect(readFlag(flag)).toBe(byDefault);
-  });
+  it.each(['EXPERIMENTS', 'PRODUCT_EVENTS', 'SESSION_OPS'] as const)(
+    'cannot split %s',
+    async flag => {
+      const byDefault = CONST.FEATURES[flag];
+      await setConfig({
+        feature_flags: flag === 'EXPERIMENTS' ? {} : ON,
+        experiments: {[flag]: experiment({treatment: byDefault ? 0 : 100})},
+      });
+      expect(readFlag(flag)).toBe(byDefault);
+    },
+  );
 
   it('waits for the version it names', async () => {
     await setConfig({

@@ -236,7 +236,7 @@ Defaults nobody has confirmed:
 28. The number and the bar take the place of the three stats with nothing added. The row had the drinks as one total, and the number block has them by type, so the total isn't on the page as one figure any more.
 29. Your own page keeps the top it opened with. A flag that arrives while it's open changes nothing until the page is opened again.
 30. On your own page the count sits 16 from the photo's top.
-31. With the replay on, a photo on top opens in the viewer whether the feed is on or not. The tiles below still follow the feed's flag.
+31. With the replay on, a photo on top opens in the viewer, and so does a tile below.
 32. A photo on top of your own page that won't load gets one fresh url. When that fails too it leaves the top until the page is opened again, or until the connection has been away and is back.
 33. What makes a night timed: logged live, two groups by the recap's rule, at least 30 minutes from the first drink to the last, and at most 16 hours (§8.1).
 34. The 45 ms floor between two blocks, and landing evenly from 29 blocks on: from 28 with a first or a last drink that has no block, and from 27 with both. A merged block lands at its first drink (§8.2).

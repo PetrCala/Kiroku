@@ -1935,7 +1935,6 @@ export default {
     noDrinkingSessions: 'Žádné alkoholové relace',
     addSessionExplained: 'Přidat relaci (plovoucí tlačítko)',
     selectSessionDate: 'Vyberte datum nové relace',
-    ongoing: 'Probíhá',
   },
   ownSessions: {
     title: 'Vaše relace',

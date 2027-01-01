@@ -1535,13 +1535,6 @@ const staticStyles = (theme: ThemeColors) =>
       paddingBottom: 8,
     },
 
-    // Home's row of people the user may know (docs/friend-suggestions.md, 5).
-    // It's as wide as the screen and starts at Home's 16.
-    friendSuggestionsSection: {
-      marginTop: 16,
-      marginHorizontal: -16,
-    },
-
     friendSuggestionsHeading: {
       minHeight: variables.touchTargetSize,
       flexDirection: 'row',
@@ -3363,56 +3356,13 @@ const staticStyles = (theme: ThemeColors) =>
       color: theme.textLight,
     },
 
-    // The buttons a row uncovers when it's dragged left. They come in with it
-    // from the right, side by side, because the row is see-through: behind it
-    // they would show.
-    swipeRevealActions: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      flexDirection: 'row',
-      alignItems: 'stretch',
-    },
-
-    swipeRevealAction: {
-      width: 72,
-      height: '100%',
-      marginLeft: 8,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: 6,
-      borderRadius: 12,
-    },
-
-    swipeRevealActionText: {
-      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
-      fontSize: variables.fontSizeSmall,
-      lineHeight: variables.lineHeightSmall,
-    },
-
-    // A session's row in a list, and the "more" button over its right end. The
-    // row leaves room for it.
+    // A session's row in a list.
     sessionRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       minHeight: 84,
       padding: 16,
-    },
-
-    sessionRowWithMenu: {
-      paddingRight: 52,
-    },
-
-    sessionRowMenuButton: {
-      position: 'absolute',
-      top: 0,
-      right: 3,
-      bottom: 0,
-      width: variables.touchTargetSize,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
 
     swipeRowFlash: {

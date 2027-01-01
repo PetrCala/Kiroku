@@ -95,26 +95,13 @@ const CONST = {
     // everyone since 1.0.5. Turning it off puts every write on the
     // whole-session path, which is why that path is still in place.
     SESSION_OPS: true,
-    // New sessions are written as Sessions v2 (RFC §4): `schema_version: 2`, a
-    // default name, `visibility`, and drinks as `entries` instead of buckets.
-    // The capture UI (servings, timeline, undo, retro-add) needs this flag and
-    // a schema 2 session (`useShouldShowCaptureUI`), since the backfill made
-    // old sessions schema 2 too. On for everyone since 1.0.5, together with
-    // `SESSION_OPS`: ops can only name a drink that has an id. Legacy sessions
-    // read through the adapter either way.
-    SESSIONS_V2_SCHEMA: true,
-    // The session feed below the calendar on Home (Sessions v2 RFC §10): the
-    // cards, the friends drinking now, and the paged loading of older
-    // sessions. On for everyone since 1.0.5. The paged read and the windowed
-    // app open it rides on don't depend on it.
-    SESSION_FEED: true,
     // Shared sessions (Sessions v2 W6a, RFC §7): joining one live session by
     // QR code, link, code or friend invite, and logging drinks into it
     // together. Off in every build, internal ones included, because the join
     // and invite routes are not on production yet, so it is deliberately not
-    // in `INTERNAL_BUILD_FEATURES`. It only counts while `SESSION_OPS` and
-    // `SESSIONS_V2_SCHEMA` are on too (shared writes are ops only); read it
-    // through `useSharedSessionsEnabled` or `isSharedSessionsEnabled`.
+    // in `INTERNAL_BUILD_FEATURES`. It only counts while `SESSION_OPS` is on
+    // too (shared writes are ops only); read it through
+    // `useSharedSessionsEnabled` or `isSharedSessionsEnabled`.
     SHARED_SESSIONS: false,
     // Gives some flags to a share of accounts instead of everybody
     // (docs/experiments.md §2). While it's off the app ignores
@@ -153,8 +140,7 @@ const CONST = {
     // The rebuilt Apple Watch app (docs/apple-watch.md §8). The watch can't
     // read flags, so `libs/WatchBridge` sends it the answer, and it shows its
     // old screens while that is no. Off in every build, internal ones
-    // included: only a remote override turns it on. It counts only while
-    // `SESSIONS_V2_SCHEMA` is on too: the new screens log into v2 sessions.
+    // included: only a remote override turns it on.
     WATCH_REBUILD: false,
     // The day boundary (docs/day-boundary.md): everybody chooses the hour their
     // day starts at, so a session started at 01:30 counts on the evening it
@@ -186,8 +172,7 @@ const CONST = {
     // Joined sessions: each person keeps a session of their own, and a link
     // between them says they were out together. Unlike `SHARED_SESSIONS` there
     // is no common session and no host. On for everyone since 1.0.6. It only
-    // counts while `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too (a round
-    // is an op, and names drinks by id); read it through
+    // counts while `SESSION_OPS` is on too (a round is an op); read it through
     // `useJoinedSessionsEnabled` or `isJoinedSessionsEnabled`.
     JOINED_SESSIONS: true,
     // The morning recap (docs/morning-recap.md): a full screen that opens the
@@ -224,12 +209,7 @@ const CONST = {
   // swapped at any moment belongs here, so never one that decides how data is
   // written. `FeatureFlags` checks the names against `FEATURES` at compile
   // time. See docs/experiments.md.
-  EXPERIMENT_READY_FLAGS: [
-    'SESSION_FEED',
-    'AA_CHECK',
-    'KIROKU_PLUS',
-    'KIROKU_PLUS_B',
-  ],
+  EXPERIMENT_READY_FLAGS: ['AA_CHECK', 'KIROKU_PLUS', 'KIROKU_PLUS_B'],
   // Defaults that replace `FEATURES` on internal test installs: TestFlight and
   // the Play internal track, which `getEnvironment()` reports as staging. The
   // store install of the same binary keeps `FEATURES`, and a remote override

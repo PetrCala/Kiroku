@@ -10,7 +10,6 @@ import ONYXKEYS from '@src/ONYXKEYS';
 import type {GroupID} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import useCurrentUserData from './useCurrentUserData';
-import useFeatureFlag from './useFeatureFlag';
 import useFriendFeedPages from './useFriendFeedPages';
 import type {FriendFeed} from './useFriendFeedPages';
 import useGroupSessionsEnabled from './useGroupSessionsEnabled';
@@ -18,7 +17,7 @@ import useReadOnVisit from './useReadOnVisit';
 import useStoredGroup from './useStoredGroup';
 
 type GroupFeedState = {
-  /** Whether the group's page has a feed at all: it needs `SESSION_FEED` too */
+  /** Whether there is a group to show a feed for */
   isEnabled: boolean;
 
   /** The friends' sessions, newest first */
@@ -61,7 +60,6 @@ const NO_OWN_SESSIONS: OwnSource = {
  * Reads the newest page on a visit, at most once a minute, like Home does.
  */
 function useGroupFeed(groupID: GroupID): GroupFeedState {
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const areSessionsEnabled = useGroupSessionsEnabled();
   const {auth} = useFirebase();
   const userID = auth?.currentUser?.uid;
@@ -77,7 +75,7 @@ function useGroupFeed(groupID: GroupID): GroupFeedState {
   // Not before the feed that's stored on the device is in: Onyx would put that
   // over an answer that beat it.
   const [, storedFeed] = useOnyx(source.key);
-  const isEnabled = isFeedEnabled && !!group;
+  const isEnabled = !!group;
   const isReady = isEnabled && storedFeed.status === 'loaded';
 
   // By its ids, since every minute brings a new group with the same people.

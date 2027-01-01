@@ -90,9 +90,7 @@ function SessionList({
           {sessions.map(({sessionId, session}) => (
             <DrinkingSessionOverview
               key={sessionId}
-              sessionId={sessionId}
               session={session}
-              readOnly
               drinkProfile={drinkProfile}
             />
           ))}

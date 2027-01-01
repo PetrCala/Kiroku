@@ -426,7 +426,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  mockFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+  mockFlags = {SESSION_OPS: true};
   server.updateID = 10;
   server.log = [];
   server.sessions = {};

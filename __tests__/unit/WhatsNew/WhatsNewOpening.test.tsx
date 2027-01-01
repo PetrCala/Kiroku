@@ -391,7 +391,6 @@ const getConfig = (flags: Record<string, boolean> = {}) => ({
     WHATS_NEW: true,
     MORNING_RECAP: false,
     SESSION_OPS: true,
-    SESSION_FEED: true,
     ...flags,
   },
   terms_last_updated: 100,
@@ -900,7 +899,7 @@ describe.each([
 });
 
 describe('gives way to what Home asks', () => {
-  const sessionFlags = {SESSION_OPS: true, SESSIONS_V2_SCHEMA: true};
+  const sessionFlags = {SESSION_OPS: true};
   const invite = {invited_by: 'account-b', invited_at: NOW};
 
   it.each<[string, string, () => Promise<unknown>]>([

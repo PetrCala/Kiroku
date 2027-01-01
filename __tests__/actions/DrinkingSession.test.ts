@@ -11,7 +11,6 @@ import Onyx from 'react-native-onyx';
 import * as API from '@libs/API';
 import {WRITE_COMMANDS} from '@libs/API/types';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
-import * as FeatureFlags from '@libs/FeatureFlags';
 import ONYXKEYS from '@src/ONYXKEYS';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
@@ -93,7 +92,6 @@ jest.mock('@libs/getPlatform', () => ({
 
 const mockedWrite = jest.mocked(API.write);
 const mockedDSUtils = jest.mocked(DSUtils);
-const mockedIsEnabled = jest.mocked(FeatureFlags.isEnabled);
 
 const DRINKS_TO_UNITS = {beer: 1} as never;
 
@@ -1035,11 +1033,10 @@ describe('updateSessionDate shifts in the session timezone', () => {
   });
 });
 
-describe('Sessions v2 schema flag', () => {
+describe('Sessions v2 schema', () => {
   const user = {uid: 'uid-me'} as never;
 
   beforeEach(() => {
-    mockedIsEnabled.mockReturnValue(false);
     mockedDSUtils.getEmptySession.mockImplementation(session => ({
       id: session.id,
       start_time: session.start_time ?? 1_000,
@@ -1052,16 +1049,7 @@ describe('Sessions v2 schema flag', () => {
     }));
   });
 
-  it('starts a legacy session while the flag is off', async () => {
-    await DS.startLiveDrinkingSession(user, 'Europe/Prague');
-    const started = sessionOf(liveUpdateCalls()[0]);
-    expect(started?.schema_version).toBeUndefined();
-    expect(started?.name).toBeUndefined();
-    expect(started?.visibility).toBeUndefined();
-  });
-
-  it('starts a schema 2 session with friends visibility and no stored name when on', async () => {
-    mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
+  it('starts a schema 2 session with friends visibility and no stored name', async () => {
     await DS.startLiveDrinkingSession(user, 'Europe/Prague');
     const started = sessionOf(liveUpdateCalls()[0]);
     expect(started).toMatchObject({
@@ -1077,7 +1065,6 @@ describe('Sessions v2 schema flag', () => {
   });
 
   it("starts a schema 2 session private when that's the user's default", async () => {
-    mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
     driveOnyx(ONYXKEYS.PREFERENCES, {
       default_session_visibility: CONST.SESSION.VISIBILITY.PRIVATE,
     });
@@ -1099,8 +1086,7 @@ describe('Sessions v2 schema flag', () => {
     }
   });
 
-  it('creates a schema 2 edit session when on', async () => {
-    mockedIsEnabled.mockImplementation(flag => flag === 'SESSIONS_V2_SCHEMA');
+  it('creates a schema 2 edit session', async () => {
     const session = await DS.getNewSessionToEdit(
       user,
       new Date(1_700_000_000_000),

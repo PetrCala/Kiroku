@@ -6,7 +6,6 @@ import SessionPhotoGallery from '@components/SessionPhotoGallery';
 import Switch from '@components/Switch';
 import Text from '@components/Text';
 import useCurrentUserDrinkingSessions from '@hooks/useCurrentUserDrinkingSessions';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
 import useSingleExecution from '@hooks/useSingleExecution';
@@ -112,29 +111,26 @@ function SessionDetailsTab({
   // The photos come from the stored session, never from `session`: that is an
   // editing buffer, and a photo is written to the stored copy alone.
   const storedSession = useCurrentUserDrinkingSessions()?.[sessionId];
-  // The caption is what friends read on the session's card, so it comes with
-  // the feed (docs/session-feed.md, 4.3).
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
 
   const routeBackToThisScreen: Route = session.ongoing
     ? ROUTES.DRINKING_SESSION_LIVE.getRoute(sessionId)
     : ROUTES.DRINKING_SESSION_EDIT.getRoute(sessionId);
 
-  const linkRows: LinkRow[] = [];
-  // Right under the photos: the two are what friends see of the night. The
-  // note, which they never see, follows.
-  if (isFeedEnabled) {
-    linkRows.push({
+  // The caption comes right under the photos: the two are what friends see of
+  // the night (docs/session-feed.md, 4.3). The note, which they never see,
+  // follows.
+  const linkRows: LinkRow[] = [
+    {
       translationKey: 'liveSessionScreen.caption',
       value: session.caption ?? '',
       route: ROUTES.DRINKING_SESSION_SESSION_CAPTION_SCREEN.getRoute(sessionId),
-    });
-  }
-  linkRows.push({
-    translationKey: 'liveSessionScreen.note',
-    value: session.note ?? '',
-    route: ROUTES.DRINKING_SESSION_SESSION_NOTE_SCREEN.getRoute(sessionId),
-  });
+    },
+    {
+      translationKey: 'liveSessionScreen.note',
+      value: session.note ?? '',
+      route: ROUTES.DRINKING_SESSION_SESSION_NOTE_SCREEN.getRoute(sessionId),
+    },
+  ];
   if (shouldAllowDateChange) {
     linkRows.push({
       translationKey: 'common.date',

@@ -2,7 +2,7 @@
 
 Home's feed is the place you open Kiroku for: your evenings and your friends', newest first, with the photos in front.
 
-This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). It's on for everyone since 1.0.5 (`SESSION_FEED`), and a remote `false` still switches it off. The API goes to production before any app build that needs it.
+This builds on the Sessions v2 plan ([`sessions-v2.md`](./sessions-v2.md), §10). It's on for everyone since 1.0.5, with no flag. The API goes to production before any app build that needs it.
 
 ---
 
@@ -392,7 +392,7 @@ The preview shows cards without a photo: the app has no sample photo with a clea
 
 ## 9. The list of your own sessions
 
-A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. It comes with the `SESSION_FEED` flag, so it's on for everyone. With the flag switched off remotely, and in a friend's calendar always, the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
+A tap on a day in your own calendar opens all of your sessions, at that day (Petr, 2026-12-25). It's a personal version of Home's feed: the same card (`SessionFeedCard`), so a change to the card shows in both. In a friend's calendar the tap opens the older list of days. The code is in `src/components/OwnSessionList`, inside `DayOverviewScreen`.
 
 The sheet that a day opens in the enlarged calendar, and a long press on a day with several sessions in any of your calendars, shows that day's sessions as the same cards (`OwnDaySessions`). What a card does there is the same too: both lists get their cards from `useOwnSessionCards`. A friend's sheet keeps the older rows.
 
@@ -400,7 +400,7 @@ What differs from Home:
 
 - **Only yours, and the running one too.** There's no live card above this list, so the running session is in it, with the drinks from the live copy. Until it's over it has no menu and a tap opens its live screen.
 - **The day itself, not how long ago**: "Dec 11", or "Dec 11, 2024" in another year.
-- **A long press edits**, as on the older rows. There's no swipe for Edit and Delete, because a sideways drag on a card turns its photos. Both are in the "..." menu.
+- **A long press edits.** There's no swipe for Edit and Delete, because a sideways drag on a card turns its photos. Both are in the "..." menu.
 - **Where it opens.** Newest first, with the latest session of the day at the top. A day without any opens at the last session before it. Going back leaves the calendar at the month the user scrolled to.
 - **The search** stays above the list. It looks in the name, the caption, the note, the drinks and the date, in the language of the app, without case and diacritics. Every word has to match: "dec wine" is every December session with wine. It runs on the device, which holds the whole history soon after launch. Until then it reads the rest first, and says so when that fails. Clearing it goes back to the day the user was at.
 - **A swipe to the right goes back**, from anywhere on the list. On photos that swipe sideways it turns them back instead. On iOS a card's first photo lets it through, since there's nothing before it.
@@ -408,7 +408,7 @@ What differs from Home:
 
 ## 10. The sessions on a profile
 
-A profile shows that person's sessions under their calendar, as the cards of Home's feed: your own profile and a friend's alike (Petr, 2026-12-15 and 2027-01-01: "pretty much filtered feed to them only"; [Kiroku#2017](https://github.com/PetrCala/Kiroku/issues/2017)). It comes with the `SESSION_FEED` flag. Switched off remotely, the profile is as it was before. The code is `ProfileSessionFeed` and `useProfileSessions`, with `useOwnSessionPages` (Home's) and `useFriendSessionPages` behind them.
+A profile shows that person's sessions under their calendar, as the cards of Home's feed: your own profile and a friend's alike (Petr, 2026-12-15 and 2027-01-01: "pretty much filtered feed to them only"; [Kiroku#2017](https://github.com/PetrCala/Kiroku/issues/2017)). The code is `ProfileSessionFeed` and `useProfileSessions`, with `useOwnSessionPages` (Home's) and `useFriendSessionPages` behind them.
 
 The profile's own parts (the overview, the friends row, the month card, the calendar) are the header of one list, and the cards are its rows, as on Home.
 
