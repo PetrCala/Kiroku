@@ -8,8 +8,8 @@ import {getKirokuRoute} from '@libs/API/kirokuRoutes';
 import {READ_COMMANDS, SIDE_EFFECT_REQUEST_COMMANDS} from '@libs/API/types';
 import HttpsError from '@libs/Errors/HttpsError';
 import * as FeatureFlags from '@libs/FeatureFlags';
+import {getSessionErrorKind} from '@libs/SessionErrorKind';
 import * as SharedSession from '@userActions/SharedSession';
-import CONST from '@src/CONST';
 
 jest.mock('@libs/API', () => ({
   makeRequestWithSideEffects: jest.fn(),
@@ -57,54 +57,6 @@ beforeEach(() => {
   mockedIsEnabled.mockReturnValue(false);
 });
 
-describe('getSharedSessionErrorKind', () => {
-  it.each([
-    [404, 'not_found'],
-    [403, 'unable'],
-    [409, 'conflict'],
-    [428, 'needs_friendship'],
-    [429, 'rate_limited'],
-    [500, 'unknown'],
-    [502, 'unknown'],
-    [400, 'unknown'],
-    [460, 'permission'],
-    [422, 'unprocessable'],
-  ])('maps status %s to %s', (status, kind) => {
-    expect(SharedSession.getSharedSessionErrorKind(httpsError(status))).toBe(
-      kind,
-    );
-  });
-
-  it('reads a request that never got an answer as offline', () => {
-    expect(
-      SharedSession.getSharedSessionErrorKind(
-        new HttpsError({message: CONST.ERROR.FAILED_TO_FETCH}),
-      ),
-    ).toBe('offline');
-    expect(
-      SharedSession.getSharedSessionErrorKind(
-        new HttpsError({
-          message: CONST.ERROR.FAILED_TO_FETCH,
-          title: 'Firebase ID token refresh timed out',
-        }),
-      ),
-    ).toBe('offline');
-    expect(
-      SharedSession.getSharedSessionErrorKind(
-        new Error(CONST.ERROR.NETWORK_REQUEST_FAILED),
-      ),
-    ).toBe('offline');
-  });
-
-  it('says unknown for anything it does not recognize', () => {
-    expect(SharedSession.getSharedSessionErrorKind(new Error('boom'))).toBe(
-      'unknown',
-    );
-    expect(SharedSession.getSharedSessionErrorKind(undefined)).toBe('unknown');
-    expect(SharedSession.getSharedSessionErrorKind('404')).toBe('unknown');
-  });
-});
-
 describe('getCurrentSharedSessionId', () => {
   function conflict(data?: Record<string, unknown>): HttpsError {
     return new HttpsError({message: 'Conflict', status: '409', data});
@@ -115,9 +67,7 @@ describe('getCurrentSharedSessionId', () => {
       code: 'leave_current_required',
       current_session_id: '-Ncurrent',
     });
-    expect(SharedSession.getSharedSessionErrorKind(error)).toBe(
-      'leave_current_required',
-    );
+    expect(getSessionErrorKind(error)).toBe('leave_current_required');
     expect(SharedSession.getCurrentSharedSessionId(error)).toBe('-Ncurrent');
   });
 
@@ -126,15 +76,13 @@ describe('getCurrentSharedSessionId', () => {
       code: 'leave_joined_required',
       current_joined_id: '-Njoined',
     });
-    expect(SharedSession.getSharedSessionErrorKind(error)).toBe(
-      'leave_joined_required',
-    );
+    expect(getSessionErrorKind(error)).toBe('leave_joined_required');
     expect(SharedSession.getCurrentSharedSessionId(error)).toBeUndefined();
   });
 
   it('names nothing for any other failure', () => {
     expect(
-      SharedSession.getSharedSessionErrorKind(
+      getSessionErrorKind(
         conflict({code: 'session_full', current_session_id: '-Ncurrent'}),
       ),
     ).toBe('conflict');
@@ -176,7 +124,7 @@ describe('getSharedSessionPreview', () => {
     await expect(SharedSession.getSharedSessionPreview(CODE)).rejects.toThrow();
   });
 
-  it('passes a failed request through for getSharedSessionErrorKind', async () => {
+  it('passes a failed request through for getSessionErrorKind', async () => {
     const notFound = httpsError(404);
     mockedRequest.mockRejectedValueOnce(notFound);
     await expect(SharedSession.getSharedSessionPreview(CODE)).rejects.toBe(

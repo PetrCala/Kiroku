@@ -18,6 +18,7 @@ import * as LiveSessionCache from '@libs/LiveSessionCache';
 import Log from '@libs/Log';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import omitHeldSession from '@libs/omitHeldSession';
+import {getSessionErrorKind} from '@libs/SessionErrorKind';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -36,8 +37,7 @@ import type {
 import type {UserID} from '@src/types/onyx/OnyxCommon';
 import * as DS from './DrinkingSession';
 import * as DrinkRemoval from './DrinkRemoval';
-import {getSharedSessionErrorKind} from './SharedSession';
-import * as SharedSessionJoin from './SharedSessionJoin';
+import * as SessionJoin from './SessionJoin';
 
 /**
  * Joined sessions (docs/joined-sessions.md), backed by kiroku-api
@@ -194,7 +194,7 @@ const {ERROR_CODE} = CONST.JOINED_SESSION;
  * session that is in a link, which the shared routes refuse with the same code.
  */
 function getJoinedSessionFailure(error: unknown): JoinedSessionFailure {
-  const kind = getSharedSessionErrorKind(error);
+  const kind = getSessionErrorKind(error);
   const code = error instanceof HttpsError ? error.data?.code : undefined;
   switch (code) {
     case ERROR_CODE.LEAVE_JOINED_REQUIRED: {
@@ -280,7 +280,7 @@ async function settle(
     return {kind: 'offline'};
   }
   DrinkRemoval.sendHeldDrinkRemoval();
-  return (await SharedSessionJoin.settleOwnSessionWrites(sessionId))
+  return (await SessionJoin.settleOwnSessionWrites(sessionId))
     ? undefined
     : {kind: 'still_saving'};
 }
@@ -428,7 +428,7 @@ function isUnanswered(error: unknown): boolean {
 /** A 422 that names no reason: here, that the id to start with is taken. */
 function isStartedAlready(error: unknown): boolean {
   return (
-    getSharedSessionErrorKind(error) === 'unprocessable' &&
+    getSessionErrorKind(error) === 'unprocessable' &&
     getJoinedSessionFailure(error).kind === 'unknown'
   );
 }
@@ -508,9 +508,7 @@ async function toJoin(
     sessionId: response.sessionId ?? sessionId,
   } as const;
   if (started === CONST.SESSION.TYPES.EDIT) {
-    const sessionToEdit = await SharedSessionJoin.waitForOwnSession(
-      landed.sessionId,
-    );
+    const sessionToEdit = await SessionJoin.waitForOwnSession(landed.sessionId);
     return {...landed, isLive: false, ...(sessionToEdit && {sessionToEdit})};
   }
   const live = LiveSessionCache.get();
@@ -522,8 +520,7 @@ async function toJoin(
   return {
     ...landed,
     isLive:
-      isRunning &&
-      (await SharedSessionJoin.openJoinedSession(landed.sessionId)),
+      isRunning && (await SessionJoin.openJoinedSession(landed.sessionId)),
   };
 }
 
@@ -652,7 +649,7 @@ function readIntoOnyx(
       await API.makeRequestWithSideEffects(command, {joinedId: joinedID});
       return {kind: 'ok'};
     } catch (error) {
-      if (getSharedSessionErrorKind(error) === 'not_found') {
+      if (getSessionErrorKind(error) === 'not_found') {
         Onyx.set(`${collection}${joinedID}`, null);
       }
       throw error;

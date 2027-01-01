@@ -381,7 +381,7 @@ async function seed({
 
 /**
  * Join the shared session with a drink in the user's own still unsent: the join
- * waits for it only so long (`SharedSessionJoin.settleOwnSessionWrites`).
+ * waits for it only so long (`SessionJoin.settleOwnSessionWrites`).
  */
 async function joinWithUnsentDrink(): Promise<void> {
   await seed({live: own});

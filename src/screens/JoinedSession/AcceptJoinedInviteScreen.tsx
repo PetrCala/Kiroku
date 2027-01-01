@@ -8,8 +8,8 @@ import EveningChoice from '@components/JoinedSession/EveningChoice';
 import type {Evening} from '@components/JoinedSession/EveningChoice';
 import JoinedJoinActions from '@components/JoinedSession/JoinedJoinActions';
 import {useUserData} from '@components/OnyxProvider';
-import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionHeader from '@components/SessionJoin/JoinSessionHeader';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserData from '@hooks/useCurrentUserData';
@@ -41,7 +41,7 @@ import {
   acceptJoinedInvite,
   declineJoinedInvite,
 } from '@userActions/JoinedSession';
-import {navigateToJoinedSession} from '@userActions/SharedSessionJoin';
+import {navigateToJoinedSession} from '@userActions/SessionJoin';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';

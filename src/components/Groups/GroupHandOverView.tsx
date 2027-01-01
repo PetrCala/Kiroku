@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import Button from '@components/Button';
 import FixedFooter from '@components/FixedFooter';
 import ScrollView from '@components/ScrollView';
-import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import Text from '@components/Text';
 import useIsStillInFront from '@hooks/useIsStillInFront';
 import useLocalize from '@hooks/useLocalize';

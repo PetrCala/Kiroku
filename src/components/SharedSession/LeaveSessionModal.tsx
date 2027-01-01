@@ -4,6 +4,7 @@ import ConfirmModal from '@components/ConfirmModal';
 import {PressableWithFeedback} from '@components/Pressable';
 import ScrollView from '@components/ScrollView';
 import SelectCircle from '@components/SelectCircle';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -13,7 +14,6 @@ import {leaveSession} from '@userActions/SessionLeave';
 import CONST from '@src/CONST';
 import type {DrinkingSessionId, SharedSession} from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
-import SessionMemberAvatar from './SessionMemberAvatar';
 
 type LeaveSessionModalProps = {
   /** The session to leave */

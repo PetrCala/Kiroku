@@ -2,10 +2,10 @@
 
 import {act, renderHook} from '@testing-library/react-native';
 import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
-import type {JoinResult} from '@userActions/SharedSessionJoin';
-import {navigateToJoinedSession} from '@userActions/SharedSessionJoin';
+import type {JoinResult} from '@userActions/SessionJoin';
+import {navigateToJoinedSession} from '@userActions/SessionJoin';
 
-jest.mock('@userActions/SharedSessionJoin', () => ({
+jest.mock('@userActions/SessionJoin', () => ({
   __esModule: true,
   navigateToJoinedSession: jest.fn(),
 }));

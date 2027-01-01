@@ -14,7 +14,7 @@ import type {
   StyleProp,
   ViewStyle,
 } from 'react-native';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 
 jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,

@@ -97,10 +97,14 @@ jest.mock('@userActions/SharedSession', () => ({
   __esModule: true,
   getCurrentSharedSessionId: () => undefined,
 }));
+jest.mock('@userActions/SessionJoin', () => ({
+  __esModule: true,
+  navigateToJoinedSession: jest.fn(),
+  openJoinedSession: jest.fn(),
+}));
 jest.mock('@userActions/SharedSessionJoin', () => ({
   __esModule: true,
   joinAndOpenSharedSession: jest.fn(),
-  navigateToJoinedSession: jest.fn(),
   getJoinErrorKind: () => 'needs_friendship',
 }));
 
@@ -118,7 +122,7 @@ jest.mock('@components/SharedSession/OwnSessionChoice', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/SharedSession/JoinSessionLayout', () => {
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => {
   const {View} = jest.requireActual<NativeStandIns>('react-native');
   return {
     __esModule: true,
@@ -174,7 +178,7 @@ jest.mock('@components/TextLink', () => ({
   default: () => null,
 }));
 let mockLines: string[] = [];
-jest.mock('@components/SharedSession/JoinSessionHeader', () => ({
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => ({
   __esModule: true,
   default: ({lines}: {lines: string[]}) => {
     mockLines = lines;

@@ -37,6 +37,7 @@ jest.mock('@userActions/Device', () => ({
 }));
 jest.mock('@userActions/DrinkingSession', () => ({}));
 jest.mock('@userActions/PersistedRequests', () => ({}));
+jest.mock('@userActions/SessionJoin', () => ({}));
 jest.mock('@userActions/SharedSessionJoin', () => ({}));
 jest.mock('@hooks/useCurrentUserDrinkingSessions', () => ({
   __esModule: true,
@@ -103,8 +104,8 @@ jest.mock('@components/PushNotifications/ForegroundBanner', () =>
 );
 jest.mock('@components/Text', () => mockUi('text'));
 jest.mock('@components/FlexibleLoadingIndicator', () => mockUi('nothing'));
-jest.mock('@components/SharedSession/JoinSessionLayout', () => mockUi('frame'));
-jest.mock('@components/SharedSession/JoinSessionHeader', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => mockUi('frame'));
 jest.mock('@components/SharedSession/JoinSessionPanel', () =>
   mockUi('nothing'),
 );

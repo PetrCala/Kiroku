@@ -90,8 +90,8 @@ jest.mock('@hooks/useLocalize', () => mockUi('localize'));
 jest.mock('@hooks/useThemeStyles', () => mockUi('styles'));
 jest.mock('@components/Button', () => mockUi('button'));
 jest.mock('@components/Text', () => mockUi('text'));
-jest.mock('@components/SharedSession/JoinSessionLayout', () => mockUi('frame'));
-jest.mock('@components/SharedSession/JoinSessionHeader', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => mockUi('frame'));
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => mockUi('nothing'));
 
 const MATCH: NearbyMatch = {

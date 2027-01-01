@@ -3,7 +3,7 @@ import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import FirstGroupEntry from '@components/Groups/FirstGroupEntry';
 import FriendsTabGroups from '@components/Groups/FriendsTabGroups';
-import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
+import JoinSessionEntry from '@components/SessionJoin/JoinSessionEntry';
 import FriendRequestsRow from '@components/Social/FriendRequestsRow';
 import SearchWindow from '@components/Social/SearchWindow';
 import type {UserIDToNicknameMapping} from '@src/types/various/Search';

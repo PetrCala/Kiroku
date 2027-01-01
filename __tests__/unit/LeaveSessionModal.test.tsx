@@ -51,7 +51,7 @@ jest.mock('@components/SelectCircle', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/SharedSession/SessionMemberAvatar', () => ({
+jest.mock('@components/SessionJoin/SessionMemberAvatar', () => ({
   __esModule: true,
   default: () => null,
 }));

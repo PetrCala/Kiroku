@@ -1,6 +1,7 @@
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import {getFirebaseAuth} from '@libs/Firebase/FirebaseApp';
+import {getSessionErrorKind} from '@libs/SessionErrorKind';
 import type {PendingSessionInvite} from '@libs/SessionInviteUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -10,10 +11,7 @@ import type {
 } from '@src/types/onyx';
 import {declineJoinedInvite as sendJoinedDecline} from './JoinedSession';
 import {answerInviteFrom} from './Nearby';
-import {
-  getSharedSessionErrorKind,
-  respondToSessionInvite,
-} from './SharedSession';
+import {respondToSessionInvite} from './SharedSession';
 
 /**
  * Answering a friend's invite to a session from the Home card (Sessions v2 W6a,
@@ -57,7 +55,7 @@ async function declineSessionInvite(
     try {
       await respondToSessionInvite(sessionId, {accept: false});
     } catch (error) {
-      if (getSharedSessionErrorKind(error) === 'not_found') {
+      if (getSessionErrorKind(error) === 'not_found') {
         return;
       }
       // Back before the match is, which it hides.

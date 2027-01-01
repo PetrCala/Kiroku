@@ -8,8 +8,8 @@
 import {render, screen} from '@testing-library/react-native';
 import React from 'react';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
-import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
-import type {SessionMemberAvatarPlace} from '@components/SharedSession/SessionMemberAvatar';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
+import type {SessionMemberAvatarPlace} from '@components/SessionJoin/SessionMemberAvatar';
 
 type IconProps = {src: unknown; width: number; fill: string};
 

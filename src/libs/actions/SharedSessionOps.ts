@@ -41,6 +41,8 @@ import type {UserID} from '@src/types/onyx/OnyxCommon';
 import type SessionEntries from '@src/types/onyx/SessionEntries';
 import type {SessionEntryTarget} from '@src/types/onyx/SessionEntries';
 import type {SessionOpId} from '@src/types/onyx/SessionOpRejection';
+import buildEntry from './buildEntry';
+import type {EntryDrink} from './buildEntry';
 import * as DS from './DrinkingSession';
 import type {SharedSessionCopies} from './DrinkingSession';
 import {sendSessionOp} from './SessionOps';
@@ -63,13 +65,7 @@ import {sendSessionOp} from './SessionOps';
  */
 
 /** A drink to log for other people at the table: what, how many, which serving. */
-type SharedDrink = {
-  /** The drink type */
-  drinkKey: DrinkKey;
-
-  /** How many each person had. One by default. */
-  amount?: number;
-} & AddEntryOverrides;
+type SharedDrink = EntryDrink;
 
 /** A round: the same drink for everyone in the session. */
 type SharedRound = SharedDrink & {
@@ -208,26 +204,6 @@ function mayLogDrinks({shared, userID}: HeldCopies): boolean {
   return (
     isActiveSessionMember(shared, userID) && !isPendingRemoval(shared, userID)
   );
-}
-
-/** A drink for `target`, as the server will store it. */
-function buildEntry(
-  {drinkKey, amount = 1, ts, volume_ml: volumeMl, abv}: SharedDrink,
-  authorUid: UserID,
-  target: SessionEntryTarget,
-  now: number,
-): SessionEntry {
-  return {
-    ts: ts ?? now,
-    key: drinkKey,
-    count: amount,
-    source: DS.getEntrySource(),
-    author_uid: authorUid,
-    target_uid: target,
-    created_at: now,
-    ...(volumeMl !== undefined && {volume_ml: volumeMl}),
-    ...(abv !== undefined && {abv}),
-  };
 }
 
 /** What logging `entries` changes in a copy of the session that takes them. */
@@ -840,7 +816,6 @@ function markSessionOpRejectionTold(opId: SessionOpId): void {
 export {
   addRound,
   addUnclaimedDrink,
-  buildEntry,
   claimEntries,
   declineEntry,
   deleteSharedSessionCopy,
