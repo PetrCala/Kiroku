@@ -608,6 +608,18 @@ export class SessionPage {
     await saved;
   }
 
+  /**
+   * Save a session that was made on the edit screen; resolve once the save
+   * reached the server. It has no summary under it, so the app goes back to
+   * where it was made.
+   */
+  async saveNewPastSession(): Promise<void> {
+    const saved = this.waitForSessionSave(true);
+    await this.saveButton().click();
+    await saved;
+    await this.editScreen().waitFor({state: 'hidden'});
+  }
+
   // The detail page's header back arrow (`HeaderWithBackButton`, labelled
   // `common.back`). Distinct from browser back: this is the in-app handler.
   detailBackButton(): Locator {

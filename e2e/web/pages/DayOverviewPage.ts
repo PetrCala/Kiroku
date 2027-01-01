@@ -111,16 +111,26 @@ export class DayOverviewPage {
     return this.page.getByText('No drinking sessions', {exact: true});
   }
 
-  /** Bring a day of this month or the one before into the Home calendar. */
+  /**
+   * Turn the Home calendar to the month of a day, this one or the one before. A
+   * day of the month before can be in the first row already, but there it can't
+   * be tapped.
+   */
   async showDay(dateString: string): Promise<void> {
     const home = this.page.getByTestId('Home Screen');
     await home
       .getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/)
       .first()
       .waitFor();
-    if ((await this.dayCell(dateString).count()) === 0) {
+    const month = new Date(`${dateString}T12:00`).toLocaleDateString('en-US', {
+      month: 'short',
+      year: 'numeric',
+    });
+    const header = home.getByText(month, {exact: true});
+    if (!(await header.isVisible())) {
       await home.getByRole('button', {name: 'Previous'}).first().click();
     }
+    await header.waitFor();
     await this.dayCell(dateString).waitFor();
   }
 

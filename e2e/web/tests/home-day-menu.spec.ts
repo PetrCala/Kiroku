@@ -72,13 +72,12 @@ async function openHomeWithEmptyDays(page: Page): Promise<void> {
   });
 }
 
-/** Log a drink on the open edit screen, save, and go back to Home. */
+/** Log a drink on the open edit screen and save, which goes back to Home. */
 async function logAndSave(page: Page): Promise<void> {
   const session = new SessionPage(page);
   await session.logOneDrink();
-  await session.save();
-  await session.detailConfirmButton().click();
-  await expect(session.summaryScreen()).toBeHidden();
+  await session.saveNewPastSession();
+  await expect(new HomePage(page).screen()).toBeVisible();
 }
 
 /** The day has the session now, so a tap on it opens the list with it. */
