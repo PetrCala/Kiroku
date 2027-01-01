@@ -16,6 +16,13 @@ type SessionUndoToastProps = {
 
   /** Take it back */
   onUndo: (offer: UndoOffer) => void;
+
+  /**
+   * Whether "Undo" comes first, with the bar at the right edge. For a screen
+   * with a control of its own at that edge (`OneTapPanel`'s "All 5"): a tap meant
+   * for that one must not land on "Undo", nor the other way round.
+   */
+  isActionFirst?: boolean;
 };
 
 function getMessage(
@@ -51,7 +58,12 @@ function getMessage(
       return translate('sharedSessionClaims.overLimit', {
         count: CONST.MAX_ALLOWED_UNITS,
       });
+    case 'undoRefused':
+      return translate('morningRecap.question.full', {
+        maxUnits: CONST.MAX_ALLOWED_UNITS,
+      });
     case 'drinkRemoved':
+    case 'drinkCountReduced':
     default:
       return translate('liveSessionScreen.drinkRemoved', {
         drink: drinkName(offer.entry.key),
@@ -69,7 +81,11 @@ function getMessage(
  * nothing moves when it comes and goes, and it expires on its own
  * (`useSessionUndo`) so it is never mistaken for a permanent control.
  */
-function SessionUndoToast({offer, onUndo}: SessionUndoToastProps) {
+function SessionUndoToast({
+  offer,
+  onUndo,
+  isActionFirst = false,
+}: SessionUndoToastProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
 
@@ -77,8 +93,12 @@ function SessionUndoToast({offer, onUndo}: SessionUndoToastProps) {
     return null;
   }
 
-  // Nothing was logged or claimed, so there is nothing to undo.
-  if (offer.kind === 'roundRefused' || offer.kind === 'claimRefused') {
+  // Nothing was logged, claimed or brought back, so there is nothing to undo.
+  if (
+    offer.kind === 'roundRefused' ||
+    offer.kind === 'claimRefused' ||
+    offer.kind === 'undoRefused'
+  ) {
     return (
       <View
         accessibilityLiveRegion="polite"
@@ -94,7 +114,10 @@ function SessionUndoToast({offer, onUndo}: SessionUndoToastProps) {
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={styles.sessionToast}
+      style={[
+        styles.sessionToast,
+        isActionFirst && styles.sessionToastActionFirst,
+      ]}
       testID="session-undo-toast">
       <Text style={styles.sessionToastText} numberOfLines={1}>
         {getMessage(offer, translate)}

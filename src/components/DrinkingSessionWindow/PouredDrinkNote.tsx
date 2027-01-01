@@ -2,35 +2,36 @@ import React, {useEffect, useRef} from 'react';
 import {AccessibilityInfo, View} from 'react-native';
 import {PressableWithFeedback} from '@components/Pressable';
 import Text from '@components/Text';
-import useIsOnScreen from '@hooks/useIsOnScreen';
 import useLocalize from '@hooks/useLocalize';
-import usePouredDrinkNote from '@hooks/usePouredDrinkNote';
 import type {RoundProfiles} from '@hooks/useRoundProfiles';
 import useThemeStyles from '@hooks/useThemeStyles';
 import getPlatform from '@libs/getPlatform';
 import {getPouredDrinksText} from '@libs/JoinedRoundText';
 import type {PouredDrink} from '@libs/JoinedSessionDrinks';
 import CONST from '@src/CONST';
-import type {DrinkingSession} from '@src/types/onyx';
 
 type PouredDrinkNoteProps = {
-  /** The live session */
-  session: DrinkingSession;
+  /**
+   * The drinks to tell of, the earliest first (`useShownPouredDrinks`). None while
+   * the place isn't free or in sight: the note waits while the bar there offers
+   * an undo, and while a sheet covers it.
+   */
+  drinks: PouredDrink[];
+
+  /** The user has been told of them */
+  markSeen: () => void;
 
   /** The people behind its rounds. Absent with joined sessions off. */
   profiles: RoundProfiles | undefined;
-
-  /**
-   * Whether the place is free and in sight. The note waits while the bar there
-   * offers an undo, and while a sheet covers it.
-   */
-  isVisible: boolean;
 
   /** The one drink the note is about isn't the user's */
   onNotMine: (drink: PouredDrink) => void;
 
   /** Show the session's drinks, to look through the several it is about */
   onShow: () => void;
+
+  /** Whether its action comes first, as in `SessionUndoToast` */
+  isActionFirst?: boolean;
 };
 
 /** Whether a screen reader is on, which the web has no way to tell. */
@@ -50,24 +51,23 @@ function getIsScreenReaderOn(): Promise<boolean> {
  * It goes by itself after a while, which only counts while it can be seen.
  */
 function PouredDrinkNote({
-  session,
+  drinks,
+  markSeen,
   profiles,
-  isVisible,
   onNotMine,
   onShow,
+  isActionFirst = false,
 }: PouredDrinkNoteProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
-  const isOnScreen = useIsOnScreen();
-  const {newDrinks, markSeen} = usePouredDrinkNote(session);
 
-  const isShown = isVisible && isOnScreen && newDrinks.length > 0;
+  const isShown = drinks.length > 0;
   const message = isShown
-    ? getPouredDrinksText(newDrinks, profiles, translate)
+    ? getPouredDrinksText(drinks, profiles, translate)
     : null;
   // Another drink that arrives meanwhile starts the time over.
   const shownIDs = isShown
-    ? newDrinks.map(({entryId}) => entryId).join(',')
+    ? drinks.map(({entryId}) => entryId).join(',')
     : null;
 
   // The clock runs once for a set of drinks, whatever else changes in the
@@ -108,15 +108,18 @@ function PouredDrinkNote({
     return null;
   }
 
-  const [drink] = newDrinks;
-  const isOne = newDrinks.length === 1;
+  const [drink] = drinks;
+  const isOne = drinks.length === 1;
   const label = translate(
     isOne ? 'sharedSessionTable.notMine' : 'joinedSession.rounds.show',
   );
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={styles.sessionToast}
+      style={[
+        styles.sessionToast,
+        isActionFirst && styles.sessionToastActionFirst,
+      ]}
       testID="poured-drink-note">
       <Text style={styles.sessionToastText} numberOfLines={2}>
         {message}

@@ -26,6 +26,7 @@ import {
   DEFAULT_PALETTE_ID,
   getPaletteIdFromColors,
 } from '@libs/SessionColorPalettes';
+import DrinkButtonsRow from './DrinkButtonsRow';
 import SessionReplayRow from './SessionReplayRow';
 
 type MenuData = {
@@ -57,6 +58,7 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
   const {singleExecution} = useSingleExecution();
   const preferences = useCurrentUserPreferences();
   const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
+  const isOneTapLoggingEnabled = useFeatureFlag('ONE_TAP_LOGGING');
   const isSessionReplayEnabled = useFeatureFlag('SESSION_REPLAY');
   const waitForNavigate = useWaitForNavigation();
 
@@ -139,8 +141,14 @@ function PreferencesScreen({route}: PreferencesScreenProps) {
           pageRoute: ROUTES.SETTINGS_COLOR_PALETTE,
         },
       ],
+      footer: isOneTapLoggingEnabled ? <DrinkButtonsRow /> : undefined,
     }),
-    [translate, colorPaletteDescription, isFirstRunSetupEnabled],
+    [
+      translate,
+      colorPaletteDescription,
+      isFirstRunSetupEnabled,
+      isOneTapLoggingEnabled,
+    ],
   );
 
   /**

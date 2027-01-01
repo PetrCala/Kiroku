@@ -736,6 +736,12 @@ export default {
       unitsToColors: 'Units to colors',
       colorPalette: 'Color palette',
     },
+    // The layout of one-tap logging's buttons (docs/one-tap-logging.md).
+    drinkButtons: {
+      label: 'Drink buttons',
+      rows: 'Rows',
+      tiles: 'Tiles',
+    },
     saving: 'Saving your preferences...',
     unsavedChanges:
       'You have unsaved changes. Are you sure you want to go back?',
@@ -3150,6 +3156,24 @@ export default {
       liveActivity: 'Lock screen',
       web: 'Web',
     },
+  },
+  // One-tap logging (docs/one-tap-logging.md): the live session screen with a
+  // button for each drink type.
+  oneTapLogging: {
+    // The line above the buttons: its label, and the pill that turns every plus
+    // into a minus.
+    drinks: 'Drinks',
+    takeBack: 'Take back',
+    // What the line says while a tap does something other than add a drink.
+    takeBackHint: 'Tap a minus to remove a drink.',
+    roundHint: 'Tap a drink to add one for everyone.',
+    // What a screen reader says for a button.
+    addDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+      `Add ${drinkKey === 'other' ? 'another kind of drink' : RECAP_DRINKS[drinkKey].one}${count > 0 ? `, ${count} in this session` : ''}`,
+    // After what a round would log: how many of the drink are there already.
+    inSession: ({count}: EntryCountParams) => `${count} in this session`,
+    removeDrink: ({drinkKey, count}: RecapDrinkWithCountParams) =>
+      `Remove one ${drinkKey === 'other' ? 'other ' : ''}${RECAP_DRINKS[drinkKey].one}, ${count} in this session`,
   },
   // Shared sessions (Sessions v2 W6a). Filled by the live screen pieces (P2a, P2b).
   sharedSessionLive: {

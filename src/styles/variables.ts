@@ -280,6 +280,29 @@ export default {
   recapChipNameFontSizeSmall: getValueUsingPixelRatio(12, 13),
   recapChipNameLineHeight: getValueUsingPixelRatio(16, 20),
 
+  // One-tap logging's drink buttons (docs/one-tap-logging.md). On a screen up to
+  // these high they get smaller type, and at the lower one less space as well.
+  drinkButtonShortHeightBreakpoint: 700,
+  drinkButtonTinyHeightBreakpoint: 600,
+  // Seven rows of 66 with 6 between them, and three lines of tiles without the
+  // button under them.
+  drinkButtonRowsMaxHeight: 498,
+  drinkButtonTilesMaxHeight: 420,
+  // The names and servings grow less than other text: they share one screen.
+  drinkButtonNameFontSize: getValueUsingPixelRatio(17, 20),
+  drinkButtonNameLineHeight: getValueUsingPixelRatio(22, 25),
+  drinkButtonNameFontSizeShort: getValueUsingPixelRatio(16, 18),
+  drinkButtonNameLineHeightShort: getValueUsingPixelRatio(20, 23),
+  drinkButtonRowNameFontSizeTiny: getValueUsingPixelRatio(15, 16),
+  drinkButtonRowNameLineHeightTiny: getValueUsingPixelRatio(20, 21),
+  drinkButtonTileNameFontSizeTiny: getValueUsingPixelRatio(14, 16),
+  drinkButtonTileNameLineHeightTiny: getValueUsingPixelRatio(18, 20),
+  drinkButtonServingFontSize: getValueUsingPixelRatio(12, 14),
+  drinkButtonServingLineHeight: getValueUsingPixelRatio(14, 17),
+  drinkButtonServingFontSizeTiny: getValueUsingPixelRatio(11, 12),
+  drinkButtonServingLineHeightTiny: getValueUsingPixelRatio(12, 14),
+  drinkButtonsHintLineHeight: getValueUsingPixelRatio(16, 18),
+
   // The least a button gives a finger to hit, in both directions.
   touchTargetSize: 44,
 
@@ -294,6 +317,8 @@ export default {
   recapMarkFontSize: 12,
   recapBadgeFontSize: 13,
   recapTokenFontSize: 15,
+  drinkButtonCountFontSize: 15,
+  drinkButtonCountFontSizeLarge: 17,
   recapTotalFontSizeShort: 24,
   recapClockFontSizeSmall: 56,
   recapClockFontSize: 64,

@@ -138,6 +138,15 @@ type PressableProps = RNPressableProps &
     fullDisabled?: boolean;
 
     /**
+     * Whether every press counts, however quickly it follows the one before. By
+     * default a press is ignored until the previous one has been dealt with,
+     * which on a phone can lose the second of two quick taps. Only for a button
+     * where each tap is meant, such as one that adds another of something.
+     * @default false
+     */
+    shouldAllowRapidPresses?: boolean;
+
+    /**
      * Whether the menu item should be interactive at all
      * e.g., show disabled cursor when disabled
      */

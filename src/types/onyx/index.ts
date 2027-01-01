@@ -136,6 +136,7 @@ import type {RangePreset} from './StatisticsFilters';
 import type UnconfirmedDays from './UnconfirmedDays';
 import type {UnconfirmedDaysList, UnconfirmedDayKey} from './UnconfirmedDays';
 import type Drinks from './Drinks';
+import type DrinkButtonsLayout from './DrinkButtonsLayout';
 import type {DrinkKey, DrinksList, DrinksTimestamp} from './Drinks';
 import type UserData from './UserData';
 import type {
@@ -203,6 +204,7 @@ export type {
   DrinkingSessionV2,
   LegacyDrinkingSession,
   Drinks,
+  DrinkButtonsLayout,
   DrinkKey,
   DrinksList,
   DrinksTimestamp,

@@ -409,6 +409,13 @@ const ONYXKEYS = {
    */
   IS_SERVING_DETAILS_EXPANDED: 'isServingDetailsExpanded',
 
+  /**
+   * How the drink buttons of one-tap logging are laid out, from Settings >
+   * Preferences. Missing means rows. Device-level, survives sign-out (see
+   * KEYS_TO_PRESERVE).
+   */
+  DRINK_BUTTONS_LAYOUT: 'drinkButtonsLayout',
+
   /** Persisted filters for the Statistics tab navigator (range preset, custom range, drink-type subset). */
   STATISTICS_FILTERS: 'statisticsFilters',
 
@@ -619,6 +626,7 @@ type OnyxValuesMapping = {
   [ONYXKEYS.PENDING_FRIEND_INVITE]: OnyxTypes.PendingFriendInvite;
   [ONYXKEYS.UPDATE_REQUIRED]: boolean;
   [ONYXKEYS.IS_SERVING_DETAILS_EXPANDED]: boolean;
+  [ONYXKEYS.DRINK_BUTTONS_LAYOUT]: OnyxTypes.DrinkButtonsLayout;
   [ONYXKEYS.STATISTICS_FILTERS]: OnyxTypes.StatisticsFilters;
   [ONYXKEYS.FEEDBACK_LIST]: OnyxTypes.FeedbackList;
   [ONYXKEYS.BUG_LIST]: OnyxTypes.BugList;

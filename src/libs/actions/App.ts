@@ -113,6 +113,9 @@ const KEYS_TO_PRESERVE: OnyxKey[] = [
   // How the size and strength bar on the session screen was left. A layout
   // choice with no user data, there again when the same person signs back in.
   ONYXKEYS.IS_SERVING_DETAILS_EXPANDED,
+  // Rows or tiles for the drink buttons (docs/one-tap-logging.md). Another
+  // layout choice with no user data.
+  ONYXKEYS.DRINK_BUTTONS_LAYOUT,
   // "Replay sessions when I open them" (docs/session-replay.md, 3). A choice
   // about motion on this device with no user data, like the theme.
   ONYXKEYS.SESSION_REPLAY_AUTOPLAY,
