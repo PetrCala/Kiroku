@@ -83,6 +83,18 @@ The location question still shows once, when the live screen opens, so for a new
 
 Any row that would make a new session shows the same message as before ("Sessions not loaded") until the device has the person's sessions. Opening a running session always works.
 
+### 1.8 The look
+
+As drawn and picked. Sizes at a phone 393 wide, colours from the app's own themes.
+
+| What                 | Size                                         | Light / dark          |
+| -------------------- | -------------------------------------------- | --------------------- |
+| Heading              | 13, line 18, regular                         | `#2F3339` / `#E1E7ED` |
+| Row                  | 64 high, no line between rows                |                       |
+| Icon                 | 20 by 20, 22 to the text, centred on the row | `#F5C400` in both     |
+| Title                | 15, line 20, bold                            | `#1F2329` / `#F0F6FC` |
+| Line under the title | 13, line 18, regular, one line at 393 wide   | `#2F3339` / `#E1E7ED` |
+
 ---
 
 ## 2. A tap on an empty calendar day
@@ -90,7 +102,7 @@ Any row that would make a new session shows the same message as before ("Session
 On the signed-in user's own calendar (Home, the full-screen calendar, their own profile), a tap on a day without a session opens the drinks for that day. Before, it opened the list of sessions, scrolled to a day with nothing on it.
 
 - **A day with a session** opens the list, as before.
-- **Holding a day** is unchanged.
+- **Holding a day** works as before, with one repair: when the day's only session is the one running, it opens on its live screen and not as an old session to edit.
 - **Somebody else's calendar** is unchanged.
 - **Today counts too.** An empty today opens an entry made afterwards, as holding it does. A live session starts from the plus.
 
