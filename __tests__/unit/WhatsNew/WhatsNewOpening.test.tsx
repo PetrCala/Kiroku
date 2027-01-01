@@ -600,6 +600,18 @@ describe.each([
     expect(shownVersion()).toBe('1.0.8');
   });
 
+  it('starts no slide before things have settled', async () => {
+    await launch();
+    await answer();
+    // In numbers and not by `NAVIGATE_SETTLE_MS`, which would shrink with it.
+    await pass(450);
+    expect(mockSlides).toHaveLength(0);
+    expect(shownVersion()).toBeUndefined();
+    await pass(100);
+    expect(mockSlides).toHaveLength(1);
+    expect(stage()).toBe('coming');
+  });
+
   it('opens when the app comes back', async () => {
     await launch();
     await pass(SYNC_WAIT * 2);
@@ -1202,6 +1214,30 @@ describe('a touch while it slides in', () => {
     expect(stage()).toBe('coming');
     await pass(SECOND);
     expect(stage()).toBe('coming');
+  });
+});
+
+describe('goes, and has not been seen, when there is nothing to open any more', () => {
+  it.each<[string, () => Promise<unknown>]>([
+    ['it was seen on another device', () => setSeen('1.0.8')],
+    ['the flag goes off', () => setFlags({WHATS_NEW: false})],
+    [
+      'the preferences are emptied',
+      () => change(() => Onyx.set(ONYXKEYS.PREFERENCES, null)),
+    ],
+  ])('%s while it slides in', async (_reason, arrange) => {
+    await launch();
+    await answer();
+    await pass(SETTLED);
+    expect(stage()).toBe('coming');
+
+    await arrange();
+    expect(shownVersion()).toBeUndefined();
+    // The slide can still end after that.
+    finishSlide();
+    await pass(SYNC_WAIT * 2);
+    expect(shownVersion()).toBeUndefined();
+    expect(seen()).toEqual([]);
   });
 });
 
