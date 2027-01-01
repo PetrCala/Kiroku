@@ -20,6 +20,7 @@ import {isSessionPrivate} from '@libs/SessionVisibility';
 import {isSharedSession} from '@libs/SharedSessionUtils';
 import CONST from '@src/CONST';
 import type {Preferences, Profile} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import describeFeedItem from './describeFeedItem';
 import getFeedCardLabel from './getFeedCardLabel';
 import SessionFeedCaption from './SessionFeedCaption';
@@ -46,6 +47,13 @@ type SessionFeedCardProps = {
   /** Open the session's page */
   onOpen: (item: SessionFeedItem) => void;
 
+  /**
+   * Open the owner's profile, which a tap on their face or name then does.
+   * Without it those open the session too, as the rest of the card: in a list of
+   * one person's sessions there's nobody to go to.
+   */
+  onOpenProfile?: (userID: UserID) => void;
+
   /** Open what's behind "...", which the card has only with this */
   onOpenMenu?: (item: SessionFeedItem) => void;
 
@@ -66,7 +74,8 @@ type SessionFeedCardProps = {
  * card's bottom edge. Photos go in behind the number.
  *
  * To a screen reader the card is one button that says everything on it, and
- * "..." is another, which is why it lies over the card and not inside.
+ * "..." is another, which is why it lies over the card and not inside. That
+ * menu is also its way to the owner's profile (`ProfileTouchable`).
  */
 function SessionFeedCard({
   item,
@@ -74,6 +83,7 @@ function SessionFeedCard({
   preferences,
   now,
   onOpen,
+  onOpenProfile,
   onOpenMenu,
   onLongPress,
   isDated = false,
@@ -123,6 +133,7 @@ function SessionFeedCard({
           description={`${sessionName} · ${day}`}
           isLive={numbers.isLive}
           isPrivate={isPrivate}
+          onOpenProfile={onOpenProfile}
         />
         {/* The list reuses a card for another session as it scrolls. What the
             user opened or swiped to on the last one mustn't come along. */}
@@ -190,6 +201,7 @@ export default React.memo(
     previous.preferences === next.preferences &&
     previous.now === next.now &&
     previous.onOpen === next.onOpen &&
+    previous.onOpenProfile === next.onOpenProfile &&
     previous.onOpenMenu === next.onOpenMenu &&
     previous.onLongPress === next.onLongPress &&
     previous.isDated === next.isDated,

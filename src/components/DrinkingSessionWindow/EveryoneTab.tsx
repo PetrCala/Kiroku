@@ -7,6 +7,7 @@ import JoinedPendingRow from '@components/JoinedSession/JoinedPendingRow';
 import MenuItem from '@components/MenuItem';
 import {useUserData} from '@components/OnyxProvider';
 import ScrollView from '@components/ScrollView';
+import openFeedProfile from '@components/SessionFeed/openFeedProfile';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
@@ -115,6 +116,7 @@ function EveryoneTab({
                 isAtBottom={isLastRow(index)}
                 isPlain
                 onOpen={openFeedSession}
+                onOpenProfile={openFeedProfile}
               />
             ) : (
               <JoinedPendingRow

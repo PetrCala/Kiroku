@@ -1,9 +1,14 @@
 import React from 'react';
 import {View} from 'react-native';
+import {PressableWithFeedback} from '@components/Pressable';
 import ProfileImage from '@components/ProfileImage';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';
+import CONST from '@src/CONST';
+
+/** Out to the page's edges, and as high as a target has to be. */
+const HIT_SLOP = {top: 8, bottom: 8, left: 16, right: 16};
 
 type SessionOwnerRowProps = {
   photoUrl: string | undefined;
@@ -15,6 +20,15 @@ type SessionOwnerRowProps = {
   description: string;
 
   isLive: boolean;
+
+  /**
+   * What a screen reader says for the top of the page, before what a tap does.
+   * The number and the scale next to it have no words of their own.
+   */
+  summary: string;
+
+  /** Open the friend's profile */
+  onPress: () => void;
 };
 
 /**
@@ -22,18 +36,30 @@ type SessionOwnerRowProps = {
  * with, without its "..." (docs/session-feed.md, 8.7). A friend's session is
  * never private, so it has no private label. A long name gives way to the live
  * badge.
+ *
+ * All of it opens their profile, not only the face and the name as on the card:
+ * here there's no session left to open, so a tap just beside them means the same.
  */
 function SessionOwnerRow({
   photoUrl,
   name,
   description,
   isLive,
+  summary,
+  onPress,
 }: SessionOwnerRowProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
 
   return (
-    <View
+    <PressableWithFeedback
+      accessibilityLabel={`${summary}, ${translate(
+        'homeScreen.feed.menu.openProfile',
+        {displayName: name},
+      )}`}
+      accessibilityRole={CONST.ROLE.BUTTON}
+      onPress={onPress}
+      hitSlop={HIT_SLOP}
       style={[styles.flexRow, styles.alignItemsCenter, styles.gap3]}
       testID="friend-session-owner-row">
       <ProfileImage photoUrl={photoUrl} style={styles.avatarNormal} />
@@ -63,7 +89,7 @@ function SessionOwnerRow({
           {description}
         </Text>
       </View>
-    </View>
+    </PressableWithFeedback>
   );
 }
 

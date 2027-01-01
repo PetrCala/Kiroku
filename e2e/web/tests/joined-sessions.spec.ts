@@ -225,6 +225,63 @@ test.describe('joined sessions', () => {
     });
   });
 
+  test("lead to a person's profile from their face", async ({joined}) => {
+    const {world} = joined;
+    const evening = Date.now() - 20 * HOUR;
+    const together = {start_time: evening, end_time: evening + 3 * HOUR};
+    const kubas = addNight(joined, KUBA, 2, together);
+    const janas = addNight(joined, JANA, 1, together);
+    const {id: joinedID} = world.addLink([
+      [KUBA, kubas.id],
+      [JANA, janas.id],
+    ]);
+    const before = evening - 48 * HOUR;
+    const alone = addNight(joined, KUBA, 3, {
+      name: 'Football',
+      start_time: before,
+      end_time: before + 2 * HOUR,
+    });
+    const {page} = await joined.signIn(JANA);
+    const jana = pagesOf(page);
+    const atProfile = new RegExp(`/profile/${KUBA}$`);
+    const atSession = new RegExp(`/${alone.id}/summary`);
+
+    await test.step('on a card: the face and the name', async () => {
+      for (const part of [
+        jana.home.feedCardFace(alone.id),
+        jana.home.feedCardName(alone.id),
+      ]) {
+        await part.click();
+        await page.waitForURL(atProfile);
+        await page.goBack();
+        await expect(jana.home.feedCard(alone.id)).toBeVisible();
+      }
+    });
+
+    await test.step('the rest of it opens the session, whose top does too', async () => {
+      await jana.home
+        .feedCard(alone.id)
+        .getByText(/^Football · /)
+        .click();
+      await page.waitForURL(atSession);
+      await jana.joined.friendSessionOwner().click();
+      await page.waitForURL(atProfile);
+      await page.goBack();
+      await page.waitForURL(atSession);
+      await page.goBack();
+      await expect(jana.home.feedCard(alone.id)).toBeVisible();
+    });
+
+    await test.step('on a joint card and its page: the face in a row', async () => {
+      await jana.joined.jointRowFace(kubas.id).click();
+      await page.waitForURL(atProfile);
+      await page.goBack();
+      await jana.joined.openJointPage(joinedID);
+      await jana.joined.jointPageFace(KUBA).click();
+      await page.waitForURL(atProfile);
+    });
+  });
+
   test.describe('with a friend looking on', () => {
     test.use({joinedOptions: {people: PEOPLE_OF_THREE}});
 
@@ -322,9 +379,12 @@ test.describe('joined sessions', () => {
         await expect(
           kuba.joined.everyoneOther(ADAM).getByRole('button'),
         ).toHaveCount(1);
+        // A friend's name leads to their profile instead.
         await expect(
           kuba.joined.everyoneOther(TERKA).getByRole('button'),
-        ).toHaveCount(0);
+        ).toHaveAccessibleName(
+          `${NAMES[TERKA]}, Live, Open ${NAMES[TERKA]}'s profile`,
+        );
       });
 
       await test.step('a drink gets here by itself', async () => {

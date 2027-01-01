@@ -92,6 +92,10 @@ jest.mock('@components/OnyxProvider', () => ({
   __esModule: true,
   useUserData: () => mockUserDataList,
 }));
+jest.mock('@hooks/useCurrentUserData', () => ({
+  __esModule: true,
+  default: () => mockUserDataList.me ?? {},
+}));
 let mockIsStillInFront = true;
 jest.mock('@hooks/useIsStillInFront', () => ({
   __esModule: true,
@@ -467,6 +471,15 @@ describe('everybody there', () => {
     );
   });
 
+  it("opens anybody's profile from their face", async () => {
+    await open();
+    fireEvent.press(screen.getByTestId('joined-page-face-kuba'));
+    expect(Navigation.navigate).toHaveBeenLastCalledWith('profile/kuba');
+    fireEvent.press(screen.getByTestId('joined-page-face-me'));
+    expect(Navigation.navigate).toHaveBeenLastCalledWith('profile/me');
+    expect(Navigation.navigate).toHaveBeenCalledTimes(2);
+  });
+
   it('has "..." on every row but yours while it still runs', async () => {
     setEntries({...TOGETHER, parts: [running('me'), running('kuba')]});
     await open();
@@ -748,6 +761,31 @@ describe('under the rows', () => {
     );
     // They aren't among the rows with a session to open.
     expect(getRows()).toEqual(['me', 'kuba', 'jana']);
+  });
+
+  it("opens a friend's profile, and nobody else's", async () => {
+    mockUserDataList = {
+      ...mockUserDataList,
+      me: {
+        profile: {display_name: 'Me'},
+        preferences: PREFERENCES,
+        friends: {u1: true},
+      },
+    };
+    setLink(linkOf(['me', 'u1', 'u2']));
+    setEntries({
+      ...TOGETHER,
+      parts: [running('me')],
+      others: [stranger('u1', 'Terka'), stranger('u2', 'Adam')],
+    });
+    await open();
+    const friend = screen.getByTestId('joined-page-friend-u1');
+    expect(friend.props.accessibilityLabel).toBe(
+      "Terka, Live, Open Terka's profile",
+    );
+    fireEvent.press(friend);
+    expect(Navigation.navigate).toHaveBeenLastCalledWith('profile/u1');
+    expect(screen.queryByTestId('joined-page-friend-u2')).toBeNull();
   });
 
   it('says of them who is still out, those first', async () => {

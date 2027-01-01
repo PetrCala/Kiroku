@@ -9,6 +9,7 @@ import {
   getFeedCardType,
   getFeedItemKey,
 } from '@components/SessionFeed/feedList';
+import openFeedProfile from '@components/SessionFeed/openFeedProfile';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
 import SessionFeedCard from '@components/SessionFeed/SessionFeedCard';
 import SessionFeedFooter from '@components/SessionFeed/SessionFeedFooter';
@@ -109,6 +110,7 @@ function GroupPage({groupID, state}: GroupPageProps) {
             preferences={owner?.preferences}
             now={now}
             onOpen={openFeedSession}
+            onOpenProfile={openFeedProfile}
             onOpenMenu={openMenu}
           />
         </View>

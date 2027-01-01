@@ -15,6 +15,7 @@ import useToday from '@hooks/useToday';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
 import type {JoinedSessionId} from '@src/types/onyx';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import describeFeedItem from './describeFeedItem';
 import {isSameFeedPerson} from './getFeedPerson';
 import type {FeedPerson} from './getFeedPerson';
@@ -41,6 +42,9 @@ type JoinedFeedCardProps = {
   /** Open one person's session */
   onOpen: (item: SessionFeedItem) => void;
 
+  /** Open one person's profile, from the face in their row */
+  onOpenProfile: (userID: UserID) => void;
+
   /** Open the page with everybody's */
   onOpenJoined: (joinedID: JoinedSessionId) => void;
 
@@ -53,8 +57,9 @@ type JoinedFeedCardProps = {
  * (docs/joined-sessions.md, 8.1): who and when, everybody's photos, and then
  * every person with their own number, drinks and strip.
  *
- * Every row is a button of its own that opens that person's session, and the
- * rest of the card leads to the page with all of them. The buttons lie beside
+ * Every row is a button of its own that opens that person's session, with their
+ * face leading to their profile, and the rest of the card, the faces on top
+ * included, leads to the page with all of them. The buttons lie beside
  * each other, never inside one another.
  */
 function JoinedFeedCard({
@@ -62,6 +67,7 @@ function JoinedFeedCard({
   people,
   now,
   onOpen,
+  onOpenProfile,
   onOpenJoined,
   onOpenMenu,
 }: JoinedFeedCardProps) {
@@ -134,6 +140,7 @@ function JoinedFeedCard({
           now={now}
           isAtBottom={moreCount === 0 && index === rows.length - 1}
           onOpen={onOpen}
+          onOpenProfile={onOpenProfile}
         />
       ))}
       {moreCount > 0 && (
@@ -181,6 +188,7 @@ export default React.memo(
     ) &&
     previous.now === next.now &&
     previous.onOpen === next.onOpen &&
+    previous.onOpenProfile === next.onOpenProfile &&
     previous.onOpenJoined === next.onOpenJoined &&
     previous.onOpenMenu === next.onOpenMenu,
 );

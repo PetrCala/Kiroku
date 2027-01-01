@@ -269,6 +269,7 @@ function makeItem(
 }
 
 const onOpen = jest.fn();
+const onOpenProfile = jest.fn();
 const onOpenMenu = jest.fn();
 
 /** The card without a menu, as a list can have it. */
@@ -381,6 +382,45 @@ describe('SessionFeedCard', () => {
     fireEvent.press(screen.getByTestId('session-feed-menu-s1'));
     expect(onOpenMenu).toHaveBeenCalledWith(item);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it.each([['face'], ['name']])(
+    "opens the owner's profile from their %s, and the session from the rest",
+    part => {
+      const item = makeItem();
+      renderCard(item, {onOpenProfile});
+      fireEvent.press(screen.getByTestId(`session-feed-${part}-button`));
+      expect(onOpenProfile.mock.calls).toEqual([['ann']]);
+      expect(onOpen).not.toHaveBeenCalled();
+
+      fireEvent.press(screen.getByText(/^Advent market · /));
+      expect(onOpen.mock.calls).toEqual([[item]]);
+      expect(onOpenProfile).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('opens your own profile from your own card', () => {
+    renderCard(makeItem({}, true), {onOpenProfile});
+    fireEvent.press(screen.getByText('common.you'));
+    expect(onOpenProfile.mock.calls).toEqual([['ann']]);
+  });
+
+  it('stays one button to a screen reader, and opens the profile from "..."', () => {
+    renderCard(makeItem(), {onOpenProfile});
+    expect(within(card()).getAllByRole('button')).toHaveLength(1);
+    ['face', 'name'].forEach(part =>
+      expect(
+        screen.getByTestId(`session-feed-${part}-button`).props.accessible,
+      ).toBe(false),
+    );
+  });
+
+  it('opens the session from the face and the name too, in a list of one person', () => {
+    renderCard(makeItem());
+    expect(screen.queryByTestId('session-feed-face-button')).toBeNull();
+    expect(screen.queryByTestId('session-feed-name-button')).toBeNull();
+    fireEvent.press(screen.getByTestId('session-feed-owner'));
+    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
   it('has no "..." without a menu, and edits on a long press if it may', () => {

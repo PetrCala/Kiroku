@@ -98,6 +98,16 @@ export class HomePage {
     return this.page.getByTestId(`session-feed-card-${sessionId}`);
   }
 
+  /** The owner's face on a session's card, which opens their profile. */
+  feedCardFace(sessionId: string): Locator {
+    return this.feedCard(sessionId).getByTestId('session-feed-face-button');
+  }
+
+  /** The owner's name there, which opens it too. */
+  feedCardName(sessionId: string): Locator {
+    return this.feedCard(sessionId).getByTestId('session-feed-name-button');
+  }
+
   /** The "..." on a session's card. */
   feedCardMenu(sessionId: string): Locator {
     return this.page.getByTestId(`session-feed-menu-${sessionId}`);

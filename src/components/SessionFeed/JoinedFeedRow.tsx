@@ -12,8 +12,10 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getJoinedSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
+import type {UserID} from '@src/types/onyx/OnyxCommon';
 import getFeedCardLabel from './getFeedCardLabel';
 import type {FeedPerson} from './getFeedPerson';
+import ProfileTouchable, {ROW_FACE_HIT_SLOP} from './ProfileTouchable';
 import SessionFeedOwner from './SessionFeedOwner';
 
 type JoinedFeedRowProps = {
@@ -26,6 +28,9 @@ type JoinedFeedRowProps = {
 
   /** Open that person's session */
   onOpen: (item: SessionFeedItem) => void;
+
+  /** Open that person's profile, from their face */
+  onOpenProfile: (userID: UserID) => void;
 };
 
 /**
@@ -33,12 +38,16 @@ type JoinedFeedRowProps = {
  * what, and under it their night drink by drink, from edge to edge. The strips
  * are what separates the rows. The drinks stay on one line, so every row is as
  * high as the next.
+ *
+ * Only the face leads to their profile. The name doesn't, unlike on a card of one
+ * session: here it's a good part of the button for the session.
  */
 function JoinedFeedRow({
   person: {item, profile, preferences},
   now,
   isAtBottom,
   onOpen,
+  onOpenProfile,
 }: JoinedFeedRowProps) {
   const styles = useThemeStyles();
   const {translate} = useLocalize();
@@ -67,10 +76,15 @@ function JoinedFeedRow({
       style={styles.joinedFeedRow}
       testID={`session-feed-joint-row-${sessionId}`}>
       <View style={styles.joinedFeedRowContent}>
-        <ProfileImage
-          photoUrl={profile?.photo_url}
-          style={styles.avatarSmallNormal}
-        />
+        <ProfileTouchable
+          onPress={() => onOpenProfile(ownerID)}
+          hitSlop={ROW_FACE_HIT_SLOP}
+          testID={`session-feed-joint-profile-${sessionId}`}>
+          <ProfileImage
+            photoUrl={profile?.photo_url}
+            style={styles.avatarSmallNormal}
+          />
+        </ProfileTouchable>
         <View style={styles.flex1}>
           <View
             style={[styles.flexRow, styles.alignItemsBaseline, styles.gap3]}>

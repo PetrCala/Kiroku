@@ -250,7 +250,7 @@ Three finished looks of the card in the feed were built from the app's own parts
 
 At most four rows. With more, three and then "4 more" (13/18 bold, 44 high), which opens the page.
 
-A tap on a row opens that person's session. A tap anywhere else opens the joint page. To a screen reader each row is a button that says everything on it, as a card does, and the top row is one that says who and when.
+A tap on a row opens that person's session, and a tap on the face in it their profile. The name doesn't lead there, unlike on a card of one session ([`session-feed.md`](./session-feed.md) §8.3): in a row it's a good part of the button for the session. A tap anywhere else opens the joint page, also on the faces on top, which lie over each other and are everybody's. The name on a photo is part of the photo. To a screen reader each row is a button that says everything on it, as a card does, and the top row is one that says who and when.
 
 Captions aren't on the card: with several people it isn't clear whose words they are. They're one tap away, on the page.
 
@@ -259,8 +259,8 @@ Captions aren't on the card: with several people it isn't clear whose words they
 The standard header with the back button, titled with a day: your own session's if you were in it, otherwise that of whoever started first, each by its owner's hour. The card names the same one, except while your own is still running, which the card leaves out. Under it one card, the feed's own opened up:
 
 1. **Photos**, everybody's in one row, as in §8.1.
-2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and gives way to the drinks beside it. Their caption stands between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session.
-3. **"Also there"**, for people whose entry you can't see, if you were in it: a face, a name, and "Live" or "Ended". No number, and nothing that says why.
+2. **A row per person**, as in §8.1, yours first, with nobody left out. The name of the session stands under the person's name if they gave it one, and gives way to the drinks beside it. Their caption stands between the row and its strip. "..." on the right opens that entry's menu; your own running session has none here. A tap opens that person's session, and on their face their profile.
+3. **"Also there"**, for people whose entry you can't see, if you were in it: a face, a name, and "Live" or "Ended". No number, and nothing that says why. A friend's row opens their profile, somebody else's opens nothing, as in a crew's list of people.
 
 Under the card, while somebody else is in it, "Leave" as a plain button. Leaving asks once.
 
@@ -276,7 +276,7 @@ Two others were built. A summary with everybody's feed card under it shows every
 
 **The "Everyone" tab** comes after Add and Details while somebody else is in the link, whether they're still out or not. Somebody who was asked and hasn't answered doesn't bring it; the invite screen lists them. It goes when you leave or the last of the others does, and if you were on it you're back on Add. A session on your own and a shared one have two tabs, as before. From the top:
 
-1. **A row per person** in one card, as on the page (§8.2): you first, then who's still out, then who has ended, both in the order they joined. Until the first read a friend has a row without a number, which stays where it is when the number comes. Without the photos, the names of the sessions, the captions and "...", which are a tap away. Your own number is this device's, so it's always the one on the Add tab. A tap on somebody else's row opens their session.
+1. **A row per person** in one card, as on the page (§8.2): you first, then who's still out, then who has ended, both in the order they joined. Until the first read a friend has a row without a number, which stays where it is when the number comes. Without the photos, the names of the sessions, the captions and "...", which are a tap away. Your own number is this device's, so it's always the one on the Add tab. A tap on somebody else's row opens their session, and on their face their profile.
 2. **"Also there"** in the same card, for people whose entry you can't see: a face, a name, where they stand, and "Add friend" for those who aren't friends.
 3. **Who was asked** and hasn't answered, with "Take back" on the invites you sent.
 4. **"Invite people", "See photos and captions"** (the page) **and "Leave"**. They're plain rows: a large button at the bottom would be where Add is on the first tab. The second is named after what the page has and the tab doesn't. "See everybody's entries", its name elsewhere, would promise what's already on the screen.
