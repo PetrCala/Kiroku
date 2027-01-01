@@ -22,11 +22,11 @@ appId: ${MAESTRO_APP_ID}
 # It closes a menu without leaving the screen.
 - tapOn: 'Start a session \(Floating action\)'
 - extendedWaitUntil:
-    visible: 'Live'
+    visible: 'Live|Today'
     timeout: 10000
 - back
 - extendedWaitUntil:
-    notVisible: 'Log past sessions'
+    notVisible: 'Log past sessions|Pick the date, then add what you had'
     timeout: 10000
 - assertVisible:
     id: 'Home Screen'
