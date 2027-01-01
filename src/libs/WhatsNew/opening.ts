@@ -139,8 +139,9 @@ function close(): void {
 }
 
 /**
- * A finger went down on the screens below. While it slides that's somebody
- * doing something there, and it doesn't slide on over that.
+ * A finger went down on the screens below, or a screen reader pressed something
+ * there. While it slides that's somebody doing something, and it doesn't slide
+ * on over that.
  */
 function noticeTouch(): void {
   if (!shown || shown.stage === 'up') {
