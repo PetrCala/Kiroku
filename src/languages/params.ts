@@ -335,6 +335,11 @@ type VerifyEmailScreenEmailParmas = {
   email: string;
 };
 
+/** A version of the app without its build number, as "1.0.8". */
+type WhatsNewVersionParams = {
+  version: string;
+};
+
 type SupporterPriceParams = {
   price: string;
 };
@@ -694,4 +699,5 @@ export type {
   SessionNightSpanParams,
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,
+  WhatsNewVersionParams,
 };

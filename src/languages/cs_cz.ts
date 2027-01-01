@@ -121,6 +121,7 @@ import type {
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,
   WeekOfParams,
+  WhatsNewVersionParams,
 } from './params';
 
 /**
@@ -3400,6 +3401,10 @@ export default {
       friendName: 'Marek',
       caption: 'Pokec po práci',
     },
+  },
+  whatsNew: {
+    title: 'Co je nového',
+    newIn: ({version}: WhatsNewVersionParams) => `Novinky ve verzi ${version}`,
   },
   sessionTimezoneScreen: {
     title: 'Časové pásmo relace',

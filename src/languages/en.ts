@@ -121,6 +121,7 @@ import type {
   UpdateEmailSentEmailParams,
   VerifyEmailScreenEmailParmas,
   WeekOfParams,
+  WhatsNewVersionParams,
 } from './params';
 
 /**
@@ -3421,6 +3422,11 @@ export default {
       friendName: 'Alex',
       caption: 'Catching up after work',
     },
+  },
+  // The notes of every release, and the screen a big one opens by itself.
+  whatsNew: {
+    title: "What's new",
+    newIn: ({version}: WhatsNewVersionParams) => `New in ${version}`,
   },
   sessionTimezoneScreen: {
     title: 'Session timezone',
