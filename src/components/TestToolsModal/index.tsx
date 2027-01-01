@@ -19,6 +19,7 @@ import toggleTestToolsModal from '@userActions/TestTool';
 import * as TipJarPromptActions from '@userActions/TipJarPrompt';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
+import WhatsNewTestRow from './WhatsNewTestRow';
 
 // Auto = no override (resolver decides); the other two force the state.
 const OVERRIDE_OPTIONS: Array<{
@@ -192,6 +193,8 @@ function TestToolsModal() {
             onPress={TipJarPromptActions.devReset}
           />
         </View>
+
+        <WhatsNewTestRow onClose={handleClose} />
 
         <View style={styles.gap2}>
           <Text style={[styles.textNormal, styles.textSupporting]}>

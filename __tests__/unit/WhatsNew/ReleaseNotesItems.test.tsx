@@ -5,7 +5,7 @@
  * language, without the lines whose feature is off, and with icons that a
  * screen reader doesn't read.
  */
-import {render, screen} from '@testing-library/react-native';
+import {fireEvent, render, screen, within} from '@testing-library/react-native';
 import React from 'react';
 import ReleaseNotesItems from '@components/WhatsNew/ReleaseNotesItems';
 import type {ReleaseNotes} from '@libs/WhatsNew';
@@ -97,6 +97,58 @@ it('leaves out a line whose feature is off, icon and all', () => {
   expect(
     screen.getAllByTestId(iconID, {includeHiddenElements: true}),
   ).toHaveLength(2);
+});
+
+describe('the first lines, which have to be in view under a picture', () => {
+  const firstLines = () => screen.getByTestId('release-notes-first-lines');
+  const firstTexts = () =>
+    within(firstLines())
+      .getAllByText(/./)
+      .map(line => String(line.props.children));
+  const longNotes: ReleaseNotes = {
+    ...notes,
+    items: [
+      ...notes.items,
+      {icon: 'wine', text: {en: 'Four', cs: 'Čtyři'}},
+      {icon: 'bell', text: {en: 'Five', cs: 'Pět'}},
+    ],
+  };
+
+  it('are three, and the others come after them', () => {
+    render(<ReleaseNotesItems notes={longNotes} />);
+
+    expect(firstTexts()).toEqual(['One', 'Two', 'Three']);
+    expect(lines()).toEqual(['One', 'Two', 'Three', 'Four', 'Five']);
+  });
+
+  it('are the first three that are shown', () => {
+    mockFlagsOff.add('NEW_STATISTICS');
+    render(<ReleaseNotesItems notes={longNotes} />);
+
+    expect(firstTexts()).toEqual(['One', 'Three', 'Four']);
+  });
+
+  it('are as many as there are in short notes', () => {
+    render(
+      <ReleaseNotesItems notes={{...notes, items: notes.items.slice(0, 1)}} />,
+    );
+
+    expect(firstTexts()).toEqual(['One']);
+  });
+
+  it('say how high they came out', () => {
+    const onFirstLinesLayout = jest.fn();
+    render(
+      <ReleaseNotesItems
+        notes={longNotes}
+        onFirstLinesLayout={onFirstLinesLayout}
+      />,
+    );
+    const event = {nativeEvent: {layout: {height: 148}}};
+    fireEvent(firstLines(), 'layout', event);
+
+    expect(onFirstLinesLayout).toHaveBeenCalledWith(event);
+  });
 });
 
 it('hides the icons from a screen reader', () => {

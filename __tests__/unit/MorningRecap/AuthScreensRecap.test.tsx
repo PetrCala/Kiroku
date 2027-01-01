@@ -83,6 +83,10 @@ jest.mock('@components/RefusedWriteAlert', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/WhatsNew/WhatsNewTestHost', () => {
+  const {Text} = jest.requireActual<MockReactNative>('react-native');
+  return {__esModule: true, default: () => <Text testID="whats-new-host" />};
+});
 jest.mock('@libs/Navigation/guards/OnboardingGuard', () => ({
   __esModule: true,
   default: () => null,
@@ -201,6 +205,10 @@ beforeEach(() => {
 
 it('has the guard', () => {
   expect(screen.getByTestId('recap-guard', {hidden: true})).toBeTruthy();
+});
+
+it("has the place for a big release's screen", () => {
+  expect(screen.getByTestId('whats-new-host', {hidden: true})).toBeTruthy();
 });
 
 it('notices a touch on any screen, which still gets it', () => {

@@ -3474,6 +3474,11 @@ export default {
       makeEligible: 'Make eligible (then close a session summary)',
       reset: 'Reset card state',
     },
+    whatsNew: {
+      title: "What's new screen",
+      description:
+        "Opens a version's screen, big release or not. What this account has seen stays as it is.",
+    },
     environmentLabel: 'Environment',
     howToOpen:
       'Open via ⌘D → Open Test Preferences, or a four-finger tap anywhere in the app.',

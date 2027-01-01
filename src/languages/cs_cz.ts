@@ -3451,6 +3451,11 @@ export default {
       makeEligible: 'Splnit podmínky (pak zavřete souhrn relace)',
       reset: 'Resetovat stav karty',
     },
+    whatsNew: {
+      title: 'Obrazovka Co je nového',
+      description:
+        'Otevře obrazovku kterékoli verze, i když to není velké vydání. To, co už tento účet viděl, se nezmění.',
+    },
     environmentLabel: 'Prostředí',
     howToOpen:
       'Otevřete přes ⌘D → Open Test Preferences nebo čtyřprstovým ťuknutím kdekoli v aplikaci.',

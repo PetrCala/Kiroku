@@ -24,6 +24,7 @@ import PushNotificationManager from '@components/PushNotifications/PushNotificat
 import PlusFullScreenHost from '@components/PlusAds/PlusFullScreenHost';
 import RecapEndedBar from '@components/RecapEndedBar';
 import RefusedWriteAlert from '@components/RefusedWriteAlert';
+import WhatsNewTestHost from '@components/WhatsNew/WhatsNewTestHost';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
 import {useBootGateContext} from '@context/global/BootGateContext';
 import {AUTH_DATA_INPUTS} from '@libs/BootGate';
@@ -378,6 +379,7 @@ function AuthScreens() {
       <PlusFullScreenHost>
         <AuthScreensContent />
       </PlusFullScreenHost>
+      <WhatsNewTestHost />
       <PushNotificationManager />
       <NearbyManager />
       <NearbyBanner />

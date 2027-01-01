@@ -1697,6 +1697,50 @@ const staticStyles = (theme: ThemeColors) =>
       lineHeight: variables.lineHeightXLarge,
     },
 
+    // The screen of a big release (docs/whats-new.md, 8.1): "New in 1.0.8", and
+    // the last of what scrolls, which fades out while there's more below.
+    whatsNewVersion: {
+      ...FontUtils.fontFamily.platform.EXP_NEUE_BOLD,
+      color: theme.icon,
+      fontSize: variables.fontSizeLabel,
+      lineHeight: variables.lineHeightLarge,
+    },
+
+    whatsNewFade: {
+      position: 'absolute',
+      right: 0,
+      bottom: 0,
+      left: 0,
+      height: 40,
+    },
+
+    // Its picture (8.2): what's drawn is 343 wide and shown at 60%, on a sheet
+    // of the screen's colour that the band's lower edge cuts off. Only what's
+    // drawn is scaled, so the sheet's own sizes are as they look.
+    whatsNewPicture: {
+      height: 238,
+      overflow: 'hidden',
+      alignItems: 'center',
+      backgroundColor: theme.cardBG,
+    },
+
+    whatsNewPictureSheet: {
+      width: 343 * 0.6 + 2 * 12,
+      height: 238,
+      marginTop: 20,
+      paddingTop: 12,
+      paddingHorizontal: 12,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      backgroundColor: theme.appBG,
+    },
+
+    whatsNewPictureContent: {
+      width: 343,
+      transform: [{scale: 0.6}],
+      transformOrigin: 'top left',
+    },
+
     // A release's notes, line by line (docs/whats-new.md, 8.1).
     releaseNotesItems: {
       gap: 14,

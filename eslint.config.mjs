@@ -508,6 +508,8 @@ export default defineConfig([
       'src/components/KirokuLogo/**',
       // Session palettes as accounts have them saved.
       'src/libs/SessionColorPalettes.ts',
+      // Drawn faces of made-up people, the same in every theme, as photos are.
+      'src/components/WhatsNew/pictures/sampleFaces.ts',
       // An example of a colour code, shown to the user.
       'src/languages/**/*.ts',
     ],

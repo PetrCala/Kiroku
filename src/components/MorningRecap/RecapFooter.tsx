@@ -6,9 +6,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Button from '@components/Button';
+import useInert from '@hooks/useInert';
 import useThemeStyles from '@hooks/useThemeStyles';
-import getPlatform from '@libs/getPlatform';
-import CONST from '@src/CONST';
 import type {RecapPressEvent} from './useRecapWalk';
 
 const FADE_MS = 200;
@@ -54,14 +53,7 @@ function RecapFooter({
 
   // On the web, Tab would still stop at buttons nobody can see.
   const footerRef = useRef<View>(null);
-  const isInert = isHidden || isOpening;
-  useEffect(() => {
-    if (getPlatform() !== CONST.PLATFORM.WEB) {
-      return;
-    }
-    const footer = footerRef.current as unknown as HTMLElement | null;
-    footer?.toggleAttribute('inert', isInert);
-  }, [isInert]);
+  useInert(footerRef, isHidden || isOpening);
 
   return (
     <Animated.View
