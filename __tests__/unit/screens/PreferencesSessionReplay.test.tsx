@@ -72,6 +72,13 @@ jest.mock('@components/MenuItem', () => ({
   default: () => null,
 }));
 
+// The other row of the screen that's behind a flag. Its buttons reach native
+// haptics.
+jest.mock('@screens/Settings/Preferences/DrinkButtonsRow', () => ({
+  __esModule: true,
+  default: () => null,
+}));
+
 type SwitchProps = {
   isOn: boolean;
   onToggle: (isOn: boolean) => void;
