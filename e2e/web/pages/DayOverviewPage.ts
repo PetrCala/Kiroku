@@ -111,7 +111,24 @@ export class DayOverviewPage {
     return this.page.getByText('No drinking sessions', {exact: true});
   }
 
-  /** Tap a Home calendar day cell; resolve on the Day Overview screen. */
+  /** Bring a day of this month or the one before into the Home calendar. */
+  async showDay(dateString: string): Promise<void> {
+    const home = this.page.getByTestId('Home Screen');
+    await home
+      .getByTestId(/^calendar-day-\d{4}-\d{2}-\d{2}$/)
+      .first()
+      .waitFor();
+    if ((await this.dayCell(dateString).count()) === 0) {
+      await home.getByRole('button', {name: 'Previous'}).first().click();
+    }
+    await this.dayCell(dateString).waitFor();
+  }
+
+  /**
+   * Tap a Home calendar day cell; resolve on the Day Overview screen. With
+   * `HOME_DAY_MENU` on, an empty day of the user's own opens a new session
+   * instead, so a spec has to know that the day has one, or pin the flag off.
+   */
   async openDay(dateString: string): Promise<void> {
     await this.dayCell(dateString).click();
     await this.screen().waitFor({state: 'visible'});

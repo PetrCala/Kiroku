@@ -3,6 +3,7 @@ import {HomePage} from '../pages/HomePage';
 import {DayOverviewPage, localDateString} from '../pages/DayOverviewPage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
+import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 
 /**
  * Calendar navigation: tapping a day on the Home compact calendar opens that
@@ -19,6 +20,9 @@ test.describe('calendar navigation', () => {
     const homePage = new HomePage(authedPage);
     const dayOverview = new DayOverviewPage(authedPage);
 
+    // With the flag on, a today without a session opens a new one instead
+    // (`home-day-menu.spec.ts`).
+    await overrideRemoteFeatureFlags(authedPage, {HOME_DAY_MENU: false});
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
 
