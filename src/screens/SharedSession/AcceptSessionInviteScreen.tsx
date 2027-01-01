@@ -5,8 +5,8 @@ import {View} from 'react-native';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import {useUserData} from '@components/OnyxProvider';
 import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
-import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionHeader from '@components/SessionJoin/JoinSessionHeader';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
@@ -25,11 +25,12 @@ import {
   getInvitedSessionName,
   isKnownInviter,
 } from '@libs/SharedSessionJoinUtils';
+import {getSessionErrorKind} from '@libs/SessionErrorKind';
+import type {SessionErrorKind} from '@libs/SessionErrorKind';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import * as Nearby from '@userActions/Nearby';
 import * as SharedSession from '@userActions/SharedSession';
-import type {SharedSessionErrorKind} from '@userActions/SharedSession';
-import {openJoinedSession} from '@userActions/SharedSessionJoin';
+import {openJoinedSession} from '@userActions/SessionJoin';
 import ROUTES from '@src/ROUTES';
 import type SCREENS from '@src/SCREENS';
 import type {DrinkingSessionId, SessionInvite} from '@src/types/onyx';
@@ -82,7 +83,7 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
   const [isDeclining, setIsDeclining] = useState(false);
   // Set at once, so a second tap before the next render sends nothing.
   const isDecliningRef = useRef(false);
-  const [declineError, setDeclineError] = useState<SharedSessionErrorKind>();
+  const [declineError, setDeclineError] = useState<SessionErrorKind>();
 
   const hostID = (invite ?? heldInvite)?.host_uid;
   const isFriendsWithHost = hostID
@@ -125,13 +126,13 @@ function InviteContent({sessionId, currentUserID}: InviteContentProps) {
       shownInvite?.invited_by,
       () => SharedSession.respondToSessionInvite(sessionId, {accept: false}),
       // Too late, but still a no.
-      error => SharedSession.getSharedSessionErrorKind(error) === 'not_found',
+      error => getSessionErrorKind(error) === 'not_found',
     )
       .then(goBack)
       .catch((error: unknown) => {
         isDecliningRef.current = false;
         setIsDeclining(false);
-        setDeclineError(SharedSession.getSharedSessionErrorKind(error));
+        setDeclineError(getSessionErrorKind(error));
       });
   };
 

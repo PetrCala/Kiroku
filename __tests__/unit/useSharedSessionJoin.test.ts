@@ -7,10 +7,10 @@ import useSharedSessionJoin from '@hooks/useSharedSessionJoin';
 import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import HttpsError from '@libs/Errors/HttpsError';
 import {
-  joinAndOpenSharedSession,
   navigateToJoinedSession,
   OwnSessionStillSavingError,
-} from '@userActions/SharedSessionJoin';
+} from '@userActions/SessionJoin';
+import {joinAndOpenSharedSession} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import type {DrinkingSession} from '@src/types/onyx';
 
@@ -46,12 +46,15 @@ jest.mock('@libs/Navigation/Navigation', () => ({
 jest.mock('@libs/Firebase/FirebaseApp', () => ({
   getFirebaseAuth: jest.fn(() => ({currentUser: {uid: 'uid-me'}})),
 }));
+jest.mock('@userActions/SessionJoin', () => ({
+  ...jest.requireActual<Record<string, unknown>>('@userActions/SessionJoin'),
+  navigateToJoinedSession: jest.fn(),
+}));
 jest.mock('@userActions/SharedSessionJoin', () => ({
   ...jest.requireActual<Record<string, unknown>>(
     '@userActions/SharedSessionJoin',
   ),
   joinAndOpenSharedSession: jest.fn(),
-  navigateToJoinedSession: jest.fn(),
 }));
 
 const mockedUseOnyx = jest.mocked(useOnyx);

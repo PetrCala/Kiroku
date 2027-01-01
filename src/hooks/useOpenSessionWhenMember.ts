@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
-import {navigateToJoinedSession} from '@userActions/SharedSessionJoin';
-import type {JoinResult} from '@userActions/SharedSessionJoin';
+import {navigateToJoinedSession} from '@userActions/SessionJoin';
+import type {JoinResult} from '@userActions/SessionJoin';
 
 /**
  * For the Join and invite screens: when the user turns out to be in the

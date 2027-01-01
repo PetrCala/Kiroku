@@ -17,7 +17,7 @@ import ScrollView from '@components/ScrollView';
 import SendFriendRequestButton from '@components/Search/SendFriendRequestButton';
 import Section from '@components/Section';
 import SessionMemberActions from '@components/SharedSession/SessionMemberActions';
-import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import Switch from '@components/Switch';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';

@@ -31,8 +31,8 @@ import type {
   SessionEntryId,
 } from '@src/types/onyx';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import buildEntry from './buildEntry';
 import * as DS from './DrinkingSession';
-import {buildEntry} from './SharedSessionOps';
 
 /**
  * Rounds in a joined session: one tap logs the same drink for everybody whose

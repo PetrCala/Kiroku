@@ -15,8 +15,8 @@ import {
   openJoinedSession,
   OwnSessionStillSavingError,
   settleOwnSessionWrites,
-  settleSessionToLeave,
-} from '@userActions/SharedSessionJoin';
+} from '@userActions/SessionJoin';
+import {settleSessionToLeave} from '@userActions/SharedSessionJoin';
 import ROUTES from '@src/ROUTES';
 import type {
   DrinkingSessionId,

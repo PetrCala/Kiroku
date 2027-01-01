@@ -2,8 +2,8 @@ import React from 'react';
 import {View} from 'react-native';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import JoinedJoinActions from '@components/JoinedSession/JoinedJoinActions';
-import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionHeader from '@components/SessionJoin/JoinSessionHeader';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 import Text from '@components/Text';
 import useJoinedJoin from '@hooks/useJoinedJoin';
 import useJoinedSession from '@hooks/useJoinedSession';
@@ -12,7 +12,7 @@ import useOpenSessionWhenMember from '@hooks/useOpenSessionWhenMember';
 import useOwnLiveSession from '@hooks/useOwnLiveSession';
 import useThemeStyles from '@hooks/useThemeStyles';
 import {joinWithCode} from '@userActions/JoinedSession';
-import {openJoinedSession} from '@userActions/SharedSessionJoin';
+import {openJoinedSession} from '@userActions/SessionJoin';
 import type {JoinedSessionPreview} from '@src/types/onyx';
 
 /**

@@ -17,7 +17,7 @@ import {getSharedSessionPreview} from '@userActions/SharedSession';
 import {
   navigateToJoinedSession,
   openJoinedSession,
-} from '@userActions/SharedSessionJoin';
+} from '@userActions/SessionJoin';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
 import type {
@@ -155,13 +155,17 @@ jest.mock('@userActions/JoinedSession', () => ({
 jest.mock('@userActions/SharedSession', () => ({
   __esModule: true,
   getSharedSessionPreview: jest.fn(),
-  getSharedSessionErrorKind: () => 'not_found',
   getCurrentSharedSessionId: () => undefined,
 }));
-jest.mock('@userActions/SharedSessionJoin', () => ({
+jest.mock('@userActions/SessionJoin', () => ({
   __esModule: true,
   navigateToJoinedSession: jest.fn(),
   openJoinedSession: jest.fn(),
+}));
+jest.mock('@userActions/SharedSessionJoin', () => ({__esModule: true}));
+jest.mock('@libs/SessionErrorKind', () => ({
+  __esModule: true,
+  getSessionErrorKind: () => 'not_found',
 }));
 
 type WithChildren = {children?: React.ReactNode; testID?: string};
@@ -178,7 +182,7 @@ type NativeStandIns = {
     }
   >;
 };
-jest.mock('@components/SharedSession/JoinSessionLayout', () => {
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => {
   const {View} = jest.requireActual<NativeStandIns>('react-native');
   return {
     __esModule: true,
@@ -194,7 +198,7 @@ jest.mock('@components/SharedSession/JoinSessionLayout', () => {
     ),
   };
 });
-jest.mock('@components/SharedSession/SessionMemberAvatar', () => ({
+jest.mock('@components/SessionJoin/SessionMemberAvatar', () => ({
   __esModule: true,
   default: () => null,
 }));

@@ -94,10 +94,14 @@ jest.mock('@userActions/SharedSession', () => ({
   getCurrentSharedSessionId: (error?: {current_session_id?: string}) =>
     error?.current_session_id,
 }));
+jest.mock('@userActions/SessionJoin', () => ({
+  __esModule: true,
+  navigateToJoinedSession: jest.fn(),
+  openJoinedSession: jest.fn(),
+}));
 jest.mock('@userActions/SharedSessionJoin', () => ({
   __esModule: true,
   joinAndOpenSharedSession: jest.fn(),
-  navigateToJoinedSession: jest.fn(),
   getJoinErrorKind: () => 'conflict',
 }));
 
@@ -106,7 +110,7 @@ type NativeStandIns = {
   View: React.ComponentType<WithChildren>;
   Text: React.ComponentType<WithChildren & {onPress?: () => void}>;
 };
-jest.mock('@components/SharedSession/JoinSessionLayout', () => {
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => {
   const {View} = jest.requireActual<NativeStandIns>('react-native');
   return {
     __esModule: true,
@@ -147,7 +151,7 @@ jest.mock('@components/Text', () => ({
   __esModule: true,
   default: jest.requireActual<NativeStandIns>('react-native').Text,
 }));
-jest.mock('@components/SharedSession/JoinSessionHeader', () => ({
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => ({
   __esModule: true,
   default: () => null,
 }));

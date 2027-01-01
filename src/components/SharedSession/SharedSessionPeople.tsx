@@ -2,6 +2,7 @@ import React from 'react';
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import Section from '@components/Section';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import Text from '@components/Text';
 import {useFirebase} from '@context/global/FirebaseContext';
 import useLocalize from '@hooks/useLocalize';
@@ -14,7 +15,6 @@ import {getActiveMembers, isSessionAdmin} from '@libs/SharedSessionUtils';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import ClaimDrinksDoor from './ClaimDrinksDoor';
-import SessionMemberAvatar from './SessionMemberAvatar';
 
 type SharedSessionPeopleProps = {
   /** The shared session */

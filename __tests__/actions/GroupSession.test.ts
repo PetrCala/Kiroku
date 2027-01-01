@@ -12,6 +12,7 @@ import Navigation from '@libs/Navigation/Navigation';
 import * as NetworkStore from '@libs/Network/NetworkStore';
 import * as DrinkingSession from '@userActions/DrinkingSession';
 import * as GroupSession from '@userActions/GroupSession';
+import * as SessionJoin from '@userActions/SessionJoin';
 import {inviteFriendsToSession} from '@userActions/SharedSession';
 import * as SharedSessionJoin from '@userActions/SharedSessionJoin';
 import ROUTES from '@src/ROUTES';
@@ -52,19 +53,22 @@ jest.mock('@userActions/SharedSession', () => ({
   __esModule: true,
   inviteFriendsToSession: jest.fn(),
 }));
-jest.mock('@userActions/SharedSessionJoin', () => ({
+jest.mock('@userActions/SessionJoin', () => ({
   __esModule: true,
   navigateToJoinedSession: jest.fn(),
   openJoinedSession: jest.fn(),
   settleOwnSessionWrites: jest.fn(),
-  settleSessionToLeave: jest.fn(),
   OwnSessionStillSavingError: class extends Error {},
+}));
+jest.mock('@userActions/SharedSessionJoin', () => ({
+  __esModule: true,
+  settleSessionToLeave: jest.fn(),
 }));
 
 const mockedRequest = jest.mocked(API.makeRequestWithSideEffects);
 const mockedInvite = jest.mocked(inviteFriendsToSession);
 const mockedStart = jest.mocked(DrinkingSession.startLiveDrinkingSession);
-const mockedSettle = jest.mocked(SharedSessionJoin.settleOwnSessionWrites);
+const mockedSettle = jest.mocked(SessionJoin.settleOwnSessionWrites);
 
 const GROUP_ID = '-Ngroup00000000000ab';
 const SESSION_ID = 'session-1';
@@ -87,11 +91,9 @@ beforeEach(() => {
     mockSteps.push('start');
     return SESSION_ID;
   });
-  jest
-    .mocked(SharedSessionJoin.navigateToJoinedSession)
-    .mockImplementation(() => {
-      mockSteps.push('show');
-    });
+  jest.mocked(SessionJoin.navigateToJoinedSession).mockImplementation(() => {
+    mockSteps.push('show');
+  });
   jest
     .mocked(SharedSessionJoin.settleSessionToLeave)
     .mockImplementation(async () => {
@@ -262,12 +264,12 @@ describe('a session on the page of a group', () => {
     expect(Navigation.navigate).not.toHaveBeenCalled();
 
     isStillInFront.mockReturnValue(true);
-    jest.mocked(SharedSessionJoin.openJoinedSession).mockImplementation(() => {
+    jest.mocked(SessionJoin.openJoinedSession).mockImplementation(() => {
       isStillInFront.mockReturnValue(false);
       return Promise.resolve(true);
     });
     await GroupSession.openGroupSession(SESSION_ID, isStillInFront);
-    expect(SharedSessionJoin.navigateToJoinedSession).not.toHaveBeenCalled();
+    expect(SessionJoin.navigateToJoinedSession).not.toHaveBeenCalled();
   });
 
   it('is not joined without a code', async () => {
@@ -285,9 +287,9 @@ describe('a session on the page of a group', () => {
   });
 
   it('is opened when the user is in it', async () => {
-    jest.mocked(SharedSessionJoin.openJoinedSession).mockResolvedValue(true);
+    jest.mocked(SessionJoin.openJoinedSession).mockResolvedValue(true);
     await GroupSession.openGroupSession(SESSION_ID, isStillInFront);
-    expect(SharedSessionJoin.navigateToJoinedSession).toHaveBeenCalledWith(
+    expect(SessionJoin.navigateToJoinedSession).toHaveBeenCalledWith(
       SESSION_ID,
       true,
     );

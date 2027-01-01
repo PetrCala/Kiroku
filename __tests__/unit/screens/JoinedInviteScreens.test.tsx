@@ -265,7 +265,7 @@ jest.mock('@components/OfflineWithFeedback', () => ({
   __esModule: true,
   default: ({children}: WithChildren) => children,
 }));
-jest.mock('@components/SharedSession/SessionMemberAvatar', () => ({
+jest.mock('@components/SessionJoin/SessionMemberAvatar', () => ({
   __esModule: true,
   default: () => null,
 }));

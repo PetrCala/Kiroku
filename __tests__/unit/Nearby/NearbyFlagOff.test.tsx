@@ -100,6 +100,7 @@ jest.mock('@userActions/SessionLocations', () => ({
   forgetPurgeConfirmation: jest.fn(),
 }));
 jest.mock('@userActions/SharedSession', () => ({}));
+jest.mock('@userActions/SessionJoin', () => ({}));
 jest.mock('@userActions/SharedSessionJoin', () => ({}));
 jest.mock('@libs/Permissions/checkPermission', () => ({
   __esModule: true,
@@ -140,8 +141,8 @@ jest.mock('@components/ScreenWrapper', () => mockUi('frame'));
 jest.mock('@components/ScrollView', () => mockUi('frame'));
 jest.mock('@components/Section', () => mockUi('frame'));
 jest.mock('@components/SessionVisibilityChoice', () => mockUi('nothing'));
-jest.mock('@components/SharedSession/JoinSessionHeader', () => mockUi('frame'));
-jest.mock('@components/SharedSession/JoinSessionLayout', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => mockUi('frame'));
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => mockUi('frame'));
 jest.mock('@components/Switch', () => mockUi('switch'));
 jest.mock('@components/Text', () => mockUi('text'));
 jest.mock('@screens/ErrorScreen/NotFoundScreen', () => mockUi('nothing'));

@@ -76,9 +76,10 @@ jest.mock('@userActions/FriendInvite', () => ({
   clearPendingInvite: jest.fn(),
 }));
 jest.mock('@userActions/SharedSession', () => ({__esModule: true}));
+jest.mock('@userActions/SessionJoin', () => ({__esModule: true}));
 jest.mock('@userActions/SharedSessionJoin', () => ({__esModule: true}));
 
-jest.mock('@components/SharedSession/JoinSessionLayout', () => {
+jest.mock('@components/SessionJoin/JoinSessionLayout', () => {
   const {View} = jest.requireActual<{
     View: React.ComponentType<{testID?: string; children?: React.ReactNode}>;
   }>('react-native');
@@ -110,7 +111,7 @@ jest.mock('@components/SharedSession/JoinSessionActions', () => {
   };
 });
 let mockHeaderIsHost: boolean | undefined;
-jest.mock('@components/SharedSession/JoinSessionHeader', () => ({
+jest.mock('@components/SessionJoin/JoinSessionHeader', () => ({
   __esModule: true,
   default: ({isHost}: {isHost: boolean}) => {
     mockHeaderIsHost = isHost;

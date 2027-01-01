@@ -26,7 +26,7 @@ import getJoinedErrorTextPath from '@libs/JoinedErrorText';
 import type {JoinedFailureKind} from '@libs/JoinedErrorText';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
-import {getJoinLink} from '@libs/SharedSessionUtils';
+import {getJoinLink} from '@libs/SessionJoinCode';
 import {copyToClipboard} from '@libs/StringUtilsKiroku';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import {

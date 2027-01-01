@@ -6,10 +6,10 @@ import useSharedSessionToLeave from '@hooks/useSharedSessionToLeave';
 import {getOwnSessionOffer} from '@libs/SharedSessionJoinUtils';
 import type {OwnSessionOffer} from '@libs/SharedSessionJoinUtils';
 import {getCurrentSharedSessionId} from '@userActions/SharedSession';
+import {navigateToJoinedSession} from '@userActions/SessionJoin';
 import {
   getJoinErrorKind,
   joinAndOpenSharedSession,
-  navigateToJoinedSession,
 } from '@userActions/SharedSessionJoin';
 import type {JoinErrorKind, JoinTarget} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';

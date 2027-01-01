@@ -9,7 +9,7 @@ import type {
   JoinedSessionJoin,
   JoinedSessionResult,
 } from '@userActions/JoinedSession';
-import {navigateToJoinedSession} from '@userActions/SharedSessionJoin';
+import {navigateToJoinedSession} from '@userActions/SessionJoin';
 import ROUTES from '@src/ROUTES';
 import type {DrinkingSession, JoinedSessionId} from '@src/types/onyx';
 import useJoinedSession from './useJoinedSession';

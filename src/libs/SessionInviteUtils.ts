@@ -1,6 +1,6 @@
 import type {OnyxEntry} from 'react-native-onyx';
+import type {SessionErrorKind} from '@libs/SessionErrorKind';
 import {getDefaultSessionName} from '@libs/SessionName';
-import type {SharedSessionErrorKind} from '@userActions/SharedSession';
 import CONST from '@src/CONST';
 import type {TranslationPaths} from '@src/languages/types';
 import type {
@@ -316,7 +316,7 @@ function getFriendInviteRowStatus(
  * solo session while the user is in another shared one says so.
  */
 const INVITE_ERROR_KEYS: Record<
-  SharedSessionErrorKind | 'still_saving',
+  SessionErrorKind | 'still_saving',
   TranslationPaths
 > = {
   conflict: 'sharedSessionInvites.picker.error.conflict',

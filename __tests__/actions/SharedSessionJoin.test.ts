@@ -22,10 +22,12 @@ import {
   respondToSessionInvite,
 } from '@userActions/SharedSession';
 import {
-  getJoinErrorKind,
-  joinAndOpenSharedSession,
   navigateToJoinedSession,
   OwnSessionStillSavingError,
+} from '@userActions/SessionJoin';
+import {
+  getJoinErrorKind,
+  joinAndOpenSharedSession,
 } from '@userActions/SharedSessionJoin';
 
 jest.mock('react-native-onyx', () => ({

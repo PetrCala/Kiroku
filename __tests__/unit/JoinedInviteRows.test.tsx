@@ -84,7 +84,6 @@ jest.mock('@userActions/Profile', () => ({
 jest.mock('@userActions/Friends', () => ({__esModule: true}));
 jest.mock('@userActions/SharedSession', () => ({
   __esModule: true,
-  getSharedSessionErrorKind: jest.fn(),
   respondToSessionInvite: jest.fn(),
 }));
 jest.mock('@userActions/JoinedSession', () => ({

@@ -2,7 +2,7 @@ import React from 'react';
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import Icon from '@components/Icon';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 import Skeleton from '@components/Skeleton';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';

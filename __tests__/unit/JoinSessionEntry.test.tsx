@@ -8,7 +8,7 @@
  */
 import {render} from '@testing-library/react-native';
 import React from 'react';
-import JoinSessionEntry from '@components/SharedSession/JoinSessionEntry';
+import JoinSessionEntry from '@components/SessionJoin/JoinSessionEntry';
 import Navigation from '@libs/Navigation/Navigation';
 import ROUTES from '@src/ROUTES';
 

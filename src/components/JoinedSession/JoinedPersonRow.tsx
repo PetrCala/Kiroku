@@ -2,7 +2,7 @@ import React from 'react';
 import type {ReactNode} from 'react';
 import {View} from 'react-native';
 import ProfileImage from '@components/ProfileImage';
-import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
 import useThemeStyles from '@hooks/useThemeStyles';

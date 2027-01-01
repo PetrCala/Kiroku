@@ -29,9 +29,9 @@ import useThemeStyles from '@hooks/useThemeStyles';
 import useWindowDimensions from '@hooks/useWindowDimensions';
 import Navigation from '@libs/Navigation/Navigation';
 import type {DrinkingSessionNavigatorParamList} from '@libs/Navigation/types';
+import {getJoinLink} from '@libs/SessionJoinCode';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {
-  getJoinLink,
   isSessionAdmin,
   isSharedSession,
   mayInviteToSession,

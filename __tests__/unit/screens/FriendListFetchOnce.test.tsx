@@ -69,7 +69,7 @@ jest.mock('@hooks/useThemeStyles', () => ({
   __esModule: true,
   default: () => ({flex1: {flex: 1}, noResultsText: {}}),
 }));
-jest.mock('@components/SharedSession/JoinSessionEntry', () => ({
+jest.mock('@components/SessionJoin/JoinSessionEntry', () => ({
   __esModule: true,
   default: () => null,
 }));

@@ -12,7 +12,7 @@ import {isGroupsEnabled, normalizeGroupName} from '@libs/GroupUtils';
 import HttpUtils from '@libs/HttpUtils';
 import Log from '@libs/Log';
 import getPlusLimitRefusal from '@libs/Plus/refusal';
-import {getSharedSessionErrorKind} from '@userActions/SharedSession';
+import {getSessionErrorKind} from '@libs/SessionErrorKind';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -114,7 +114,7 @@ const PROFANITY_MESSAGE = /inappropriate language/i;
  * the request never reached the server.
  */
 function getGroupErrorKind(error: unknown): GroupErrorKind {
-  const kind = getSharedSessionErrorKind(error);
+  const kind = getSessionErrorKind(error);
   if (
     kind === 'offline' ||
     kind === 'not_found' ||

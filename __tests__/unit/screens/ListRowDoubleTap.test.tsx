@@ -86,7 +86,6 @@ jest.mock('@userActions/PushNotification', () => ({
 }));
 jest.mock('@userActions/SharedSession', () => ({
   __esModule: true,
-  getSharedSessionErrorKind: jest.fn(),
   respondToSessionInvite: jest.fn(() => new Promise(() => {})),
 }));
 // The real ones animate on the native side, which isn't here. These keep what

@@ -6,8 +6,8 @@ import {useOnyx} from 'react-native-onyx';
 import Button from '@components/Button';
 import FlexibleLoadingIndicator from '@components/FlexibleLoadingIndicator';
 import JoinSessionActions from '@components/SharedSession/JoinSessionActions';
-import JoinSessionHeader from '@components/SharedSession/JoinSessionHeader';
-import JoinSessionLayout from '@components/SharedSession/JoinSessionLayout';
+import JoinSessionHeader from '@components/SessionJoin/JoinSessionHeader';
+import JoinSessionLayout from '@components/SessionJoin/JoinSessionLayout';
 import JoinSessionPanel from '@components/SharedSession/JoinSessionPanel';
 import InviteAppDownloadButtons from '@components/Social/InviteAppDownloadButtons';
 import Text from '@components/Text';
@@ -23,21 +23,19 @@ import useSharedSessionsEnabled from '@hooks/useSharedSessionsEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
 import type {PublicScreensParamList} from '@libs/Navigation/types';
+import type {SessionErrorKind} from '@libs/SessionErrorKind';
 import {getDefaultSessionName} from '@libs/SessionName';
 import {
   findJoinedSessionForCode,
   findSessionOfPreview,
 } from '@libs/SharedSessionJoinUtils';
-import {normalizeJoinCode} from '@libs/SharedSessionUtils';
+import {normalizeJoinCode} from '@libs/SessionJoinCode';
 import JoinJoinedSession, {
   JoinedPreviewHeader,
 } from '@screens/JoinedSession/JoinJoinedSession';
 import * as FriendInvite from '@userActions/FriendInvite';
-import type {SharedSessionErrorKind} from '@userActions/SharedSession';
-import {
-  joinAndOpenSharedSession,
-  openJoinedSession,
-} from '@userActions/SharedSessionJoin';
+import {openJoinedSession} from '@userActions/SessionJoin';
+import {joinAndOpenSharedSession} from '@userActions/SharedSessionJoin';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import ROUTES from '@src/ROUTES';
@@ -139,7 +137,7 @@ type PreviewStatusProps = {
   code: string | undefined;
 
   /** Why loading failed, if it did */
-  loadError: SharedSessionErrorKind | undefined;
+  loadError: SessionErrorKind | undefined;
 
   /** Whether the device is offline */
   isOffline: boolean;

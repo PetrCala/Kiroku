@@ -10,7 +10,7 @@ import useLocalize from '@hooks/useLocalize';
 import useSessionCodesEnabled from '@hooks/useSessionCodesEnabled';
 import useThemeStyles from '@hooks/useThemeStyles';
 import Navigation from '@libs/Navigation/Navigation';
-import {normalizeJoinCode} from '@libs/SharedSessionUtils';
+import {normalizeJoinCode} from '@libs/SessionJoinCode';
 import NotFoundScreen from '@screens/ErrorScreen/NotFoundScreen';
 import CONST from '@src/CONST';
 import ROUTES from '@src/ROUTES';

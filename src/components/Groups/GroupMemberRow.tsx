@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import Icon from '@components/Icon';
 import * as KirokuIcons from '@components/Icon/KirokuIcons';
 import {PressableWithFeedback} from '@components/Pressable';
-import SessionMemberAvatar from '@components/SharedSession/SessionMemberAvatar';
+import SessionMemberAvatar from '@components/SessionJoin/SessionMemberAvatar';
 import FriendOfflineFeedback from '@components/Social/FriendOfflineFeedback';
 import Text from '@components/Text';
 import useLocalize from '@hooks/useLocalize';
