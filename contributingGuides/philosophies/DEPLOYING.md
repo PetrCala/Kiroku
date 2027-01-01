@@ -58,9 +58,9 @@ iOS is submitted with automatic release off and phased release on. An approved v
 
 #### The release notes have to be in the last staging build
 
-The app carries its own release notes, one file per version in `src/libs/WhatsNew/notes/` ([`docs/whats-new.md`](../../docs/whats-new.md), section 5). **The production deploy ships what staging built.** Notes merged after that build, even minutes before the checklist is closed, aren't in the app people get, and there's no adding them later. So the order is:
+The app carries its own release notes, one file per version in `src/libs/WhatsNew/notes/` ([`docs/whats-new.md`](../../docs/whats-new.md), section 5). **The production deploy ships what staging built.** Notes merged after that build, even minutes before the checklist is closed, aren't in the app people get, and there's no adding them later. The App Store's "What's New" has the same deadline: the deploy reads `fastlane/appstore-release-notes/<MAJOR.MINOR.PATCH>/` from the commit it ships and submits it to Apple with the build, or a generated changelog where there's no such folder. Only Google Play's text can come later, because `play.mjs` reads it from the checkout it runs in when it promotes or ramps. So the order is:
 
-1. **Merge the notes**, the stores' and the app's in one PR, while staging isn't locked. The [`release-notes` skill](../../.claude/skills/release-notes/SKILL.md) writes both. If staging is locked already, [cherry-pick the PR to staging](#i-need-a-hotfix-or-cherry-pick); otherwise it goes out with the next version, too late for this one.
+1. **Merge the notes**, the stores' and the app's in one PR, while staging isn't locked. The [`release-notes` skill](../../.claude/skills/release-notes/SKILL.md) writes both. Merged while it's locked, they go out with the next version, too late for this one. [Cherry-picking the PR to staging](#i-need-a-hotfix-or-cherry-pick) still gets them in, but it replaces the build that's being tested, so ask Petr first.
 2. **Wait until the staging build that has them is finished**, on iOS and on Android. Don't go by the checklist: its version changes when a deploy starts, and its ticks stay from earlier builds.
 3. **Let testers see it.** The notes as they look in that build are the only review the text gets on a phone. Nothing shows until the `WHATS_NEW` flag is on for test builds.
 4. **Close the checklist**, and only now. If `staging` has moved on since step 2, wait for its newest build first. Closing ships the commit `staging` points at, and while that one has no finished build, both store deploys fail.
@@ -70,14 +70,20 @@ To check step 2:
 ```bash
 git fetch origin
 # the version that closing the checklist would ship
-git show origin/staging:package.json | grep '"version"'
-# its notes are there (the version without the build number)
-git show origin/staging:src/libs/WhatsNew/notes/1.0.8.ts
+VERSION="$(git show origin/staging:package.json | jq -r .version)"
+echo "$VERSION"
+# its notes are there, for the app and for the App Store
+git show "origin/staging:src/libs/WhatsNew/notes/${VERSION%-*}.ts"
+git show "origin/staging:fastlane/appstore-release-notes/${VERSION%-*}/en-US.txt"
+# and they're the newest: this prints nothing
+git diff --stat origin/staging origin/master -- src/libs/WhatsNew fastlane/appstore-release-notes
 # its build: "completed" and "success"
 gh run list --workflow deploy.yml --branch staging --commit "$(git rev-parse origin/staging)"
 ```
 
-Any change to the app's notes after that needs a new staging build, like any other fix. The web app is built again when the checklist is closed, but from the same commit, so the order holds there too.
+If the diff lists a file of this version, a change was merged that staging doesn't have, for example while it was locked. Go back to step 1 with it.
+
+Any change to the app's notes or the App Store text after that needs a new staging build, like any other fix. The web app is built again when the checklist is closed, but from the same commit, so the order holds there too.
 
 ### Versioning follows Expensify's model
 
@@ -174,7 +180,7 @@ To ship only Android, leave the checklist open and use the steps below.
 #### Steps
 
 1. **See what's on internal.** `node scripts/play.mjs status` prints every track with its version codes decoded (`1001000008 = 1.0.0-8`). Pick the code on internal that you want to ship. A later staging deploy replaces the internal release, so either ship before the next one or add `🔐 LockCashDeploys 🔐` to hold staging while you do.
-2. **Write the release notes.** They're there already if they were merged [before the staging build](#the-release-notes-have-to-be-in-the-last-staging-build). Google Play's text can still be written or changed now; the app's own notes can't, because they're in the build. Put one file per Play language in `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs-CZ.txt`), each 500 characters at most. The `release-notes` skill drafts them against the last Play production (or open-testing) release. `promote` picks this folder up by version; `--notes-dir <dir>` overrides it.
+2. **Write the release notes.** They're there already if they were merged [before the staging build](#the-release-notes-have-to-be-in-the-last-staging-build). Google Play's text can still be written or changed now, because `promote` reads it from your checkout. The app's own notes can't: they're in the build. Put one file per Play language in `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs-CZ.txt`), each 500 characters at most. The `release-notes` skill drafts them against the last Play production (or open-testing) release. `promote` picks this folder up by version; `--notes-dir <dir>` overrides it.
 3. **Dry run.** `node scripts/play.mjs promote --version-code <code>` (the code, `1001000008`, or the version it decodes to, `1.0.0-8`) opens an edit, sets the production release, has Play validate it, prints what the track would hold, and throws the edit away. It checks that the code is on internal and fails on notes over the limit.
 4. **Ship.** Run the same command with `--yes` to commit the edit. For a staged rollout, add `--rollout 0.01` (1% of users, where `:shipit:` starts); the nightly bumper takes it from there, or run it again with a higher fraction, or without `--rollout` for everyone.
 

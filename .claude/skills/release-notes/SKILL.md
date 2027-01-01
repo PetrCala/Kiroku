@@ -7,7 +7,7 @@ description: Generate store-facing "What's New" release notes for Kiroku by comp
 
 Produce paste-ready store release notes ("What's New") per platform and locale by summarizing every user-visible change between the last publicly shipped version and the release being shipped (usually current master). When the notes are for a version that's going to the App Store, the same pass writes the app's own notes from them (Steps 3 to 5).
 
-The two stores almost always have **different baselines**: Google Play production lags the App Store, sometimes by several minor versions. Treat each platform as its own comparison with its own notes. The notes are pasted manually into the consoles, so the deliverable is text in the final response, formatted per the template below. For a version that's being released there is a second one: a PR with the files, [merged before the version's last staging build](#the-pr-and-when-it-has-to-be-merged).
+The two stores almost always have **different baselines**: Google Play production lags the App Store, sometimes by several minor versions. Treat each platform as its own comparison with its own notes. The deliverable is text in the final response, formatted per the template below, so that Petr can read it. For a version that's being released there is a second one: a PR with the files that text ships from, [merged before the version's last staging build](#the-pr-and-when-it-has-to-be-merged).
 
 ## Inputs
 
@@ -61,6 +61,7 @@ curl -fsS "$DB/config/feature_flags.json"
 # flags that only a share of accounts has ("null" means none)
 curl -fsS "$DB/config/experiments.json"
 # what the build does where there's no override
+git fetch origin
 git show origin/master:src/CONST.ts | sed -n '/^  FEATURES: {/,/^  },/p'
 ```
 
@@ -77,9 +78,9 @@ The app shows every version's notes on a page in Settings > About, and a big rel
 
 Do this for a version that goes to the App Store. One that goes only to Google Play gets no App Store files and no notes file: the test wants both or neither, and the next App Store notes cover its changes.
 
-1. **Find the version:** `git show origin/master:package.json | grep '"version"'`, without the build number. Closing a version's checklist moves master on to the next one, and from then on it's too late for the closed one. If you were asked for another version than master's, say so before you write anything.
+1. **Find the version:** `git fetch origin`, then `git show origin/master:package.json | grep '"version"'`, without the build number. Closing a version's checklist moves master on to the next one, and from then on it's too late for the closed one. If you were asked for another version than master's, say so before you write anything.
 2. **Save the store texts:** the App Store's to `fastlane/appstore-release-notes/<version>/en-US.txt` and `cs.txt`, Google Play's to `fastlane/play-release-notes/<version>/en-US.txt` and `cs-CZ.txt`.
-3. **Write `src/libs/WhatsNew/notes/<version>.ts`** from the App Store text, word for word, in both languages. The newest file in that folder is the pattern.
+3. **Write `src/libs/WhatsNew/notes/<version>.ts`** from the App Store text, word for word, in both languages. The newest file in that folder is the pattern for the shape only: `opens` starts as `false` every time, and a `flag` or `picture` isn't carried over.
 
    | Field      | What goes in                                                                                                                                                                                                 |
    | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -112,10 +113,10 @@ A big release opens its notes over Home by itself, once per account. Expect a fe
 
 **Petr decides.** Never set `opens: true` on your own judgement: the file says `false` until he has said yes for this version. Ask before the PR is merged, because changing it later takes another staging build. Without an answer it ships as `false`.
 
-When he has:
+When he has said yes:
 
 - Set `opens: true`, and get the headline down to 100 characters in both languages. Change the store's opener with it, so that the two stay the same.
-- If the feature the release is about isn't on for everyone, put its `flag` on the notes themselves, next to `opens`. The screen then waits until it's on. The page shows the headline either way, so tell Petr if the headline promises something that isn't there yet.
+- Ask whether the feature the release is about will be switched on with the release or some time after it. If so, put that feature's `flag` on the notes themselves, next to `opens`, and the screen waits until the feature is on. The page in Settings doesn't wait: it shows the headline from the first day. So tell Petr if the headline promises something people can't find yet.
 - `picture` is optional, and the screen works without one. A picture is a component that somebody builds ([`docs/whats-new.md`](../../../docs/whats-new.md), 8.2), not something to make up here. Use a name only if `WhatsNewPicture` in `types.ts` has it and it shows this release's feature. If a new one would help, tell Petr: it's a PR of its own, and has to be in the same staging build.
 
 ## Step 5: Draft the line for the bell
@@ -175,7 +176,7 @@ ALWAYS use this template in the final response:
 
 ## In the app (What's new): 1.0.8
 
-- **Big release:** I think it is / isn't, because ... Petr decides; the file says `opens: false`.
+- **Big release:** I think it is / isn't, because ... The file says `opens: false` until Petr decides (or: `opens: true` / `false`, as Petr decided)
 - **Left out or behind a flag:** ...
 - **Line for the bell:** the JSON, or why there is none
 - **PR:** the link, and whether the tests pass
@@ -187,11 +188,13 @@ Drop the last block when Step 3 doesn't apply. State any baseline assumption (fo
 
 - **The app**: `src/libs/WhatsNew/notes/<version>.ts` (Step 3). It reaches people inside the build and nowhere else.
 - **Google Play**: CI never uploads changelogs (`skip_upload_changelogs: true` in the Fastfile). For a production release shipped with `node scripts/play.mjs promote`, save each locale to `fastlane/play-release-notes/<MAJOR.MINOR.PATCH>/<play-language>.txt` (`en-US.txt`, `cs-CZ.txt`) and the command sends them with the release. Otherwise paste them into the Play Console.
-- **App Store**: pasted into App Store Connect for the release being prepared. The copy in `fastlane/appstore-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs.txt`) is the record that the app's notes are checked against; nothing uploads it. Do not edit `fastlane/metadata/*/release_notes.txt` as a delivery mechanism: the deploy's `deliver` call overrides release notes with the auto-generated `TESTFLIGHT_CHANGELOG` env var, so file edits do not stick as a source of truth.
+- **App Store**: `fastlane/appstore-release-notes/<MAJOR.MINOR.PATCH>/` (`en-US.txt`, `cs.txt`). Nobody pastes it: closing the checklist runs `fastlane ios production`, which reads the folder from the commit being shipped and submits the text to Apple for review with the build. Without the folder it submits the auto-generated `TESTFLIGHT_CHANGELOG` instead. Do not edit `fastlane/metadata/*/release_notes.txt` as a delivery mechanism: the files in the version's folder win over it.
 
 ### The PR, and when it has to be merged
 
-The store files and the app's notes go in one PR, merged **before the version's last staging build**. Just before the checklist is closed is too late: the production deploy ships the builds staging uploaded, so text merged after them isn't in the app. Changing the app's notes later takes another staging build. The store texts can still be edited in the consoles, but then the two differ. [`DEPLOYING.md`](../../../contributingGuides/philosophies/DEPLOYING.md#the-release-notes-have-to-be-in-the-last-staging-build) has the whole order and how to check it.
+The store files and the app's notes go in one PR, merged **before the version's last staging build**. Just before the checklist is closed is too late. The production deploy ships the builds staging uploaded, and takes the App Store text from the same commit, so what's merged after it reaches neither the app nor Apple. Changing either one later takes another staging build. Only Google Play's text can wait: `play.mjs` reads it from the checkout it runs in when it promotes or ramps.
+
+Have Petr read the texts before the PR is merged. After that nobody is asked again: closing the checklist sends the App Store text to Apple. [`DEPLOYING.md`](../../../contributingGuides/philosophies/DEPLOYING.md#the-release-notes-have-to-be-in-the-last-staging-build) has the whole order and how to check it.
 
 ## Relationship to the CI script
 
