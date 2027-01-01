@@ -197,7 +197,7 @@ A change to the text after that needs a new staging build, like any other fix. A
 
 ### 5.6 Test builds
 
-Internal builds reach testers before the stores do. A tester sees the screen there, once per account, and not again in the store build. A row in the test tools opens the screen for any version in the build without touching what's remembered.
+Internal builds reach testers before the stores do. A tester sees the screen there, once per account, and not again in the store build. A row in the test tools opens the screen for any version in the build without touching what's remembered. Only development builds have the test tools, so a tester on TestFlight or an ad-hoc build can't reach it.
 
 ---
 
@@ -259,7 +259,7 @@ A picture is a small component with a name, in `src/components/WhatsNew/pictures
 
 - It's never a screenshot or an image file.
 - Everybody in it but the person themselves is made up, as on the feed's screen. The sample nights are modest ones.
-- **On a short screen the picture is left out.** It shows only where the headline and the first three lines fit under it without scrolling. On a 375 by 667 phone in Czech the 1.0.6 notes don't, so the drawing of that phone starts with the text.
+- **On a short screen the picture is left out.** It shows only where the headline and the first three lines fit under it without scrolling, clear of the 40 that fade while there's more below. On a 375 by 667 phone in Czech the 1.0.6 notes don't, so the drawing of that phone starts with the text.
 
 The first picture, drawn for 1.0.6: the Home card of a night two people joined, with one ordinary card under it.
 

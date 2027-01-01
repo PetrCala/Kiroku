@@ -1,19 +1,13 @@
 import {addMinutes, startOfDay, subDays} from 'date-fns';
+import buildSampleSession from '@libs/buildSampleSession';
+import type {SampleDrink} from '@libs/buildSampleSession';
 import type {SessionFeedItem} from '@libs/SessionFeed';
 import CONST from '@src/CONST';
-import type {
-  DrinkingSession,
-  DrinkKey,
-  SessionEntries,
-  SessionVisibility,
-} from '@src/types/onyx';
+import type {SessionVisibility} from '@src/types/onyx';
 import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 
 /** Who the friend's sample card belongs to. Nobody: it's never looked up. */
 const SAMPLE_FRIEND_ID = 'feed-intro-sample-friend';
-
-/** One drink of a sample night, in minutes after the start. */
-type SampleDrink = [minutesIn: number, key: DrinkKey];
 
 const {BEER, WINE} = CONST.DRINKS.KEYS;
 
@@ -30,37 +24,6 @@ const OWN_NIGHT: SampleDrink[] = [
   [70, BEER],
 ];
 const OWN_NIGHT_MINUTES = 100;
-
-function buildSampleSession(
-  ownerID: UserID,
-  start: Date,
-  minutes: number,
-  drinks: SampleDrink[],
-  extra: Partial<DrinkingSession>,
-): DrinkingSession {
-  const entries: SessionEntries = {};
-  drinks.forEach(([minutesIn, key], index) => {
-    const ts = addMinutes(start, minutesIn).getTime();
-    entries[`sample-${index}`] = {
-      ts,
-      key,
-      count: 1,
-      source: CONST.SESSION.ENTRY_SOURCE.PHONE,
-      author_uid: ownerID,
-      target_uid: ownerID,
-      created_at: ts,
-    };
-  });
-  return {
-    schema_version: CONST.SESSION.SCHEMA_VERSION,
-    start_time: start.getTime(),
-    end_time: addMinutes(start, minutes).getTime(),
-    type: CONST.SESSION.TYPES.LIVE,
-    ongoing: false,
-    entries,
-    ...extra,
-  };
-}
 
 /**
  * The two cards in the one-time screen's preview (docs/session-feed.md, 8.10):

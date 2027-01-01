@@ -83,6 +83,10 @@ jest.mock('@components/RefusedWriteAlert', () => ({
   __esModule: true,
   default: () => null,
 }));
+jest.mock('@components/WhatsNew/WhatsNewTestHost', () => ({
+  __esModule: true,
+  default: () => null,
+}));
 jest.mock('@libs/Navigation/guards/OnboardingGuard', () => ({
   __esModule: true,
   default: () => null,
