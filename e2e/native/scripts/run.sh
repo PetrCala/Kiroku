@@ -24,6 +24,10 @@ readonly FLOWS_DIR
 readonly PRIVATE_DIR="${PRIVATE_DIR:-${RUNNER_TEMP:-/tmp}/android-private}"
 readonly LOGCAT="$PRIVATE_DIR/logcat.txt"
 readonly RESULTS="$OUT_DIR/results.tsv"
+# The slowest flow takes about four minutes.
+readonly FLOW_TIME_LIMIT=480
+# Longer than MAESTRO_DRIVER_STARTUP_TIMEOUT.
+readonly CONNECT_TIME_LIMIT=200
 
 export MAESTRO_APP_ID="${MAESTRO_APP_ID:-com.alcohol_tracker.adhoc}"
 export MAESTRO_CLI_NO_ANALYTICS=1
@@ -180,6 +184,43 @@ function close_app {
     sleep 3
 }
 
+# Runs one flow with a time limit. On Android 7 Maestro sometimes hangs while it installs its helper
+# on the device, or gives up right after. The app isn't started until the first step of a flow, so a
+# flow that got nowhere is started again. Once a step has run, a hang or an error can be the app's
+# fault and counts as a failure. A crash in any attempt still counts: run_flow reads the whole log.
+function run_maestro {
+    local name="$1" output="$PRIVATE_DIR/$1.maestro.txt" attempt code watcher
+    for attempt in 1 2 3; do
+        : > "$output"
+        (
+            sleep "$CONNECT_TIME_LIMIT"
+            grep -q '^Running on' "$output" || pkill -f 'maestro.cli.AppKt'
+        ) > /dev/null 2>&1 &
+        watcher="$!"
+        timeout --kill-after=20 "$FLOW_TIME_LIMIT" maestro test --test-output-dir "$PRIVATE_DIR/$name" "$FLOWS_DIR/$name.yaml" 2>&1 | tee "$output"
+        code="${PIPESTATUS[0]}"
+        kill "$watcher" 2> /dev/null
+
+        if [[ "$code" == 0 ]]; then
+            return 0
+        fi
+        # 124 when the time ran out, 137 when it also had to be killed.
+        if [[ "$code" == 124 || "$code" == 137 ]] && grep -q '^Running on' "$output"; then
+            echo "::error::$name didn't finish in $FLOW_TIME_LIMIT seconds."
+            return 1
+        fi
+        if grep -qE '(COMPLETED|FAILED)' "$output"; then
+            return 1
+        fi
+        echo "::warning::Maestro stopped before the first step ($name, attempt $attempt of 3, exit $code)."
+        pkill -9 -f 'maestro.cli.AppKt'
+        timeout 40 adb forward --remove-all
+        sleep 10
+    done
+    echo "::error::Maestro never got to the first step, so $name didn't run."
+    return 1
+}
+
 function run_flow {
     local name="$1" from started status='passed' crash='no' seconds
     from="$(($(wc -l < "$LOGCAT") + 1))"
@@ -192,7 +233,7 @@ function run_flow {
         start_recording "$name"
     fi
 
-    if ! maestro test --test-output-dir "$PRIVATE_DIR/$name" "$FLOWS_DIR/$name.yaml"; then
+    if ! run_maestro "$name"; then
         status='failed'
         if ! is_private "$name"; then
             mkdir -p "$OUT_DIR/$name"
