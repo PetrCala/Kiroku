@@ -11,6 +11,7 @@ import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessio
 import {useUserData} from '@components/OnyxProvider';
 import ScrollView from '@components/ScrollView';
 import JoinedFeedPhotos from '@components/SessionFeed/JoinedFeedPhotos';
+import openFeedProfile from '@components/SessionFeed/openFeedProfile';
 import openFeedSession from '@components/SessionFeed/openFeedSession';
 import SessionFeedMenu from '@components/SessionFeed/SessionFeedMenu';
 import Text from '@components/Text';
@@ -136,6 +137,7 @@ function JoinedSessionPage({joinedID, state}: JoinedSessionPageProps) {
                 isRunning={isRunning}
                 isAtBottom={others.length === 0 && index === parts.length - 1}
                 onOpen={openPart}
+                onOpenProfile={openFeedProfile}
                 onOpenMenu={isRunningHere ? undefined : openMenu}
               />
             );

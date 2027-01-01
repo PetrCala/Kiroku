@@ -394,7 +394,7 @@ describe("from the friend's calendar", () => {
 
     expect(screen.queryByText(NOTE)).toBeNull();
     expect(
-      screen.getByTestId('friend-session-summary').props.accessibilityLabel,
+      screen.getByTestId('friend-session-owner-row').props.accessibilityLabel,
     ).not.toContain(NOTE);
     expect(screen.getByTestId('friend-session-caption')).toBeTruthy();
   });
@@ -444,6 +444,20 @@ describe("from the friend's calendar", () => {
     expect(screen.getByTestId('header-with-back-button')).toBeTruthy();
     expect(screen.queryByTestId('friend-session-photos')).toBeNull();
     expect(mockNumberBlock.mock.calls.at(-1)?.[0].isOnPhoto).toBeFalsy();
+  });
+
+  it("opens the friend's profile from the line that says whose it is", async () => {
+    await renderPage();
+
+    const row = screen.getByTestId('friend-session-owner-row');
+    // What the page has no other words for, and then what a tap does.
+    expect(row.props.accessibilityLabel).toMatch(
+      /, Advent market, .*, 6 sessionNumbers\.units.*, homeScreen\.feed\.menu\.openProfile:.*$/,
+    );
+    fireEvent.press(row);
+
+    expect(mockedNavigation.navigate).toHaveBeenCalledTimes(1);
+    expect(mockedNavigation.navigate).toHaveBeenCalledWith(`profile/${OWNER}`);
   });
 
   it('reports the session, not just the person', async () => {
@@ -578,7 +592,7 @@ describe('when neither source has it', () => {
     expect(lastNumbers()?.units).toBe(6);
     expect(screen.queryByText(NOTE)).toBeNull();
     expect(
-      screen.getByTestId('friend-session-summary').props.accessibilityLabel,
+      screen.getByTestId('friend-session-owner-row').props.accessibilityLabel,
     ).not.toContain(NOTE);
     const cached = await readCachedSessions();
     expect(cached ?? {}).not.toHaveProperty([OWNER]);

@@ -342,6 +342,7 @@ function makePhotos(who: string, hours: number[], isSigned = true) {
 }
 
 const onOpen = jest.fn();
+const onOpenProfile = jest.fn();
 const onOpenJoined = jest.fn();
 const onOpenMenu = jest.fn();
 
@@ -351,6 +352,7 @@ const card = (people: FeedPerson[], now = NOW) => (
     people={people}
     now={now}
     onOpen={onOpen}
+    onOpenProfile={onOpenProfile}
     onOpenJoined={onOpenJoined}
     onOpenMenu={onOpenMenu}
   />
@@ -654,6 +656,21 @@ describe('where a tap goes', () => {
     fireEvent.press(row('kuba'));
     expect(onOpen).toHaveBeenCalledWith(people[1].item);
     expect(onOpenJoined).not.toHaveBeenCalled();
+  });
+
+  it("opens a person's profile from the face in their row, and from nothing else", () => {
+    render(card(people));
+    fireEvent.press(within(row('kuba')).getByTestId('face-kuba'));
+    expect(onOpenProfile.mock.calls).toEqual([['kuba']]);
+    expect(onOpen).not.toHaveBeenCalled();
+
+    // The name is a good part of the button for their session.
+    fireEvent.press(within(row('kuba')).getByText('Kuba'));
+    expect(onOpen).toHaveBeenCalledWith(people[1].item);
+    // The faces on top are everybody's.
+    fireEvent.press(within(who()).getByTestId('face-kuba'));
+    expect(onOpenJoined).toHaveBeenCalledWith('joined-1');
+    expect(onOpenProfile).toHaveBeenCalledTimes(1);
   });
 
   it('opens the page with everybody from the top row and from the rest', () => {

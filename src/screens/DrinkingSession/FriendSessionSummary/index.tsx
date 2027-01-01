@@ -12,6 +12,7 @@ import Section from '@components/Section';
 import describeFeedItem from '@components/SessionFeed/describeFeedItem';
 import SessionNightSection from '@components/SessionNight';
 import getFeedCardLabel from '@components/SessionFeed/getFeedCardLabel';
+import openFeedProfile from '@components/SessionFeed/openFeedProfile';
 import useFeedPhotos from '@components/SessionFeed/useFeedPhotos';
 import SessionPhotoViewer from '@components/SessionPhotoViewer';
 import Text from '@components/Text';
@@ -159,14 +160,14 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
     today,
     translate,
   );
-  // The scale is hidden from screen readers, so this says the blackout.
+  // The scale is hidden from screen readers, so this says the blackout. The
+  // caption is read where it stands.
   const summaryLabel = getFeedCardLabel(
     {
       ownerName,
       sessionName,
       day,
       isPrivate: false,
-      caption: session.caption,
       numbers: shownNumbers,
     },
     translate,
@@ -213,8 +214,6 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
             />
           ) : null}
           <View
-            accessible
-            accessibilityLabel={summaryLabel}
             style={[styles.ph4, hasPhotos && styles.pt4]}
             testID="friend-session-summary">
             <SessionOwnerRow
@@ -222,6 +221,8 @@ function FriendSessionSummary({sessionId, ownerID}: FriendSessionSummaryProps) {
               name={ownerName}
               description={`${sessionName} · ${day}`}
               isLive={shownNumbers.isLive}
+              summary={summaryLabel}
+              onPress={() => openFeedProfile(ownerID)}
             />
             {session.caption ? (
               <Text

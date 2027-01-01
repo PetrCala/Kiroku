@@ -182,6 +182,11 @@ export class JoinedSessionPage {
     return this.id(`session-feed-joint-row-${sessionID}`);
   }
 
+  /** Somebody's face in their row, which opens their profile */
+  jointRowFace(sessionID: string): Locator {
+    return this.id(`session-feed-joint-profile-${sessionID}`);
+  }
+
   /** Open everybody's entries, by the part of the card that isn't a row. */
   async openJointPage(joinedID: string): Promise<void> {
     await this.id(`session-feed-joint-who-${joinedID}`).click();
@@ -200,6 +205,11 @@ export class JoinedSessionPage {
     return this.jointPage().getByTestId(`joined-page-part-${userID}`);
   }
 
+  /** The same on the page with everybody */
+  jointPageFace(userID: string): Locator {
+    return this.jointPage().getByTestId(`joined-page-face-${userID}`);
+  }
+
   /** Under "Also there", whoever's session isn't shown */
   jointPageOthers(): Locator {
     return this.jointPage().getByTestId('joined-page-others');
@@ -208,6 +218,11 @@ export class JoinedSessionPage {
   /** The page of one session of somebody else's */
   friendSession(): Locator {
     return this.id('Friend Session Summary Screen');
+  }
+
+  /** The line on it that says whose it is, which opens their profile */
+  friendSessionOwner(): Locator {
+    return this.id('friend-session-owner-row');
   }
 
   /** On the page of the user's own session: "With Jana" */

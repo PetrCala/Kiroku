@@ -9,6 +9,9 @@ import {
 } from '@components/Pressable';
 import ProfileImage from '@components/ProfileImage';
 import getFeedCardLabel from '@components/SessionFeed/getFeedCardLabel';
+import ProfileTouchable, {
+  ROW_FACE_HIT_SLOP,
+} from '@components/SessionFeed/ProfileTouchable';
 import SessionFeedCaption from '@components/SessionFeed/SessionFeedCaption';
 import SessionFeedOwner from '@components/SessionFeed/SessionFeedOwner';
 import SessionNumberDrinks from '@components/SessionNumberBlock/SessionNumberDrinks';
@@ -22,7 +25,7 @@ import type {SessionFeedItem} from '@libs/SessionFeed';
 import {getJoinedSessionNumbers} from '@libs/SessionNumbers';
 import {isSessionPrivate} from '@libs/SessionVisibility';
 import CONST from '@src/CONST';
-import type {Timestamp} from '@src/types/onyx/OnyxCommon';
+import type {Timestamp, UserID} from '@src/types/onyx/OnyxCommon';
 import type {JoinedPart} from './getJoinedPageParts';
 
 const MENU_ICON_SIZE = 16;
@@ -56,6 +59,9 @@ type JoinedPageRowProps = {
   /** Open that person's session. Without it the row is no button. */
   onOpen?: (item: SessionFeedItem) => void;
 
+  /** Open that person's profile, from their face */
+  onOpenProfile?: (userID: UserID) => void;
+
   /** Open what's behind "...", which a row without it leaves out */
   onOpenMenu?: (item: SessionFeedItem) => void;
 };
@@ -78,6 +84,7 @@ function JoinedPageRow({
   isAtBottom,
   isPlain = false,
   onOpen,
+  onOpenProfile,
   onOpenMenu,
 }: JoinedPageRowProps) {
   const styles = useThemeStyles();
@@ -145,10 +152,15 @@ function JoinedPageRow({
           styles.joinedFeedRowContent,
           !isPlain && styles.joinedPageRowContent,
         ]}>
-        <ProfileImage
-          photoUrl={profile?.photo_url}
-          style={styles.avatarSmallNormal}
-        />
+        <ProfileTouchable
+          onPress={onOpenProfile ? () => onOpenProfile(ownerID) : undefined}
+          hitSlop={ROW_FACE_HIT_SLOP}
+          testID={`joined-page-face-${ownerID}`}>
+          <ProfileImage
+            photoUrl={profile?.photo_url}
+            style={styles.avatarSmallNormal}
+          />
+        </ProfileTouchable>
         <View style={styles.flex1}>
           <View
             style={[styles.flexRow, styles.alignItemsBaseline, styles.gap3]}>

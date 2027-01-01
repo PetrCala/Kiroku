@@ -833,6 +833,12 @@ describe('what is on it', () => {
     expect(Navigation.navigate).toHaveBeenCalledWith(
       ROUTES.DRINKING_SESSION_SUMMARY.getRoute('s4', JANA),
     );
+    await press(`joined-page-face-${JANA}`);
+    expect(Navigation.navigate).toHaveBeenLastCalledWith(
+      ROUTES.PROFILE.getRoute(JANA),
+    );
+    // Your own row is no button here, and neither is your face on it.
+    expect(screen.queryByTestId(`joined-page-face-${ME}`)).toBeNull();
   });
 
   it("says no more than a name of somebody whose session can't be seen", async () => {

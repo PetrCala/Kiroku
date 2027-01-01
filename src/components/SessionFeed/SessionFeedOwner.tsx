@@ -8,9 +8,13 @@ import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import type {UserID} from '@src/types/onyx/OnyxCommon';
+import ProfileTouchable from './ProfileTouchable';
 
 const LOCK_SIZE = 12;
 const COIN_SIZE = 15;
+
+/** Up to the card's edge, and not down: the session's name is right below. */
+const NAME_HIT_SLOP = {top: 12, left: 6, right: 6};
 
 type SessionFeedOwnerProps = {
   /** For the Plus coin beside the name. Without it there is none */
@@ -21,6 +25,9 @@ type SessionFeedOwnerProps = {
 
   isLive: boolean;
   isPrivate: boolean;
+
+  /** What a tap on the name does, if it isn't part of what it lies on */
+  onPressName?: () => void;
 };
 
 /**
@@ -32,6 +39,7 @@ function SessionFeedOwner({
   name,
   isLive,
   isPrivate,
+  onPressName,
 }: SessionFeedOwnerProps) {
   const styles = useThemeStyles();
   const theme = useTheme();
@@ -40,12 +48,18 @@ function SessionFeedOwner({
   return (
     <View style={[styles.flexRow, styles.alignItemsCenter, styles.gap2]}>
       <View style={styles.sessionFeedName}>
-        <Text
-          style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
-          numberOfLines={1}
-          testID="session-feed-owner">
-          {name}
-        </Text>
+        <ProfileTouchable
+          onPress={onPressName}
+          hitSlop={NAME_HIT_SLOP}
+          wrapperStyle={styles.flexShrink1}
+          testID="session-feed-name-button">
+          <Text
+            style={[styles.textNormal, styles.textStrong, styles.flexShrink1]}
+            numberOfLines={1}
+            testID="session-feed-owner">
+            {name}
+          </Text>
+        </ProfileTouchable>
         {!!ownerID && <PlusCoinForUser userID={ownerID} size={COIN_SIZE} />}
       </View>
       {!!isLive && (

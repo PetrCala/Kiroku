@@ -52,6 +52,7 @@ import {
 import getFeedPerson from './getFeedPerson';
 import JoinedFeedCard from './JoinedFeedCard';
 import NewSessionsButton from './NewSessionsButton';
+import openFeedProfile from './openFeedProfile';
 import openFeedSession from './openFeedSession';
 import SessionFeedAdRow from './SessionFeedAdRow';
 import SessionFeedAds, {NO_SLOTS} from './SessionFeedAds';
@@ -404,6 +405,7 @@ function SessionFeed({
             )}
             now={now}
             onOpen={openFeedSession}
+            onOpenProfile={openFeedProfile}
             onOpenJoined={openJoinedPage}
             onOpenMenu={openJoinedMenu}
           />
@@ -423,6 +425,7 @@ function SessionFeed({
           preferences={preferences}
           now={now}
           onOpen={openFeedSession}
+          onOpenProfile={openFeedProfile}
           onOpenMenu={openMenu}
         />
       </View>

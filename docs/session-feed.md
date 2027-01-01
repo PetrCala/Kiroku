@@ -253,7 +253,14 @@ With reduced motion on, both jump instead of scrolling. A scroll the user doesn'
 3. **The photo with the number on it** (§8.4), or without a photo **the number row** in the text colours, inset 12, with 8 below it.
 4. **The strip** (§8.5), the card's bottom edge.
 
-A tap on a photo opens the viewer. A tap anywhere else except "..." and "more" opens the session's page, on the avatar and name too.
+A tap on a photo opens the viewer. A tap anywhere else except "..." and "more" opens the session's page.
+
+**The avatar and the name open the person's profile** (Petr, 2027-01-01, about the avatar; the rest is a **proposal**). It's how Strava splits its feed: a person leads to the person, the activity to the activity. Your own open your own profile.
+
+- The avatar takes taps in 58 x 58, out to the card's edges. The name takes them as wide as it is, up to the card's edge but not down, because the session's name is right below.
+- Only on a card that stands among other people's: on Home and on a crew's page. In a list of one person's sessions there's nobody to go to, and the whole card opens the session.
+- In a row that is one person among several, only the avatar does it ([`joined-sessions.md`](./joined-sessions.md) §8.1).
+- To a screen reader the card stays one button. Its way to the profile is "..." (§8.9), or the top of the session's page.
 
 The card needs one accessibility label that says everything on it: whose session, its name, the day, the units, the duration, live or private. The strip is hidden from screen readers, so a blackout has to be said there. (**Proposal**)
 
@@ -327,7 +334,7 @@ Dark and light differ only in the theme colours. Whatever lies on a photo looks 
 - The photo runs edge to edge, 400 high on a 375 wide screen whatever its shape, up to the top of the screen and under the status bar, which needs light content there.
 - On it a round back button (44, `photoScrim` at 60%, a white 20 pt `BackArrow`), 8 from the left and 6 below the status bar, and the photo count, 16 from the right and level with its middle.
 - The number row is inset 16 here, the gradient reaches 72 above it, and the strip runs edge to edge 10 below it. Several photos get the card's dots (§8.4) above the number row, and the gradient then reaches 72 above them.
-- Below, inset 16: 16, the avatar row as on the card but without "...", 12, the whole caption with no line limit.
+- Below, inset 16: 16, the avatar row as on the card but without "...", 12, the whole caption with no line limit. The whole row opens the friend's profile, not only the avatar and the name: there's no session left to open here. (**Proposal**)
 
 **Without photos**, the normal case, and it was never drawn. **Proposal**: the page opens with the same things in the card's order.
 
