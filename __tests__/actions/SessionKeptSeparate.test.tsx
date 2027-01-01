@@ -132,6 +132,15 @@ jest.mock('@hooks/useCurrentUserData', () => ({
   __esModule: true,
   default: () => ({}),
 }));
+// What the start button does with its flag on has tests of its own.
+jest.mock('@hooks/useFeatureFlag', () => ({
+  __esModule: true,
+  default: () => false,
+}));
+jest.mock('@hooks/useHomeDayMenu', () => ({
+  __esModule: true,
+  default: () => ({menuItems: [], dayList: null}),
+}));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
   default: () => ({translate: (key: string) => key}),

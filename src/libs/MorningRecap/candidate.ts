@@ -173,4 +173,4 @@ function getRecapCandidate(
 }
 
 export default getRecapCandidate;
-export {isInUseAgain, isRecapKind};
+export {getNextMorning, isInUseAgain, isRecapKind};

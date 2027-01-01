@@ -80,6 +80,11 @@ jest.mock('@hooks/useIsLeavingSession', () => ({
   __esModule: true,
   useIsLeavingLiveSession: () => false,
 }));
+// What the button does with its flag on has tests of its own.
+jest.mock('@hooks/useHomeDayMenu', () => ({
+  __esModule: true,
+  default: () => ({menuItems: [], dayList: null}),
+}));
 type MenuProps = {
   menuItems: Array<{icon: unknown; onSelected: () => Promise<void>}>;
 };

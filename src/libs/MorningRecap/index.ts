@@ -6,6 +6,7 @@
  */
 export {
   default as getRecapCandidate,
+  getNextMorning,
   isInUseAgain,
   isRecapKind,
 } from './candidate';

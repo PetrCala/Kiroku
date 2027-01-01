@@ -75,6 +75,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
+  DayInWordsParams,
+  LastDrinkTimeParams,
   SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,
@@ -1378,6 +1380,32 @@ export default {
     ongoingSessions: 'Ongoing sessions',
     startNewSession: 'Start a new session',
     newSessionExplained: 'Start a session (Floating action)',
+    // The start button opens the running session straight away.
+    openRunningSession: 'Open the running session',
+    // The menu that asks which day it was (docs/home-day-menu.md).
+    dayMenu: {
+      title: 'When was it?',
+      today: 'Today',
+      yesterday: 'Yesterday',
+      anotherDay: 'Another day',
+      // "Monday, Dec 28" and "Dec 27", as date-fns patterns.
+      dayFormat: 'EEEE, MMM d',
+      shortDayFormat: 'MMM d',
+      todayDescription: ({day}: DayInWordsParams) =>
+        `${day}. Add drinks as you go`,
+      yesterdayDescription: ({day}: DayInWordsParams) =>
+        `${day}. Add what you had`,
+      // Something is logged on that day already, and this adds to it.
+      yesterdayLoggedDescription: ({day}: DayInWordsParams) =>
+        `${day}. Add to what you logged`,
+      anotherDayDescription: 'Pick the date, then add what you had',
+      // A session from an earlier evening was never ended.
+      endFirst: ({day}: DayInWordsParams) =>
+        `First end the session from ${day}`,
+      stillRunning: ({time}: LastDrinkTimeParams) =>
+        `Still running, last drink: ${time}`,
+      stillRunningNoDrinks: 'Still running, no drinks yet',
+    },
     sessionFrom: ({startTime}: SessionStartTimeParams) =>
       `A session from ${startTime}`,
     unavailableTitle: 'Sessions not loaded',

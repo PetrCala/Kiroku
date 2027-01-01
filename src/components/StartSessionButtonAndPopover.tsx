@@ -13,6 +13,8 @@ import React, {
 import {View} from 'react-native';
 import {useOnyx} from 'react-native-onyx';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
+import useFeatureFlag from '@hooks/useFeatureFlag';
+import useHomeDayMenu from '@hooks/useHomeDayMenu';
 import {useIsLeavingLiveSession} from '@hooks/useIsLeavingSession';
 import useLocalize from '@hooks/useLocalize';
 import usePrevious from '@hooks/usePrevious';
@@ -65,6 +67,8 @@ function StartSessionButtonAndPopover(
   const [startSession] = useOnyx(ONYXKEYS.START_SESSION_GLOBAL_CREATE);
   const {startLiveDrinkingSession, createEditDrinkingSession} =
     useStartSession();
+  const isDayMenuEnabled = useFeatureFlag('HOME_DAY_MENU');
+  const dayMenu = useHomeDayMenu(isDayMenuEnabled);
   const [isCreateMenuActive, setIsCreateMenuActive] = useState(false);
   const fabRef = useRef<HTMLDivElement>(null);
   const {windowHeight} = useWindowDimensions();
@@ -177,7 +181,7 @@ function StartSessionButtonAndPopover(
   const toggleCreateMenu = () => {
     if (isCreateMenuActive) {
       hideCreateMenu();
-    } else {
+    } else if (!isDayMenuEnabled || !dayMenu.openRunningSession()) {
       showCreateMenu();
     }
   };
@@ -259,21 +263,30 @@ function StartSessionButtonAndPopover(
         anchorPosition={styles.createMenuPositionSidebar(windowHeight)}
         onItemSelected={hideCreateMenu}
         fromSidebarMediumScreen={!shouldUseNarrowLayout}
-        menuItems={[
-          // ...(condition ? [{icon: ..., ...}] : []) // to add items conditionally
-          ...ongoingSessionMenuItems,
-          ...staticSessionTypeMenuItems,
-        ]}
+        menuItems={
+          isDayMenuEnabled
+            ? dayMenu.menuItems
+            : [
+                // ...(condition ? [{icon: ..., ...}] : []) // to add items conditionally
+                ...ongoingSessionMenuItems,
+                ...staticSessionTypeMenuItems,
+              ]
+        }
         withoutOverlay
         anchorRef={fabRef}
       />
       <FloatingActionButton
-        accessibilityLabel={translate('startSession.newSessionExplained')}
+        accessibilityLabel={translate(
+          isDayMenuEnabled && dayMenu.isOpeningRunningSession
+            ? 'startSession.openRunningSession'
+            : 'startSession.newSessionExplained',
+        )}
         role={CONST.ROLE.BUTTON}
         isActive={isCreateMenuActive}
         ref={fabRef}
         onPress={toggleCreateMenu}
       />
+      {dayMenu.dayList}
     </View>
   );
 }

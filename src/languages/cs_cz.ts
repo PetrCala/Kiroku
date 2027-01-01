@@ -75,6 +75,8 @@ import type {
   SessionPhotoParams,
   SessionPhotoUploadParams,
   SessionStartTimeParams,
+  DayInWordsParams,
+  LastDrinkTimeParams,
   SessionStartUnitsParams,
   AgeParams,
   SessionDescriptionParams,
@@ -1511,6 +1513,26 @@ export default {
     ongoingSessions: 'Probíhající relace',
     startNewSession: 'Spustit novou relaci',
     newSessionExplained: 'Spustit relaci (plovoucí tlačítko)',
+    openRunningSession: 'Otevřít probíhající relaci',
+    dayMenu: {
+      title: 'Kdy to bylo?',
+      today: 'Dnes',
+      yesterday: 'Včera',
+      anotherDay: 'Jiný den',
+      dayFormat: 'EEEE d. M.',
+      shortDayFormat: 'd. M.',
+      todayDescription: ({day}: DayInWordsParams) =>
+        `${day} Přidávejte průběžně`,
+      yesterdayDescription: ({day}: DayInWordsParams) =>
+        `${day} Doplňte drinky`,
+      yesterdayLoggedDescription: ({day}: DayInWordsParams) =>
+        `${day} Doplňte, co máte zapsané`,
+      anotherDayDescription: 'Vyberte datum a doplňte drinky',
+      endFirst: ({day}: DayInWordsParams) => `Nejdřív ukončete relaci z ${day}`,
+      stillRunning: ({time}: LastDrinkTimeParams) =>
+        `Ještě běží, poslední drink: ${time}`,
+      stillRunningNoDrinks: 'Ještě běží, zatím bez drinků',
+    },
     sessionFrom: ({startTime}: SessionStartTimeParams) =>
       `Relace od ${startTime}`,
     unavailableTitle: 'Relace se nenačetly',

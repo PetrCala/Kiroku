@@ -219,6 +219,13 @@ const CONST = {
     // and misbehaves reaches every tester at once. Petr turns it on, for
     // internal builds first.
     WHATS_NEW: false,
+    // The start button on Home asks which day it was instead of "Live or Edit?",
+    // opens a running session straight away, and a tap on an empty day of the
+    // user's own calendar adds to that day (docs/home-day-menu.md). Off for
+    // store installs until testers have used it; test installs have it on
+    // (`INTERNAL_BUILD_FEATURES`). Where a session was opened from is recorded
+    // with `PRODUCT_EVENTS`, whatever this says.
+    HOME_DAY_MENU: false,
   },
   // The flags an experiment may split. Only a flag whose two sides can be
   // swapped at any moment belongs here, so never one that decides how data is
@@ -246,6 +253,9 @@ const CONST = {
     // It can only be judged the morning after a night out. Test installs run on
     // production, so what it saves there ends real sessions.
     MORNING_RECAP: true,
+    // It's about the first tap of an evening and of the morning after, so it
+    // takes real ones to judge.
+    HOME_DAY_MENU: true,
   },
   // When somebody's day starts (docs/day-boundary.md).
   DAY_BOUNDARY: {
