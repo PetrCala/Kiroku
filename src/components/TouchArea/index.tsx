@@ -20,8 +20,8 @@ type TouchAreaProps = {
  *
  * A screen reader presses things without one: TalkBack sends a click and
  * VoiceOver an `accessibilityTap`, both straight to the control. Those reach it
- * by the context (`useNoticePress`). That goes up through the same components as
- * a touch does, so a page that's drawn beside the area isn't heard in either way.
+ * by the context (`useNoticePress`), and only from inside the area, like a touch.
+ * A page that's drawn beside it isn't heard in either way.
  */
 function TouchArea({children, onTouch, style}: TouchAreaProps) {
   const noticeAround = useContext(TouchAreaContext);

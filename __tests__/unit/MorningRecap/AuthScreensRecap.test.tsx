@@ -58,6 +58,11 @@ jest.mock('@libs/Log', () => ({
   __esModule: true,
   default: {info: jest.fn(), warn: jest.fn()},
 }));
+// The phone's own, and a pressable asks for it.
+jest.mock('@libs/HapticFeedback', () => ({
+  __esModule: true,
+  default: {press: jest.fn(), longPress: jest.fn()},
+}));
 
 // Everything else around the navigator.
 jest.mock('@components/CrashReportingSync', () => ({

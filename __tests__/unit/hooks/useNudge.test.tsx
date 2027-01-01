@@ -7,8 +7,15 @@
  * sessions while there's nothing to decide, that one ad stays put for a visit
  * and is counted once, and that the page and the card don't meet.
  */
-import {act, cleanup, render, renderHook} from '@testing-library/react-native';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+} from '@testing-library/react-native';
 import React from 'react';
+import {View} from 'react-native';
 import Onyx from 'react-native-onyx';
 import OnyxProvider from '@components/OnyxProvider';
 import HomeTouchArea from '@components/PlusAds/HomeTouchArea';
@@ -16,7 +23,6 @@ import {PressableWithoutFeedback} from '@components/Pressable';
 import useHomePlace from '@hooks/useHomePlace';
 import useNearbyFriends from '@hooks/useNearbyFriends';
 import useNudge from '@hooks/useNudge';
-import type {Nudge} from '@hooks/useNudge';
 import * as FeatureFlags from '@libs/FeatureFlags';
 import getPlatform from '@libs/getPlatform';
 import * as HomeLook from '@libs/Plus/homeLook';
@@ -86,6 +92,11 @@ jest.mock('@libs/Visibility', () => ({
       return () => mockVisibilityListeners.delete(listener);
     },
   },
+}));
+// The phone's own, and a pressable asks for it.
+jest.mock('@libs/HapticFeedback', () => ({
+  __esModule: true,
+  default: {press: jest.fn(), longPress: jest.fn()},
 }));
 const mockNetwork = {isOffline: false};
 jest.mock('@hooks/useNetwork', () => ({
@@ -1146,8 +1157,8 @@ describe('the page over Home', () => {
     ['the plus menu opens', () => openMenu(true)],
     ['another screen opens', () => HomeLook.leaveHome()],
   ];
-  // The button on Home says so before there is a session. From the keyboard or
-  // by a screen reader there was no touch before that.
+  // The button on Home says so before there is a session. That's enough, with no
+  // touch before it.
   const startSession = () =>
     Onyx.merge(ONYXKEYS.APP_LOADING_TEXT, 'Starting session...');
 
@@ -1177,11 +1188,10 @@ describe('the page over Home', () => {
 
   // No touch comes before that, and a month that changes opens nothing.
   describe.each(SCREEN_READERS)('with %s', (_name, press) => {
-    let nudge: Nudge | null;
     function Page() {
-      nudge = useNudge('FULL_SCREEN');
-      return null;
+      return useNudge('FULL_SCREEN') ? <View testID="page" /> : null;
     }
+    const findPage = () => screen.queryByTestId('page');
     const comeHome = async () => {
       await storeMoment(NOW - DAY);
       // The page is drawn beside the screens, and not on Home.
@@ -1204,11 +1214,11 @@ describe('the page over Home', () => {
     };
     const expectOnlyNextTime = async () => {
       await pass(5000);
-      expect(nudge).toBeNull();
+      expect(findPage()).toBeNull();
       expect(history?.surfaces?.FULL_SCREEN).toBeUndefined();
       expect(history?.momentAt).toBe(NOW - DAY);
       await comeBack();
-      expect(nudge).not.toBeNull();
+      expect(findPage()).not.toBeNull();
     };
 
     it('leaves this return alone when they change the month before it', async () => {
@@ -1216,16 +1226,16 @@ describe('the page over Home', () => {
       await pass(100);
       press('next-month');
       await pass(500);
-      expect(nudge).toBeNull();
+      expect(findPage()).toBeNull();
       await expectOnlyNextTime();
     });
 
     it('is taken back when they change the month before it is all the way up', async () => {
       await comeHome();
       await pass(500);
-      expect(nudge).not.toBeNull();
+      expect(findPage()).not.toBeNull();
       press('next-month');
-      expect(nudge).toBeNull();
+      expect(findPage()).toBeNull();
       await expectOnlyNextTime();
     });
 
