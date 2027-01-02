@@ -51,7 +51,7 @@ const LOAD_AHEAD_BUFFER_MONTHS = 6;
 // On modal open, immediately request this many months of data so the user
 // can scroll back a full year before triggering a live fetch. `loadUpTo`
 // is idempotent — a no-op if the persisted depth is already deeper.
-const INITIAL_PREFETCH_MONTHS = 12;
+const INITIAL_PREFETCH_MONTHS = CONST.SESSIONS_ENLARGED_FETCH_MONTHS;
 
 // Once the fullscreen list has scrolled past the earliest-tracked floor there
 // is no more data to fetch (those months are empty), but the user may still
