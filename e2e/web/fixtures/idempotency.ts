@@ -42,7 +42,11 @@ export type ApiAccess = {
 
 type SessionBody = {
   sessionId?: string;
-  session?: {ongoing?: boolean; start_time?: number; drinks?: unknown};
+  session?: {
+    ongoing?: boolean;
+    start_time?: number;
+    entries?: Record<string, unknown>;
+  };
 };
 
 function apiPath(url: string): string {
@@ -247,7 +251,9 @@ export async function readSessionsStartingAt(
   page: Page,
   api: ApiAccess,
   startTime: number,
-): Promise<Record<string, {start_time?: number; drinks?: unknown}>> {
+): Promise<
+  Record<string, {start_time?: number; entries?: Record<string, unknown>}>
+> {
   const response = await sendAuthorized(() =>
     page.request.get(
       `${api.root}/v1/users/${api.uid}/sessions?from=${startTime}`,

@@ -39,7 +39,11 @@ type MockProps = {
   isDisabled?: boolean;
   accessibilityLabel?: string;
 };
-type MockElements = {Pressable: React.ElementType; Text: React.ElementType};
+type MockElements = {
+  Pressable: React.ElementType;
+  Text: React.ElementType;
+  View: React.ElementType;
+};
 
 let mockIsOffline = false;
 
@@ -161,10 +165,18 @@ jest.mock('@components/ScrollView', () => ({
   default: ({children}: MockProps) => children,
 }));
 jest.mock('@components/HeaderWithBackButton', () => {
-  const {Text} = jest.requireActual<MockElements>('react-native');
+  const {Text, View} = jest.requireActual<MockElements>('react-native');
   return {
     __esModule: true,
-    default: ({title}: MockProps) => <Text testID="title">{title}</Text>,
+    default: ({
+      title,
+      customRightButton,
+    }: MockProps & {customRightButton?: React.ReactNode}) => (
+      <View>
+        <Text testID="title">{title}</Text>
+        {customRightButton}
+      </View>
+    ),
   };
 });
 jest.mock('@components/Button', () => {
@@ -223,14 +235,30 @@ jest.mock('@components/Charts/PeriodBarList', () => ({
   __esModule: true,
   PeriodBarList: () => null,
 }));
-jest.mock('@components/Pressable', () => ({
-  __esModule: true,
-  PressableWithFeedback: () => null,
-}));
-// The feed is off here (`useFeatureFlag` above), so the profile never shows it.
+jest.mock('@components/Pressable', () => {
+  const {Pressable} = jest.requireActual<MockElements>('react-native');
+  return {
+    __esModule: true,
+    PressableWithFeedback: () => null,
+    PressableWithoutFeedback: ({
+      accessibilityLabel,
+      onPress,
+    }: {
+      accessibilityLabel: string;
+      onPress: () => void;
+    }) => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+      />
+    ),
+  };
+});
+// The list of sessions is left out: what's above it is the profile.
 jest.mock('@components/SessionFeed/ProfileSessionFeed', () => ({
   __esModule: true,
-  default: () => null,
+  default: ({header}: {header: React.ReactNode}) => header,
 }));
 jest.mock('@components/Skeleton', () => ({
   __esModule: true,
@@ -358,7 +386,7 @@ const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
 
 /** The heading of the Manage menu, then what it offers. */
 function menu() {
-  fireEvent.press(screen.getByText('Manage'));
+  press('Manage');
   return screen
     .getAllByTestId('menu')
     .map(({props}) => props.children as string);

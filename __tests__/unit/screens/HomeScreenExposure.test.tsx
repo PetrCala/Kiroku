@@ -2,11 +2,11 @@
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds the global config directly, the way app open delivers it */
 
 /**
- * Home is where the session feed's two groups first differ, and where the
- * experiment that changes nothing is counted (docs/experiments.md §2.4). So does
- * Kiroku Plus once it's tried out: its ads, or the tip jar's card. All of them
- * have to be counted in both groups: one that's missing, or only counted where
- * the new thing is drawn, spoils the result and shows nowhere else.
+ * Home is where the experiment that changes nothing is counted
+ * (docs/experiments.md §2.4), and where Kiroku Plus's two groups first differ
+ * once it's tried out: its ads, or the tip jar's card. All of them have to be
+ * counted in both groups: one that's missing, or only counted where the new
+ * thing is drawn, spoils the result and shows nowhere else.
  */
 import {act, fireEvent, render, screen} from '@testing-library/react-native';
 import React from 'react';
@@ -57,9 +57,6 @@ jest.mock('@components/ScreenWrapper', () => mockPassThrough());
 jest.mock('@components/ScrollView', () => mockPassThrough());
 jest.mock('@components/Button', () => mockNothing());
 jest.mock('@components/FeedIntro', () => mockNothing());
-jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
-  mockNothing(),
-);
 jest.mock('@components/FirstDrinkList', () => mockNothing());
 jest.mock('@components/FullscreenLoadingIndicator', () => mockNothing());
 jest.mock('@components/Info/HomeBanner', () => ({
@@ -190,24 +187,16 @@ afterEach(() => {
 });
 
 /**
- * Home for an account, with the feed and the check at these shares. Kiroku Plus
- * is only tried out when it's given one.
+ * Home for an account, with the check at this share. Kiroku Plus is only tried
+ * out when it's given an experiment.
  */
-async function renderHome(
-  feed: number,
-  check: number,
-  plus?: Record<string, Experiment>,
-) {
+async function renderHome(check: number, plus?: Record<string, Experiment>) {
   FeatureFlags.setAccountID(ACCOUNT);
   await Onyx.set(ONYXKEYS.CONFIG, {
     app_settings: {},
     maintenance: {maintenance_mode: false},
     feature_flags: {EXPERIMENTS: true},
-    experiments: {
-      SESSION_FEED: experiment('feed_1', feed),
-      AA_CHECK: experiment('check_1', check),
-      ...plus,
-    },
+    experiments: {AA_CHECK: experiment('check_1', check), ...plus},
   });
   const getHome = () => {
     const props = {
@@ -225,7 +214,9 @@ async function renderHome(
 // Home stays mounted under every other tab, with nobody looking at it.
 it('counts nobody until Home is in front', async () => {
   mockIsInFront = false;
-  const {rerender} = await renderHome(100, 100);
+  const {rerender} = await renderHome(100, {
+    KIROKU_PLUS: experiment('plus_1', 100),
+  });
   rerender();
   expect(mockSessionFeed).toHaveBeenCalled();
   expect(mockLogOnce).not.toHaveBeenCalled();
@@ -236,35 +227,16 @@ it('counts nobody until Home is in front', async () => {
 });
 
 it.each([
-  {feed: 100, check: 0, isFeedDrawn: true},
-  {feed: 0, check: 100, isFeedDrawn: false},
-])(
-  'Home counts both experiments with the feed at $feed',
-  async ({feed, check, isFeedDrawn}) => {
-    await renderHome(feed, check);
+  {check: 100, group: 'treatment'},
+  {check: 0, group: 'control'},
+])('Home counts AA_CHECK in the $group group', async ({check, group}) => {
+  await renderHome(check);
 
-    expect(mockSessionFeed.mock.calls.length > 0).toBe(isFeedDrawn);
-    const logged = mockLogOnce.mock.calls.map(([, name, what]) => [name, what]);
-    expect(logged).toEqual([
-      [
-        'experiment_exposed',
-        {
-          flag: 'SESSION_FEED',
-          experiment: 'feed_1',
-          group: feed ? 'treatment' : 'control',
-        },
-      ],
-      [
-        'experiment_exposed',
-        {
-          flag: 'AA_CHECK',
-          experiment: 'check_1',
-          group: check ? 'treatment' : 'control',
-        },
-      ],
-    ]);
-  },
-);
+  const logged = mockLogOnce.mock.calls.map(([, name, what]) => [name, what]);
+  expect(logged).toEqual([
+    ['experiment_exposed', {flag: 'AA_CHECK', experiment: 'check_1', group}],
+  ]);
+});
 
 it.each([
   {flag: 'KIROKU_PLUS', plus: 100, group: 'treatment'},
@@ -272,7 +244,7 @@ it.each([
   {flag: 'KIROKU_PLUS_B', plus: 100, group: 'treatment'},
   {flag: 'KIROKU_PLUS_B', plus: 0, group: 'control'},
 ])('Home counts $flag in the $group group', async ({flag, plus, group}) => {
-  await renderHome(0, 0, {[flag]: experiment('plus_1', plus)});
+  await renderHome(0, {[flag]: experiment('plus_1', plus)});
   expect(mockLogOnce).toHaveBeenCalledWith(
     expect.anything(),
     'experiment_exposed',
@@ -283,7 +255,7 @@ it.each([
 // So that no page of ours opens over somebody who has begun to do something.
 it('hears of every touch on Home, and takes none', async () => {
   const touchHome = jest.spyOn(HomeLook, 'touchHome');
-  await renderHome(100, 100);
+  await renderHome(100);
   expect(fireEvent(screen.root, 'startShouldSetResponderCapture')).toBe(false);
   expect(touchHome).toHaveBeenCalledTimes(1);
 });

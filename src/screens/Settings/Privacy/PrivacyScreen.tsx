@@ -44,8 +44,6 @@ function PrivacyScreen() {
   const {auth} = useFirebase();
   const user = auth.currentUser;
   const areProductEventsEnabled = useFeatureFlag('PRODUCT_EVENTS');
-  // Who sees new sessions comes with the feed (docs/session-feed.md, 4.4).
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const areSuggestionsEnabled = useFeatureFlag('FRIEND_SUGGESTIONS');
   const [friendSuggestions, friendSuggestionsMeta] = useOnyx(
     ONYXKEYS.FRIEND_SUGGESTIONS,
@@ -277,24 +275,22 @@ function PrivacyScreen() {
           isCentralPane
           childrenStyles={styles.pt3}>
           <View style={styles.sectionMenuItemTopDescription}>
-            {isFeedEnabled ? (
-              <View style={styles.mb5}>
-                <Text style={[styles.textNormal, styles.textStrong]}>
-                  {translate('sessionVisibilityChoice.question')}
-                </Text>
-                <Text style={[styles.textMicroSupporting, styles.mt1]}>
-                  {translate('privacyScreen.newSessionVisibility.description')}
-                </Text>
-                <SessionVisibilityChoice
-                  value={displayDefaultVisibility}
-                  onChange={onChangeDefaultVisibility}
-                  accessibilityLabel={translate(
-                    'sessionVisibilityChoice.question',
-                  )}
-                  style={styles.mt3}
-                />
-              </View>
-            ) : null}
+            <View style={styles.mb5}>
+              <Text style={[styles.textNormal, styles.textStrong]}>
+                {translate('sessionVisibilityChoice.question')}
+              </Text>
+              <Text style={[styles.textMicroSupporting, styles.mt1]}>
+                {translate('privacyScreen.newSessionVisibility.description')}
+              </Text>
+              <SessionVisibilityChoice
+                value={displayDefaultVisibility}
+                onChange={onChangeDefaultVisibility}
+                accessibilityLabel={translate(
+                  'sessionVisibilityChoice.question',
+                )}
+                style={styles.mt3}
+              />
+            </View>
             <OfflineWithFeedback
               pendingAction={privacyMetadata?.hideFromAll?.pendingAction}
               errors={privacyMetadata?.hideFromAll?.errors}

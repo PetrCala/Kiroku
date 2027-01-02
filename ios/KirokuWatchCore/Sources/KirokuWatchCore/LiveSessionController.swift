@@ -135,7 +135,7 @@ public final class LiveSessionController {
     /// duplicate); otherwise mints a fresh session with `newId`. Returns the
     /// session to POST as the start of the session.
     ///   - schemaV2: when minting a fresh session, make it a Sessions v2 one
-    ///     (the phone's `SESSIONS_V2_SCHEMA` flag, bridged as `sessionsV2Schema`).
+    ///     (the phone's `sessionsV2Schema`, from its credential push).
     ///   - visibility: the visibility of a fresh Sessions v2 session, `nil` to
     ///     leave it to the server, which applies the user's own default.
     @discardableResult

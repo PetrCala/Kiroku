@@ -235,14 +235,9 @@ export async function readPersistedFeatureFlags(page: Page): Promise<unknown> {
 
 /**
  * The flags that keep a session on the legacy write path: whole-session
- * `POST /v1/sessions/update`, with drinks in `drinks` rather than `entries`.
- * Both are needed. `SESSIONS_V2_SCHEMA` alone still writes whole sessions, but
- * their drinks move to `entries`.
+ * `POST /v1/sessions/update`, with no ops.
  */
-export const LEGACY_SESSION_FLAGS = {
-  SESSION_OPS: false,
-  SESSIONS_V2_SCHEMA: false,
-};
+export const LEGACY_SESSION_FLAGS = {SESSION_OPS: false};
 
 /**
  * Open Home with `flags` served as the only remote overrides, so the dev RTDB's

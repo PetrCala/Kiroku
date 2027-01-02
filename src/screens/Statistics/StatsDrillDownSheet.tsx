@@ -178,9 +178,7 @@ function StatsDrillDownSheet() {
               // edit from here routed delete through that unsupported path and
               // froze the Statistics screen on return.
               <DrinkingSessionOverview
-                sessionId={item.sessionId}
                 session={item.session}
-                readOnly
                 drinkProfile={drinkProfile}
               />
             )}

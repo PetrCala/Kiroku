@@ -56,7 +56,7 @@ The server decides, the app only draws.
 
 Logging a drink comes first. The row never sits above the calendar, the live card or an invite, and the plus button stays where it is, over everything.
 
-**Where.** After the second session in the feed. Sessions had together (`docs/joined-sessions.md`) are one card there and count as one. With fewer sessions it goes after the last one, and with none right under the calendar. While the feed is switched off it goes under the calendar. When there are fewer than two sessions and older ones are still on their way, the row waits for them, so they don't push it down.
+**Where.** After the second session in the feed. Sessions had together (`docs/joined-sessions.md`) are one card there and count as one. With fewer sessions it goes after the last one, and with none right under the calendar. When there are fewer than two sessions and older ones are still on their way, the row waits for them, so they don't push it down.
 
 **Not at all:**
 
@@ -70,8 +70,6 @@ Logging a drink comes first. The row never sits above the calendar, the live car
 | the row is resting                             | see below                                              |
 
 **Resting.** A row nobody touches turns into noise. After five days on which it was on screen without a tap or a swipe, it stays away for the next 14 days, then starts over. On the fifth day itself it stays where it is. Any use of it starts the count again, and the day of the use doesn't count. A day counts once, however often Home was opened. This is kept on the device (`ONYXKEYS.FRIEND_SUGGESTIONS_PACING`).
-
-Without the feed no days are counted, so the row under the calendar never rests. A plain scroll doesn't tell what's in view, and the feed is on for everyone, so measuring it there isn't worth it.
 
 **Fresh people.** The app asks once a day, when Home comes into view, and draws the stored answer until then. While the row rests, is hidden or is off, it doesn't ask. A read that failed is tried again after ten minutes at the earliest, the next time Home comes into view. The privacy page asks too when it's opened, if the device has no answer yet or its answer says "off": whether suggestions are switched off comes only with the answer, and it may have been changed on another device.
 

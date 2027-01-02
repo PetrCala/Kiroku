@@ -128,10 +128,8 @@ type Update = {onyxMethod: string; key: string; value: unknown};
 export const FLAGS = {
   GROUPS: true,
   SHARED_SESSIONS: true,
-  SESSION_FEED: true,
-  // Shared sessions only count with these two on as well.
+  // Shared sessions only count with this on as well.
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
 };
 
 export const CODE = 'abcdefgh23';

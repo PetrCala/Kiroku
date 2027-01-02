@@ -271,9 +271,6 @@ jest.mock('@components/Items/MonthlyOverviewCard', () => ({
 jest.mock('@components/FriendSuggestions/FriendSuggestionsRow', () =>
   mockNothing(),
 );
-jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
-  mockNothing(),
-);
 jest.mock('@components/LateDrinksCard', () => mockNothing());
 jest.mock('@components/LiveSessionCard', () => mockNothing());
 jest.mock('@components/Nearby/NearbyCard', () => mockNothing());
@@ -472,7 +469,7 @@ async function renderHome(isPlanOn: boolean): Promise<void> {
     Onyx.set(ONYXKEYS.CONFIG, {
       app_settings: {},
       maintenance: {maintenance_mode: false},
-      feature_flags: {KIROKU_PLUS: isPlanOn, SESSION_FEED: true},
+      feature_flags: {KIROKU_PLUS: isPlanOn},
     }),
   );
   const props = {

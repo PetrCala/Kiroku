@@ -138,7 +138,7 @@ type SessionFeedProps = {
 };
 
 /**
- * Home's scroll container while the feed is on (RFC §10, decision 15): one
+ * Home's scroll container (RFC §10, decision 15): one
  * virtualised list whose header is everything Home showed before (the live
  * card, then the calendar) and whose rows are the user's and their friends'
  * sessions, newest first (docs/session-feed.md, 8.2). Without any there's only

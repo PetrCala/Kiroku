@@ -15,35 +15,25 @@ import type {Preferences, SessionVisibility} from '@src/types/onyx';
 const {FRIENDS, PRIVATE} = CONST.SESSION.VISIBILITY;
 
 describe('getFeedIntroState', () => {
-  it('shows neither the feed nor the screen with the flag off', () => {
-    expect(getFeedIntroState(false, {})).toEqual({
-      isFeedShown: false,
-      isFeedIntroDue: false,
-    });
-    expect(getFeedIntroState(false, {feed_intro_seen_at: 1})).toEqual({
-      isFeedShown: false,
-      isFeedIntroDue: false,
-    });
-  });
-
   it('keeps the feed and holds the screen while preferences load', () => {
-    expect(getFeedIntroState(true, undefined)).toEqual({
+    expect(getFeedIntroState(undefined)).toEqual({
       isFeedShown: true,
       isFeedIntroDue: false,
     });
   });
 
   it('puts the screen before the feed for someone who has not seen it', () => {
-    expect(getFeedIntroState(true, {})).toEqual({
+    expect(getFeedIntroState({})).toEqual({
       isFeedShown: false,
       isFeedIntroDue: true,
     });
   });
 
   it('shows the feed once the screen has been seen, on any device', () => {
-    expect(
-      getFeedIntroState(true, {feed_intro_seen_at: 1_765_000_000}),
-    ).toEqual({isFeedShown: true, isFeedIntroDue: false});
+    expect(getFeedIntroState({feed_intro_seen_at: 1_765_000_000})).toEqual({
+      isFeedShown: true,
+      isFeedIntroDue: false,
+    });
   });
 });
 

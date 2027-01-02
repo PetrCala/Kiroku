@@ -34,10 +34,8 @@ export const NAMES: Record<string, string> = {
 /** Remote flag overrides served on app open. They replace the dev database's. */
 export const FLAGS: Record<string, boolean> = {
   JOINED_SESSIONS: true,
-  SESSION_FEED: true,
-  // Joined sessions only count with these two on as well.
+  // Joined sessions only count with this on as well.
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
   // On in test builds, and they'd put doors of their own on the same screens.
   SHARED_SESSIONS: false,
   GROUPS: false,

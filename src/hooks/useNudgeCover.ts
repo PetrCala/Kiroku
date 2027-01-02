@@ -15,7 +15,6 @@ import type {
   UserDataList,
 } from '@src/types/onyx';
 import {isEmptyObject} from '@src/types/utils/EmptyObject';
-import useFeatureFlag from './useFeatureFlag';
 import useHasReadOnyx from './useHasReadOnyx';
 import useJoinedSessionsEnabled from './useJoinedSessionsEnabled';
 import useMorningRecapEnabled from './useMorningRecapEnabled';
@@ -37,7 +36,7 @@ const hasLateDrinksSelector = (rejections: OnyxEntry<SessionOpRejectionList>) =>
   !!getLateDrinkOffer(rejections);
 
 const isFeedIntroDueSelector = (preferences: OnyxEntry<Preferences>) =>
-  getFeedIntroState(true, preferences).isFeedIntroDue;
+  getFeedIntroState(preferences).isFeedIntroDue;
 
 type NudgeCover = {
   /**
@@ -59,7 +58,6 @@ type NudgeCover = {
 function useNudgeCover(): NudgeCover {
   const {auth} = useFirebase();
   const uid = auth?.currentUser?.uid;
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const areSharedSessionsOn = useSharedSessionsEnabled();
   const areJoinedSessionsOn = useJoinedSessionsEnabled();
   const isRecapOn = useMorningRecapEnabled();
@@ -122,7 +120,7 @@ function useNudgeCover(): NudgeCover {
     getPendingJoinedInvites(joinedInvites, now).length > 0;
   return {
     isHomeAsking:
-      (isFeedEnabled && isFeedIntroDue) ||
+      isFeedIntroDue ||
       (areSharedSessionsOn && (hasInvite || hasLateDrinks)) ||
       hasJoinedInvite ||
       (isRecapOn && (hasRecapOpened || hasRecapBar)),

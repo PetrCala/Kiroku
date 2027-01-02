@@ -2,13 +2,12 @@
 
 /**
  * The sheet a day opens in the enlarged calendar: your own sessions as the
- * cards of the Home feed with `SESSION_FEED` on, the older rows otherwise.
+ * cards of the Home feed, a friend's as rows.
  */
 import {act, render, screen} from '@testing-library/react-native';
 import React from 'react';
 import Onyx from 'react-native-onyx';
 import DayDrillDownSheet from '@components/SessionsCalendar/DayDrillDownSheet';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
@@ -22,7 +21,7 @@ type MockProps = {children?: React.ReactNode};
 
 jest.mock('@hooks/useFeatureFlag', () => ({
   __esModule: true,
-  default: jest.fn(() => true),
+  default: () => true,
 }));
 jest.mock('@hooks/useLocalize', () => ({
   __esModule: true,
@@ -73,10 +72,6 @@ jest.mock('@components/DeletedSessionBar', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@components/SwipeToRevealRow/openSwipeRow', () => ({
-  __esModule: true,
-  closeOpenSwipeRow: () => undefined,
-}));
 jest.mock('@components/SessionMenu/useSessionMenu', () => ({
   __esModule: true,
   default: () => ({openMenu: () => undefined, menu: null}),
@@ -90,14 +85,8 @@ jest.mock('@components/DrinkingSessionOverview', () => {
   const {Text} = jest.requireActual<{Text: React.ElementType}>('react-native');
   return {
     __esModule: true,
-    default: ({
-      sessionId,
-      readOnly,
-    }: {
-      sessionId: string;
-      readOnly: boolean;
-    }) => (
-      <Text testID="row">{`${sessionId}${readOnly ? ' read-only' : ''}`}</Text>
+    default: ({session}: {session: {name?: string}}) => (
+      <Text testID="row">{session.name}</Text>
     ),
   };
 });
@@ -160,7 +149,6 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
-  jest.mocked(useFeatureFlag).mockReturnValue(true);
   await act(async () => {
     await Onyx.clear();
   });
@@ -191,16 +179,9 @@ it('has the running session with its live copy, on its own day only', async () =
   expect(texts('card')).toEqual(['Bar', 'Lunch']);
 });
 
-it("keeps the older rows for a friend's day", async () => {
+it("shows a friend's day as rows", async () => {
   await open('2026-12-11', {isOwn: false});
   expect(texts('card')).toEqual([]);
-  expect(texts('row')).toEqual(['lunch read-only', 'bar read-only']);
+  expect(texts('row')).toEqual(['Lunch', 'Bar']);
   expect(screen.getByText('12-11')).toBeTruthy();
-});
-
-it('keeps them for your own while the feed is off', async () => {
-  jest.mocked(useFeatureFlag).mockReturnValue(false);
-  await open('2026-12-11');
-  expect(texts('card')).toEqual([]);
-  expect(texts('row')).toEqual(['lunch', 'bar']);
 });

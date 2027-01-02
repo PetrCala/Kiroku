@@ -3,13 +3,10 @@ import {test, expect} from '../fixtures/auth';
 import {HomePage} from '../pages/HomePage';
 import {SessionPage} from '../pages/SessionPage';
 import {trackErrors} from '../fixtures/consoleErrors';
-import {hasE2EHooks} from '../fixtures/e2eHooks';
 
 /**
  * The capture screen: what a schema 2 session's live and edit screen looks
- * like once the capture UI is on (`SESSIONS_V2_SCHEMA`). The flag ships off,
- * so each test turns it on for its page load through the dev hooks and skips
- * on builds without them.
+ * like. Tagged `@dev-build`, so the web canary leaves it out.
  *
  * Every test discards the session it starts, so the test account does
  * not accumulate sessions.
@@ -24,13 +21,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
 
@@ -115,13 +105,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
     await expect(session.addTab()).toHaveAttribute('aria-selected', 'true');
@@ -190,13 +173,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
 
@@ -275,13 +251,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
     const drinkKey = await session.selectedDrinkKey();
@@ -353,13 +322,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
     const drinkKey = await session.selectedDrinkKey();
@@ -426,13 +388,6 @@ test.describe('session capture screen', {tag: '@dev-build'}, () => {
 
     await homePage.goto();
     await expect(homePage.screen()).toBeVisible();
-    test.skip(
-      !(await hasE2EHooks(authedPage)),
-      'Needs a dev build (npm run web or a preview channel): the page hooks are __DEV__ only.',
-    );
-    await authedPage.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
 
     await session.startLiveSession();
     const drinkKey = await session.selectedDrinkKey();

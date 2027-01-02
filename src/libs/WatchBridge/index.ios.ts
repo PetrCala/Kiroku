@@ -226,9 +226,7 @@ async function pushCredentialToWatch(): Promise<void> {
     }
     const standalone = WatchLink.isStandalone();
     const linkCode = WatchLink.getLinkCode(user);
-    const sessionsV2Schema = FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA');
-    const watchRebuild =
-      sessionsV2Schema && FeatureFlags.isEnabled('WATCH_REBUILD');
+    const watchRebuild = FeatureFlags.isEnabled('WATCH_REBUILD');
     const sessions = omitHeldSession(sessionsByUser, heldSessionDelete)?.[
       user.uid
     ];
@@ -263,7 +261,9 @@ async function pushCredentialToWatch(): Promise<void> {
       uid: user.uid,
       expiresAt: new Date(result.expirationTime).getTime(),
       apiEnv: getKirokuApiEnv(),
-      sessionsV2Schema,
+      // Always true. The watch still asks: without it a session it starts on
+      // its own is a legacy one, and the rebuilt screens stay off.
+      sessionsV2Schema: true,
       watchRebuild,
       ...(ongoingSessionJson ? {ongoingSession: ongoingSessionJson} : {}),
       ...(profileJson ? {profile: profileJson} : {}),

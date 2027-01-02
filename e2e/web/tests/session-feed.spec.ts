@@ -9,12 +9,11 @@ import {overrideRemoteFeatureFlags} from '../fixtures/featureFlags';
 type OnyxUpdate = {onyxMethod: string; key: string; value: unknown};
 
 /**
- * The Home session feed (docs/session-feed.md): with the `SESSION_FEED` flag on,
- * Home lists the user's and their friends' sessions below the calendar, newest
+ * The Home session feed (docs/session-feed.md): Home lists the user's and their friends' sessions below the calendar, newest
  * first. The user's own page in from `GET /v1/users/:uid/sessions?limit=`,
  * friends' from `GET /v1/feed`, and the user's running session joins when it
- * ends. The spec sets the flag itself, through a remote override injected into
- * the app-open response (never written to the shared dev RTDB).
+ * ends. The spec shapes what the app boots with through the app-open response,
+ * which also drops the dev RTDB's flag overrides.
  * Self-cleaning: the session it saves is deleted at the end.
  */
 
@@ -158,20 +157,6 @@ function recordSessionsPageRequests(page: Page): Request[] {
 }
 
 test.describe('home session feed', () => {
-  test('is absent while the flag is off', async ({authedPage}) => {
-    const errors = trackErrors(authedPage);
-    const homePage = new HomePage(authedPage);
-    await overrideRemoteFeatureFlags(authedPage, {SESSION_FEED: false});
-
-    await homePage.goto();
-    await expect(homePage.screen()).toBeVisible();
-    await expect(homePage.feed()).toHaveCount(0);
-
-    expect(errors, `Unexpected console errors:\n${errors.join('\n')}`).toEqual(
-      [],
-    );
-  });
-
   test('pages your sessions in, and a running one joins once it ends', async ({
     authedPage,
     sessionCleanup,
@@ -183,7 +168,7 @@ test.describe('home session feed', () => {
     let isSnapshotEmptied = true;
     await overrideRemoteFeatureFlags(
       authedPage,
-      {SESSION_FEED: true},
+      {},
       {
         transformOnyxData: updates =>
           withoutFriends(
@@ -256,7 +241,7 @@ test.describe('home session feed', () => {
     const feedRequests = await serveFriendSession(authedPage);
     await overrideRemoteFeatureFlags(
       authedPage,
-      {SESSION_FEED: true},
+      {},
       {transformOnyxData: withOneFriend},
     );
 

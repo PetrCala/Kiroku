@@ -30,8 +30,6 @@ function UsualDrinksForm() {
   const {translate} = useLocalize();
   const usualDrinks = useUsualDrinks();
   const sessions = useCurrentUserDrinkingSessions();
-  // The picker shows servings by the same flag.
-  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   // What the screen opened with. A change is measured from here, also when a
   // session is logged or the pick is saved on another device meanwhile.
   const [startingPick] = useState(() =>
@@ -48,7 +46,6 @@ function UsualDrinksForm() {
     getUsualDrinksFromSettings(value, {
       usualDrinks,
       startingPick,
-      hasServings,
       now,
     });
 

@@ -35,7 +35,7 @@ import {SessionPage} from '../pages/SessionPage';
  * idempotency key, and the client's op coalescing.
  *
  * The specs drive `sendSessionOp` through the dev-only page hooks. Those that
- * depend on the flags start with both session flags off (`bootOnLegacyFlags`)
+ * depend on the flags start with session ops off (`bootOnLegacyFlags`)
  * and switch on what they need for the page load only, so neither the build's
  * defaults nor the dev backend's overrides matter. They need a dev build
  * (`npm run web` or a preview channel) and a kiroku-api that has the ops
@@ -78,9 +78,9 @@ async function bootWithSessionOps(page: Page): Promise<Response> {
 }
 
 /**
- * `bootWithSessionOps` with both session flags off in the served config, so a
- * session is a legacy one until a spec asks for more, whatever the build's
- * defaults and the shared database say. The server-time specs don't use this:
+ * `bootWithSessionOps` with session ops off in the served config and switched
+ * on for this page load, whatever the build's defaults and the shared database
+ * say. The server-time specs don't use this:
  * serving the app open through a route would spoil the request timing they
  * measure.
  */
@@ -298,7 +298,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
     await expect.poll(() => getQueuedSessionOps(page)).toEqual([]);
   });
 
-  test('drops a rejected op with its failure data, and a session save queued behind it still goes through', async ({
+  test('drops a rejected op with its failure data, and the end of the session queued behind it still goes through', async ({
     authedPage: page,
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
@@ -315,7 +315,7 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
       await expect(session.saveButton()).toBeEnabled();
       await expect.poll(() => getQueuedRequests(page)).toEqual([]);
 
-      // Offline: an op the server doesn't implement yet, then the save.
+      // Offline: an op the server doesn't implement yet, then the session's end.
       // `claim_entry` is a shared-session op, so it stays "not implemented"
       // now that W2 applies the solo ops (`add_entry` among them).
       await setForceOffline(page, true);
@@ -324,16 +324,20 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
         {sessionId, type: 'claim_entry', payload: {entryId: 'e2e-entry'}},
         markerData(),
       );
-      expect(await getOnyxValue(page, OP_MARKER_KEY)).toEqual({
-        state: 'pending',
-      });
-      await session.saveButton().click();
-      await session.summaryScreen().waitFor({state: 'visible'});
       await expect
-        .poll(async () =>
-          (await getQueuedRequests(page)).map(request => request.command),
-        )
-        .toEqual([SESSION_OP_COMMAND, 'UpdateSession']);
+        .poll(() => getOnyxValue(page, OP_MARKER_KEY))
+        .toEqual({state: 'pending'});
+      await session.saveButton().click();
+      await session.endConfirmButton().click();
+      await session.summaryScreen().waitFor({state: 'visible'});
+      const queuedTypes = async () =>
+        (await getQueuedRequests(page)).map(request => request.data?.type);
+      await expect.poll(queuedTypes).toContain('end');
+      // The rejected op is at the head, with the end of the session behind it.
+      expect((await queuedTypes())[0]).toBe('claim_entry');
+      expect(
+        (await getQueuedRequests(page)).map(request => request.command),
+      ).not.toContain('UpdateSession');
 
       const opAnswers: Response[] = [];
       page.on('response', response => {
@@ -343,7 +347,9 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
       });
       const saved = page.waitForResponse(
         response =>
-          response.url().includes('/v1/sessions/update') && response.ok(),
+          isSessionOpRequest(response.request()) &&
+          opBody(response.request()).type === 'end' &&
+          response.ok(),
         {timeout: 30_000},
       );
       const reconnectedAt = Date.now();
@@ -353,14 +359,17 @@ test.describe('session ops: the ops endpoint', {tag: '@dev-build'}, () => {
 
       // The server rejected the op every time it saw it, and never under
       // another key.
-      expect(opAnswers.length).toBeGreaterThan(0);
-      for (const answer of opAnswers) {
+      const rejections = opAnswers.filter(
+        answer => opBody(answer.request()).type === 'claim_entry',
+      );
+      expect(rejections.length).toBeGreaterThan(0);
+      for (const answer of rejections) {
         expect(answer.status()).toBe(422);
         expect(answer.request().headers()['idempotency-key']).toBe(opId);
       }
       test.info().annotations.push({
         type: 'rejected op',
-        description: `${opAnswers.length} attempt(s); the save went out ${stalledFor} ms after reconnecting`,
+        description: `${rejections.length} attempt(s); the end went out ${stalledFor} ms after reconnecting`,
       });
 
       // Dropped, with its failure data applied, not retried forever.
@@ -547,21 +556,12 @@ test.describe('session ops: coalescing', {tag: '@dev-build'}, () => {
 });
 
 /**
- * W2's solo write path: with `SESSION_OPS` and `SESSIONS_V2_SCHEMA` both on, a
- * whole session driven through the UI goes out as ops and never as a
+ * W2's solo write path: with `SESSION_OPS` on, a whole session driven through the UI goes out as ops and never as a
  * whole-session upsert. Needs a kiroku-api that APPLIES the solo ops
  * (kiroku-api#157); against an older backend the `start` op is answered "not
  * implemented" and the spec skips.
  */
 test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
-  /** Boot with both W2 flags on. */
-  async function bootWithSoloOps(page: Page): Promise<void> {
-    await bootOnLegacyFlags(page);
-    await page.evaluate(() => {
-      window.kirokuE2E?.setFeatureFlag('SESSIONS_V2_SCHEMA', true);
-    });
-  }
-
   /** The op envelopes that reached the server, in order. */
   function opTypes(requests: Array<{postDataJSON: () => unknown}>): string[] {
     return requests.map(
@@ -574,7 +574,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
-    await bootWithSoloOps(page);
+    await bootOnLegacyFlags(page);
 
     const sentOps = recordSessionOpRequests(page);
     const upserts: string[] = [];
@@ -621,6 +621,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
         {timeout: 30_000},
       );
       await session.saveButton().click();
+      await session.endConfirmButton().click();
       await session.summaryScreen().waitFor({state: 'visible'});
       const endResponse = await ended;
       expect(endResponse.status()).toBe(200);
@@ -657,7 +658,7 @@ test.describe('session ops: the solo write path', {tag: '@dev-build'}, () => {
   }) => {
     test.setTimeout(SESSION_TEST_TIMEOUT_MS);
     const session = new SessionPage(page);
-    await bootWithSoloOps(page);
+    await bootOnLegacyFlags(page);
 
     const started = waitForOpResponse(page);
     await session.startLiveSession();

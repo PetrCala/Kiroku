@@ -297,7 +297,7 @@ Petr picked them over shared sessions on 2026-12-27. Removing the shared model i
 ## 10. What it needs while it's on
 
 1. The API on the environment. Production has it since 2026-12-29.
-2. `SESSION_OPS` and `SESSIONS_V2_SCHEMA` on. A session stored the old way can't be linked, and isn't offered.
+2. `SESSION_OPS` on. A session stored the old way can't be linked, and isn't offered.
 
 **One known gap:** an invite to somebody whose app is older than the flag sends a push that leads nowhere for them until they update.
 

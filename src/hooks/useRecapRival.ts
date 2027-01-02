@@ -10,7 +10,6 @@ import type {
   PushNotificationPrompt,
 } from '@src/types/onyx';
 import useCurrentUserPreferences from './useCurrentUserPreferences';
-import useFeatureFlag from './useFeatureFlag';
 import useHasReadOnyx from './useHasReadOnyx';
 import useOnboardingFlow from './useOnboardingFlow';
 import useTermsReConsent from './useTermsReConsent';
@@ -59,7 +58,6 @@ function useRecapRival(isOverHome: boolean): RecapRival {
   const {isReady: areTermsReady, shouldPrompt: shouldAskForTerms} =
     useTermsReConsent();
   const preferences = useCurrentUserPreferences();
-  const isFeedEnabled = useFeatureFlag('SESSION_FEED');
   const [isModalComing] = useOnyx(ONYXKEYS.MODAL, {
     selector: isModalComingSelector,
     canBeMissing: true,
@@ -101,7 +99,7 @@ function useRecapRival(isOverHome: boolean): RecapRival {
       return 'prompt';
     }
     // Home shows it in a modal of React Native's own, which reports nothing.
-    if (getFeedIntroState(isFeedEnabled, preferences).isFeedIntroDue) {
+    if (getFeedIntroState(preferences).isFeedIntroDue) {
       return 'feedIntro';
     }
     return undefined;

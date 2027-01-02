@@ -87,17 +87,14 @@ type SettingsPickOptions = {
 };
 
 type SaveOptions = {
-  /** What is saved, as `useUsualDrinks` returns it */
-  usualDrinks: UsualDrinks | undefined;
-
-  /** Whether the picker shows servings, which `SESSIONS_V2_SCHEMA` decides */
-  hasServings: boolean;
-
   /** When the user saved (ms), by the device's clock like a session's id */
   now?: number;
 };
 
 type SettingsSaveOptions = SaveOptions & {
+  /** What is saved, as `useUsualDrinks` returns it */
+  usualDrinks: UsualDrinks | undefined;
+
   /** The pick the screen opened with (`getSettingsPick`) */
   startingPick: UsualDrinksPick;
 };
@@ -288,20 +285,15 @@ function toUsualServings(
 /**
  * What the onboarding step saves, "Skip" included: the step asks for the
  * order, so it's an answer either way.
- *
- * Without servings in the picker, the saved ones stay as they are. The pick
- * still holds some, the local pours among them, but nobody saw those.
  */
 function getUsualDrinksFromOnboarding(
   {order, servings}: UsualDrinksPick,
-  {usualDrinks, hasServings, now = Date.now()}: SaveOptions,
+  {now = Date.now()}: SaveOptions = {},
 ): UsualDrinks {
   return {
     order: [...order],
     order_at: now,
-    servings: hasServings
-      ? toUsualServings(order, key => servings[key])
-      : [...(usualDrinks?.servings ?? [])],
+    servings: toUsualServings(order, key => servings[key]),
   };
 }
 
@@ -320,12 +312,7 @@ function getUsualDrinksFromOnboarding(
  */
 function getUsualDrinksFromSettings(
   {order, servings}: UsualDrinksPick,
-  {
-    usualDrinks,
-    hasServings,
-    startingPick,
-    now = Date.now(),
-  }: SettingsSaveOptions,
+  {usualDrinks, startingPick, now = Date.now()}: SettingsSaveOptions,
 ): UsualDrinks {
   const storedServings = usualDrinks?.servings ?? [];
   const isSameOrder =
@@ -346,13 +333,11 @@ function getUsualDrinksFromSettings(
   return {
     order: isSameOrder ? [...(usualDrinks?.order ?? [])] : [...order],
     order_at: isSameOrder ? (usualDrinks?.order_at ?? 0) : now,
-    servings: hasServings
-      ? toUsualServings(drinkKeys, key =>
-          isServingFromHere(key)
-            ? servings[key]
-            : getUsualServing(usualDrinks, key),
-        )
-      : [...storedServings],
+    servings: toUsualServings(drinkKeys, key =>
+      isServingFromHere(key)
+        ? servings[key]
+        : getUsualServing(usualDrinks, key),
+    ),
   };
 }
 

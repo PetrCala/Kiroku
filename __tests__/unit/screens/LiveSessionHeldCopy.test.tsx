@@ -143,10 +143,6 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   __esModule: true,
   default: () => mockPreferences,
 }));
-jest.mock('@hooks/useShouldShowCaptureUI', () => ({
-  __esModule: true,
-  default: () => false,
-}));
 jest.mock('@hooks/useSingleExecution', () => ({
   __esModule: true,
   default: () => ({singleExecution: (action: () => void) => action}),
@@ -464,7 +460,7 @@ beforeEach(async () => {
     [ONYXKEYS.SESSION]: {authToken: 'tok'},
     [ONYXKEYS.CREDENTIALS]: {},
     [ONYXKEYS.CONFIG]: {
-      feature_flags: {SESSION_OPS: false, SESSIONS_V2_SCHEMA: false},
+      feature_flags: {SESSION_OPS: false},
     },
     // A live session this client has open, as the last snapshot listed it.
     [ONYXKEYS.ONGOING_SESSION_DATA]: live,

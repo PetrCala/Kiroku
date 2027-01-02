@@ -3,8 +3,8 @@
 
 /**
  * `JOINED_SESSIONS` is on for every install, and counts only while
- * `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too: a round is an op, and it
- * names drinks by their id. Runs against real Onyx, like the other flag tests.
+ * `SESSION_OPS` is on too: a round is an op. Runs against real Onyx, like the
+ * other flag tests.
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
@@ -24,7 +24,6 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 type Flags = {
   JOINED_SESSIONS: boolean;
   SESSION_OPS: boolean;
-  SESSIONS_V2_SCHEMA: boolean;
 };
 
 async function setFlags(flags: Flags): Promise<void> {
@@ -38,16 +37,12 @@ async function setFlags(flags: Flags): Promise<void> {
   });
 }
 
-// All eight combinations of the three flags; only the all-on one enables.
-const COMBINATIONS: Array<[boolean, boolean, boolean]> = [
-  [false, false, false],
-  [false, false, true],
-  [false, true, false],
-  [false, true, true],
-  [true, false, false],
-  [true, false, true],
-  [true, true, false],
-  [true, true, true],
+// All four combinations of the two flags; only the all-on one enables.
+const COMBINATIONS: Array<[boolean, boolean]> = [
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
 ];
 
 beforeAll(() => {
@@ -90,7 +85,6 @@ describe('the JOINED_SESSIONS defaults', () => {
       await setFlags({
         JOINED_SESSIONS: false,
         SESSION_OPS: true,
-        SESSIONS_V2_SCHEMA: true,
       });
       expect(isJoinedSessionsEnabled()).toBe(false);
     },
@@ -99,16 +93,13 @@ describe('the JOINED_SESSIONS defaults', () => {
 
 describe('isJoinedSessionsEnabled', () => {
   it.each(COMBINATIONS)(
-    'JOINED_SESSIONS %s, SESSION_OPS %s, SESSIONS_V2_SCHEMA %s',
-    async (joinedSessions, sessionOps, schemaV2) => {
+    'JOINED_SESSIONS %s, SESSION_OPS %s',
+    async (joinedSessions, sessionOps) => {
       await setFlags({
         JOINED_SESSIONS: joinedSessions,
         SESSION_OPS: sessionOps,
-        SESSIONS_V2_SCHEMA: schemaV2,
       });
-      expect(isJoinedSessionsEnabled()).toBe(
-        joinedSessions && sessionOps && schemaV2,
-      );
+      expect(isJoinedSessionsEnabled()).toBe(joinedSessions && sessionOps);
     },
   );
 
@@ -116,14 +107,12 @@ describe('isJoinedSessionsEnabled', () => {
     await setFlags({
       JOINED_SESSIONS: true,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     expect(isJoinedSessionsEnabled()).toBe(true);
 
     await setFlags({
       JOINED_SESSIONS: false,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     expect(isJoinedSessionsEnabled()).toBe(false);
   });
@@ -131,16 +120,15 @@ describe('isJoinedSessionsEnabled', () => {
 
 describe('useJoinedSessionsEnabled', () => {
   it.each(COMBINATIONS)(
-    'JOINED_SESSIONS %s, SESSION_OPS %s, SESSIONS_V2_SCHEMA %s',
-    async (joinedSessions, sessionOps, schemaV2) => {
+    'JOINED_SESSIONS %s, SESSION_OPS %s',
+    async (joinedSessions, sessionOps) => {
       await setFlags({
         JOINED_SESSIONS: joinedSessions,
         SESSION_OPS: sessionOps,
-        SESSIONS_V2_SCHEMA: schemaV2,
       });
       const {result} = renderHook(() => useJoinedSessionsEnabled());
       await waitFor(() =>
-        expect(result.current).toBe(joinedSessions && sessionOps && schemaV2),
+        expect(result.current).toBe(joinedSessions && sessionOps),
       );
     },
   );
@@ -149,7 +137,6 @@ describe('useJoinedSessionsEnabled', () => {
     await setFlags({
       JOINED_SESSIONS: true,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     const {result} = renderHook(() => useJoinedSessionsEnabled());
     await waitFor(() => expect(result.current).toBe(true));
@@ -157,7 +144,6 @@ describe('useJoinedSessionsEnabled', () => {
     await setFlags({
       JOINED_SESSIONS: false,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     await waitFor(() => expect(result.current).toBe(false));
   });

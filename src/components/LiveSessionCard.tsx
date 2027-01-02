@@ -11,7 +11,6 @@ import useCurrentUserPreferences from '@hooks/useCurrentUserPreferences';
 import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useOwnDayStartHour from '@hooks/useOwnDayStartHour';
-import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
 import useUsualDrinks from '@hooks/useUsualDrinks';
@@ -20,6 +19,7 @@ import DrinkData from '@libs/DrinkData';
 import * as DSUtils from '@libs/DrinkingSessionUtils';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {rankQuickAdd} from '@libs/DrinkRanking';
+import {isSchemaV2Session} from '@libs/SessionEntries';
 import {getLatestServings} from '@libs/ServingHistory';
 import {getQuickAddServing, getServingOverrides} from '@libs/SessionCapture';
 import * as DS from '@userActions/DrinkingSession';
@@ -70,7 +70,8 @@ function LiveSessionCard() {
   const drinkingSessions = useCurrentUserDrinkingSessions();
   const {auth} = useFirebase();
   const isFirstRunSetupEnabled = useFeatureFlag('FIRST_RUN_SETUP');
-  const hasServings = useShouldShowCaptureUI(session);
+  // Only a schema 2 session has entries, which is where a serving is kept.
+  const hasServings = isSchemaV2Session(session);
 
   // The re-rank triggers read the latest inputs through a ref, so they don't
   // re-run on every tap (each tap changes `session`).

@@ -28,7 +28,7 @@ jest.mock('@libs/FeatureFlags', () => ({
   isEnabled: (flag: string) =>
     flag === 'JOINED_SESSIONS'
       ? mockAreJoinedSessionsOn
-      : flag === 'SESSION_OPS' || flag === 'SESSIONS_V2_SCHEMA',
+      : flag === 'SESSION_OPS',
 }));
 jest.mock('@hooks/useJoinedSessionsEnabled', () => ({
   __esModule: true,

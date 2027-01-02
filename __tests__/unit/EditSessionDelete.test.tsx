@@ -82,10 +82,6 @@ jest.mock('@hooks/useCurrentUserPreferences', () => ({
   default: () => mockPreferences,
 }));
 // The capture screen, whose second tab has the button.
-jest.mock('@hooks/useShouldShowCaptureUI', () => ({
-  __esModule: true,
-  default: () => true,
-}));
 
 jest.mock('@components/SessionDetailsWindow', () => ({
   __esModule: true,

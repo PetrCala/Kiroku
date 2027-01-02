@@ -39,7 +39,6 @@ import ScrollView from '@components/ScrollView';
 import Log from '@libs/Log';
 import DateUtils from '@libs/DateUtils';
 import Navigation from '@libs/Navigation/Navigation';
-import useShouldShowCaptureUI from '@hooks/useShouldShowCaptureUI';
 import useIsTogether from '@hooks/useIsTogether';
 import useJoinedSessionsEnabled from '@hooks/useJoinedSessionsEnabled';
 import useOpenJoinedSession from '@hooks/useOpenJoinedSession';
@@ -49,6 +48,7 @@ import useSharedSessionAccess from '@hooks/useSharedSessionAccess';
 import LeaveJoinedSessionModal from '@components/JoinedSession/LeaveJoinedSessionModal';
 import LeaveSessionModal from '@components/SharedSession/LeaveSessionModal';
 import getFormerMemberNotice from '@libs/getFormerMemberNotice';
+import {isSchemaV2Session} from '@libs/SessionEntries';
 import {getSessionDisplayName} from '@libs/SessionName';
 import {getSharedTimelineEntries} from '@libs/SharedSessionTimeline';
 import ROUTES from '@src/ROUTES';
@@ -138,10 +138,11 @@ function DrinkingSessionWindow({
   const [isEndConfirmVisible, setIsEndConfirmVisible] = useState(false);
   const [isLeaveConfirmVisible, setIsLeaveConfirmVisible] = useState(false);
   const [isLeaveJoinedVisible, setIsLeaveJoinedVisible] = useState(false);
-  // The capture screen is built on entry ids (a drink is edited, timed and
-  // removed by its id), so it shows wherever the capture UI does. Any other
-  // session keeps the screen it has always had, further down.
-  const shouldShowCaptureUI = useShouldShowCaptureUI(session);
+  // The capture screen (servings, retro-add, the timeline with per-drink edit,
+  // undo and session times) is built on entry ids: a drink is edited, timed and
+  // removed by its id. So a schema 2 session gets it. A legacy session keeps
+  // the screen it has always had, further down.
+  const shouldShowCaptureUI = isSchemaV2Session(session);
   useOpenSharedSession(sessionId, isShared && !membershipEnd);
   // Rounds go to the people this device knows are out, so it asks who that is.
   useOpenJoinedSession(session.joined_id);
@@ -723,7 +724,7 @@ function DrinkingSessionWindow({
           onBlackoutChange={(value: boolean) =>
             DS.updateBlackout(session, value)
           }
-          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE && !isShared}
+          shouldAllowDateChange={type !== CONST.SESSION.TYPES.LIVE}
           // No time-of-day row: editing it comes with the capture UI
           // (`set_times`). Without it a session keeps the whole-day shift it
           // has always had.
@@ -745,36 +746,17 @@ function DrinkingSessionWindow({
             A live session persists each drink as it's logged, so its primary
             action is "End session" (it stamps the end time); "Save" is only
             for edits of a past session, which are held until the press. */}
-        {/* A shared session is not deleted from here but left, and only its
-            admin ends it (the capture layout's rules, for when it falls back
-            to this one). */}
-        {onLeavePress ? (
-          <View style={styles.flex1}>
-            <Button
-              large
-              text={translate('sharedSessionAdmin.leave')}
-              accessibilityLabel={translate('sharedSessionAdmin.leaveSession')}
-              style={styles.buttonLarge}
-              onPress={onLeavePress}
-            />
-          </View>
-        ) : null}
-        {isShared ? null : (
-          <View style={styles.flex1}>
-            <Button
-              large
-              text={deleteSessionWording}
-              accessibilityLabel={translate(
-                'liveSessionScreen.discardSession',
-                {
-                  discardWord: deleteSessionWording,
-                },
-              )}
-              style={styles.buttonLarge}
-              onPress={handleDiscardSession}
-            />
-          </View>
-        )}
+        <View style={styles.flex1}>
+          <Button
+            large
+            text={deleteSessionWording}
+            accessibilityLabel={translate('liveSessionScreen.discardSession', {
+              discardWord: deleteSessionWording,
+            })}
+            style={styles.buttonLarge}
+            onPress={handleDiscardSession}
+          />
+        </View>
         {shouldShowFinish ? (
           <View style={styles.flex1}>
             <Button

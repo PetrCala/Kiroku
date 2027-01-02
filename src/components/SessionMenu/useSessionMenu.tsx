@@ -1,7 +1,13 @@
 import React, {useCallback, useState} from 'react';
 import type {ReactNode} from 'react';
-import type {SessionMenuTarget} from '@components/DrinkingSessionOverview/types';
+import type {DrinkingSession, DrinkingSessionId} from '@src/types/onyx';
 import SessionMenu from '.';
+
+/** The session a list's menu is about. */
+type SessionMenuTarget = {
+  sessionId: DrinkingSessionId;
+  session: DrinkingSession;
+};
 
 type UseSessionMenu = {
   /** Open the menu for a session. Keeps its identity between renders. */

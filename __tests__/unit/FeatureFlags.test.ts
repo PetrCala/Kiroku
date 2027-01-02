@@ -27,7 +27,7 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 // The flag under test: off for store installs, on for internal ones. The second
 // one is on everywhere, and checks that flags don't affect each other.
 const FLAG = 'LIVE_SESSION_LOCK_SCREEN';
-const OTHER_FLAG = 'SESSION_FEED';
+const OTHER_FLAG = 'SESSION_OPS';
 
 function configWith(featureFlags?: FeatureFlagOverrides): Config {
   return {
@@ -60,26 +60,15 @@ afterEach(() => {
 });
 
 describe('the Sessions v2 defaults', () => {
-  it.each(['SESSION_OPS', 'SESSIONS_V2_SCHEMA', 'SESSION_FEED'] as const)(
-    '%s is on for store and internal installs',
-    flag => {
-      expect(FeatureFlags.isEnabled(flag)).toBe(true);
-      FeatureFlags.setIsInternalBuild(true);
-      expect(FeatureFlags.isEnabled(flag)).toBe(true);
-    },
-  );
+  it('has session ops on for store and internal installs', () => {
+    expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(true);
+    FeatureFlags.setIsInternalBuild(true);
+    expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(true);
+  });
 
-  it('still lets a remote false switch each of them off', async () => {
-    await setConfig(
-      configWith({
-        SESSION_OPS: false,
-        SESSIONS_V2_SCHEMA: false,
-        SESSION_FEED: false,
-      }),
-    );
+  it('still lets a remote false switch them off', async () => {
+    await setConfig(configWith({SESSION_OPS: false}));
     expect(FeatureFlags.isEnabled('SESSION_OPS')).toBe(false);
-    expect(FeatureFlags.isEnabled('SESSIONS_V2_SCHEMA')).toBe(false);
-    expect(FeatureFlags.isEnabled('SESSION_FEED')).toBe(false);
   });
 });
 

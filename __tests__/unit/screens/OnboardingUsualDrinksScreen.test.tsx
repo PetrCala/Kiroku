@@ -33,11 +33,6 @@ jest.mock('@hooks/useThemeStyles', () => ({
   default: () => new Proxy({}, {get: () => ({})}),
 }));
 
-let mockHasServings = true;
-jest.mock('@hooks/useFeatureFlag', () => ({
-  __esModule: true,
-  default: (flag: string) => flag !== 'SESSIONS_V2_SCHEMA' || mockHasServings,
-}));
 let mockUsualDrinks: UsualDrinks | undefined;
 jest.mock('@hooks/useUsualDrinks', () => ({
   __esModule: true,
@@ -136,7 +131,6 @@ async function settle() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockHasServings = true;
   mockUsualDrinks = undefined;
   mockedSave.mockResolvedValue(undefined);
   mockedComplete.mockResolvedValue(undefined);
@@ -169,26 +163,6 @@ describe('the button', () => {
       order_at: expect.any(Number) as number,
       // The Czech pour. Beer is at the app's own default, so it isn't stored.
       servings: [{key: 'wine', volume_ml: 200, abv: 0.12}],
-    });
-  });
-
-  it('saves none of the servings while the picker shows none', async () => {
-    mockHasServings = false;
-    mockUsualDrinks = {
-      order: [],
-      order_at: 0,
-      servings: [{key: 'beer', volume_ml: 300, abv: 0.05}],
-    };
-    show();
-    answer({order: ['wine', 'beer']});
-
-    pressFinish();
-    await settle();
-
-    expect(mockedSave).toHaveBeenCalledWith({
-      order: ['wine', 'beer'],
-      order_at: expect.any(Number) as number,
-      servings: mockUsualDrinks.servings,
     });
   });
 

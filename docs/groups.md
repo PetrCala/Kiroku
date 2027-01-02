@@ -461,7 +461,6 @@ type GroupMonth = {
 - `GROUPS` gates every surface, every read and the join link. Off: the link says "Not available yet", as session links do.
 - **`GROUPS` has to be on by default in the build before links are shared with people who don't have the app.** Somebody who's signed out gets no remote flags, only the build's defaults. As long as groups are turned on by a remote override or an experiment, `/g/<code>` tells them that crews aren't available, and the code isn't kept through sign-up. So the order is: the build with the default on, on the web and in the stores, and only then links to people outside the app. Until then, links are for people who are signed in and have the flag.
 - The start button, the live sessions and the chips also need `SHARED_SESSIONS`.
-- The feed on the group's page also needs `SESSION_FEED`.
 - The API has no flag.
 - The link also needs the iOS association file (web deploy) and the Android manifest entry (native build).
 

@@ -6,8 +6,7 @@ import {hasE2EHooks} from '../fixtures/e2eHooks';
 import {openHomeWithRemoteFlags} from '../fixtures/featureFlags';
 
 /**
- * Sessions v2 W1 (#1664): with `SESSIONS_V2_SCHEMA` on, the default, a new
- * session is written as schema 2 (a schema marker, friends visibility) and
+ * Sessions v2 W1 (#1664): a new session is written as schema 2 (a schema marker, friends visibility) and
  * its drinks as entries, and it still round-trips through save, the summary
  * and edit exactly like a legacy session. It carries no stored name: the
  * default ("Friday evening") is worked out where the session is shown, and
@@ -24,7 +23,7 @@ type OngoingSessionLike = {
   entries?: Record<string, {key: string; count: number; source: string}>;
 };
 
-test.describe('Sessions v2 schema flag', {tag: '@dev-build'}, () => {
+test.describe('Sessions v2 schema', {tag: '@dev-build'}, () => {
   test('writes a new session as schema 2 with entries and round-trips it', async ({
     authedPage,
   }) => {

@@ -3,9 +3,8 @@
 
 /**
  * `SHARED_SESSIONS` ships off in every build, and counts only while
- * `SESSION_OPS` and `SESSIONS_V2_SCHEMA` are on too: a shared session takes
- * ops only, and ops need schema 2 entries. Runs against real Onyx, like the
- * other flag tests.
+ * `SESSION_OPS` is on too: a shared session takes ops only. Runs against real
+ * Onyx, like the other flag tests.
  */
 import {act, renderHook, waitFor} from '@testing-library/react-native';
 import Onyx from 'react-native-onyx';
@@ -26,7 +25,6 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 type Flags = {
   SHARED_SESSIONS: boolean;
   SESSION_OPS: boolean;
-  SESSIONS_V2_SCHEMA: boolean;
 };
 
 async function setFlags(flags: Flags): Promise<void> {
@@ -40,16 +38,12 @@ async function setFlags(flags: Flags): Promise<void> {
   });
 }
 
-// All eight combinations of the three flags; only the all-on one enables.
-const COMBINATIONS: Array<[boolean, boolean, boolean]> = [
-  [false, false, false],
-  [false, false, true],
-  [false, true, false],
-  [false, true, true],
-  [true, false, false],
-  [true, false, true],
-  [true, true, false],
-  [true, true, true],
+// All four combinations of the two flags; only the all-on one enables.
+const COMBINATIONS: Array<[boolean, boolean]> = [
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
 ];
 
 beforeAll(() => {
@@ -88,16 +82,13 @@ describe('the SHARED_SESSIONS defaults', () => {
 
 describe('isSharedSessionsEnabled', () => {
   it.each(COMBINATIONS)(
-    'SHARED_SESSIONS %s, SESSION_OPS %s, SESSIONS_V2_SCHEMA %s',
-    async (sharedSessions, sessionOps, schemaV2) => {
+    'SHARED_SESSIONS %s, SESSION_OPS %s',
+    async (sharedSessions, sessionOps) => {
       await setFlags({
         SHARED_SESSIONS: sharedSessions,
         SESSION_OPS: sessionOps,
-        SESSIONS_V2_SCHEMA: schemaV2,
       });
-      expect(isSharedSessionsEnabled()).toBe(
-        sharedSessions && sessionOps && schemaV2,
-      );
+      expect(isSharedSessionsEnabled()).toBe(sharedSessions && sessionOps);
     },
   );
 
@@ -105,14 +96,12 @@ describe('isSharedSessionsEnabled', () => {
     await setFlags({
       SHARED_SESSIONS: true,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     expect(isSharedSessionsEnabled()).toBe(true);
 
     await setFlags({
       SHARED_SESSIONS: false,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     expect(isSharedSessionsEnabled()).toBe(false);
   });
@@ -120,16 +109,15 @@ describe('isSharedSessionsEnabled', () => {
 
 describe('useSharedSessionsEnabled', () => {
   it.each(COMBINATIONS)(
-    'SHARED_SESSIONS %s, SESSION_OPS %s, SESSIONS_V2_SCHEMA %s',
-    async (sharedSessions, sessionOps, schemaV2) => {
+    'SHARED_SESSIONS %s, SESSION_OPS %s',
+    async (sharedSessions, sessionOps) => {
       await setFlags({
         SHARED_SESSIONS: sharedSessions,
         SESSION_OPS: sessionOps,
-        SESSIONS_V2_SCHEMA: schemaV2,
       });
       const {result} = renderHook(() => useSharedSessionsEnabled());
       await waitFor(() =>
-        expect(result.current).toBe(sharedSessions && sessionOps && schemaV2),
+        expect(result.current).toBe(sharedSessions && sessionOps),
       );
     },
   );
@@ -138,7 +126,6 @@ describe('useSharedSessionsEnabled', () => {
     await setFlags({
       SHARED_SESSIONS: true,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     const {result} = renderHook(() => useSharedSessionsEnabled());
     await waitFor(() => expect(result.current).toBe(true));
@@ -146,7 +133,6 @@ describe('useSharedSessionsEnabled', () => {
     await setFlags({
       SHARED_SESSIONS: false,
       SESSION_OPS: true,
-      SESSIONS_V2_SCHEMA: true,
     });
     await waitFor(() => expect(result.current).toBe(false));
   });

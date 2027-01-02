@@ -27,14 +27,12 @@ type Flags = {
   NEARBY_FRIENDS: boolean;
   SHARED_SESSIONS: boolean;
   SESSION_OPS: boolean;
-  SESSIONS_V2_SCHEMA: boolean;
 };
 
 const ALL_ON: Flags = {
   NEARBY_FRIENDS: true,
   SHARED_SESSIONS: true,
   SESSION_OPS: true,
-  SESSIONS_V2_SCHEMA: true,
 };
 
 const CASES: Array<[string, Flags, boolean]> = [
@@ -42,7 +40,6 @@ const CASES: Array<[string, Flags, boolean]> = [
   ['all but NEARBY_FRIENDS', {...ALL_ON, NEARBY_FRIENDS: false}, false],
   ['all but SHARED_SESSIONS', {...ALL_ON, SHARED_SESSIONS: false}, false],
   ['all but SESSION_OPS', {...ALL_ON, SESSION_OPS: false}, false],
-  ['all but SESSIONS_V2_SCHEMA', {...ALL_ON, SESSIONS_V2_SCHEMA: false}, false],
 ];
 
 /** One that puts every account in the group with the flag on. */

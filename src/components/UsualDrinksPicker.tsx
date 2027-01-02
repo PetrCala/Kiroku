@@ -2,7 +2,6 @@ import React, {useRef, useState} from 'react';
 import type {ComponentRef, Dispatch, ReactNode, SetStateAction} from 'react';
 import {StyleSheet, View} from 'react-native';
 import type {LayoutChangeEvent, StyleProp, ViewStyle} from 'react-native';
-import useFeatureFlag from '@hooks/useFeatureFlag';
 import useLocalize from '@hooks/useLocalize';
 import useTheme from '@hooks/useTheme';
 import useThemeStyles from '@hooks/useThemeStyles';
@@ -227,8 +226,6 @@ function UsualDrinksPicker({
   contentContainerStyle,
 }: UsualDrinksPickerProps) {
   const styles = useThemeStyles();
-  // A serving is only ever logged by the session screen that has servings.
-  const hasServings = useFeatureFlag('SESSIONS_V2_SCHEMA');
   const [openKeys, setOpenKeys] = useState<readonly DrinkKey[]>([]);
   // The row a tap has just opened, until it has its new height. The open rows
   // under it lay out again too, and those mustn't scroll the list.
@@ -316,7 +313,7 @@ function UsualDrinksPicker({
             key={drinkKey}
             drinkKey={drinkKey}
             isPicked={pick.order.includes(drinkKey)}
-            serving={hasServings ? pick.servings[drinkKey] : undefined}
+            serving={pick.servings[drinkKey]}
             isOpen={openKeys.includes(drinkKey)}
             onToggle={() => toggleDrink(drinkKey)}
             onToggleServing={() => toggleServing(drinkKey)}

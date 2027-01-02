@@ -2,9 +2,9 @@
 /* eslint-disable rulesdir/prefer-actions-set-data -- this test seeds the live session directly */
 
 /**
- * When Home has a place for "People you may know", with the feed and without it
+ * When Home has a place for "People you may know"
  * (docs/friend-suggestions.md, 4). What's drawn there is in
- * `FriendSuggestionsSection.test` and `SessionFeed.test`.
+ * `FriendSuggestionsRow.test` and `SessionFeed.test`.
  */
 import {act, render} from '@testing-library/react-native';
 import React from 'react';
@@ -25,7 +25,6 @@ jest.mock('react-native-onyx/dist/batch', () => ({
 
 type Place = {userID: string; isAllowed: boolean};
 const mockFeed = jest.fn<null, [Place]>(() => null);
-const mockSection = jest.fn<null, [Place]>(() => null);
 jest.mock('@components/SessionFeed', () => ({
   __esModule: true,
   default: ({
@@ -35,10 +34,6 @@ jest.mock('@components/SessionFeed', () => ({
     userID: string;
     areSuggestionsAllowed: boolean;
   }) => mockFeed({userID, isAllowed: areSuggestionsAllowed}),
-}));
-jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () => ({
-  __esModule: true,
-  default: ({userID, isAllowed}: Place) => mockSection({userID, isAllowed}),
 }));
 
 function mockNothing() {
@@ -175,10 +170,7 @@ async function renderHome(liveSession?: Partial<DrinkingSession>) {
   // eslint-disable-next-line react/jsx-props-no-spreading
   render(<HomeScreen {...props} />);
   await act(async () => {});
-  return {
-    feed: mockFeed.mock.lastCall?.at(0),
-    section: mockSection.mock.lastCall?.at(0),
-  };
+  return mockFeed.mock.lastCall?.at(0);
 }
 
 beforeAll(() => {
@@ -187,58 +179,39 @@ beforeAll(() => {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockFlags = {FRIEND_SUGGESTIONS: true, SESSION_FEED: true};
+  mockFlags = {FRIEND_SUGGESTIONS: true};
   mockPreferences = FEED_SEEN;
   mockSessions = {s1: {start_time: 1000}};
 });
 
-it('gives the feed the row, and only the feed', async () => {
-  expect(await renderHome()).toEqual({
-    feed: {userID: 'me', isAllowed: true},
-    section: undefined,
-  });
+it('gives the feed the row', async () => {
+  expect(await renderHome()).toEqual({userID: 'me', isAllowed: true});
 });
 
-it('puts the row under the calendar without the feed', async () => {
-  mockFlags = {FRIEND_SUGGESTIONS: true};
-  mockPreferences = NOT_SEEN;
-  expect(await renderHome()).toEqual({
-    feed: undefined,
-    section: {userID: 'me', isAllowed: true},
+describe('there is no place for it', () => {
+  const expectNoPlace = async (liveSession?: Partial<DrinkingSession>) => {
+    expect((await renderHome(liveSession))?.isAllowed).toBe(false);
+  };
+
+  it('with the flag off', async () => {
+    mockFlags = {};
+    await expectNoPlace();
+  });
+
+  it('while a session is live', () => expectNoPlace({ongoing: true}));
+
+  it('before the first session', () => {
+    mockSessions = {};
+    return expectNoPlace();
+  });
+
+  it('while Home is loading', () => {
+    mockSessions = undefined;
+    return expectNoPlace();
   });
 });
-
-describe.each([{SESSION_FEED: true}, {SESSION_FEED: false}])(
-  'with %p there is no place for it',
-  feedFlag => {
-    beforeEach(() => {
-      mockFlags = {FRIEND_SUGGESTIONS: true, ...feedFlag};
-    });
-    const expectNoPlace = async (liveSession?: Partial<DrinkingSession>) => {
-      const {feed, section} = await renderHome(liveSession);
-      expect((feed ?? section)?.isAllowed).toBe(false);
-    };
-
-    it('with the flag off', async () => {
-      mockFlags = {...feedFlag};
-      await expectNoPlace();
-    });
-
-    it('while a session is live', () => expectNoPlace({ongoing: true}));
-
-    it('before the first session', () => {
-      mockSessions = {};
-      return expectNoPlace();
-    });
-
-    it('while Home is loading', () => {
-      mockSessions = undefined;
-      return expectNoPlace();
-    });
-  },
-);
 
 it('waits for the feed’s one-time screen', async () => {
   mockPreferences = NOT_SEEN;
-  expect((await renderHome()).section?.isAllowed).toBe(false);
+  expect(await renderHome()).toBeUndefined();
 });

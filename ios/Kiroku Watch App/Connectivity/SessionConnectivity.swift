@@ -20,7 +20,7 @@
 //    and nothing if it isn't)
 //    idToken: String, uid: String, expiresAt: Double (epoch ms), apiEnv: String
 //    ongoingSession: String (JSON of DrinkingSession fields; absent when none)
-//    sessionsV2Schema: Bool (the phone's SESSIONS_V2_SCHEMA flag; absent = false)
+//    sessionsV2Schema: Bool (the phone sends true; absent = false)
 //    watchRebuild: Bool, profile: String (JSON; both read by WatchProfileStore)
 //    standalone: Bool (the phone's WATCH_STANDALONE flag; absent = no change)
 //    linkCode: String (swapped once for the watch's own credential)
@@ -65,9 +65,9 @@ final class SessionConnectivity: NSObject, ObservableObject, @unchecked Sendable
     /// Whether `WCSession` finished activating.
     @Published private(set) var isActivated = false
 
-    /// Whether the phone writes new sessions as Sessions v2 (its
-    /// `SESSIONS_V2_SCHEMA` flag). A session the watch starts on its own
-    /// follows the same shape, so phone and watch never disagree.
+    /// Whether the phone writes new sessions as Sessions v2, as it says in the
+    /// credential push. A session the watch starts on its own follows the same
+    /// shape, so phone and watch never disagree.
     @Published private(set) var sessionsV2Schema = false
 
     /// What the phone last said about its account.

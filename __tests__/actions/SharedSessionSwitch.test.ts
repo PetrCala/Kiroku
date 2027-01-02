@@ -54,7 +54,7 @@ jest.mock('@libs/HttpUtils', () => ({
 
 jest.mock('@libs/FeatureFlags', () => ({
   isEnabled: (flag: string) =>
-    ['SHARED_SESSIONS', 'SESSION_OPS', 'SESSIONS_V2_SCHEMA'].includes(flag),
+    ['SHARED_SESSIONS', 'SESSION_OPS'].includes(flag),
 }));
 
 jest.mock('@libs/Firebase/FirebaseApp', () => ({

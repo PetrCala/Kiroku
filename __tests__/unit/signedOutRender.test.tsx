@@ -156,9 +156,6 @@ jest.mock('@components/SessionInvitesCard', () => mockPart());
 jest.mock('@components/Nearby/NearbyCard', () => mockPart());
 jest.mock('@components/Nearby/NearbyHomeLine', () => mockPart());
 jest.mock('@components/LateDrinksCard', () => mockPart());
-jest.mock('@components/FriendSuggestions/FriendSuggestionsSection', () =>
-  mockPart(),
-);
 jest.mock('@screens/HomeScreenSkeleton', () => mockPart());
 
 beforeAll(() => {

@@ -294,9 +294,8 @@ public extension DrinkingSession {
     ///   - schemaV2: mint a Sessions v2 session (`schema_version: 2`, drinks as
     ///     entries) instead of a legacy one.
     ///     The phone tells the watch which shape to use (`sessionsV2Schema` in
-    ///     the credential push, from the `SESSIONS_V2_SCHEMA` flag). The name
-    ///     is left for the phone to fill in; the API accepts a session without
-    ///     one.
+    ///     the credential push). The name is left for the phone to fill in;
+    ///     the API accepts a session without one.
     ///   - visibility: who sees a schema 2 session: the user's own choice, or
     ///     `nil` to leave it to the server, which applies their default.
     static func newLive(

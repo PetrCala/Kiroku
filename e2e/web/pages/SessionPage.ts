@@ -596,8 +596,8 @@ export class SessionPage {
    */
   async save(): Promise<void> {
     const isEdit = await this.editScreen().isVisible();
-    // The capture screen asks before it ends a live session. Which screen a
-    // session gets depends on a flag the dev backend can override, so look.
+    // The capture screen asks before it ends a live session. A session stored
+    // the old way gets the older screen, so look.
     const asksFirst = !isEdit && (await this.detailsTab().count()) > 0;
     const saved = this.waitForSessionSave(isEdit);
     await this.saveButton().click();
@@ -650,8 +650,8 @@ export class SessionPage {
    */
   async pressDiscard(): Promise<void> {
     const isLive = await this.liveScreen().isVisible();
-    // Which screen a session gets depends on its schema and on a flag the dev
-    // backend can override, so take whichever way to discard is on screen.
+    // Which screen a session gets depends on its schema, so take whichever way
+    // to discard is on screen.
     if ((await this.detailsTab().count()) > 0) {
       await this.detailsTab().click();
       await this.discardDetailsRow().click();
