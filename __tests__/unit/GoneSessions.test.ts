@@ -9,11 +9,13 @@ import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
 import {getKirokuRoute} from '@libs/API/kirokuRoutes';
 import {READ_COMMANDS} from '@libs/API/types';
+import * as SessionWindow from '@libs/SessionWindow';
 import {
   getAnswersApplied,
   namesSession,
   withoutGoneSessions,
 } from '@libs/GoneSessions';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {UserDrinkingSessionsList} from '@src/types/onyx';
 import type Request from '@src/types/onyx/Request';
@@ -36,6 +38,8 @@ jest.mock('@libs/Firebase/FirebaseApp', () => ({
 const ME = 'me';
 const ANN = 'ann';
 const BEN = 'ben';
+const CAT = 'cat';
+const DAN = 'dan';
 const FROM = 1000;
 
 type Sessions = Record<string, {start_time?: unknown} | null>;
@@ -158,14 +162,6 @@ describe("the answer to a friend's window", () => {
     ).toBe(response.onyxData);
   });
 
-  it('leaves a session that started before the window', async () => {
-    await hold({
-      [ANN]: {inWindow: {start_time: FROM}, older: {start_time: FROM - 1}},
-    });
-
-    expect(gone(windowRead(), answer(ANN, {}))).toEqual(['inWindow']);
-  });
-
   it('stops at the end of a window that has one', async () => {
     await hold({
       [ANN]: {inside: {start_time: 1999}, atEnd: {start_time: 2000}},
@@ -197,6 +193,174 @@ describe("the answer to a friend's window", () => {
 
     // `gone` checks that the update names nobody but Ann.
     expect(gone(windowRead(), answer(ANN, {}))).toEqual(['joined']);
+  });
+});
+
+describe('what the device holds from before the window', () => {
+  // A window as deep as the enlarged calendar first asks for, and the one a
+  // profile reads.
+  const deep = () =>
+    SessionWindow.getWindowFrom(CONST.SESSIONS_ENLARGED_FETCH_MONTHS);
+  const short = () =>
+    SessionWindow.getWindowFrom(CONST.SESSIONS_INITIAL_FETCH_MONTHS);
+
+  it('goes with a window that deep, when no answer of this run brought it', async () => {
+    const from = deep();
+    await hold({
+      [ANN]: {
+        inWindow: {start_time: from},
+        leftBehind: {start_time: from - 1},
+        longAgo: {start_time: 1},
+      },
+    });
+
+    expect(
+      gone(
+        windowRead(ANN, {from}),
+        answer(ANN, {inWindow: {start_time: from}}),
+      ),
+    ).toEqual(['leftBehind', 'longAgo']);
+  });
+
+  it('goes with a deeper window as well', async () => {
+    const from = deep() - 1000;
+    await hold({[ANN]: {belowDeeper: {start_time: from - 1}}});
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([
+      'belowDeeper',
+    ]);
+  });
+
+  it("stays under a profile's window", async () => {
+    const from = short();
+    await hold({
+      [ANN]: {inWindow: {start_time: from}, belowShort: {start_time: from - 1}},
+    });
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([
+      'inWindow',
+    ]);
+  });
+
+  it('stays under a window one month short of that depth', async () => {
+    const from = SessionWindow.getWindowFrom(
+      CONST.SESSIONS_ENLARGED_FETCH_MONTHS - 1,
+    );
+    await hold({[ANN]: {belowAlmost: {start_time: from - 1}}});
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([]);
+  });
+
+  it('stays once a page of this run has brought it', async () => {
+    const from = deep();
+    await hold({
+      [ANN]: {paged: {start_time: from - 1}, notPaged: {start_time: from - 2}},
+    });
+    const page = answer(ANN, {paged: {start_time: from - 1}}, null);
+    withoutGoneSessions(
+      pageRead(ANN, from),
+      page,
+      page.onyxData ?? [],
+      nothingWaits,
+    );
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([
+      'notPaged',
+    ]);
+  });
+
+  it('stays once a deeper window of this run has brought it', async () => {
+    const from = deep();
+    const deeper = answer(ANN, {fromDeeper: {start_time: from - 1}});
+    withoutGoneSessions(
+      windowRead(ANN, {from: from - 10}),
+      deeper,
+      deeper.onyxData ?? [],
+      nothingWaits,
+    );
+    await hold({[ANN]: {fromDeeper: {start_time: from - 1}}});
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([]);
+  });
+
+  it('stays when something that waits names it', async () => {
+    const from = deep();
+    await hold({
+      [ANN]: {
+        waitedBelow: {start_time: from - 1},
+        goneBelow: {start_time: from - 2},
+      },
+    });
+
+    expect(
+      gone(
+        windowRead(ANN, {from}),
+        answer(ANN, {}),
+        ANN,
+        (userID, sessionId) => userID === ANN && sessionId === 'waitedBelow',
+      ),
+    ).toEqual(['goneBelow']);
+  });
+
+  it("stays when the device doesn't know its start", async () => {
+    const from = deep();
+    await hold({[ANN]: {noStartBelow: {}, textStartBelow: {start_time: '1'}}});
+
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([]);
+  });
+
+  it("stays when it's the signed-in user's own, or another person's", async () => {
+    const from = deep();
+    await hold({
+      [ANN]: {annsBelow: {start_time: from - 1}},
+      [BEN]: {bensBelow: {start_time: from - 1}},
+      [ME]: {myBelow: {start_time: from - 1}},
+    });
+
+    expect(gone(windowRead(ME, {from}), answer(ME, {}), ME)).toEqual([]);
+    // `gone` checks that the update names nobody but Ann.
+    expect(gone(windowRead(ANN, {from}), answer(ANN, {}))).toEqual([
+      'annsBelow',
+    ]);
+  });
+
+  it('stays while the floor says another tab has read further back than this run', async () => {
+    const from = deep();
+    // Cat's sessions haven't been read in this run yet.
+    await hold({[CAT]: {belowForCat: {start_time: from - 1}}});
+    await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {[CAT]: from - 1});
+
+    expect(gone(windowRead(CAT, {from}), answer(CAT, {}), CAT)).toEqual([]);
+  });
+
+  it('goes under a floor that this run has reached itself', async () => {
+    const from = deep();
+    await hold({[DAN]: {belowForDan: {start_time: from - 1}}});
+    await Onyx.merge(ONYXKEYS.SESSIONS_LOADED_FROM, {[DAN]: from});
+
+    expect(gone(windowRead(DAN, {from}), answer(DAN, {}), DAN)).toEqual([
+      'belowForDan',
+    ]);
+  });
+
+  it('stays on every answer that takes nothing out of the window either', async () => {
+    const from = deep();
+    await hold({[ANN]: {keptBelow: {start_time: from - 1}}});
+    const unstamped = windowRead(ANN, {from, sessionAnswersAtRead: undefined});
+    const stampedPage = pageRead(ANN, from);
+    stampedPage.data = {
+      ...stampedPage.data,
+      sessionAnswersAtRead: getAnswersApplied(),
+    };
+
+    expect(gone(unstamped, answer(ANN, {}))).toEqual([]);
+    expect(gone(stampedPage, answer(ANN, {}, null))).toEqual([]);
+    expect(gone(windowRead(ANN, {from}), answer(ANN, null))).toEqual([]);
+    expect(
+      gone(windowRead(ANN, {from}), {...answer(ANN, {}), jsonCode: 500}),
+    ).toEqual([]);
+    expect(gone(windowRead(ANN, {from}), {jsonCode: 200})).toEqual([]);
+    expect(gone(windowRead(ANN, {from}), answer(BEN, {}))).toEqual([]);
   });
 });
 

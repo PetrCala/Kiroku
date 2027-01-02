@@ -3475,7 +3475,9 @@ async function navigateToEditSessionScreen(
  * The answer holds every session from `from` on that the user may see. So it
  * also takes out of the friend's map what it no longer carries from that range:
  * a session they have deleted or made private since (`GoneSessions`). The read
- * says when it was made for that (`sessionAnswersAtRead`, never sent).
+ * says when it was made for that (`sessionAnswersAtRead`, never sent). A read
+ * that goes a year back or more also takes out what an earlier run left below
+ * it.
  */
 function openFriendDrinkingSessions(
   userID: UserID,

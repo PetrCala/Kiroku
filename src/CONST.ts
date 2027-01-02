@@ -852,6 +852,13 @@ const CONST = {
   // and extends the window when the user scrolls back past the loaded edge.
   SESSIONS_INITIAL_FETCH_MONTHS: 3,
   /**
+   * How many months back an enlarged calendar, or a list of days, asks for as
+   * it opens, so that a year can be scrolled before anything has to be fetched.
+   * A read of a friend's sessions that goes this far back also takes off the
+   * device what an earlier run left below it (`GoneSessions`).
+   */
+  SESSIONS_ENLARGED_FETCH_MONTHS: 12,
+  /**
    * How long the device keeps its own copy of the sessions older than app
    * open's window before it reads them from the server again, changed or not.
    * Until then they are read again only when the server reports an update

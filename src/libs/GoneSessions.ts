@@ -1,5 +1,6 @@
 import Onyx from 'react-native-onyx';
 import type {OnyxUpdate} from 'react-native-onyx';
+import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {
   DrinkingSessionId,
@@ -32,6 +33,17 @@ import * as SessionWindow from './SessionWindow';
  * session the map holds in that range and the answer doesn't carry is gone,
  * and it's taken out in the batch of the answer.
  *
+ * About what's older than the window the answer says nothing. The device can
+ * hold such sessions from a visit in an earlier run that went further back,
+ * and a friend's enlarged calendar shows whatever it holds
+ * (`deriveDownToOldestSession`). Nothing can check those until a window
+ * reaches them. So a window as deep as that calendar first asks for
+ * (`SESSIONS_ENLARGED_FETCH_MONTHS`) also takes out every older session that
+ * no answer has brought since the app started. Their months are read again as
+ * the user scrolls back to them, as on a new install. A shorter window, as a
+ * profile's first one, leaves them: the enlarged calendar shows those months
+ * at once, and its first read then covers them.
+ *
  * What stays, whatever the answer says:
  *
  * - The signed-in user's own sessions. Their map holds what the server hasn't
@@ -45,10 +57,13 @@ import * as SessionWindow from './SessionWindow';
  *   server may have answered the read before that session was there.
  * - A session that something still waiting says anything about: a write in the
  *   request queue, or an answer that isn't applied yet.
- * - A session older than the window. The device can hold those from an earlier
- *   visit that went further back, and a friend's enlarged calendar shows them
- *   (`deriveDownToOldestSession`). One of them that's gone stays until a
- *   window reaches its month.
+ * - A session older than the window that an answer has brought since the app
+ *   started. If it's gone, it stays until a window reaches its month, or
+ *   until the first window that deep after the app is next started.
+ * - Every older session, while the floor (`SESSIONS_LOADED_FROM`) says their
+ *   history was read further back than this run's own answers reach. Another
+ *   browser tab did that. What it brought can't be told from what an earlier
+ *   run left, and the calendar wouldn't read those months again.
  *
  * Only that person's copy goes. Sessions that people joined have the same id
  * in each of their maps, and the others aren't this answer's to judge.
@@ -67,9 +82,14 @@ Onyx.connectWithoutView({
 
 // How many answers with somebody else's sessions this run has applied, and for
 // each session the count at the answer that brought it last. That tells a
-// session that came while a read was in flight from one that was there before.
+// session that came while a read was in flight from one that was there before,
+// and a session no answer of this run has brought from all the others.
 let answersApplied = 0;
 const broughtAt = new Map<string, number>();
+
+// How far back this run's own answers reach for each person. A floor below
+// that was set by another run that shares the storage: a second browser tab.
+const reachedFrom = new Map<UserID, number>();
 
 /**
  * How many answers with somebody else's sessions this run has applied. The
@@ -171,23 +191,33 @@ function withoutGoneSessions(
   const isWholeWindow =
     request.command === READ_COMMANDS.OPEN_FRIEND_DRINKING_SESSIONS &&
     typeof madeAt === 'number';
+  const ownReach = Math.min(reachedFrom.get(userID) ?? from, from);
+  const floor = SessionWindow.getLoadedFrom(userID);
+  const isReadDeeperElsewhere = floor !== undefined && floor < ownReach;
+  const takesOlderOut =
+    !isReadDeeperElsewhere &&
+    from <= SessionWindow.getWindowFrom(CONST.SESSIONS_ENLARGED_FETCH_MONTHS);
   const gone = isWholeWindow
     ? Object.entries(sessionsByUser[userID] ?? {})
         .filter(([sessionId, session]) => {
           const startTime: unknown = session?.start_time;
-          return (
-            !carried.has(sessionId) &&
-            typeof startTime === 'number' &&
-            startTime >= from &&
-            (before === undefined || startTime < before) &&
-            (broughtAt.get(`${userID}/${sessionId}`) ?? 0) <= madeAt &&
-            !isOnItsWay(userID, sessionId)
-          );
+          if (carried.has(sessionId) || typeof startTime !== 'number') {
+            return false;
+          }
+          const broughtWith = broughtAt.get(`${userID}/${sessionId}`);
+          const isMissing =
+            startTime < from
+              ? // Older than the window: only what an earlier run left.
+                takesOlderOut && broughtWith === undefined
+              : (before === undefined || startTime < before) &&
+                (broughtWith ?? 0) <= madeAt;
+          return isMissing && !isOnItsWay(userID, sessionId);
         })
         .map(([sessionId]) => sessionId)
     : [];
 
   answersApplied += 1;
+  reachedFrom.set(userID, ownReach);
   carried.forEach(sessionId =>
     broughtAt.set(`${userID}/${sessionId}`, answersApplied),
   );

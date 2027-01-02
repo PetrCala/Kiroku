@@ -522,6 +522,107 @@ describe('what the answer leaves alone', () => {
   });
 });
 
+describe('what the device holds from before the months that are read', () => {
+  // Seventeen months before `NOW`, and seven: past the year the enlarged
+  // calendar reads as it opens, and inside it. What this run's answers have
+  // brought outlives a test, so every test has ids of its own.
+  const LONG_AGO = session('2025-01-10T20:00:00Z');
+  const LAST_AUTUMN = session('2025-11-10T20:00:00Z');
+
+  /** As a visit in an earlier run left them: no answer of this run has them. */
+  async function holdFromEarlierRun(sessions: Sessions): Promise<void> {
+    await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
+      [FRIEND]: sessions,
+    } as never);
+  }
+
+  /** How far back each window read of the friend's sessions went, in months. */
+  function windowsRead(): number[] {
+    return mockXhr.mock.calls
+      .map(([, data]) => data as Record<string, unknown>)
+      .filter(data => data.userID === FRIEND && data.limit === undefined)
+      .map(data =>
+        [3, 12].find(
+          months => data.from === SessionWindow.getWindowFrom(months),
+        ),
+      )
+      .filter(months => months !== undefined);
+  }
+
+  it('goes from the enlarged calendar once the friend has deleted it', async () => {
+    await holdFromEarlierRun({
+      deletedLongAgo: LONG_AGO,
+      deletedLastAutumn: LAST_AUTUMN,
+    });
+
+    await open('dayList');
+
+    expect(windowsRead()).toContain(12);
+    expect(await held()).toEqual(['may20', 'may28']);
+    expect(daysWithSessions()).toEqual(['2026-05-20', '2026-05-28']);
+  });
+
+  it('comes back as the friend has it now, when they still have it', async () => {
+    server[FRIEND].keptLongAgo = LONG_AGO;
+    // The earlier run's copy has something that the session has lost since.
+    // A merge alone would leave that in place.
+    await holdFromEarlierRun({
+      keptLongAgo: {...LONG_AGO, visibility: 'public'},
+    });
+
+    await open('dayList');
+
+    // Nothing is in the oldest month that was read, so the enlarged calendar
+    // looks for the next older session by itself.
+    expect(daysWithSessions()).toEqual([
+      '2025-01-10',
+      '2026-05-20',
+      '2026-05-28',
+    ]);
+    const sessionsByUser = await readOnce<Record<string, Sessions>>(
+      ONYXKEYS.CACHED_DRINKING_SESSIONS,
+    );
+    expect(sessionsByUser?.[FRIEND]?.keptLongAgo?.start_time).toBe(
+      LONG_AGO.start_time,
+    );
+    expect(sessionsByUser?.[FRIEND]?.keptLongAgo?.visibility).toBeUndefined();
+  });
+
+  it("stays on the profile, whose read doesn't go that far", async () => {
+    await holdFromEarlierRun({
+      profileLongAgo: LONG_AGO,
+      profileLastAutumn: LAST_AUTUMN,
+    });
+
+    await open('compact');
+
+    expect(windowsRead()).toEqual([3]);
+    expect(await held()).toEqual([
+      'may20',
+      'may28',
+      'profileLastAutumn',
+      'profileLongAgo',
+    ]);
+  });
+
+  it('stays once the list under the calendar has read it in this run', async () => {
+    server[FRIEND].listedLongAgo = LONG_AGO;
+    await holdFromEarlierRun({
+      listedLongAgo: LONG_AGO,
+      unlistedLongAgo: session('2025-01-11T20:00:00Z'),
+    });
+    await open('compact', true);
+    expect(cards()).toBe('may28,may20,listedLongAgo');
+
+    cleanup();
+    await open('dayList');
+
+    // The one next to it, which the list didn't bring, is gone.
+    expect(windowsRead()).toContain(12);
+    expect(await held()).toEqual(['listedLongAgo', 'may20', 'may28']);
+  });
+});
+
 describe('the cards under the calendar', () => {
   it('are the ones their own read brought, as before', async () => {
     await Onyx.merge(ONYXKEYS.CACHED_DRINKING_SESSIONS, {
